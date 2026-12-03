@@ -307,13 +307,15 @@ with sync_playwright() as p:
     pg.click('#nav button[data-t=t2]')
     lv = [pg.locator('#tb_log textarea').nth(i).input_value() for i in range(3)]
     ok('되살리기: 제작 일지 칸이 제자리에(머리글·값에 / 가 있어도)', lv == ['카드 게임 만들어줘', '잘 됨 / 점수 오류', '점수 고쳐줘'], str(lv))
-    ok('피드백 카드 첫 칸은 피드백을 준 친구 이름', pg.locator('#tb_fb th').nth(1).inner_text() == '피드백을 준 친구 이름')
+    ok('피드백 카드 첫 칸은 피드백을 남긴 친구 이름', pg.locator('#tb_fb th').nth(1).inner_text() == '피드백을 남긴 친구 이름')
     fbr = pg.evaluate('''()=>{const keep=JSON.stringify(S.rows.fb),out=[];
-      applySum('t2','■ 피드백 카드\\n1) 피드백을 준 친구 이름: 민지 / 칭찬 1: 재밌어 / 개선 제안 1: - / 불편했던 부분 (없으면 없음): 없음 / 과학 개념 정확성 (정확/일부 오류/모름): 정확\\n');out.push(S.rows.fb[0]);
+      applySum('t2','■ 피드백 카드\\n1) 피드백을 남긴 친구 이름: 민지 / 칭찬 1: 재밌어 / 개선 제안 1: - / 불편했던 부분 (없으면 없음): 없음 / 과학 개념 정확성 (정확/일부 오류/모름): 정확\\n');out.push(S.rows.fb[0]);
       applySum('t2','■ 피드백 카드\\n1) 체험한 작품 (번호): 7 / 칭찬 1: 좋아 / 개선 제안 1: 소리 / 불편했던 부분 (없으면 없음): - / 과학 개념 정확성 (정확/일부 오류/모름): 모름\\n');out.push(S.rows.fb[0]);
+      applySum('t2','■ 피드백 카드\\n1) 피드백을 준 친구 이름: 서준 / 칭찬 1: 굿 / 개선 제안 1: - / 불편했던 부분 (없으면 없음): - / 과학 개념 정확성 (정확/일부 오류/모름): 정확\\n');out.push(S.rows.fb[0]);
       S.rows.fb=JSON.parse(keep);return out}''')
     ok('되살리기: 피드백 카드 새 머리글', [fbr[0].get(str(i)) for i in range(5)] == ['민지', '재밌어', '', '없음', '정확'], str(fbr[0]))
     ok('되살리기: 옛 머리글(체험한 작품)로 제출한 글도 읽음', [fbr[1].get(str(i)) for i in range(5)] == ['7', '좋아', '소리', '', '모름'], str(fbr[1]))
+    ok('되살리기: #13 머리글(피드백을 준 친구 이름)로 제출한 글도 읽음', [fbr[2].get(str(i)) for i in range(5)] == ['서준', '굿', '', '', '정확'], str(fbr[2]))
     pg.click('#nav button[data-t=t1]')
     ok('제출한 내용 불러오기 버튼 보임', pg.is_visible('#restorebtn'))
     pg.fill('[data-k=title]', '바꾼 이름')
