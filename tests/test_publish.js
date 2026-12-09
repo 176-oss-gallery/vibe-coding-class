@@ -145,6 +145,16 @@ test('고른 코드 zip 내려받기: 학번.html, 한 반씩, GitHub 에는 안
   assert.strictEqual(call(w, 'sources', []).ok, false);
   assert.ok(G.PUB_SCRIPT.includes('.adminPubSources(') && typeof G.adminPubSources === 'function');
 });
+test('허용된 외부 도구(three.js·tailwind·구글 글꼴)는 경고, 그 밖은 실패', () => {
+  const chk = (x) => J(G.pubCheck({ body: '<!DOCTYPE html><html><head></head><body>' + x + '</body></html>', title: 't', desc: '' }, '20315', '김하늘', [], []));
+  const ok = chk('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><link href="https://fonts.googleapis.com/css2?family=Jua" rel="stylesheet">');
+  assert.strictEqual(G.pubStatus(ok), '경고', JSON.stringify(ok));
+  assert.ok(ok.some((r) => r.text.includes('허용된 외부 도구')));
+  for (const x of ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>', '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>', '<script src="game.js"></script>']) {
+    assert.strictEqual(G.pubStatus(chk(x)), '실패', x);
+  }
+  assert.ok(G.pubHarden('<html><head></head></html>').includes('no-referrer'));
+});
 test('checkGitHub 쓰기 확인 안내', () => {
   assert.ok(G.pubWriteCheckText(201).includes('읽기·쓰기 모두'));
   assert.ok(G.pubWriteCheckText(403).includes('Read and write'));

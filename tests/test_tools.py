@@ -73,6 +73,38 @@ class Checks(unittest.TestCase):
         self.assertIn('EXT_URL', self.codes(page(extra='<a href="https://x.com">x</a>')))
         self.assertNotIn('EXT_URL', self.codes(page(extra='<svg xmlns="http://www.w3.org/2000/svg"></svg>')))
         self.assertIn('EXT_FILE', self.codes(page(extra='<script src="a.js"></script>')))
+
+    def test_allowed_external_tools(self):
+        ok = ['<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+              '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>',
+              '<script src="https://unpkg.com/three@0.150.1/build/three.module.js" type="module"></script>',
+              '<script src="https://cdn.tailwindcss.com"></script>',
+              '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">',
+              '<style>@import url("https://fonts.googleapis.com/css2?family=Jua");</style>']
+        for x in ok:
+            c = self.codes(page(extra=x))
+            self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
+        bad = ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>',
+               '<script src="https://unpkg.com/react@18"></script>',
+               '<script src="http://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>',
+               '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>',
+               '<script src="//cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+               '<script src="game.js"></script>']
+        for x in bad:
+            c = self.codes(page(extra=x))
+            self.assertTrue('EXT_URL' in c or 'EXT_FILE' in c, x)
+        # 허용 도구를 써도 인터넷 연결 코드는 그대로 실패
+        self.assertIn('API', self.codes(page(extra=ok[0] + '<script>fetch("https://cdn.tailwindcss.com")</script>')))
+
+    def test_csp_allows_only_listed_tools(self):
+        import publish
+        csp = publish.CSP
+        self.assertIn("connect-src 'none'", csp)
+        for host in ('https://cdnjs.cloudflare.com/ajax/libs/three.js/', 'https://cdn.tailwindcss.com', 'https://fonts.gstatic.com'):
+            self.assertIn(host, csp)
+        self.assertNotIn('https://cdnjs.cloudflare.com ', csp)
+        self.assertIn('no-referrer', publish.harden('<html><head></head></html>'))
         self.assertIn('API', self.codes(page(extra='<script>fetch("/x")</script>')))
         self.assertIn('NAME_IN_CODE', self.codes(page(extra='김하늘')))
         self.assertIn('NAME_IN_CODE', self.codes(page(extra='20315')))

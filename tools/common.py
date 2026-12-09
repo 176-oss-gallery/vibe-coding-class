@@ -32,7 +32,26 @@ ID_RE = re.compile(r'^([1-3])(0[1-9]|1[0-6])(0[1-9]|[1-9]\d)$')
 MARK_RE = re.compile(r'^﻿?\s*<!--\s*vibe-submit:([^|>]*)\|([^>]*?)\s*-->\s*', re.S)
 URL_RE = re.compile(r'https?://(?!www\.w3\.org/)[^\s"\'<>)]+', re.I)
 REL_RE = re.compile(r'(?:src|href)\s*=\s*["\']//[^"\']+', re.I)
-EXTFILE_RES = [re.compile(r'<script[^>]*\ssrc\s*=', re.I), re.compile(r'<link[^>]*\shref\s*=', re.I), re.compile(r'@import', re.I)]
+# 허용하는 외부 도구(교사 결정 2026-12-09): three.js(3D), tailwind, 구글 글꼴. 이 주소로 시작하는 것만 통과.
+# 데이터를 밖으로 보내는 코드(fetch 등)는 여전히 실패. 같은 목록이 Publish.gs·site/index.html 에도 있다.
+ALLOW_RE = re.compile(r'^https://(?:cdnjs\.cloudflare\.com/ajax/libs/three\.js/|cdn\.jsdelivr\.net/npm/three@|unpkg\.com/three@'
+                      r'|cdn\.tailwindcss\.com(?:[/?#]|$)|fonts\.googleapis\.com/|fonts\.gstatic\.com/)', re.I)
+# 외부 파일을 부르는 곳(script src, link href, @import)의 주소
+EXTREF_RE = re.compile(r"""<(?:script|link)(?=[\s/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)""", re.I)
+
+
+def ext_allowed(url):
+    return bool(ALLOW_RE.match(url))
+
+
+def ext_refs(html):
+    """외부 파일 주소 목록. data: 로 파일 안에 넣은 것은 뺀다."""
+    out = []
+    for m in EXTREF_RE.finditer(html):
+        u = m.group(1) if m.group(1) is not None else (m.group(2) or '')
+        if not u.lower().startswith('data:'):
+            out.append(u)
+    return out
 API_RE = re.compile(r'\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|window\.open|document\.cookie)\b')
 EVAL_RE = re.compile(r'\beval\s*\(|new\s+Function\s*\(')
 STORE_RE = re.compile(r'\b(localStorage|sessionStorage|indexedDB)\b')
@@ -108,11 +127,15 @@ def check_html(html, sid, name, banned=(), roster_re=None):
         out.append(('warn', 'SIZE_WARN', '크기 500KB 이상'))
     if not re.search(r'<html[\s>]', html, re.I) or not re.search(r'</html>', html, re.I):
         out.append(('fail', 'INCOMPLETE', 'HTML 전체가 아님'))
-    urls = sorted(set(URL_RE.findall(html))) + REL_RE.findall(html)
+    all_urls = sorted(set(URL_RE.findall(html)))
+    urls = [u for u in all_urls if not ext_allowed(u)] + REL_RE.findall(html)
     if urls:
         out.append(('fail', 'EXT_URL', '외부 주소: ' + ', '.join(urls[:3])))
-    if any(r.search(html) for r in EXTFILE_RES):
+    if any(not ext_allowed(u) for u in ext_refs(html)):
         out.append(('fail', 'EXT_FILE', '외부 파일(script/link/@import) 사용'))
+    ok_urls = [u for u in all_urls if ext_allowed(u)]
+    if ok_urls:
+        out.append(('warn', 'EXT_OK', '허용된 외부 도구 사용(three.js·tailwind·구글 글꼴): 학교 인터넷에서 열리는지 확인'))
     api = sorted(set(API_RE.findall(html)))
     if api:
         out.append(('fail', 'API', '네트워크·위험 코드: ' + ', '.join(api)))

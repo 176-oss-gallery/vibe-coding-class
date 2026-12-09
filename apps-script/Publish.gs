@@ -12,14 +12,31 @@ var PUB_BATCH_MAX = 20 * 1024 * 1024; // 한 번에 올리는 총 크기
 var PUB_ALPHA = '23456789abcdefghjkmnpqrstuvwxyz';
 // '다른 학생 이름처럼 보이는 글자' 경고에서 뺄 낱말 (계정 이름이지만 게임에 흔히 나오는 말)
 var PUB_NAME_IGNORE = ['테스트', '이동하'];
-var PUB_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; " +
-  "img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:; " +
+// 보안 규칙: tools/publish.py 의 CSP 와 글자 하나까지 같아야 한다(테스트로 확인)
+var PUB_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ " +
+  "https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; " +
+  "style-src 'unsafe-inline' https://fonts.googleapis.com; " +
+  "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; " +
   "connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+// 허용하는 외부 도구(tools/common.py 의 ALLOW_RE 와 같음): three.js(3D), tailwind, 구글 글꼴
+var PUB_ALLOW_RE = /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/|cdn\.jsdelivr\.net\/npm\/three@|unpkg\.com\/three@|cdn\.tailwindcss\.com(?:[\/?#]|$)|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/i;
+var PUB_EXTREF_RE = /<(?:script|link)(?=[\s\/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)/gi;
+
+function pubExtRefs(html) {
+  var out = [], m;
+  PUB_EXTREF_RE.lastIndex = 0;
+  while ((m = PUB_EXTREF_RE.exec(html))) {
+    var u = m[1] !== undefined ? m[1] : (m[2] || '');
+    if (!/^data:/i.test(u)) out.push(u);
+    if (!m[0].length) PUB_EXTREF_RE.lastIndex++;
+  }
+  return out;
+}
 
 // ───────── 순수 함수 ─────────
 
 function pubHarden(body) {
-  var meta = '<meta http-equiv="Content-Security-Policy" content="' + PUB_CSP + '">';
+  var meta = '<meta http-equiv="Content-Security-Policy" content="' + PUB_CSP + '"><meta name="referrer" content="no-referrer">';
   var pats = [/<head[^>]*>/i, /<html[^>]*>/i];
   for (var i = 0; i < pats.length; i++) {
     var m = pats[i].exec(body);
@@ -64,10 +81,12 @@ function pubCheck(part, sid, name, banned, otherNames) {
   if (size > PUB_SIZE_MAX) add('fail', '크기 1MB 초과');
   else if (size >= PUB_SIZE_WARN) add('warn', '크기 500KB 이상');
   if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) add('fail', 'HTML 전체가 아님');
-  var urls = pubUniq_((html.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi) || [])
+  var allUrls = pubUniq_(html.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi) || []);
+  var urls = pubUniq_(allUrls.filter(function (u) { return !PUB_ALLOW_RE.test(u); })
     .concat(html.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi) || []));
   if (urls.length) add('fail', '외부 주소: ' + urls.slice(0, 3).join(', '));
-  if (/<script[^>]*\ssrc\s*=/i.test(html) || /<link[^>]*\shref\s*=/i.test(html) || /@import/i.test(html)) add('fail', '외부 파일(script/link/@import) 사용');
+  if (pubExtRefs(html).some(function (u) { return !PUB_ALLOW_RE.test(u); })) add('fail', '외부 파일(script/link/@import) 사용');
+  if (allUrls.some(function (u) { return PUB_ALLOW_RE.test(u); })) add('warn', '허용된 외부 도구 사용(three.js·tailwind·구글 글꼴): 학교 인터넷에서 열리는지 확인');
   var api = html.match(/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|window\.open|document\.cookie)\b/g);
   if (api) add('fail', '네트워크·위험 코드: ' + pubUniq_(api).slice(0, 3).join(', '));
   if (/\beval\s*\(|new\s+Function\s*\(/.test(html)) add('warn', 'eval/new Function 사용');

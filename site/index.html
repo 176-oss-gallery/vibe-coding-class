@@ -702,9 +702,13 @@ function gcheck(){
     if(/gemini\.google\.com|proxiedDomains/i.test(code))add('e','제미나이 화면의 다른 부분까지 함께 복사된 것 같아요. Canvas의 코드만 복사해야 해요.','gemini');
     if(!/<html[\s>]/i.test(code)||!/<\/html>/i.test(code))add('e','코드 전체가 아닌 것 같아요. <!DOCTYPE html>부터 </html>까지 전부 붙여넣었나요?','whole');
     if(!/<title>[^<]*\S[^<]*<\/title>/i.test(code))add('w','<title>(작품 제목)이 없어요. 제미나이에게 "제목을 넣어줘"라고 하면 더 완성도 있는 작품이 돼요.');
-    const urls=[...new Set((code.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi)||[]).concat(code.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi)||[]))];
+    // 허용하는 외부 도구(three.js·tailwind·구글 글꼴)는 통과. tools/common.py ALLOW_RE·Publish.gs 와 같은 목록
+    const allU=[...new Set(code.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi)||[])];
+    const urls=[...new Set(allU.filter(u=>!EXT_OK.test(u)).concat(code.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi)||[]))];
+    const refs=[];code.replace(EXT_REF,(m,a,b)=>{const u=a!==undefined?a:(b||'');if(!/^data:/i.test(u))refs.push(u);return m});
     if(urls.length)add('e','외부 주소가 들어 있어요: '+urls.slice(0,3).join(' , ')+(urls.length>3?' 외 '+(urls.length-3)+'개':'')+' — 갤러리에서는 외부 주소가 막혀서 게임이 안 돌아가요.','ext');
-    if(/<script[^>]*\ssrc\s*=/i.test(code)||/<link[^>]*\shref\s*=/i.test(code)||/@import/i.test(code))add('e','외부 파일(script, link, @import)을 불러오고 있어요. 모든 내용이 HTML 한 파일 안에 있어야 해요.','ext');
+    if(refs.some(u=>!EXT_OK.test(u)))add('e','외부 파일(script, link, @import)을 불러오고 있어요. 허용된 도구(three.js, tailwind, 구글 글꼴) 말고는 모든 내용이 HTML 한 파일 안에 있어야 해요.','ext');
+    if(allU.some(u=>EXT_OK.test(u)))add('w','허용된 외부 도구(three.js, tailwind, 구글 글꼴)를 쓰고 있어요. 갤러리에서도 쓸 수 있지만, 학교 인터넷에서 잘 열리는지 친구 크롬북으로 한 번 확인해 보세요.');
     const api=[...new Set((code.match(/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|document\.cookie|window\.open)\b/g)||[]))];
     if(api.length)add('e','인터넷에 연결하거나 새 창을 여는 코드가 있어요: '+api.join(', '),'net');
     if(/\beval\s*\(|new\s+Function\s*\(/.test(code))add('w','eval 이나 new Function 을 쓰고 있어요. 갤러리에서는 막힐 수 있어요.','eval');
@@ -728,12 +732,15 @@ function gcheck(){
   $('gdl').disabled=block;$('gsub').disabled=block;gstate={bytes,block,fail:items.filter(i=>i[0]==='e').length};
   $('gsub').title=$('gdl').title=!signed()?'1차시에서 서약서에 서명하세요':bytes>max?'파일이 너무 커요':!gt2?'게임 이름을 적어 주세요':'';
 }
+/* 갤러리에서 쓸 수 있는 외부 도구 주소(교사 결정): three.js(3D), tailwind, 구글 글꼴 */
+const EXT_OK=/^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/|cdn\.jsdelivr\.net\/npm\/three@|unpkg\.com\/three@|cdn\.tailwindcss\.com(?:[\/?#]|$)|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/i;
+const EXT_REF=/<(?:script|link)(?=[\s\/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)/gi;
 /* 점검에서 걸린 것마다 고치는 방법과 제미나이에게 줄 수정 프롬프트 */
 const GFIX={
   whole:{how:'Canvas 오른쪽 위에서 [코드] 보기로 바꾼 뒤, 코드 칸을 한 번 누르고 Ctrl+A → Ctrl+C 로 전체를 복사해요. 이 칸을 [비우기] 한 뒤 다시 붙여넣어요. <!DOCTYPE html> 로 시작해서 </html> 로 끝나야 해요.'},
   gemini:{how:'제미나이 대화창이나 화면 글자까지 같이 복사됐어요. 위 방법처럼 Canvas 의 코드 칸 안에서만 Ctrl+A → Ctrl+C 해서 다시 붙여넣어요.'},
-  ext:{how:'외부 주소(인터넷에 있는 라이브러리, 글꼴, 그림, 소리)를 빼야 해요. 아래 수정 프롬프트를 복사해 제미나이에게 보내고, 고쳐진 전체 코드를 다시 붙여넣어요.',
-    p:u=>'이 게임이 인터넷에서 파일을 불러오고 있어'+(u.length?' ('+u.slice(0,5).join(', ')+')':'')+'. 학교 갤러리에서는 외부 주소가 모두 막혀서 게임이 안 돌아가. 외부 라이브러리(CDN), 웹 글꼴(구글 폰트 등), 외부 이미지·소리 주소를 하나도 쓰지 말고, 필요한 기능은 순수 HTML·CSS·JavaScript 로 직접 만들어서 HTML 파일 하나 안에 모두 넣어줘. 그림은 canvas 나 CSS·SVG 로 직접 그리고, 글꼴은 기본 글꼴(sans-serif)을 써줘.'+(u.some(x=>/three/i.test(x))?' three.js 같은 3D 라이브러리를 썼다면 canvas 2D 로 바꿔줘.':'')+(u.some(x=>/tailwind/i.test(x))?' tailwind 대신 style 태그 안에 CSS 를 직접 써줘.':'')},
+  ext:{how:'허용되지 않은 외부 주소(인터넷에 있는 라이브러리, 글꼴, 그림, 소리)를 빼야 해요. three.js·tailwind·구글 글꼴은 써도 돼요. 아래 수정 프롬프트를 복사해 제미나이에게 보내고, 고쳐진 전체 코드를 다시 붙여넣어요.',
+    p:u=>'이 게임이 허용되지 않은 외부 주소를 쓰고 있어'+(u.length?' ('+u.slice(0,5).join(', ')+')':'')+'. 학교 갤러리에서는 three.js(cdnjs.cloudflare.com 또는 cdn.jsdelivr.net/npm/three@ 또는 unpkg.com/three@), tailwind(cdn.tailwindcss.com), 구글 글꼴(fonts.googleapis.com) 말고는 외부 주소가 모두 막혀서 게임이 안 돌아가. 이 세 가지는 그대로 써도 되고, 그 밖의 외부 라이브러리·글꼴·이미지·소리 주소는 하나도 쓰지 말고 HTML 파일 하나 안에 직접 만들어 넣어줘. 그림은 canvas 나 CSS·SVG 로 직접 그려줘.'},
   net:{how:'인터넷 연결 코드를 빼야 해요. 수정 프롬프트로 고쳐 달라고 하세요.',p:()=>'fetch, XMLHttpRequest, WebSocket, sendBeacon, window.open, document.cookie 같은 인터넷 연결·새 창·쿠키 코드를 모두 빼고, 필요한 데이터는 코드 안에 직접 넣어줘.'},
   eval:{how:'eval, new Function 을 쓰지 않게 고쳐 달라고 하세요.',p:()=>'eval 과 new Function 을 쓰지 않는 방식으로 바꿔줘.'},
   store:{how:'저장 기능을 빼야 갤러리에서 멈추지 않아요. 수정 프롬프트로 고쳐 달라고 하세요.',p:()=>'localStorage, sessionStorage, indexedDB 같은 저장 기능은 모두 빼고, 점수와 기록은 게임이 켜져 있는 동안만 기억하게 바꿔줘.'},
