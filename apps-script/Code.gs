@@ -900,7 +900,7 @@ function doGet(e) {
 // ───────── 선생님 관리자 화면 ─────────
 // 열 수 있는 사람: 스크립트 주인(배포한 선생님) + 스크립트 속성 ADMIN_EMAILS(쉼표로 구분)에 적은 같은 학교 계정.
 // 학생·다른 계정·로그인 안 한 사람은 이메일이 같지 않거나 빈칸이므로 거부된다.
-var ADMIN_LIST_MAX = 300;
+var ADMIN_LIST_MAX = 800;
 var ADMIN_ZIP_MAX_B64 = 30 * 1024 * 1024; // 한 번에 내려받는 zip 상한(문자 수). 반 하나는 훨씬 작음
 
 function classLabel_(key) {
@@ -1306,6 +1306,7 @@ var ADMIN_HTML = [
 '.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}.tag.r{color:var(--warn);border-color:var(--warn)}.tag.l{color:var(--bad);border-color:var(--bad)}',
 '.empty{padding:24px;text-align:center;color:var(--mut)}[hidden]{display:none!important}',
 'td .acts{display:flex;gap:6px;justify-content:flex-end}',
+'.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border-radius:99px;padding:5px 12px;font-size:14px;min-height:32px}.chips button[aria-pressed=true]{background:var(--pri2);border-color:var(--pri);color:var(--pri);font-weight:600}',
 '.tabs{display:flex;gap:6px;margin-left:auto}.tabs button{border-radius:99px;padding:7px 16px;font-weight:600}.tabs button[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri)}',
 '.ov{position:fixed;inset:0;background:rgba(15,20,30,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.ov.on{display:flex}',
 '.pm{background:var(--card);color:var(--tx);width:min(820px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}',
@@ -1319,7 +1320,7 @@ var ADMIN_HTML = [
 '<div class="bar" id="pwbar" hidden><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off"><button class="p" id="pwgo">들어가기</button></div>',
 '<div id="pwmsg" role="status" aria-live="polite" class="sub"></div>',
 '<div id="app" hidden>',
-'<div class="bar"><label for="lcls">반</label><select id="lcls"><option value="">모든 반</option></select><div class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true" aria-controls="pA">수업 관리자</button><button role="tab" id="tB" aria-selected="false" aria-controls="pB">갤러리 공개</button></div></div>',
+'<div class="bar"><span>반</span><div id="lcls" class="chips" role="group" aria-label="반 고르기 (여러 개 고를 수 있음)"></div><div class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true" aria-controls="pA">수업 관리자</button><button role="tab" id="tB" aria-selected="false" aria-controls="pB">갤러리 공개</button></div></div>',
 '<section id="pA" role="tabpanel" aria-labelledby="tA">',
 '<div class="bar"><label for="q">찾기</label><input id="q" type="search" placeholder="학번이나 이름 일부 (비우면 고른 반 전체)" autocomplete="off"><button class="p" id="go">조회</button></div>',
 '<div id="msg" role="status" aria-live="polite"></div>',
@@ -1336,20 +1337,23 @@ var ADMIN_HTML = [
 'function msg(t,cls){var m=$("msg");m.textContent=t;m.className=cls||""}',
 'function td(text,cls){var c=document.createElement("td");c.textContent=text;if(cls)c.className=cls;return c}',
 'function mark(iso,extra){var c=document.createElement("td");if(iso){var s=document.createElement("span");s.className="ck";s.textContent="✓";c.appendChild(s);var m=document.createElement("small");m.textContent=(extra?extra+" · ":"")+fmt(iso);c.appendChild(m)}else{var n=document.createElement("span");n.className="no";n.textContent="—";c.appendChild(n)}return c}',
-'function addCls(keys){var s=$("lcls"),have={};[].forEach.call(s.options,function(o){have[o.value]=true});keys.forEach(function(k){if(!/^[1-3](0[1-9]|1[0-6])$/.test(k)||have[k])return;have[k]=true;var o=document.createElement("option");o.value=k;o.textContent=Number(k[0])+"학년 "+Number(k.slice(1))+"반";s.appendChild(o)});var arr=[].slice.call(s.options,1).sort(function(a,b){return a.value<b.value?-1:1});arr.forEach(function(o){s.appendChild(o)})}',
+'var SELK={},ALLK=[];function selKeys(){return Object.keys(SELK).sort()}function inSel(id){return !selKeys().length||!!SELK[String(id).slice(0,3)]}function clsName(k){return Number(k[0])+"학년 "+Number(k.slice(1))+"반"}',
+'function addCls(keys){var n=ALLK.length;keys.forEach(function(k){if(/^[1-3](0[1-9]|1[0-6])$/.test(k)&&ALLK.indexOf(k)<0)ALLK.push(k)});ALLK.sort();drawCls();if(ALLK.length!==n&&TAB==="B"&&onTabB)onTabB()}',
+'function drawCls(){var box=$("lcls");box.textContent="";var one=ALLK.every(function(k){return k[0]===ALLK[0][0]});var mk=function(t,on,f,lab){var b=document.createElement("button");b.type="button";b.textContent=t;b.setAttribute("aria-pressed",on?"true":"false");if(lab)b.setAttribute("aria-label",lab);b.onclick=f;box.appendChild(b)};mk("전체",!selKeys().length,function(){SELK={};clsChanged()},"모든 반");ALLK.forEach(function(k){mk(one?Number(k.slice(1))+"반":Number(k[0])+"-"+Number(k.slice(1)),!!SELK[k],function(){if(SELK[k])delete SELK[k];else SELK[k]=1;clsChanged()},clsName(k))})}',
+'function clsChanged(){drawCls();showTab(TAB)}',
 'function render(res){var tb=$("tb");tb.textContent="";if(!res||!res.ok){msg("목록을 불러오지 못했어요.","bad");return}',
-' addCls(res.rows.map(function(r){return String(r.id).slice(0,3)}));var lk=$("lcls").value;if(lk){res.rows=res.rows.filter(function(r){return String(r.id).indexOf(lk)===0})}',
+' addCls(res.rows.map(function(r){return String(r.id).slice(0,3)}));var sk=selKeys();if(sk.length){res.rows=res.rows.filter(function(r){return inSel(r.id)})}',
 ' if(!res.rows.length){var tr=document.createElement("tr");var c=td("등록한 학생이 없거나 찾는 학생이 없어요.","empty");c.colSpan=9;tr.appendChild(c);tb.appendChild(tr)}',
 ' var k={t1:0,game:0,t2:0,vote:0,t3:0};',
 ' res.rows.forEach(function(r){if(r.t1)k.t1++;if(r.count)k.game++;if(r.t2)k.t2++;if(r.likeCount)k.vote++;if(r.t3)k.t3++;',
 '  var tr=document.createElement("tr");tr.appendChild(td(r.id));tr.appendChild(td(r.name));tr.appendChild(mark(r.t1));tr.appendChild(mark(r.count?r.lastAt:"",r.count?r.count+"번":""));tr.appendChild(mark(r.t2));tr.appendChild(mark(r.likeAt,r.likeCount?r.likeCount+"개":""));tr.appendChild(mark(r.t3));',
 '  var st=document.createElement("td");var tags=[];if(r.reset)tags.push(["초기화됨(비밀번호=학번)","r"]);if(r.locked)tags.push(["잠김","l"]);if(!tags.length)tags.push(["정상",""]);tags.forEach(function(t){var s=document.createElement("span");s.className="tag "+t[1];s.textContent=t[0];st.appendChild(s);st.appendChild(document.createTextNode(" "))});tr.appendChild(st);',
 '  var bc=document.createElement("td");var ac=document.createElement("div");ac.className="acts";var v=document.createElement("button");v.textContent="자세히";v.setAttribute("aria-label",r.id+" "+r.name+" 자세히");v.onclick=function(){viewDetail(r,v)};ac.appendChild(v);var b=document.createElement("button");b.textContent="초기화";b.setAttribute("aria-label",r.id+" "+r.name+" 초기화");b.onclick=function(){reset(r,b)};ac.appendChild(b);bc.appendChild(ac);tr.appendChild(bc);tb.appendChild(tr)});',
-' var info=res.shown<res.total&&!$("q").value.trim()&&!lk?" (앞에서 "+res.shown+"명만 표시)":"";',
+' var info=res.shown<res.total&&!$("q").value.trim()&&sk.length!==1?" (앞에서 "+res.shown+"명만 표시)":"";',
 ' msg("등록 "+res.total+"명 중 "+res.rows.length+"명"+info+" · 1차시 "+k.t1+" · 게임 "+k.game+" · 2~3차시 "+k.t2+" · 좋아요 "+k.vote+" · 4차시 "+k.t3,"")}',
-'function load(){msg("불러오는 중…","");$("go").disabled=true;var lk=$("lcls").value,q=$("q").value.trim();LISTK=lk;google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList(q||lk,PW)}',
+'function load(){msg("불러오는 중…","");$("go").disabled=true;var sk=selKeys(),q=$("q").value.trim();LISTK=sk.join();google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList(q||(sk.length===1?sk[0]:""),PW)}',
 'var TAB="A",LISTK=null,onTabB=null;',
-'function showTab(t){TAB=t;$("pA").hidden=t!=="A";$("pB").hidden=t!=="B";$("tA").setAttribute("aria-selected",t==="A");$("tB").setAttribute("aria-selected",t==="B");if(t==="A"){if(LISTK!==$("lcls").value)load()}else if(onTabB)onTabB()}',
+'function showTab(t){TAB=t;$("pA").hidden=t!=="A";$("pB").hidden=t!=="B";$("tA").setAttribute("aria-selected",t==="A");$("tB").setAttribute("aria-selected",t==="B");if(t==="A"){if(LISTK!==selKeys().join())load()}else if(onTabB)onTabB()}',
 '$("tA").onclick=function(){showTab("A")};$("tB").onclick=function(){showTab("B")};',
 'function reset(r,b){if(!confirm(r.id+" "+r.name+" 학생의 비밀번호를 학번("+r.id+")으로 초기화할까요?\\n잠금도 풀리고, 학생은 학번으로 로그인한 뒤 새 비밀번호를 정합니다."))return;b.disabled=true;msg(r.id+" 초기화하는 중…","");',
 ' google.script.run.withSuccessHandler(function(res){if(res&&res.ok){msg(r.id+" "+r.name+": 초기화했어요. 학생은 학번으로 로그인한 뒤 새 비밀번호를 정하면 됩니다.","ok");setTimeout(load,600)}else{b.disabled=false;msg("초기화하지 못했어요: "+(res&&res.message||"오류"),"bad")}})',
@@ -1367,7 +1371,7 @@ var ADMIN_HTML = [
 'function viewDetail(r,b){b.disabled=true;msg(r.id+" "+r.name+" 내용을 불러오는 중…","");lastFocus=b;google.script.run.withSuccessHandler(function(res){b.disabled=false;if(res&&res.ok){msg("","");showDetail(res)}else msg("불러오지 못했어요: "+(res&&res.message||"오류"),"bad")}).withFailureHandler(function(e){b.disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminNoteView(r.id,PW)}',
 '$("nvx").onclick=closeDetail;$("nov").addEventListener("click",function(e){if(e.target===$("nov"))closeDetail()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("nov").classList.contains("on"))closeDetail()});',
 'function loadClasses(){google.script.run.withSuccessHandler(function(r){CLS=(r&&r.ok&&r.classes)||[];addCls(CLS.map(function(c){return c.key}))}).withFailureHandler(function(){}).adminClasses(PW)}',
-'$("go").onclick=load;$("lcls").onchange=function(){showTab(TAB)};$("q").addEventListener("keydown",function(e){if(e.key==="Enter")load()});',
+'$("go").onclick=load;drawCls();$("q").addEventListener("keydown",function(e){if(e.key==="Enter")load()});',
 'function enter(){$("pwbar").hidden=true;$("pwmsg").textContent="";$("app").hidden=false;load();loadClasses()}',
 'function tryPw(){PW=$("pw").value;$("pwmsg").textContent="확인하는 중…";google.script.run.withSuccessHandler(function(r){if(r&&r.ok)enter();else $("pwmsg").textContent="들어가지 못했어요."}).withFailureHandler(function(e){PW="";$("pwmsg").textContent=e&&e.message||"들어가지 못했어요."}).adminClasses(PW)}',
 '$("pwgo").onclick=tryPw;$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")tryPw()});',

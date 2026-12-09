@@ -264,16 +264,18 @@ function pubHandle(deps, action, arg) {
       var key = String(arg || '');
       if (!/^[1-3](0[1-9]|1[0-6])$/.test(key)) return fail_('BAD_REQUEST');
       var accounts = deps.readAccounts() || [], banned = deps.readBanned();
-      var byId = {}, likeN = {};
+      var byId = {}, likeN = {}, subs = deps.readSubmissions(), atOf = {};
+      subs.forEach(function (r) { var t = toMs_(r.at); if (isFinite(t)) atOf[String(r.id).trim() + '|' + Number(r.version)] = t; });
       deps.readPublished().forEach(function (r) { byId[r.id] = r; });
       currentLikes_(deps.readLikes()).forEach(function (l) { var k = l.cls + '|' + l.n; likeN[k] = (likeN[k] || 0) + 1; });
-      var items = adminLatest(deps.readSubmissions(), key).map(function (it) {
+      var items = adminLatest(subs, key).map(function (it) {
         var x = pubLoad_(deps, it, accounts, banned);
         var p = byId[it.id];
         return { id: it.id, name: x.name, version: it.version, title: x.part.title, desc: x.part.desc,
           status: x.status, reasons: x.results.map(function (r) { return r.text; }), hash: x.hash,
           published: p && p.on ? (p.hash === x.hash ? 'same' : 'changed') : 'none', n: p ? p.n : null,
-          likes: p && p.on ? (likeN[p.cls + '|' + p.n] || 0) : null };
+          likes: p && p.on ? (likeN[p.cls + '|' + p.n] || 0) : null,
+          at: atOf[it.id + '|' + it.version] ? new Date(atOf[it.id + '|' + it.version]).toISOString() : '' };
       });
       return ok_({ items: items });
     }
@@ -477,36 +479,60 @@ function pubWriteCheckText(code) {
 // ───────── 관리자 화면 조각 ─────────
 
 var PUB_SECTION = [
-'<div class="bar"><button class="p" id="pload">다시 점검하기</button><button class="p" id="ppub" disabled>선택한 작품 공개</button><button id="pdl" disabled>선택한 코드 내려받기 (zip)</button></div>',
-'<p class="sub" style="margin-top:-4px">공개 칸은 [실행해 보기]로 확인한 작품만 고를 수 있습니다. 내려받기 칸은 언제든 고를 수 있고, 내려받은 파일은 이 컴퓨터에만 저장됩니다(공개되지 않음). 새로 공개하는 작품 번호는 학번과 관계없이 섞어서 정합니다. 공개한 파일은 인터넷 누구나 볼 수 있고, 비공개로 바꿔도 GitHub 기록에는 남습니다. 반영까지 몇 분 걸립니다.</p>',
+'<div class="bar"><div class="seg" id="pqv" role="group" aria-label="빠른 보기"></div><button id="pft" aria-expanded="false" aria-controls="padv">필터 ▾</button><span id="ptags"></span><span style="margin-left:auto"></span><label for="psort">정렬</label><select id="psort"><option value="cls">반·학번 순</option><option value="likes">좋아요 많은 순</option><option value="recent">최근 제출 순</option></select></div>',
+'<div class="padv" id="padv" hidden><div class="frow"><span>점검 결과</span><div class="chips" id="pfs" role="group" aria-label="점검 결과"></div></div><div class="frow"><span>공개 상태</span><div class="chips" id="pfp" role="group" aria-label="공개 상태"></div></div></div>',
+'<div class="bar"><button class="p" id="pload">다시 점검하기</button><button class="p" id="ppub" disabled>선택한 작품 공개</button><button id="pdl" disabled>선택한 코드 내려받기 (zip)</button><span id="pcnt" class="sub" style="margin:0 0 0 auto"></span></div>',
+'<p class="sub" style="margin-top:-4px">반은 맨 위에서 고릅니다(여러 개 가능, [전체]는 모든 반). 모든 반을 고르면 한 반씩 차례로 점검해서 표에 더합니다. 공개 칸은 [실행해 보기]로 확인한 작품만 고를 수 있습니다. 내려받은 코드는 이 컴퓨터에만 저장됩니다(공개되지 않음). 새로 공개하는 작품 번호는 학번과 관계없이 섞어서 정합니다. 공개한 파일은 인터넷 누구나 볼 수 있고, 비공개로 바꿔도 GitHub 기록에는 남습니다. 반영까지 몇 분 걸립니다.</p>',
 '<div id="pmsg" role="status" aria-live="polite" class="sub"></div>',
-'<div class="wrap" id="pwrap" hidden><table><thead><tr><th>공개</th><th><label><input type="checkbox" id="pall" aria-label="내려받기 모두 고르기"> 받기</label></th><th>학번</th><th>이름</th><th>게임 이름 · 설명</th><th>점검</th><th>공개 상태</th><th></th></tr></thead><tbody id="ptb"></tbody></table></div>',
+'<div class="wrap" id="pwrap" hidden><table><thead><tr><th>공개</th><th><label><input type="checkbox" id="pall" aria-label="보이는 작품 모두 내려받기로 고르기"> 받기</label></th><th>학번</th><th>이름</th><th>게임 이름 · 설명</th><th>점검</th><th>공개 상태</th><th>좋아요</th><th></th></tr></thead><tbody id="ptb"></tbody></table></div>',
 '<details class="pst"><summary>외부 주소 통계 (모든 반)</summary><p class="sub">지금까지 낸 모든 반의 최신 작품에서 외부 주소를 도구별로 셉니다. 학번·이름은 나오지 않습니다. 작품이 많으면 몇 분 걸릴 수 있어요.</p><div class="bar"><button id="pstb">통계 내기</button></div><div id="pstm" role="status" aria-live="polite" class="sub"></div><div class="wrap" id="pstw" hidden><table><thead><tr><th>외부 주소(도구)</th><th>쓴 학생</th><th>반 수</th><th>갤러리</th></tr></thead><tbody id="psttb"></tbody></table></div></details>',
 '<div class="ov" id="pov" role="dialog" aria-modal="true" aria-labelledby="pvt"><div class="pm"><div class="hd"><div><h2 id="pvt">실행해 보기</h2></div><button id="pvf">전체 화면</button><button id="pvx">닫기</button></div><div id="pvb"></div></div></div>',
-'<style>#pov .pm.big{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0;padding:10px 14px}#pov .hd button{margin-left:6px}#ptb td button+button{margin-left:6px}.pst{margin-top:18px}.pst>summary{cursor:pointer;font-weight:600;padding:8px 2px;color:var(--pri)}</style>'
+'<style>#pov .pm.big{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0;padding:10px 14px}#pov .hd button{margin-left:6px}#ptb td button+button{margin-left:6px}.pst{margin-top:18px}.pst>summary{cursor:pointer;font-weight:600;padding:8px 2px;color:var(--pri)}',
+'.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:7px 0 0 7px;margin-left:0}.seg button:last-child{border-radius:0 7px 7px 0}.seg button[aria-pressed=true]{background:var(--pri);color:#fff;border-color:var(--pri)}',
+'.padv{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:-4px 0 12px}.frow{display:flex;gap:10px;align-items:center;margin:4px 0}.frow>span{min-width:72px;color:var(--mut);font-size:14px}',
+'.ptag{font-size:13px;padding:3px 9px;border-radius:99px;margin-right:4px;min-height:0}</style>'
 ].join('\n');
 
 var PUB_SCRIPT = [
-'var SEEN={};',
+'var SEEN={},PITEMS={},PERR={},PINF={},PGEN=0,PICK={},DLK={},PSORT="cls";',
+'var PSV={"통과":"통과","경고":"경고","실패":"실패"},PPV={none:"공개 안 됨",same:"공개됨",changed:"바뀜(새 제출 있음)"};',
+'var PQ=[["공개 대기",{s:["통과","경고"],p:["none"]}],["다시 공개 필요",{p:["changed"]}],["고칠 것",{s:["경고","실패"]}],["전체",{}]];',
+'var PF={s:{},p:{}};function setQ(q){PF={s:{},p:{}};(q.s||[]).forEach(function(v){PF.s[v]=1});(q.p||[]).forEach(function(v){PF.p[v]=1});pubDraw()}',
 'function pmsg(t){$("pmsg").textContent=t}',
-'function call(ok){return google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){$("pload").disabled=false;pmsg("실패: "+(e&&e.message||"오류"));sync()})}',
-'function sync(){$("ppub").disabled=!document.querySelector("#ptb input:not(.pdk):checked");var n=document.querySelectorAll("#ptb input.pdk:checked").length;$("pdl").disabled=!n;$("pdl").textContent=n?"선택한 코드 "+n+"개 내려받기 (zip)":"선택한 코드 내려받기 (zip)"}',
-'var PUBK=null;',
-'onTabB=function(){var k=$("lcls").value;if(!k){PUBK=null;$("pwrap").hidden=true;$("pload").disabled=true;pmsg("위에서 반을 골라 주세요. 고른 반의 작품을 바로 점검합니다.");return}$("pload").disabled=false;if(k!==PUBK)pubLoadList()};',
-'function pubLoadList(){var k=$("lcls").value;if(!k)return;PUBK=k;$("ptb").textContent="";$("pload").disabled=true;pmsg("점검하는 중… (30명이면 1분 가까이 걸릴 수 있어요)");',
-' call(function(r){$("pload").disabled=false;if(!r||!r.ok){pmsg(r&&r.message||"오류");return}pmsg(r.items.length+"개를 점검했어요.");pubRender(r.items)}).adminPubList(k,PW)}',
-'function pubRender(items){var tb=$("ptb");tb.textContent="";$("pwrap").hidden=false;$("pall").checked=false;items.forEach(function(it){var tr=document.createElement("tr");',
-' var c0=document.createElement("td");var cb=document.createElement("input");cb.type="checkbox";cb.value=it.id;cb.setAttribute("data-hash",it.hash);cb.disabled=SEEN[it.id]!==it.hash||it.status==="실패";cb.setAttribute("aria-label",it.id+" 선택");cb.onchange=sync;c0.appendChild(cb);tr.appendChild(c0);var cd=document.createElement("td");var db=document.createElement("input");db.type="checkbox";db.className="pdk";db.value=it.id;db.setAttribute("aria-label",it.id+" 내려받기");db.onchange=sync;cd.appendChild(db);tr.appendChild(cd);',
+'function call(ok){return google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){pmsg("실패: "+(e&&e.message||"오류"));sync()})}',
+'function pubKeys(){var s=selKeys();return s.length?s:ALLK.slice()}',
+'function pubAll(){var out=[];pubKeys().forEach(function(k){(PITEMS[k]||[]).forEach(function(it){out.push(it)})});return out}',
+'function pubPass(it){var s=Object.keys(PF.s),p=Object.keys(PF.p);return (!s.length||PF.s[it.status])&&(!p.length||PF.p[it.published])}',
+'function pubSort(a){var by=function(x,y){return x.id<y.id?-1:x.id>y.id?1:0};if(PSORT==="likes")return a.sort(function(x,y){var lx=x.likes===null||x.likes===undefined?-1:x.likes,ly=y.likes===null||y.likes===undefined?-1:y.likes;return ly-lx||by(x,y)});if(PSORT==="recent")return a.sort(function(x,y){return (x.at<y.at?1:x.at>y.at?-1:0)||by(x,y)});return a.sort(by)}',
+'onTabB=function(){if(!ALLK.length){$("pwrap").hidden=true;pmsg("반 목록을 불러오는 중이에요…");return}pubLoad(pubKeys().filter(function(k){return !PITEMS[k]&&!PINF[k]}))};',
+'function pubLoad(keys){var gen=++PGEN,todo=keys.slice(),total=todo.length,done=0;pubDraw();if(!total){pubDone();return}$("pload").disabled=true;',
+' (function next(){if(gen!==PGEN)return;if(!todo.length){$("pload").disabled=false;pubDone();return}var k=todo.shift();PINF[k]=1;',
+'  pmsg("점검하는 중… "+clsName(k)+" ("+(done+1)+"/"+total+"반). 한 반에 1분 가까이 걸릴 수 있어요. 먼저 끝난 반은 바로 볼 수 있어요.");',
+'  var fin=function(){delete PINF[k];done++;pubDraw();if(gen===PGEN)next()};',
+'  google.script.run.withSuccessHandler(function(r){if(r&&r.ok){PITEMS[k]=r.items;delete PERR[k]}else PERR[k]=r&&r.message||"오류";fin()}).withFailureHandler(function(e){PERR[k]=e&&e.message||"오류";fin()}).adminPubList(k,PW)})()}',
+'function pubDone(){var ks=pubKeys(),ok=ks.filter(function(k){return PITEMS[k]}),bad=ks.filter(function(k){return PERR[k]&&!PITEMS[k]});pmsg(ok.length+"개 반, 작품 "+pubAll().length+"개를 점검했어요."+(bad.length?" 못 불러온 반: "+bad.map(clsName).join(", ")+" ([다시 점검하기]를 눌러 주세요)":""))}',
+'function chipRow(id,vals,labels,key){var box=$(id);box.textContent="";vals.forEach(function(v){var b=document.createElement("button");b.type="button";b.textContent=labels[v];b.setAttribute("aria-pressed",PF[key][v]?"true":"false");b.onclick=function(){if(PF[key][v])delete PF[key][v];else PF[key][v]=1;pubDraw()};box.appendChild(b)})}',
+'function sameSet(a,b){return Object.keys(a).sort().join()===(b||[]).slice().sort().join()}',
+'function pubDraw(){var qv=$("pqv");qv.textContent="";PQ.forEach(function(q){var b=document.createElement("button");b.type="button";b.textContent=q[0];b.setAttribute("aria-pressed",sameSet(PF.s,q[1].s)&&sameSet(PF.p,q[1].p)?"true":"false");b.onclick=function(){setQ(q[1])};qv.appendChild(b)});',
+' chipRow("pfs",["통과","경고","실패"],PSV,"s");chipRow("pfp",["none","same","changed"],PPV,"p");',
+' var tg=$("ptags");tg.textContent="";[["s",PSV],["p",PPV]].forEach(function(x){Object.keys(PF[x[0]]).forEach(function(v){var b=document.createElement("button");b.type="button";b.className="ptag";b.textContent=x[1][v]+" ×";b.setAttribute("aria-label",x[1][v]+" 필터 끄기");b.onclick=function(){delete PF[x[0]][v];pubDraw()};tg.appendChild(b)})});',
+' var all=pubAll(),rows=pubSort(all.filter(pubPass));pubRender(rows);$("pwrap").hidden=!all.length;',
+' $("pcnt").textContent="보이는 작품 "+rows.length+"개 / 불러온 작품 "+all.length+"개"+(all.length&&!rows.length?" · 빠른 보기에서 [전체]를 누르면 다 보여요":"");sync()}',
+'function pubRender(items){var tb=$("ptb");tb.textContent="";$("pall").checked=items.length>0&&items.every(function(it){return DLK[it.id]});items.forEach(function(it){var tr=document.createElement("tr");',
+' var c0=document.createElement("td");var cb=document.createElement("input");cb.type="checkbox";cb.value=it.id;cb.setAttribute("data-hash",it.hash);cb.disabled=SEEN[it.id]!==it.hash||it.status==="실패";cb.checked=!cb.disabled&&PICK[it.id]===it.hash;cb.setAttribute("aria-label",it.id+" 공개 선택");cb.onchange=function(){if(cb.checked)PICK[it.id]=it.hash;else delete PICK[it.id];sync()};c0.appendChild(cb);tr.appendChild(c0);',
+' var cd=document.createElement("td");var db=document.createElement("input");db.type="checkbox";db.className="pdk";db.value=it.id;db.checked=!!DLK[it.id];db.setAttribute("aria-label",it.id+" 내려받기");db.onchange=function(){if(db.checked)DLK[it.id]=1;else delete DLK[it.id];sync()};cd.appendChild(db);tr.appendChild(cd);',
 ' tr.appendChild(td(it.id));tr.appendChild(td(it.name));var t=td((it.title||"(이름 없음)")+(it.desc?" · "+it.desc:""));t.style.whiteSpace="normal";tr.appendChild(t);',
 ' var r=td(it.status+(it.reasons.length?": "+it.reasons.join(" / "):""));r.style.whiteSpace="normal";tr.appendChild(r);',
-' var lk=it.likes===null||it.likes===undefined?"":" · ♡ "+it.likes;tr.appendChild(td(it.published==="same"?"공개됨 ("+it.n+"번)"+lk:it.published==="changed"?"공개됨 ("+it.n+"번)"+lk+", 새 제출 있음":"—"));',
+' tr.appendChild(td(it.published==="same"?"공개됨 ("+it.n+"번)":it.published==="changed"?"공개됨 ("+it.n+"번), 새 제출 있음":"—"));tr.appendChild(td(it.likes===null||it.likes===undefined?"—":"♡ "+it.likes,"n"));',
 ' var c1=document.createElement("td");var v=document.createElement("button");v.textContent="실행해 보기";v.onclick=function(){pubPlay(it,cb,v)};c1.appendChild(v);var dn=document.createElement("button");dn.textContent="코드 내려받기";dn.onclick=function(){pubSave(it,dn)};c1.appendChild(dn);',
-' if(it.published!=="none"){var x=document.createElement("button");x.textContent="비공개";x.onclick=function(){if(!confirm(it.id+" 작품을 갤러리에서 내릴까요?"))return;x.disabled=true;pmsg("내리는 중…");call(function(res){if(res&&res.ok){pubLoadList()}else{x.disabled=false;pmsg(res&&res.message||"오류")}}).adminPubRemove(it.id,PW)};c1.appendChild(x)}',
-' tr.appendChild(c1);tb.appendChild(tr)});sync()}',
+' if(it.published!=="none"){var x=document.createElement("button");x.textContent="비공개";x.onclick=function(){if(!confirm(it.id+" 작품을 갤러리에서 내릴까요?"))return;x.disabled=true;pmsg("내리는 중…");call(function(res){if(res&&res.ok){pubLoad([it.id.slice(0,3)])}else{x.disabled=false;pmsg(res&&res.message||"오류")}}).adminPubRemove(it.id,PW)};c1.appendChild(x)}',
+' tr.appendChild(c1);tb.appendChild(tr)})}',
+'function pickList(){var byId={};pubAll().forEach(function(it){byId[it.id]=it});return Object.keys(PICK).filter(function(id){var it=byId[id];return it&&it.hash===PICK[id]&&SEEN[id]===it.hash&&it.status!=="실패"}).sort()}',
+'function sync(){var n=pickList().length,d=Object.keys(DLK).length;$("ppub").disabled=!n;$("ppub").textContent=n?"선택한 작품 "+n+"개 공개":"선택한 작품 공개";$("pdl").disabled=!d;$("pdl").textContent=d?"선택한 코드 "+d+"개 내려받기 (zip)":"선택한 코드 내려받기 (zip)"}',
 'function pubPlay(it,cb,v){v.disabled=true;pmsg("작품을 여는 중…");call(function(r){v.disabled=false;if(!r||!r.ok){pmsg(r&&r.message||"오류");return}pmsg("");',
 ' var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts allow-modals allow-pointer-lock");f.style.cssText="width:100%;height:70vh;border:1px solid var(--bd);background:#fff";f.title="작품 실행";f.srcdoc=r.html;',
 ' $("pvt").textContent=it.id+" "+it.name+" · "+(r.title||"(이름 없음)");$("pvb").textContent="";$("pvb").appendChild(f);$("pov").classList.add("on");',
-' if(r.hash===it.hash){SEEN[it.id]=it.hash;cb.disabled=it.status==="실패"}else pmsg("그 사이 다시 제출했어요. [점검하기]를 다시 눌러 주세요.")}).adminPubPreview(it.id,PW)}',
+' if(r.hash===it.hash){SEEN[it.id]=it.hash;cb.disabled=it.status==="실패"}else pmsg("그 사이 다시 제출했어요. [다시 점검하기]를 눌러 주세요.")}).adminPubPreview(it.id,PW)}',
 'function pubSave(it,b){b.disabled=true;pmsg("코드를 가져오는 중…");call(function(r){b.disabled=false;if(!r||!r.ok){pmsg(r&&r.message||"오류");return}var url=URL.createObjectURL(new Blob([r.text],{type:"text/html;charset=utf-8"}));var a=document.createElement("a");a.href=url;a.download=r.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000);pmsg(r.name+" 을 내려받았어요.")}).adminPubSource(it.id,PW)}',
 'function pvm(){return $("pov").querySelector(".pm")}',
 'function pvBig(on){var m=pvm();m.classList.toggle("big",on);$("pvf").textContent=on?"작게 보기":"전체 화면";var f=$("pvb").querySelector("iframe");if(f)f.style.height=on?"calc(100vh - 70px)":"70vh";',
@@ -514,14 +540,19 @@ var PUB_SCRIPT = [
 '$("pvf").onclick=function(){pvBig(!pvm().classList.contains("big"))};',
 'document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&pvm().classList.contains("big"))pvBig(false)});',
 '$("pvx").onclick=function(){if(pvm().classList.contains("big"))pvBig(false);$("pov").classList.remove("on");$("pvb").textContent=""};',
-'$("pload").onclick=pubLoadList;',
+'$("pload").onclick=function(){pubLoad(pubKeys())};',
+'$("pft").onclick=function(){var a=$("padv");a.hidden=!a.hidden;$("pft").textContent=a.hidden?"필터 ▾":"필터 ▴";$("pft").setAttribute("aria-expanded",a.hidden?"false":"true")};',
+'$("psort").onchange=function(){PSORT=$("psort").value;pubDraw()};',
 '$("pstb").onclick=function(){var b=$("pstb");b.disabled=true;$("pstm").textContent="세는 중… (작품이 많으면 몇 분 걸려요)";google.script.run.withSuccessHandler(function(r){b.disabled=false;if(!r||!r.ok){$("pstm").textContent=r&&r.message||"오류";return}',
 ' $("pstm").textContent="작품 "+r.scanned+"개 중 외부 주소를 쓴 작품 "+r.withExt+"개, 그중 허용 목록 밖 주소가 있는 작품 "+r.blocked+"개"+(r.unread?" · 읽지 못한 파일 "+r.unread+"개":"")+(r.total>r.tools.length?" · 위에서 "+r.tools.length+"개만 표시":"");',
 ' var tb=$("psttb");tb.textContent="";r.tools.forEach(function(t){var tr=document.createElement("tr");[t.key,t.students+"명",t.classes+"개 반",!t.blocked?"허용":t.blocked===t.students?"막힘":"일부 막힘 ("+t.blocked+"명)"].forEach(function(v,i){var td=document.createElement("td");td.textContent=v;if(i===3)td.className=t.blocked?"no":"ck";if(i===1||i===2)td.className="n";tr.appendChild(td)});tb.appendChild(tr)});$("pstw").hidden=!r.tools.length;',
 ' }).withFailureHandler(function(e){b.disabled=false;$("pstm").textContent="실패: "+(e&&e.message||"오류")}).adminPubExtStats(PW)};',
-'$("pall").onchange=function(){var on=$("pall").checked;[].forEach.call(document.querySelectorAll("#ptb input.pdk"),function(c){c.checked=on});sync()};',
-'$("pdl").onclick=function(){var ids=[].map.call(document.querySelectorAll("#ptb input.pdk:checked"),function(c){return c.value});if(!ids.length)return;$("pdl").disabled=true;pmsg("zip을 만드는 중…");call(function(r){sync();if(!r||!r.ok){pmsg(r&&r.message||"오류");return}var bin=atob(r.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u],{type:"application/zip"}));var a=document.createElement("a");a.href=url;a.download=r.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000);pmsg(r.count+"개를 "+r.name+" 로 내려받았어요.")}).adminPubSources(ids,PW)};',
-'$("ppub").onclick=function(){var picks=[].map.call(document.querySelectorAll("#ptb input:not(.pdk):checked"),function(c){return{id:c.value,hash:c.getAttribute("data-hash")}});if(!picks.length||!confirm(picks.length+"개를 인터넷에 공개할까요?"))return;$("ppub").disabled=true;pmsg("GitHub에 올리는 중…");',
-' call(function(r){if(!r||!r.ok){pmsg(r&&r.message||"오류");sync();return}var s="공개 "+r.published+"개";if(r.skipped.length)s+=" · 건너뜀: "+r.skipped.map(function(k){return k.id+"("+k.why+")"}).join(", ");alert(s);pubLoadList()}).adminPubPublish(picks,PW)};',
+'$("pall").onchange=function(){var on=$("pall").checked;[].forEach.call(document.querySelectorAll("#ptb input.pdk"),function(c){c.checked=on;if(on)DLK[c.value]=1;else delete DLK[c.value]});sync()};',
+'function zipOne(ids,done){call(function(r){if(!r||!r.ok){pmsg(r&&r.message||"오류");done(false);return}var bin=atob(r.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u],{type:"application/zip"}));var a=document.createElement("a");a.href=url;a.download=r.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000);done(true,r)}).adminPubSources(ids,PW)}',
+'$("pdl").onclick=function(){var by={};Object.keys(DLK).sort().forEach(function(id){var k=id.slice(0,3);(by[k]=by[k]||[]).push(id)});var ks=Object.keys(by).sort();if(!ks.length)return;$("pdl").disabled=true;var got=0,names=[];',
+' (function next(){if(!ks.length){sync();pmsg(got+"개를 "+names.join(", ")+" 로 내려받았어요.");return}var k=ks.shift();pmsg("zip을 만드는 중… "+clsName(k));zipOne(by[k],function(ok,r){if(!ok){sync();return}got+=r.count;names.push(r.name);next()})})()};',
+'$("ppub").onclick=function(){var ids=pickList();if(!ids.length)return;if(ids.length>60){pmsg("한 번에 60개까지 공개할 수 있어요. 나눠서 골라 주세요.");return}if(!confirm(ids.length+"개를 인터넷에 공개할까요?"))return;var picks=ids.map(function(id){return{id:id,hash:PICK[id]}});$("ppub").disabled=true;pmsg("GitHub에 올리는 중…");',
+' call(function(r){if(!r||!r.ok){pmsg(r&&r.message||"오류");sync();return}var s="공개 "+r.published+"개";if(r.skipped.length)s+=" · 건너뜀: "+r.skipped.map(function(k){return k.id+"("+k.why+")"}).join(", ");alert(s);ids.forEach(function(id){delete PICK[id]});var ks={};ids.forEach(function(id){ks[id.slice(0,3)]=1});pubLoad(Object.keys(ks).sort())}).adminPubPublish(picks,PW)};',
+'setQ(PQ[0][1]);',
 '$("pload").disabled=true;'
 ].join('\n');

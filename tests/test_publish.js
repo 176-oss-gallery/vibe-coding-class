@@ -136,6 +136,14 @@ test('공개 상태에 받은 좋아요 수', () => {
   assert.strictEqual(it.find((i) => i.id === '20302').likes, 0);
   assert.strictEqual(call(world(), 'list', '203').items[0].likes, null);
 });
+test('목록에 최신 제출 시각(정렬용)', () => {
+  const w = world();
+  w.deps.readSubmissions = () => [{ at: '2026-12-09T01:00:00Z', id: '20315', version: 1, fileId: 'f1' },
+    { at: new Date('2026-12-09T03:00:00Z'), id: '20315', version: 2, fileId: 'f1' }, { id: '20316', version: 1, fileId: 'f2' }];
+  const it = call(w, 'list', '203').items;
+  assert.strictEqual(it.find((i) => i.id === '20315').at, '2026-12-09T03:00:00.000Z');
+  assert.strictEqual(it.find((i) => i.id === '20316').at, '');
+});
 test('고른 코드 zip 내려받기: 학번.html, 한 반씩, GitHub 에는 안 올림', () => {
   const w = many(), r = call(w, 'sources', ['20302', '20304']);
   assert.ok(r.ok); assert.strictEqual(r.count, 2); assert.strictEqual(r.name, 'codes_203.zip');
