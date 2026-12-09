@@ -107,7 +107,7 @@ td .btn{min-height:32px;padding:4px 10px}
 .bar i.y{background:var(--warn)}.bar i.r{background:var(--bad)}
 .bar b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#0003}
 #barlbl{font-size:14px;margin:6px 0}
-#gwarn{margin:6px 0;padding-left:20px;font-size:14.5px}#gwarn li{margin:2px 0}#gwarn li.w{color:var(--warn)}#gwarn li.e{color:var(--bad)}#gwarn li.g{color:var(--ok);list-style:none;margin-left:-20px}
+#gwarn{margin:6px 0;padding-left:20px;font-size:14.5px}#gwarn li{margin:2px 0}#gwarn li.w{color:var(--warn)}#gwarn li.e{color:var(--bad)}#gwarn li.g{color:var(--ok);list-style:none;margin-left:-20px}#gwarn li.h{list-style:none;margin-left:-20px;font-weight:800}#gwarn li.h.e{color:var(--bad)}#gwarn li.h.w{color:var(--warn)}#gfix{margin:8px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--pri2);font-size:14.5px}#gfix h4{margin:0 0 4px;font-size:15px}#gfix ol{margin:4px 0 8px;padding-left:20px}#gfix textarea{min-height:120px;font-size:13.5px}
 #gcode{min-height:180px;font-family:Consolas,"D2Coding",monospace;font-size:12.5px;white-space:pre}
 
 /* 팝업 */
@@ -289,6 +289,7 @@ h3{scroll-margin-top:84px}
   <div class="bar" style="margin-top:8px"><i id="barfill"></i><b></b></div>
   <div id="barlbl"></div>
   <ul id="gwarn"></ul>
+  <div id="gfix" hidden></div>
   <div class="row dock in">
     <button class="btn p" id="gsub" onclick="submitGame()" disabled>선생님께 제출하기</button>
     <button class="btn" id="gdl" onclick="dlGame()" disabled>.html 내려받기</button>
@@ -688,36 +689,69 @@ const enc=new TextEncoder();
 function fmt(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':(b/1048576).toFixed(2)+' MB'}
 let gstate={bytes:0,block:true};
 function gcheck(){
-  const code=$('gcode').value,bytes=enc.encode(code).length,max=CONFIG.SIZE_MAX,warn=CONFIG.SIZE_WARN;
+  // 내려받은 파일을 다시 붙여넣어도 맨 위 제출 표식(학번·이름)은 점검에서 뺀다(제출할 때 gameFile 이 새로 붙임)
+  const code=$('gcode').value.replace(/^\s*<!--\s*vibe-submit:[^>]*-->\s*/,'').replace(/^\s*<!--\s*vibe-info:[^>]*-->\s*/,''),bytes=enc.encode(code).length,max=CONFIG.SIZE_MAX,warn=CONFIG.SIZE_WARN;
   const fill=$('barfill'),lbl=$('barlbl'),ul=$('gwarn');
   fill.style.width=Math.min(100,bytes/max*100)+'%';
   const lvl=bytes>max?'r':bytes>=warn?'y':'';fill.className=lvl;
   lbl.innerHTML='<b>'+fmt(bytes)+'</b> / 상한 '+fmt(max)+(bytes>max?' — <span style="color:var(--bad)">너무 커요! 줄여야 내보낼 수 있어요</span>':bytes>=warn?' — <span style="color:var(--warn)">조금 커요 (이미지·소리를 줄여 보세요)</span>':'');
   ul.innerHTML='';const items=[];
+  const fixes=[];
   if(code.trim()){
-    if(!/<html[\s>]/i.test(code)||!/<\/html>/i.test(code))items.push(['e','코드 전체가 아닌 것 같아요. <!DOCTYPE html>부터 </html>까지 전부 붙여넣었나요?']);
-    if(!/<title>[^<]*\S[^<]*<\/title>/i.test(code))items.push(['w','<title>(작품 제목)이 없어요. 제미나이에게 "제목을 넣어줘"라고 하면 더 완성도 있는 작품이 돼요.']);
-    const urls=[...new Set((code.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi)||[]))];
-    const rel=code.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi)||[];
-    if(urls.length||rel.length)items.push(['e','외부 주소가 들어 있어요: '+urls.concat(rel).slice(0,3).join(' , ')+(urls.length+rel.length>3?' 외':'')+' — 외부 주소가 있으면 갤러리에 올라가지 못할 수 있어요.']);
-    if(/<script[^>]*\ssrc\s*=/i.test(code)||/<link[^>]*\shref\s*=/i.test(code)||/@import/i.test(code))items.push(['e','외부 파일(script, link, @import)을 불러오고 있어요. 모든 내용을 HTML 한 파일 안에 넣어 달라고 하세요.']);
-    if(/\b(localStorage|sessionStorage|indexedDB)\b/.test(code))items.push(['w','저장 기능(localStorage 등)이 있어요. 갤러리에서는 저장이 동작하지 않을 수 있어서, 점수 기록 같은 기능은 빼도 게임이 잘 돌아가는지 확인하세요.']);
-    const api=[...new Set((code.match(/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|eval|document\.cookie|window\.open)\b/g)||[]))];
-    if(api.length)items.push(['e','인터넷에 연결하거나 위험할 수 있는 코드가 있어요: '+api.join(', ')]);
+    const add=(lv,t,k)=>{items.push([lv,t]);if(k&&!fixes.includes(k))fixes.push(k)};
+    if(/gemini\.google\.com|proxiedDomains/i.test(code))add('e','제미나이 화면의 다른 부분까지 함께 복사된 것 같아요. Canvas의 코드만 복사해야 해요.','gemini');
+    if(!/<html[\s>]/i.test(code)||!/<\/html>/i.test(code))add('e','코드 전체가 아닌 것 같아요. <!DOCTYPE html>부터 </html>까지 전부 붙여넣었나요?','whole');
+    if(!/<title>[^<]*\S[^<]*<\/title>/i.test(code))add('w','<title>(작품 제목)이 없어요. 제미나이에게 "제목을 넣어줘"라고 하면 더 완성도 있는 작품이 돼요.');
+    const urls=[...new Set((code.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi)||[]).concat(code.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi)||[]))];
+    if(urls.length)add('e','외부 주소가 들어 있어요: '+urls.slice(0,3).join(' , ')+(urls.length>3?' 외 '+(urls.length-3)+'개':'')+' — 갤러리에서는 외부 주소가 막혀서 게임이 안 돌아가요.','ext');
+    if(/<script[^>]*\ssrc\s*=/i.test(code)||/<link[^>]*\shref\s*=/i.test(code)||/@import/i.test(code))add('e','외부 파일(script, link, @import)을 불러오고 있어요. 모든 내용이 HTML 한 파일 안에 있어야 해요.','ext');
+    const api=[...new Set((code.match(/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|document\.cookie|window\.open)\b/g)||[]))];
+    if(api.length)add('e','인터넷에 연결하거나 새 창을 여는 코드가 있어요: '+api.join(', '),'net');
+    if(/\beval\s*\(|new\s+Function\s*\(/.test(code))add('w','eval 이나 new Function 을 쓰고 있어요. 갤러리에서는 막힐 수 있어요.','eval');
+    if(/\b(localStorage|sessionStorage|indexedDB)\b/.test(code))add('w','저장 기능(localStorage 등)이 있어요. 갤러리에서는 저장이 막혀서, 저장을 쓰는 순간 게임이 멈출 수 있어요.','store');
+    if(/[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{2,63}/.test(code)||/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(code))add('e','이메일 주소나 전화번호처럼 보이는 글자가 있어요.','pii');
     const sid=S.f.sid||'',sn=(S.f.sname||'').trim();
     const gt=$('gtitle').value.trim(),gd=$('gdesc').value.trim();
     if(!gt)items.push(['e','위쪽에 갤러리에 보일 게임 이름을 적어 주세요.']);
     if(!gd)items.push(['w','게임 설명 한 줄을 적으면 친구들이 어떤 게임인지 알기 쉬워요.']);
     if((sid&&(gt+gd).includes(sid))||(sn.length>=2&&(gt+gd).includes(sn)))items.push(['e','게임 이름이나 설명에 내 학번·이름이 있어요. 지워 주세요.']);
-    if((sid&&code.includes(sid))||(sn.length>=2&&code.includes(sn)))items.push(['e','코드에 내 학번이나 이름이 들어 있어요. 개인정보는 지워 달라고 하세요.']);
-    if(!items.length)items.push(['g','✅ 사전 점검에서 문제를 찾지 못했어요. (최종 확인은 선생님이 해요)']);
-  }
+    if((sid&&code.includes(sid))||(sn.length>=2&&code.includes(sn)))add('e','코드에 내 학번이나 이름이 들어 있어요. 개인정보는 지워야 해요.','me');
+    const ne=items.filter(i=>i[0]==='e').length,nw=items.filter(i=>i[0]==='w').length;
+    if(ne)items.unshift(['h e','❌ 점검 결과: 실패 '+ne+'개 — 이대로 제출하면 갤러리에 올라가지 못해요. 아래 "고치는 방법"대로 고친 뒤 다시 붙여넣어 주세요.']);
+    else if(nw)items.unshift(['h w','⚠ 점검 결과: 경고 '+nw+'개 — 제출은 할 수 있지만 확인해 보세요.']);
+    else items.push(['g','✅ 점검 결과: 통과 — 사전 점검에서 문제를 찾지 못했어요. (최종 확인은 선생님이 해요)']);
+    gfixShow(fixes,urls);
+  }else gfixShow([],[]);
   items.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=(c==='e'?'⚠ ':c==='w'?'💡 ':'')+t;ul.appendChild(li)});
   const gt2=$('gtitle').value.trim(),gx=gt2+$('gdesc').value,sid2=S.f.sid||'',sn2=(S.f.sname||'').trim();
   const block=!code.trim()||bytes>max||!signed()||!gt2||(sid2&&gx.includes(sid2))||(sn2.length>=2&&gx.includes(sn2));
-  $('gdl').disabled=block;$('gsub').disabled=block;gstate={bytes,block};
+  $('gdl').disabled=block;$('gsub').disabled=block;gstate={bytes,block,fail:items.filter(i=>i[0]==='e').length};
   $('gsub').title=$('gdl').title=!signed()?'1차시에서 서약서에 서명하세요':bytes>max?'파일이 너무 커요':!gt2?'게임 이름을 적어 주세요':'';
 }
+/* 점검에서 걸린 것마다 고치는 방법과 제미나이에게 줄 수정 프롬프트 */
+const GFIX={
+  whole:{how:'Canvas 오른쪽 위에서 [코드] 보기로 바꾼 뒤, 코드 칸을 한 번 누르고 Ctrl+A → Ctrl+C 로 전체를 복사해요. 이 칸을 [비우기] 한 뒤 다시 붙여넣어요. <!DOCTYPE html> 로 시작해서 </html> 로 끝나야 해요.'},
+  gemini:{how:'제미나이 대화창이나 화면 글자까지 같이 복사됐어요. 위 방법처럼 Canvas 의 코드 칸 안에서만 Ctrl+A → Ctrl+C 해서 다시 붙여넣어요.'},
+  ext:{how:'외부 주소(인터넷에 있는 라이브러리, 글꼴, 그림, 소리)를 빼야 해요. 아래 수정 프롬프트를 복사해 제미나이에게 보내고, 고쳐진 전체 코드를 다시 붙여넣어요.',
+    p:u=>'이 게임이 인터넷에서 파일을 불러오고 있어'+(u.length?' ('+u.slice(0,5).join(', ')+')':'')+'. 학교 갤러리에서는 외부 주소가 모두 막혀서 게임이 안 돌아가. 외부 라이브러리(CDN), 웹 글꼴(구글 폰트 등), 외부 이미지·소리 주소를 하나도 쓰지 말고, 필요한 기능은 순수 HTML·CSS·JavaScript 로 직접 만들어서 HTML 파일 하나 안에 모두 넣어줘. 그림은 canvas 나 CSS·SVG 로 직접 그리고, 글꼴은 기본 글꼴(sans-serif)을 써줘.'+(u.some(x=>/three/i.test(x))?' three.js 같은 3D 라이브러리를 썼다면 canvas 2D 로 바꿔줘.':'')+(u.some(x=>/tailwind/i.test(x))?' tailwind 대신 style 태그 안에 CSS 를 직접 써줘.':'')},
+  net:{how:'인터넷 연결 코드를 빼야 해요. 수정 프롬프트로 고쳐 달라고 하세요.',p:()=>'fetch, XMLHttpRequest, WebSocket, sendBeacon, window.open, document.cookie 같은 인터넷 연결·새 창·쿠키 코드를 모두 빼고, 필요한 데이터는 코드 안에 직접 넣어줘.'},
+  eval:{how:'eval, new Function 을 쓰지 않게 고쳐 달라고 하세요.',p:()=>'eval 과 new Function 을 쓰지 않는 방식으로 바꿔줘.'},
+  store:{how:'저장 기능을 빼야 갤러리에서 멈추지 않아요. 수정 프롬프트로 고쳐 달라고 하세요.',p:()=>'localStorage, sessionStorage, indexedDB 같은 저장 기능은 모두 빼고, 점수와 기록은 게임이 켜져 있는 동안만 기억하게 바꿔줘.'},
+  pii:{how:'이메일 주소·전화번호를 지워야 해요.',p:()=>'코드와 화면에 있는 이메일 주소와 전화번호를 모두 지워줘.'},
+  me:{how:'코드에서 내 이름·학번을 지워야 해요.',p:()=>'코드와 화면에 있는 사람 이름과 학번을 모두 지워줘.'}
+};
+function gfixShow(keys,urls){
+  const box=$('gfix');box.textContent='';box.hidden=!keys.length;if(!keys.length)return;
+  const h=document.createElement('h4');h.textContent='🔧 고치는 방법';box.appendChild(h);
+  const ol=document.createElement('ol');keys.forEach(k=>{const li=document.createElement('li');li.textContent=GFIX[k].how;ol.appendChild(li)});box.appendChild(ol);
+  const ps=keys.filter(k=>GFIX[k].p).map(k=>'- '+GFIX[k].p(urls));
+  if(!ps.length)return;
+  const lb=document.createElement('label');lb.htmlFor='gfixp';lb.textContent='제미나이에게 보낼 수정 프롬프트 (복사해서 Canvas 대화창에 붙여넣으세요)';box.appendChild(lb);
+  const ta=document.createElement('textarea');ta.id='gfixp';ta.readOnly=true;
+  ta.value='[갤러리 점검에서 고칠 점]\n'+ps.join('\n')+'\n게임 내용과 규칙, 화면 모습은 그대로 두고 위 부분만 고쳐줘. 다 고친 뒤 전체 코드를 <!DOCTYPE html> 부터 </html> 까지 빠짐없이 보여줘.';
+  box.appendChild(ta);
+  const b=document.createElement('button');b.className='btn p';b.type='button';b.textContent='수정 프롬프트 복사';b.onclick=()=>copyRaw(ta.value,'수정 프롬프트를 복사했어요! 제미나이에 붙여넣으세요.');
+  const row=document.createElement('div');row.className='row';row.appendChild(b);box.appendChild(row)}
 function gameFile(){
   const code=$('gcode').value.replace(/^\s*<!--\s*vibe-submit:[^>]*-->\s*/,'').replace(/^\s*<!--\s*vibe-info:[^>]*-->\s*/,'');
   const info=encodeURIComponent(JSON.stringify({t:$('gtitle').value.trim().slice(0,20),d:$('gdesc').value.trim().slice(0,40)}));
@@ -729,7 +763,7 @@ function dlGame(){
   dl(safe(S.f.sid)+'_'+safe(S.f.sname)+'.html',t,'text/html');
   toast('내려받았어요! 백업으로 보관하세요.',3000)}
 async function submitGame(){
-  if(!ready())return;const t=gameFile();if(!t)return;
+  if(!ready())return;if(gstate.fail&&!confirm('점검에서 실패한 항목이 '+gstate.fail+'개 있어요. 이대로 내면 갤러리에 올라가지 못해요.\n위 "고치는 방법"대로 고친 뒤 내는 것이 좋아요.\n\n그래도 지금 제출할까요? (고쳐서 다시 내면 마지막 것이 쓰여요)'))return;const t=gameFile();if(!t)return;
   const st=$('gstate');$('gsub').disabled=true;st.textContent='제출하는 중… (몇 초 걸릴 수 있어요. 창을 닫지 마세요)';
   const r=await sapi('submit',{html:t,requestId:rid()});$('gsub').disabled=false;gcheck();
   if(!r.ok){st.textContent='❌ '+r.message;toast(r.message,4000);return}

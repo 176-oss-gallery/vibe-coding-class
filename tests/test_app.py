@@ -217,6 +217,18 @@ with sync_playwright() as p:
     pg.fill('#gtitle', '원소 짝꿍'); pg.fill('#gdesc', '원소 카드를 짝지어요')
     w = pg.inner_text('#gwarn'); ok('점검: 외부주소/외부파일/API/이름 경고', '외부 주소' in w and '외부 파일' in w and 'fetch' in w and '학번이나 이름' in w, w[:100].replace('\n', ' | '))
     ok('경고 있어도 제출은 가능(교사가 최종 판단)', not pg.is_disabled('#gdl') and not pg.is_disabled('#gsub'))
+    ok('실패 안내: 첫 줄에 점검 결과 실패', pg.inner_text('#gwarn').startswith('❌ 점검 결과: 실패'), w[:60])
+    fx = pg.input_value('#gfixp') if pg.is_visible('#gfixp') else ''
+    ok('고치는 방법·수정 프롬프트: 외부 주소와 인터넷 코드', pg.is_visible('#gfix') and 'cdn.x.com' in fx and 'fetch' in fx and '이름과 학번' in fx and '<!DOCTYPE html>' in fx, fx[:80])
+    ok('수정 프롬프트에 실제 이름·학번은 안 넣음', '김하늘' not in fx and '20315' not in fx)
+    msgs = []
+    def no(dlg): msgs.append(dlg.message); dlg.dismiss()
+    pg.on('dialog', no); pg.click('#gsub'); pg.wait_for_timeout(300); pg.remove_listener('dialog', no)
+    ok('실패한 채 제출하면 한 번 물어보고, 취소하면 안 보냄', msgs and '실패한 항목' in msgs[0] and not any(c['action'] == 'submit' for c in fake.calls), str(msgs)[:80])
+    pg.fill('#gcode', '<!DOCTYPE html><html><head><title>t</title></head><body>"proxiedDomains":[] https://gemini.google.com</body></html>')
+    ok('제미나이 화면째 복사 안내', '제미나이 화면' in pg.inner_text('#gwarn') and 'Ctrl+A' in pg.inner_text('#gfix'))
+    pg.fill('#gcode', '<!DOCTYPE html><html><head><title>t</title></head><body><script>localStorage.setItem("a",1)</script></body></html>')
+    ok('저장 기능: 경고(실패 아님)와 프롬프트', pg.inner_text('#gwarn').startswith('⚠ 점검 결과: 경고') and 'localStorage' in pg.input_value('#gfixp'))
     pg.fill('#gcode', '<p>조각 코드</p>'); ok('전체 코드 아님 경고', '전체가 아닌' in pg.inner_text('#gwarn'))
     big = '<!DOCTYPE html><html><head><title>t</title></head><body>' + ('가' * 400000) + '</body></html>'
     pg.fill('#gcode', big)
@@ -225,7 +237,7 @@ with sync_playwright() as p:
     mid = '<!DOCTYPE html><html><head><title>t</title></head><body>' + ('a' * 600000) + '</body></html>'
     pg.fill('#gcode', mid); ok('600KB: 노랑', pg.eval_on_selector('#barfill', 'e=>e.className') == 'y', pg.inner_text('#barlbl'))
     good = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>원소 퀴즈</title></head><body><h1>퀴즈</h1><svg xmlns="http://www.w3.org/2000/svg"></svg></body></html>'
-    pg.fill('#gcode', good); ok('정상 코드: 통과 메시지', '문제를 찾지 못했어요' in pg.inner_text('#gwarn'), pg.inner_text('#gwarn')); ok('막대 초록', pg.eval_on_selector('#barfill', 'e=>e.className') == '')
+    pg.fill('#gcode', good); ok('정상 코드: 통과 메시지', '문제를 찾지 못했어요' in pg.inner_text('#gwarn'), pg.inner_text('#gwarn')); ok('정상 코드: 고치는 방법 숨김', not pg.is_visible('#gfix')); ok('막대 초록', pg.eval_on_selector('#barfill', 'e=>e.className') == '')
     pg.screenshot(path=OUT + 't2_export.png', full_page=True)
     with pg.expect_download() as d: pg.click('#gdl')
     dd = d.value; path = OUT + dd.suggested_filename; dd.save_as(path); txt = open(path, encoding='utf-8').read()
