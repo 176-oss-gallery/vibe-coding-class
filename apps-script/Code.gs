@@ -1277,8 +1277,8 @@ function adminZip(classKey, pw) {
 // 둘 다 아니면 화면이 있다는 것도 알 수 없게 평소 응답만 준다.
 function adminPage_() {
   if (!isAdmin_() && !adminPwSet_()) return jsonOut_(ok_({ serverTime: new Date().toISOString(), version: VERSION }));
-  // [갤러리 공개] 화면 조각(Publish.gs 의 고정 문자열)을 붙임
-  ADMIN_HTML = ADMIN_HTML.replace('</main>', function () { return PUB_SECTION + '\n</main>'; })
+  // [갤러리 공개] 탭 내용(Publish.gs 의 고정 문자열)을 자리표 <!--PUB--> 에 붙임
+  ADMIN_HTML = ADMIN_HTML.replace('<!--PUB-->', function () { return PUB_SECTION; })
     .replace('</script></body>', function () { return PUB_SCRIPT + '\n</script></body>'; });
   return HtmlService.createHtmlOutput(ADMIN_HTML).setTitle('제출 시험 관리자')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -1306,7 +1306,7 @@ var ADMIN_HTML = [
 '.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}.tag.r{color:var(--warn);border-color:var(--warn)}.tag.l{color:var(--bad);border-color:var(--bad)}',
 '.empty{padding:24px;text-align:center;color:var(--mut)}[hidden]{display:none!important}',
 'td .acts{display:flex;gap:6px;justify-content:flex-end}',
-'.fold{margin-bottom:12px}.fold>summary{cursor:pointer;font-weight:600;padding:8px 2px;color:var(--pri)}.fold[open]>summary{margin-bottom:8px}',
+'.tabs{display:flex;gap:6px;margin-left:auto}.tabs button{border-radius:99px;padding:7px 16px;font-weight:600}.tabs button[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri)}',
 '.ov{position:fixed;inset:0;background:rgba(15,20,30,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.ov.on{display:flex}',
 '.pm{background:var(--card);color:var(--tx);width:min(820px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}',
 '.pm h2{margin:0 0 2px;font-size:19px}.pm .hd{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}.pm .hd div{flex:1}',
@@ -1319,13 +1319,14 @@ var ADMIN_HTML = [
 '<div class="bar" id="pwbar" hidden><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off"><button class="p" id="pwgo">들어가기</button></div>',
 '<div id="pwmsg" role="status" aria-live="polite" class="sub"></div>',
 '<div id="app" hidden>',
-'<div class="bar"><label for="lcls">반</label><select id="lcls"><option value="">모든 반</option></select><label for="q">찾기</label><input id="q" type="search" placeholder="학번이나 이름 일부 (비우면 전체)" autocomplete="off"><button class="p" id="go">조회</button></div>',
+'<div class="bar"><label for="lcls">반</label><select id="lcls"><option value="">모든 반</option></select><div class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true" aria-controls="pA">수업 관리자</button><button role="tab" id="tB" aria-selected="false" aria-controls="pB">갤러리 공개</button></div></div>',
+'<section id="pA" role="tabpanel" aria-labelledby="tA">',
+'<div class="bar"><label for="q">찾기</label><input id="q" type="search" placeholder="학번이나 이름 일부 (비우면 고른 반 전체)" autocomplete="off"><button class="p" id="go">조회</button></div>',
 '<div id="msg" role="status" aria-live="polite"></div>',
-'<details class="fold" id="ldet"><summary>학생 명단 보기 / 접기</summary>',
 '<div class="wrap"><table><thead><tr><th>학번</th><th>이름</th><th>1차시 기획서</th><th>게임</th><th>2~3차시 기록</th><th>좋아요</th><th>4차시 소감</th><th>상태</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="9" class="empty">불러오는 중…</td></tr></tbody></table></div>',
 '<p class="sub" style="margin-top:6px">✓ 옆은 마지막으로 낸 시각입니다. 게임은 낸 횟수, 좋아요는 누른 개수가 함께 보입니다.</p>',
-'</details>',
-'',
+'</section>',
+'<section id="pB" role="tabpanel" aria-labelledby="tB" hidden><!--PUB--></section>',
 '</div>',
 '</main>',
 '<div class="ov" id="nov" role="dialog" aria-modal="true" aria-labelledby="nvt"><div class="pm"><div class="hd"><div><h2 id="nvt">학생 제출 내용</h2><p class="sub" id="nvs" style="margin:0"></p></div><button id="nvx">닫기</button></div><div id="nvb"></div></div></div>',
@@ -1346,8 +1347,10 @@ var ADMIN_HTML = [
 '  var bc=document.createElement("td");var ac=document.createElement("div");ac.className="acts";var v=document.createElement("button");v.textContent="자세히";v.setAttribute("aria-label",r.id+" "+r.name+" 자세히");v.onclick=function(){viewDetail(r,v)};ac.appendChild(v);var b=document.createElement("button");b.textContent="초기화";b.setAttribute("aria-label",r.id+" "+r.name+" 초기화");b.onclick=function(){reset(r,b)};ac.appendChild(b);bc.appendChild(ac);tr.appendChild(bc);tb.appendChild(tr)});',
 ' var info=res.shown<res.total&&!$("q").value.trim()&&!lk?" (앞에서 "+res.shown+"명만 표시)":"";',
 ' msg("등록 "+res.total+"명 중 "+res.rows.length+"명"+info+" · 1차시 "+k.t1+" · 게임 "+k.game+" · 2~3차시 "+k.t2+" · 좋아요 "+k.vote+" · 4차시 "+k.t3,"")}',
-'function load(){msg("불러오는 중…","");$("go").disabled=true;var lk=$("lcls").value,q=$("q").value.trim();google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList(q||lk,PW)}',
-'function loadOpen(){$("ldet").open=true;load()}',
+'function load(){msg("불러오는 중…","");$("go").disabled=true;var lk=$("lcls").value,q=$("q").value.trim();LISTK=lk;google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList(q||lk,PW)}',
+'var TAB="A",LISTK=null,onTabB=null;',
+'function showTab(t){TAB=t;$("pA").hidden=t!=="A";$("pB").hidden=t!=="B";$("tA").setAttribute("aria-selected",t==="A");$("tB").setAttribute("aria-selected",t==="B");if(t==="A"){if(LISTK!==$("lcls").value)load()}else if(onTabB)onTabB()}',
+'$("tA").onclick=function(){showTab("A")};$("tB").onclick=function(){showTab("B")};',
 'function reset(r,b){if(!confirm(r.id+" "+r.name+" 학생의 비밀번호를 학번("+r.id+")으로 초기화할까요?\\n잠금도 풀리고, 학생은 학번으로 로그인한 뒤 새 비밀번호를 정합니다."))return;b.disabled=true;msg(r.id+" 초기화하는 중…","");',
 ' google.script.run.withSuccessHandler(function(res){if(res&&res.ok){msg(r.id+" "+r.name+": 초기화했어요. 학생은 학번으로 로그인한 뒤 새 비밀번호를 정하면 됩니다.","ok");setTimeout(load,600)}else{b.disabled=false;msg("초기화하지 못했어요: "+(res&&res.message||"오류"),"bad")}})',
 ' .withFailureHandler(function(e){b.disabled=false;msg("초기화하지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminReset(r.id,PW)}',
@@ -1364,7 +1367,7 @@ var ADMIN_HTML = [
 'function viewDetail(r,b){b.disabled=true;msg(r.id+" "+r.name+" 내용을 불러오는 중…","");lastFocus=b;google.script.run.withSuccessHandler(function(res){b.disabled=false;if(res&&res.ok){msg("","");showDetail(res)}else msg("불러오지 못했어요: "+(res&&res.message||"오류"),"bad")}).withFailureHandler(function(e){b.disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminNoteView(r.id,PW)}',
 '$("nvx").onclick=closeDetail;$("nov").addEventListener("click",function(e){if(e.target===$("nov"))closeDetail()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("nov").classList.contains("on"))closeDetail()});',
 'function loadClasses(){google.script.run.withSuccessHandler(function(r){CLS=(r&&r.ok&&r.classes)||[];addCls(CLS.map(function(c){return c.key}))}).withFailureHandler(function(){}).adminClasses(PW)}',
-'$("go").onclick=loadOpen;$("lcls").onchange=loadOpen;$("q").addEventListener("keydown",function(e){if(e.key==="Enter")loadOpen()});',
+'$("go").onclick=load;$("lcls").onchange=function(){showTab(TAB)};$("q").addEventListener("keydown",function(e){if(e.key==="Enter")load()});',
 'function enter(){$("pwbar").hidden=true;$("pwmsg").textContent="";$("app").hidden=false;load();loadClasses()}',
 'function tryPw(){PW=$("pw").value;$("pwmsg").textContent="확인하는 중…";google.script.run.withSuccessHandler(function(r){if(r&&r.ok)enter();else $("pwmsg").textContent="들어가지 못했어요."}).withFailureHandler(function(e){PW="";$("pwmsg").textContent=e&&e.message||"들어가지 못했어요."}).adminClasses(PW)}',
 '$("pwgo").onclick=tryPw;$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")tryPw()});',
