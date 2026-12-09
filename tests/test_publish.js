@@ -157,6 +157,30 @@ test('허용된 외부 도구(three.js·tailwind·구글 글꼴)는 경고, 그 
   }
   assert.ok(G.pubHarden('<html><head></head></html>').includes('no-referrer'));
 });
+test('외부 주소 통계: 도구별 학생 수, 학번·이름 없음', () => {
+  const w = world();
+  const page = (x) => '<!DOCTYPE html><html><head></head><body>' + x + '</body></html>';
+  w.files = {
+    a: page('<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>'),
+    b: page('<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script><script src="https://cdn.jsdelivr.net/npm/@tweenjs/tween.js@23/dist/tween.umd.js"></script>'),
+    c: page('<script src="//cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script><script src="a.js"></script>'),
+    d: page('<h1>외부 없음</h1>'),
+  };
+  w.deps.readSubmissions = () => [{ id: '30101', version: 1, fileId: 'a' }, { id: '30102', version: 1, fileId: 'b' },
+    { id: '30201', version: 1, fileId: 'x' }, { id: '30201', version: 2, fileId: 'c' }, { id: '30202', version: 1, fileId: 'd' }];
+  const r = J(G.pubHandle(w.deps, 'extstats'));
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.deepStrictEqual([r.scanned, r.withExt, r.blocked, r.unread], [4, 3, 2, 0]);
+  const t = Object.fromEntries(r.tools.map((x) => [x.key, x]));
+  assert.deepStrictEqual(t['cdnjs.cloudflare.com/ajax/libs/tone'], { key: 'cdnjs.cloudflare.com/ajax/libs/tone', students: 3, classes: 2, blocked: 1 });
+  assert.strictEqual(t['cdn.jsdelivr.net/npm/@tweenjs/tween.js'].blocked, 1);
+  assert.strictEqual(t['(따로 있는 파일: js 등)'].students, 1);
+  assert.strictEqual(r.tools[0].key, 'cdnjs.cloudflare.com/ajax/libs/tone');
+  assert.ok(!/301|302|김하늘|이바다/.test(JSON.stringify(r)), '학번·이름이 나오면 안 됨');
+  w.deps.readFile = () => { throw new Error('x'); };
+  assert.strictEqual(J(G.pubHandle(w.deps, 'extstats')).unread, 4);
+  assert.ok(G.PUB_SECTION.includes('id="pstb"') && G.PUB_SCRIPT.includes('adminPubExtStats(PW)'));
+});
 test('checkGitHub 쓰기 확인 안내', () => {
   assert.ok(G.pubWriteCheckText(201).includes('읽기·쓰기 모두'));
   assert.ok(G.pubWriteCheckText(403).includes('Read and write'));

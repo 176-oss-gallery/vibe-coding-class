@@ -73,6 +73,62 @@ function pubSplit(text) {
 }
 
 // 점검 → [{ level:'fail'|'warn', text }]
+// 외부 주소를 도구 단위로 묶는 이름(학번·이름 없이 주소의 앞부분만). 예: cdnjs.cloudflare.com/ajax/libs/tone
+function pubToolKey(url) {
+  var u = String(url || '').replace(/^\s+/, '');
+  var m = /^(?:https?:)?\/\/([^\/?#:'"\s]+)(?::\d+)?([^?#'"\s]*)/i.exec(u);
+  if (!m) return '(따로 있는 파일: ' + (/\.css(\?|$)/i.test(u) ? 'css' : 'js 등') + ')';
+  var host = m[1].toLowerCase(), seg = m[2].split('/').filter(function (s) { return s; });
+  var pkg = function (i) {
+    var a = seg[i] || '';
+    if (a.charAt(0) === '@' && seg[i + 1]) a += '/' + seg[i + 1].replace(/@.*$/, '');
+    else a = a.replace(/@.*$/, '');
+    return a;
+  };
+  if (host === 'cdnjs.cloudflare.com' && seg[0] === 'ajax' && seg[1] === 'libs' && seg[2]) return host + '/ajax/libs/' + seg[2];
+  if (host === 'cdn.jsdelivr.net' && seg[0] === 'npm' && seg[1]) return host + '/npm/' + pkg(1);
+  if (host === 'cdn.jsdelivr.net' && seg[0] === 'gh' && seg[2]) return host + '/gh/' + seg[1] + '/' + seg[2].replace(/@.*$/, '');
+  if (host === 'unpkg.com' && seg[0]) return host + '/' + pkg(0);
+  return host;
+}
+
+// 한 작품이 쓰는 외부 주소(pubCheck 와 같은 기준). → [{key, allowed}]
+function pubExtUses(html) {
+  var urls = (html.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi) || [])
+    .concat((html.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi) || []).map(function (s) { return s.replace(/^[^"']*["']/, ''); }))
+    .concat(pubExtRefs(html).filter(function (u) { return u && !/^(?:https?:)?\/\//i.test(u); }));
+  var by = {};
+  urls.forEach(function (u) {
+    var k = pubToolKey(u), ok = PUB_ALLOW_RE.test(u);
+    by[k] = by[k] === undefined ? ok : (by[k] && ok);
+  });
+  return Object.keys(by).map(function (k) { return { key: k, allowed: by[k] }; });
+}
+
+// 모든 반 최신 제출에서 외부 주소를 도구별로 셈. 학번·이름은 돌려주지 않음
+function pubExtStats(deps) {
+  var tools = {}, scanned = 0, withExt = 0, blocked = 0, unread = 0;
+  adminLatest(deps.readSubmissions(), '').forEach(function (it) {
+    var html;
+    try { html = pubSplit(deps.readFile(it.fileId)).body; } catch (e) { unread++; return; }
+    scanned++;
+    var uses = pubExtUses(html);
+    if (uses.length) withExt++;
+    if (uses.some(function (x) { return !x.allowed; })) blocked++;
+    uses.forEach(function (x) {
+      var t = tools[x.key] || (tools[x.key] = { key: x.key, students: 0, cls: {}, blocked: 0 });
+      t.students++;
+      t.cls[it.id.slice(0, 3)] = true;
+      if (!x.allowed) t.blocked++;
+    });
+  });
+  var list = Object.keys(tools).map(function (k) {
+    var t = tools[k];
+    return { key: t.key, students: t.students, classes: Object.keys(t.cls).length, blocked: t.blocked };
+  }).sort(function (a, b) { return b.students - a.students || (a.key < b.key ? -1 : 1); });
+  return { scanned: scanned, withExt: withExt, blocked: blocked, unread: unread, total: list.length, tools: list.slice(0, 200) };
+}
+
 function pubCheck(part, sid, name, banned, otherNames) {
   var out = [];
   var add = function (level, text) { out.push({ level: level, text: text }); };
@@ -221,6 +277,7 @@ function pubHandle(deps, action, arg) {
       });
       return ok_({ items: items });
     }
+    if (action === 'extstats') return ok_(pubExtStats(deps));
     if (action === 'preview') {
       var sid = String(arg || '').trim();
       if (!validateStudentId(sid)) return fail_('BAD_REQUEST');
@@ -395,6 +452,7 @@ function adminPubPreview(studentId, pw) { adminCheck_(pw); return pubHandle(pubR
 function adminPubSource(studentId, pw) { adminCheck_(pw); return pubHandle(pubRealDeps_(), 'source', studentId); }
 function adminPubSources(ids, pw) { adminCheck_(pw); return pubHandle(pubRealDeps_(), 'sources', ids); }
 function adminPubPublish(picks, pw) { adminCheck_(pw); return pubHandle(pubRealDeps_(), 'publish', picks); }
+function adminPubExtStats(pw) { adminCheck_(pw); return pubHandle(pubRealDeps_(), 'extstats'); }
 function adminPubRemove(studentId, pw) { adminCheck_(pw); return pubHandle(pubRealDeps_(), 'remove', studentId); }
 
 // 편집기에서 한 번 실행: 권한 승인 + 토큰 연결 확인 + 필요한 탭 만들기
@@ -423,8 +481,9 @@ var PUB_SECTION = [
 '<p class="sub" style="margin-top:-4px">공개 칸은 [실행해 보기]로 확인한 작품만 고를 수 있습니다. 내려받기 칸은 언제든 고를 수 있고, 내려받은 파일은 이 컴퓨터에만 저장됩니다(공개되지 않음). 새로 공개하는 작품 번호는 학번과 관계없이 섞어서 정합니다. 공개한 파일은 인터넷 누구나 볼 수 있고, 비공개로 바꿔도 GitHub 기록에는 남습니다. 반영까지 몇 분 걸립니다.</p>',
 '<div id="pmsg" role="status" aria-live="polite" class="sub"></div>',
 '<div class="wrap" id="pwrap" hidden><table><thead><tr><th>공개</th><th><label><input type="checkbox" id="pall" aria-label="내려받기 모두 고르기"> 받기</label></th><th>학번</th><th>이름</th><th>게임 이름 · 설명</th><th>점검</th><th>공개 상태</th><th></th></tr></thead><tbody id="ptb"></tbody></table></div>',
+'<details class="pst"><summary>외부 주소 통계 (모든 반)</summary><p class="sub">지금까지 낸 모든 반의 최신 작품에서 외부 주소를 도구별로 셉니다. 학번·이름은 나오지 않습니다. 작품이 많으면 몇 분 걸릴 수 있어요.</p><div class="bar"><button id="pstb">통계 내기</button></div><div id="pstm" role="status" aria-live="polite" class="sub"></div><div class="wrap" id="pstw" hidden><table><thead><tr><th>외부 주소(도구)</th><th>쓴 학생</th><th>반 수</th><th>갤러리</th></tr></thead><tbody id="psttb"></tbody></table></div></details>',
 '<div class="ov" id="pov" role="dialog" aria-modal="true" aria-labelledby="pvt"><div class="pm"><div class="hd"><div><h2 id="pvt">실행해 보기</h2></div><button id="pvf">전체 화면</button><button id="pvx">닫기</button></div><div id="pvb"></div></div></div>',
-'<style>#pov .pm.big{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0;padding:10px 14px}#pov .hd button{margin-left:6px}#ptb td button+button{margin-left:6px}</style>'
+'<style>#pov .pm.big{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0;padding:10px 14px}#pov .hd button{margin-left:6px}#ptb td button+button{margin-left:6px}.pst{margin-top:18px}.pst>summary{cursor:pointer;font-weight:600;padding:8px 2px;color:var(--pri)}</style>'
 ].join('\n');
 
 var PUB_SCRIPT = [
@@ -456,6 +515,10 @@ var PUB_SCRIPT = [
 'document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&pvm().classList.contains("big"))pvBig(false)});',
 '$("pvx").onclick=function(){if(pvm().classList.contains("big"))pvBig(false);$("pov").classList.remove("on");$("pvb").textContent=""};',
 '$("pload").onclick=pubLoadList;',
+'$("pstb").onclick=function(){var b=$("pstb");b.disabled=true;$("pstm").textContent="세는 중… (작품이 많으면 몇 분 걸려요)";google.script.run.withSuccessHandler(function(r){b.disabled=false;if(!r||!r.ok){$("pstm").textContent=r&&r.message||"오류";return}',
+' $("pstm").textContent="작품 "+r.scanned+"개 중 외부 주소를 쓴 작품 "+r.withExt+"개, 그중 허용 목록 밖 주소가 있는 작품 "+r.blocked+"개"+(r.unread?" · 읽지 못한 파일 "+r.unread+"개":"")+(r.total>r.tools.length?" · 위에서 "+r.tools.length+"개만 표시":"");',
+' var tb=$("psttb");tb.textContent="";r.tools.forEach(function(t){var tr=document.createElement("tr");[t.key,t.students+"명",t.classes+"개 반",!t.blocked?"허용":t.blocked===t.students?"막힘":"일부 막힘 ("+t.blocked+"명)"].forEach(function(v,i){var td=document.createElement("td");td.textContent=v;if(i===3)td.className=t.blocked?"no":"ck";if(i===1||i===2)td.className="n";tr.appendChild(td)});tb.appendChild(tr)});$("pstw").hidden=!r.tools.length;',
+' }).withFailureHandler(function(e){b.disabled=false;$("pstm").textContent="실패: "+(e&&e.message||"오류")}).adminPubExtStats(PW)};',
 '$("pall").onchange=function(){var on=$("pall").checked;[].forEach.call(document.querySelectorAll("#ptb input.pdk"),function(c){c.checked=on});sync()};',
 '$("pdl").onclick=function(){var ids=[].map.call(document.querySelectorAll("#ptb input.pdk:checked"),function(c){return c.value});if(!ids.length)return;$("pdl").disabled=true;pmsg("zip을 만드는 중…");call(function(r){sync();if(!r||!r.ok){pmsg(r&&r.message||"오류");return}var bin=atob(r.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u],{type:"application/zip"}));var a=document.createElement("a");a.href=url;a.download=r.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000);pmsg(r.count+"개를 "+r.name+" 로 내려받았어요.")}).adminPubSources(ids,PW)};',
 '$("ppub").onclick=function(){var picks=[].map.call(document.querySelectorAll("#ptb input:not(.pdk):checked"),function(c){return{id:c.value,hash:c.getAttribute("data-hash")}});if(!picks.length||!confirm(picks.length+"개를 인터넷에 공개할까요?"))return;$("ppub").disabled=true;pmsg("GitHub에 올리는 중…");',
