@@ -1119,10 +1119,12 @@ test('관리자 화면: 스크립트 문법이 맞고 서버 호출 이름이 �
   const m = /<script>([\s\S]*)<\/script>/.exec(G.ADMIN_HTML);
   assert.ok(m, '스크립트 없음');
   new vm.Script(m[1]); // 문법 오류면 여기서 던짐
-  for (const fn of ['adminInfo', 'adminList', 'adminReset', 'adminClasses', 'adminZip', 'adminNotes', 'adminVotes', 'adminTallyView', 'adminNoteView', 'adminGalleryInfo', 'adminSetGallery']) {
+  for (const fn of ['adminInfo', 'adminList', 'adminReset', 'adminClasses', 'adminNoteView']) {
     assert.strictEqual(typeof G[fn], 'function', fn);
     assert.ok(G.ADMIN_HTML.includes('.' + fn + '('), '화면이 ' + fn + ' 를 부르지 않음');
   }
+  // 내려받기·좋아요 칸은 뺐음(갤러리 공개가 좋아요 명단을 맞춰 줌)
+  for (const id of ['id="dl"', 'id="nbtn"', 'id="tbtn"', 'id="vbtn"', 'id="gbtn"']) assert.ok(!G.ADMIN_HTML.includes(id), id + ' 가 남아 있음');
   assert.ok(!/<script[^>]+src=|https?:\/\//.test(G.ADMIN_HTML), '외부 요청 금지');
 });
 

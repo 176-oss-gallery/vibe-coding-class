@@ -77,10 +77,12 @@ var SHEETS = {
   Notes: ['시각', '학번', '구간', '글'],
   Likes: ['시각', '학번', '반', '번호', '좋아요'], // 좋아요 누름(Y)·취소(N) 기록. (학번, 번호)마다 가장 나중 것이 지금 상태
   Pledges: ['시각', '학번', '이름', '서명'], // 서약 서명. 4열에 서명 그림을 칸 위에 붙임(같은 학생이 다시 서명하면 줄이 추가됨)
-  Gallery: ['학번', '반', '번호'] // 갤러리 작품 번호 명단(관리자가 올림). 자기 작품 투표를 막는 데 씀
+  Gallery: ['학번', '반', '번호'], // 갤러리 작품 번호 명단. 자기 작품 투표를 막는 데 씀
+  Published: ['학번', '반', '번호', '코드', '해시', '제목', '설명', '크기', '공개'], // [갤러리 공개] 기록(Publish.gs)
+  Banned: ['금칙어']
 };
 // 텍스트 서식 열 (1부터): 학번·파일ID·해시·요청ID (숫자/지수로 바뀌지 않게)
-var TEXT_COLS = { Roster: [1], Bindings: [1], Submissions: [2, 5, 7, 8], Accounts: [1, 3, 4], Notes: [2, 3, 4], Likes: [2], Pledges: [2], Gallery: [1] };
+var TEXT_COLS = { Roster: [1], Bindings: [1], Submissions: [2, 5, 7, 8], Accounts: [1, 3, 4], Notes: [2, 3, 4], Likes: [2], Pledges: [2], Gallery: [1], Published: [1, 4, 5] };
 
 var CONFIG_DEFAULTS = [
   ['auth_mode', 'password'],   // password | google
@@ -1275,6 +1277,9 @@ function adminZip(classKey, pw) {
 // 둘 다 아니면 화면이 있다는 것도 알 수 없게 평소 응답만 준다.
 function adminPage_() {
   if (!isAdmin_() && !adminPwSet_()) return jsonOut_(ok_({ serverTime: new Date().toISOString(), version: VERSION }));
+  // [갤러리 공개] 화면 조각(Publish.gs 의 고정 문자열)을 붙임
+  ADMIN_HTML = ADMIN_HTML.replace('</main>', function () { return PUB_SECTION + '\n</main>'; })
+    .replace('</script></body>', function () { return PUB_SCRIPT + '\n</script></body>'; });
   return HtmlService.createHtmlOutput(ADMIN_HTML).setTitle('제출 시험 관리자')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -1301,6 +1306,7 @@ var ADMIN_HTML = [
 '.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}.tag.r{color:var(--warn);border-color:var(--warn)}.tag.l{color:var(--bad);border-color:var(--bad)}',
 '.empty{padding:24px;text-align:center;color:var(--mut)}[hidden]{display:none!important}',
 'td .acts{display:flex;gap:6px;justify-content:flex-end}',
+'.fold{margin-bottom:12px}.fold>summary{cursor:pointer;font-weight:600;padding:8px 2px;color:var(--pri)}.fold[open]>summary{margin-bottom:8px}',
 '.ov{position:fixed;inset:0;background:rgba(15,20,30,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.ov.on{display:flex}',
 '.pm{background:var(--card);color:var(--tx);width:min(820px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:20px 22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}',
 '.pm h2{margin:0 0 2px;font-size:19px}.pm .hd{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}.pm .hd div{flex:1}',
@@ -1313,19 +1319,13 @@ var ADMIN_HTML = [
 '<div class="bar" id="pwbar" hidden><label for="pw">관리자 비밀번호</label><input id="pw" type="password" autocomplete="off"><button class="p" id="pwgo">들어가기</button></div>',
 '<div id="pwmsg" role="status" aria-live="polite" class="sub"></div>',
 '<div id="app" hidden>',
-'<div class="bar"><label for="q">찾기</label><input id="q" type="search" placeholder="학번이나 이름 일부 (비우면 전체)" autocomplete="off"><button class="p" id="go">조회</button></div>',
+'<div class="bar"><label for="lcls">반</label><select id="lcls"><option value="">모든 반</option></select><label for="q">찾기</label><input id="q" type="search" placeholder="학번이나 이름 일부 (비우면 전체)" autocomplete="off"><button class="p" id="go">조회</button></div>',
 '<div id="msg" role="status" aria-live="polite"></div>',
+'<details class="fold" id="ldet"><summary>학생 명단 보기 / 접기</summary>',
 '<div class="wrap"><table><thead><tr><th>학번</th><th>이름</th><th>1차시 기획서</th><th>게임</th><th>2~3차시 기록</th><th>좋아요</th><th>4차시 소감</th><th>상태</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="9" class="empty">불러오는 중…</td></tr></tbody></table></div>',
 '<p class="sub" style="margin-top:6px">✓ 옆은 마지막으로 낸 시각입니다. 게임은 낸 횟수, 좋아요는 누른 개수가 함께 보입니다.</p>',
+'</details>',
 '',
-'<h2 class="sec">내려받기와 좋아요</h2>',
-'<div class="bar"><label for="cls">갤러리용 작품</label><select id="cls" aria-label="반 선택"></select><button class="p" id="dl">이 반 내려받기</button><button id="dlall">모든 반 차례로 내려받기</button></div>',
-'<p class="sub" style="margin-top:-4px">학생마다 가장 최근에 낸 작품만 담긴 zip입니다. 풀지 말고 <code>python tools/ingest.py 내려받은.zip</code>에 넣습니다.</p>',
-'<div class="bar"><label for="ncls">글·좋아요</label><select id="ncls" aria-label="글 내려받기 범위"></select><button class="p" id="nbtn">글 내려받기 (CSV)</button><button id="tbtn">좋아요 순위 보기</button><button id="vbtn">좋아요 내려받기 (CSV)</button></div>',
-'<p class="sub" style="margin-top:-4px">글 CSV는 학생 한 명이 한 줄이고, 1차시·2~3차시·4차시 글이 옆으로 나란히 들어갑니다(각각 가장 나중 것).</p>',
-'<div id="tally"></div>',
-'<div class="bar"><label for="gtxt">작품 번호 명단</label><span id="ginfo" class="sub" style="margin:0"></span><textarea id="gtxt" spellcheck="false" placeholder="갤러리를 공개한 뒤 private/mapping.csv 내용을 그대로 붙여넣으세요 (학번, 반, 번호 열이 있으면 됩니다)"></textarea><button class="p" id="gbtn">명단 올리기</button></div>',
-'<p class="sub" style="margin-top:-4px">이 명단이 있어야 학생이 좋아요를 누를 수 있습니다. 서버는 학번·반·번호만 저장하고, <b>자기 작품</b>과 <b>다른 반 작품</b>의 좋아요는 막습니다. 공개(Y)가 아닌 줄은 빠집니다.</p>',
 '</div>',
 '</main>',
 '<div class="ov" id="nov" role="dialog" aria-modal="true" aria-labelledby="nvt"><div class="pm"><div class="hd"><div><h2 id="nvt">학생 제출 내용</h2><p class="sub" id="nvs" style="margin:0"></p></div><button id="nvx">닫기</button></div><div id="nvb"></div></div></div>',
@@ -1335,16 +1335,19 @@ var ADMIN_HTML = [
 'function msg(t,cls){var m=$("msg");m.textContent=t;m.className=cls||""}',
 'function td(text,cls){var c=document.createElement("td");c.textContent=text;if(cls)c.className=cls;return c}',
 'function mark(iso,extra){var c=document.createElement("td");if(iso){var s=document.createElement("span");s.className="ck";s.textContent="✓";c.appendChild(s);var m=document.createElement("small");m.textContent=(extra?extra+" · ":"")+fmt(iso);c.appendChild(m)}else{var n=document.createElement("span");n.className="no";n.textContent="—";c.appendChild(n)}return c}',
+'function addCls(keys){var s=$("lcls"),have={};[].forEach.call(s.options,function(o){have[o.value]=true});keys.forEach(function(k){if(!/^[1-3](0[1-9]|1[0-6])$/.test(k)||have[k])return;have[k]=true;var o=document.createElement("option");o.value=k;o.textContent=Number(k[0])+"학년 "+Number(k.slice(1))+"반";s.appendChild(o)});var arr=[].slice.call(s.options,1).sort(function(a,b){return a.value<b.value?-1:1});arr.forEach(function(o){s.appendChild(o)})}',
 'function render(res){var tb=$("tb");tb.textContent="";if(!res||!res.ok){msg("목록을 불러오지 못했어요.","bad");return}',
+' addCls(res.rows.map(function(r){return String(r.id).slice(0,3)}));var lk=$("lcls").value;if(lk){res.rows=res.rows.filter(function(r){return String(r.id).indexOf(lk)===0})}',
 ' if(!res.rows.length){var tr=document.createElement("tr");var c=td("등록한 학생이 없거나 찾는 학생이 없어요.","empty");c.colSpan=9;tr.appendChild(c);tb.appendChild(tr)}',
 ' var k={t1:0,game:0,t2:0,vote:0,t3:0};',
 ' res.rows.forEach(function(r){if(r.t1)k.t1++;if(r.count)k.game++;if(r.t2)k.t2++;if(r.likeCount)k.vote++;if(r.t3)k.t3++;',
 '  var tr=document.createElement("tr");tr.appendChild(td(r.id));tr.appendChild(td(r.name));tr.appendChild(mark(r.t1));tr.appendChild(mark(r.count?r.lastAt:"",r.count?r.count+"번":""));tr.appendChild(mark(r.t2));tr.appendChild(mark(r.likeAt,r.likeCount?r.likeCount+"개":""));tr.appendChild(mark(r.t3));',
 '  var st=document.createElement("td");var tags=[];if(r.reset)tags.push(["초기화됨(비밀번호=학번)","r"]);if(r.locked)tags.push(["잠김","l"]);if(!tags.length)tags.push(["정상",""]);tags.forEach(function(t){var s=document.createElement("span");s.className="tag "+t[1];s.textContent=t[0];st.appendChild(s);st.appendChild(document.createTextNode(" "))});tr.appendChild(st);',
 '  var bc=document.createElement("td");var ac=document.createElement("div");ac.className="acts";var v=document.createElement("button");v.textContent="자세히";v.setAttribute("aria-label",r.id+" "+r.name+" 자세히");v.onclick=function(){viewDetail(r,v)};ac.appendChild(v);var b=document.createElement("button");b.textContent="초기화";b.setAttribute("aria-label",r.id+" "+r.name+" 초기화");b.onclick=function(){reset(r,b)};ac.appendChild(b);bc.appendChild(ac);tr.appendChild(bc);tb.appendChild(tr)});',
-' var info=res.shown<res.total&&!$("q").value.trim()?" (앞에서 "+res.shown+"명만 표시)":"";',
+' var info=res.shown<res.total&&!$("q").value.trim()&&!lk?" (앞에서 "+res.shown+"명만 표시)":"";',
 ' msg("등록 "+res.total+"명 중 "+res.rows.length+"명"+info+" · 1차시 "+k.t1+" · 게임 "+k.game+" · 2~3차시 "+k.t2+" · 좋아요 "+k.vote+" · 4차시 "+k.t3,"")}',
-'function load(){msg("불러오는 중…","");$("go").disabled=true;google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList($("q").value,PW)}',
+'function load(){msg("불러오는 중…","");$("go").disabled=true;var lk=$("lcls").value,q=$("q").value.trim();google.script.run.withSuccessHandler(function(r){$("go").disabled=false;render(r)}).withFailureHandler(function(e){$("go").disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminList(q||lk,PW)}',
+'function loadOpen(){$("ldet").open=true;load()}',
 'function reset(r,b){if(!confirm(r.id+" "+r.name+" 학생의 비밀번호를 학번("+r.id+")으로 초기화할까요?\\n잠금도 풀리고, 학생은 학번으로 로그인한 뒤 새 비밀번호를 정합니다."))return;b.disabled=true;msg(r.id+" 초기화하는 중…","");',
 ' google.script.run.withSuccessHandler(function(res){if(res&&res.ok){msg(r.id+" "+r.name+": 초기화했어요. 학생은 학번으로 로그인한 뒤 새 비밀번호를 정하면 됩니다.","ok");setTimeout(load,600)}else{b.disabled=false;msg("초기화하지 못했어요: "+(res&&res.message||"오류"),"bad")}})',
 ' .withFailureHandler(function(e){b.disabled=false;msg("초기화하지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminReset(r.id,PW)}',
@@ -1360,30 +1363,9 @@ var ADMIN_HTML = [
 ' $("nov").classList.add("on");$("nvx").focus()}',
 'function viewDetail(r,b){b.disabled=true;msg(r.id+" "+r.name+" 내용을 불러오는 중…","");lastFocus=b;google.script.run.withSuccessHandler(function(res){b.disabled=false;if(res&&res.ok){msg("","");showDetail(res)}else msg("불러오지 못했어요: "+(res&&res.message||"오류"),"bad")}).withFailureHandler(function(e){b.disabled=false;msg("불러오지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminNoteView(r.id,PW)}',
 '$("nvx").onclick=closeDetail;$("nov").addEventListener("click",function(e){if(e.target===$("nov"))closeDetail()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("nov").classList.contains("on"))closeDetail()});',
-'function saveZip(name,b64){var bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);var url=URL.createObjectURL(new Blob([u],{type:"application/zip"}));var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000)}',
-'function loadClasses(){google.script.run.withSuccessHandler(function(r){var sel=$("cls");sel.textContent="";CLS=(r&&r.ok&&r.classes)||[];CLS.forEach(function(c){var o=document.createElement("option");o.value=c.key;o.textContent=c.label+" ("+c.count+"명)";sel.appendChild(o)});if(!CLS.length){var o=document.createElement("option");o.textContent="제출한 반이 없어요";sel.appendChild(o)}$("dl").disabled=$("dlall").disabled=!CLS.length;var ns=$("ncls");ns.textContent="";var a0=document.createElement("option");a0.value="";a0.textContent="모든 반";ns.appendChild(a0);CLS.forEach(function(c){var o=document.createElement("option");o.value=c.key;o.textContent=c.label;ns.appendChild(o)})}).withFailureHandler(function(){}).adminClasses(PW)}',
-'function dlOne(c,next){msg(c.label+" 만드는 중…","");google.script.run.withSuccessHandler(function(r){if(r&&r.ok){saveZip(r.name,r.b64);msg(c.label+": "+r.count+"명 작품을 내려받았어요 ("+r.name+")","ok");if(next)setTimeout(next,1200);else $("dl").disabled=$("dlall").disabled=false}else{msg(c.label+" 실패: "+(r&&r.message||"오류"),"bad");$("dl").disabled=$("dlall").disabled=false}}).withFailureHandler(function(e){msg(c.label+" 실패: "+(e&&e.message||"오류"),"bad");$("dl").disabled=$("dlall").disabled=false}).adminZip(c.key,PW)}',
-'$("dl").onclick=function(){var k=$("cls").value;var c=CLS.filter(function(x){return x.key===k})[0];if(!c)return;$("dl").disabled=$("dlall").disabled=true;dlOne(c,null)};',
-'$("dlall").onclick=function(){if(!CLS.length||!confirm(CLS.length+"개 반을 차례로 내려받습니다. 크롬이 여러 파일 내려받기를 물으면 허용해 주세요."))return;$("dl").disabled=$("dlall").disabled=true;var i=0;(function step(){var c=CLS[i++];if(!c){$("dl").disabled=$("dlall").disabled=false;msg("모든 반을 내려받았어요.","ok");return}dlOne(c,step)})()};',
-'function saveText(name,text){var url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000)}',
-'function busyN(on){$("nbtn").disabled=$("tbtn").disabled=$("vbtn").disabled=on}',
-'function dlCsv(fn,arg,label){busyN(true);msg(label+" 만드는 중…","");var h=google.script.run.withSuccessHandler(function(r){busyN(false);if(r&&r.ok){saveText(r.name,r.csv);msg(label+": "+r.count+"줄을 내려받았어요 ("+r.name+")","ok")}else msg(label+" 실패: "+(r&&r.message||"오류"),"bad")}).withFailureHandler(function(e){busyN(false);msg(label+" 실패: "+(e&&e.message||"오류"),"bad")});if(fn==="adminVotes")h.adminVotes(PW);else h.adminNotes(arg,PW)}',
-'$("nbtn").onclick=function(){dlCsv("adminNotes",$("ncls").value,"글")};',
-'$("vbtn").onclick=function(){dlCsv("adminVotes","","좋아요")};',
-'function renderTally(r){var box=$("tally");box.textContent="";if(!r||!r.ok){msg("좋아요 순위를 불러오지 못했어요.","bad");return}',
-' var p=document.createElement("p");p.className="sub";p.textContent="좋아요 "+(r.voteOpen?"받는 중":"닫힘")+" · 반마다 좋아요를 누른 학생 수와 좋아요를 많이 받은 작품 순위. 자기 작품에는 누를 수 없어요.";box.appendChild(p);',
-' if(!r.classes.length){var e=document.createElement("p");e.className="empty";e.textContent="아직 좋아요가 없어요.";box.appendChild(e);return}',
-' var w=document.createElement("div");w.className="wrap";w.style.marginBottom="12px";var t=document.createElement("table");var hr=document.createElement("tr");["반","누른 학생","1위","2위","3위","4위","5위"].forEach(function(h){var th=document.createElement("th");th.textContent=h;hr.appendChild(th)});t.appendChild(hr);',
-' r.classes.forEach(function(c){var tr=document.createElement("tr");tr.appendChild(td(c.label));tr.appendChild(td(String(c.voters),"n"));for(var i=0;i<5;i++){var x=c.top[i];tr.appendChild(td(x?(x.n+"번 ("+x.count+"개)"):"-"))}t.appendChild(tr)});',
-' w.appendChild(t);box.appendChild(w)}',
-'$("tbtn").onclick=function(){busyN(true);msg("좋아요 세는 중…","");google.script.run.withSuccessHandler(function(r){busyN(false);renderTally(r);msg("","")}).withFailureHandler(function(e){busyN(false);msg("좋아요 순위 실패: "+(e&&e.message||"오류"),"bad")}).adminTallyView(PW)};',
-'function showGalleryInfo(r){$("ginfo").textContent=r&&r.ok&&r.count?("지금 명단: "+r.count+"명 · "+r.classes.join(", ")):"아직 명단이 없어요. 명단이 없으면 학생이 좋아요를 누를 수 없어요."}',
-'function loadGalleryInfo(){google.script.run.withSuccessHandler(showGalleryInfo).withFailureHandler(function(){}).adminGalleryInfo(PW)}',
-'$("gbtn").onclick=function(){var t=$("gtxt").value;if(!t.trim()){msg("명단 칸이 비어 있어요.","bad");return}if(!confirm("작품 번호 명단을 새로 올립니다. 지금 있는 명단은 바뀝니다. 계속할까요?"))return;$("gbtn").disabled=true;msg("명단 올리는 중…","");',
-' google.script.run.withSuccessHandler(function(r){$("gbtn").disabled=false;if(r&&r.ok){msg("명단 "+r.count+"명을 올렸어요"+(r.skipped?(" (빠진 줄 "+r.skipped+"개)"):"")+".","ok");$("gtxt").value="";showGalleryInfo(r)}else msg("명단을 올리지 못했어요: "+(r&&r.message||"오류"),"bad")})',
-' .withFailureHandler(function(e){$("gbtn").disabled=false;msg("명단을 올리지 못했어요: "+(e&&e.message||"오류"),"bad")}).adminSetGallery(t,PW)};',
-'$("go").onclick=load;$("q").addEventListener("keydown",function(e){if(e.key==="Enter")load()});',
-'function enter(){$("pwbar").hidden=true;$("pwmsg").textContent="";$("app").hidden=false;load();loadClasses();loadGalleryInfo()}',
+'function loadClasses(){google.script.run.withSuccessHandler(function(r){CLS=(r&&r.ok&&r.classes)||[];addCls(CLS.map(function(c){return c.key}))}).withFailureHandler(function(){}).adminClasses(PW)}',
+'$("go").onclick=loadOpen;$("lcls").onchange=loadOpen;$("q").addEventListener("keydown",function(e){if(e.key==="Enter")loadOpen()});',
+'function enter(){$("pwbar").hidden=true;$("pwmsg").textContent="";$("app").hidden=false;load();loadClasses()}',
 'function tryPw(){PW=$("pw").value;$("pwmsg").textContent="확인하는 중…";google.script.run.withSuccessHandler(function(r){if(r&&r.ok)enter();else $("pwmsg").textContent="들어가지 못했어요."}).withFailureHandler(function(e){PW="";$("pwmsg").textContent=e&&e.message||"들어가지 못했어요."}).adminClasses(PW)}',
 '$("pwgo").onclick=tryPw;$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")tryPw()});',
 'google.script.run.withSuccessHandler(function(i){if(i&&i.open)enter();else{$("pwbar").hidden=false;$("pw").focus()}}).withFailureHandler(function(){$("pwbar").hidden=false}).adminInfo();',

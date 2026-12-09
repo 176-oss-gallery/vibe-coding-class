@@ -5,26 +5,113 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'tools/ci_thumbs.py'
+      - 'tools/thumbs.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# 기본은 아무 권한도 없음. job 마다 필요한 것만 준다.
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  # 학생 게임을 열어 첫 화면 그림을 찍는다.
+  # 학생 코드를 실행하므로: 배포 권한 없음(읽기만), 토큰을 디스크에 남기지 않음,
+  # 인터넷이 막힌 별도 사용자(shot)로 실행. 실패해도 배포는 계속된다(그림 없이 제목 카드).
+  thumbs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 그림 도구 설치
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/pw
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet playwright==1.48.0
+          /tmp/venv/bin/playwright install --with-deps chromium
+          chmod -R a+rX /tmp/venv /tmp/pw
+
+      - name: 인터넷이 막힌 사용자 만들기
+        run: |
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin shot
+          for t in iptables ip6tables; do
+            sudo $t -I OUTPUT 1 -m owner --uid-owner shot -j REJECT
+            sudo $t -I OUTPUT 1 -o lo -m owner --uid-owner shot -j ACCEPT
+          done
+          if sudo -u shot curl -sS -m 5 -o /dev/null https://github.com; then
+            echo "::error::shot 사용자의 인터넷이 막히지 않았어요. 그림을 만들지 않습니다."
+            exit 1
+          fi
+          echo "인터넷 차단 확인"
+
+      - name: 이전 그림 불러오기 (바뀌지 않은 게임은 다시 찍지 않음)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/shot-cache
+          key: thumbs-v1-${{ github.run_id }}
+          restore-keys: thumbs-v1-
+
+      - name: 첫 화면 찍기
+        run: |
+          mkdir -p /tmp/shot/home /tmp/shot/out /tmp/shot-cache
+          cp -r site tools /tmp/shot/
+          chmod -R a+rX /tmp/shot
+          chmod -R a+rwX /tmp/shot/home /tmp/shot/out /tmp/shot-cache
+          sudo -u shot env HOME=/tmp/shot/home PLAYWRIGHT_BROWSERS_PATH=/tmp/pw PYTHONUTF8=1 \
+            /tmp/venv/bin/python /tmp/shot/tools/ci_thumbs.py shoot /tmp/shot/site /tmp/shot/out --cache /tmp/shot-cache
+          sudo chown -R "$(id -u):$(id -g)" /tmp/shot/out /tmp/shot-cache
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thumbs
+          path: /tmp/shot/out/thumbs
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # 배포. 학생 코드는 실행하지 않고, 받은 그림은 점검한 뒤에만 넣는다.
   deploy:
-    runs-on: ubuntu-latest
+    needs: thumbs
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 그림 받기
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: thumbs
+          path: /tmp/thumbs-in/thumbs
+
+      - name: 그림 점검하고 목록에 넣기
+        continue-on-error: true
+        run: |
+          cp -r site /tmp/site-try
+          if PYTHONUTF8=1 python3 tools/ci_thumbs.py attach /tmp/site-try /tmp/thumbs-in; then
+            rm -rf site && mv /tmp/site-try site
+          else
+            echo "::warning::그림을 넣지 못해 제목 카드로 배포합니다."
+          fi
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

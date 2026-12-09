@@ -15,6 +15,9 @@
 - `site/lab/` 앱스크립트 제출 시험 페이지(임시, 규칙 3의 예외: 구글 로그인 스크립트와 웹앱 요청을 씀) / `apps-script/Code.gs` 시험용 웹앱 서버. 절차는 `docs/APPS-SCRIPT-TEST.md`. 시험이 끝나면 `site/lab/`은 지운다.
 - `docs/FORMS.md` 옛 폼 구성안(지금은 앱이 제출 서버로 직접 제출하므로 쓰지 않음) / `tests/` 테스트 / `private/` 교사 컴퓨터 전용(커밋 금지)
 
+- `apps-script/Publish.gs` 관리자 화면에서 GitHub로 바로 공개(점검·보안 규칙은 `common.py`·`publish.py`와 같게 유지). 테스트: `node tests/test_publish.js`
+- `tools/ci_thumbs.py` 배포 때 첫 화면 그림: `shoot`(학생 코드 실행, 권한 없는 job·인터넷 차단 사용자) / `attach`(배포 job, 그림 점검 후 json에 img). 그림은 커밋하지 않음
+
 ## 지켜야 할 규칙
 1. 공개되는 것(파일 이름, 갤러리 화면, `site/data`, 커밋)에 학번·이름이 들어가면 안 된다. 대응표는 `private/mapping.csv`에만 둔다.
 2. `private/`, `*.csv`는 절대 커밋하지 않는다(.gitignore). 학생 제출 원본도 마찬가지.
