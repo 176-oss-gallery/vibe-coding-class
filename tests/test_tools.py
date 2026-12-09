@@ -78,6 +78,8 @@ class Checks(unittest.TestCase):
         ok = ['<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
               '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>',
               '<script src="https://unpkg.com/three@0.150.1/build/three.module.js" type="module"></script>',
+              '<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>',
+              '<script src="https://unpkg.com/tone@14.7.77/build/Tone.js"></script>',
               '<script src="https://cdn.tailwindcss.com"></script>',
               '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">',
               '<style>@import url("https://fonts.googleapis.com/css2?family=Jua");</style>']
@@ -86,6 +88,7 @@ class Checks(unittest.TestCase):
             self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
         bad = ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>',
                '<script src="https://unpkg.com/react@18"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/toneX/1/a.js"></script>',
                '<script src="http://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
                '<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>',
                '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>',
@@ -101,7 +104,7 @@ class Checks(unittest.TestCase):
         import publish
         csp = publish.CSP
         self.assertIn("connect-src 'none'", csp)
-        for host in ('https://cdnjs.cloudflare.com/ajax/libs/three.js/', 'https://cdn.tailwindcss.com', 'https://fonts.gstatic.com'):
+        for host in ('https://cdnjs.cloudflare.com/ajax/libs/three.js/', 'https://cdnjs.cloudflare.com/ajax/libs/tone/', 'https://cdn.tailwindcss.com', 'https://fonts.gstatic.com'):
             self.assertIn(host, csp)
         self.assertNotIn('https://cdnjs.cloudflare.com ', csp)
         self.assertIn('no-referrer', publish.harden('<html><head></head></html>'))

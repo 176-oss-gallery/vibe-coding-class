@@ -149,6 +149,8 @@ test('허용된 외부 도구(three.js·tailwind·구글 글꼴)는 경고, 그 
   const chk = (x) => J(G.pubCheck({ body: '<!DOCTYPE html><html><head></head><body>' + x + '</body></html>', title: 't', desc: '' }, '20315', '김하늘', [], []));
   const ok = chk('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><link href="https://fonts.googleapis.com/css2?family=Jua" rel="stylesheet">');
   assert.strictEqual(G.pubStatus(ok), '경고', JSON.stringify(ok));
+  assert.strictEqual(G.pubStatus(chk('<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>')), '경고');
+  assert.ok(G.PUB_CSP.includes('https://cdnjs.cloudflare.com/ajax/libs/tone/'));
   assert.ok(ok.some((r) => r.text.includes('허용된 외부 도구')));
   for (const x of ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>', '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>', '<script src="game.js"></script>']) {
     assert.strictEqual(G.pubStatus(chk(x)), '실패', x);
