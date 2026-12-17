@@ -1,0 +1,3437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>내 점심의 소화 대탐험</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* 화사하고 밝은 파스텔 급식실 바깥 배경 */
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #dcfce7 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  /* 메인 시뮬레이터 컨테이너: 800x640 비율 유지 + 현재 창 크기에 딱 맞춤 */
+  #game-wrapper {
+    position: relative;
+    width: 800px;
+    height: 640px;
+    flex-shrink: 0;
+    transform-origin: center center;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(14, 116, 144, 0.16);
+    border: 4px solid #ffffff;
+    background: #fffdf5;
+  }
+
+  /* =========================================
+     공통 밝고 화사한 학교 급식실 배경
+  ========================================= */
+  .cafeteria-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef9c3 54%, #ecfdf5 54%, #d1fae5 100%);
+  }
+
+  /* 급식실 하단 화사한 파스텔 민트 타일 벽 */
+  .cafeteria-tiles {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46%;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.75) 2px, transparent 2px),
+      linear-gradient(to bottom, rgba(255,255,255,0.75) 2px, transparent 2px);
+    background-size: 48px 48px;
+    border-top: 6px solid #6ee7b7;
+  }
+
+  /* 급식실 햇살 창문 */
+  .cafeteria-window {
+    position: absolute;
+    top: 22px;
+    width: 140px;
+    height: 108px;
+    background: linear-gradient(135deg, #f0f9ff 0%, #bae6fd 100%);
+    border: 6px solid #fbbf24;
+    border-radius: 14px;
+    box-shadow: inset 0 0 18px rgba(255,255,255,0.95);
+    overflow: hidden;
+  }
+  .cafeteria-window.left { left: 26px; }
+  .cafeteria-window.right { right: 26px; }
+  .cafeteria-window::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: #fbbf24;
+    transform: translateX(-50%);
+  }
+  .cafeteria-window::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: #fbbf24;
+    transform: translateY(-50%);
+  }
+
+  /* 급식실 벽시계 */
+  .cafeteria-clock {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 58px;
+    height: 58px;
+    background: #ffffff;
+    border: 4px solid #fb923c;
+    border-radius: 50%;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  }
+  .cafeteria-clock::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: 23px;
+    width: 4px;
+    height: 16px;
+    background: #334155;
+    border-radius: 2px;
+  }
+  .cafeteria-clock::after {
+    content: "";
+    position: absolute;
+    top: 24px;
+    left: 23px;
+    width: 15px;
+    height: 4px;
+    background: #f97316;
+    border-radius: 2px;
+  }
+  .clock-label {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fb923c;
+    color: white;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* 알록달록 급식실 가랜드 */
+  .garland {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 24px;
+    display: flex;
+    justify-content: space-around;
+    padding: 0 12px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .flag {
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 20px solid #fb7185;
+  }
+  .flag:nth-child(2n) { border-top-color: #fbbf24; }
+  .flag:nth-child(3n) { border-top-color: #38bdf8; }
+  .flag:nth-child(4n) { border-top-color: #34d399; }
+
+  /* 화면 전환 공통 레이어 */
+  .screen {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+  }
+  .screen.active {
+    display: flex;
+  }
+
+  /* =========================================
+     1. 시작 화면 (Start Screen - 하단 버튼 잘림 없이 여유 있게 배치)
+  ========================================= */
+  #start-screen {
+    padding: 24px 32px 26px;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .title-banner {
+    background: linear-gradient(135deg, #fb923c, #facc15);
+    padding: 10px 32px;
+    border-radius: 28px;
+    border: 4px solid #ffffff;
+    box-shadow: 0 6px 16px rgba(251, 146, 60, 0.25);
+    text-align: center;
+    margin-top: 4px;
+  }
+  .title-banner .sub-badge {
+    display: inline-block;
+    background: #ffffff;
+    color: #ea580c;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 12px;
+    border-radius: 12px;
+    margin-bottom: 3px;
+  }
+  .title-banner h1 {
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: 900;
+    text-shadow: 2px 3px 0px rgba(180, 83, 9, 0.3);
+    letter-spacing: -0.5px;
+  }
+
+  .start-center-grid {
+    display: flex;
+    gap: 22px;
+    width: 100%;
+    max-width: 720px;
+    align-items: stretch;
+  }
+
+  /* 왼쪽: 학교 급식 칠판 식단표 */
+  .chalkboard {
+    flex: 1.05;
+    background: #15803d;
+    border: 9px solid #b45309;
+    border-radius: 18px;
+    padding: 14px 18px;
+    color: #ffffff;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.14);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .chalkboard::after {
+    content: "";
+    position: absolute;
+    bottom: -13px;
+    right: 24px;
+    width: 42px;
+    height: 7px;
+    background: #ffffff;
+    border-radius: 4px;
+    box-shadow: -48px 0 0 #fde047;
+  }
+  .chalk-header {
+    text-align: center;
+    border-bottom: 2px dashed rgba(255,255,255,0.55);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .chalk-header h2 {
+    font-size: 19px;
+    color: #fef08a;
+    letter-spacing: 0.5px;
+  }
+  .chalk-menu-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .chalk-menu-list li {
+    background: rgba(255,255,255,0.12);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nutrient-tag {
+    font-size: 12px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 8px;
+    color: #1e293b;
+  }
+  .tag-carb { background: #fef08a; }
+  .tag-prot { background: #fecdd3; }
+  .tag-fat  { background: #bae6fd; }
+
+  .chalk-footer {
+    text-align: center;
+    font-size: 12px;
+    color: #dcfce7;
+    margin-top: 8px;
+  }
+
+  /* 오른쪽 사이드: 초간단 게임 규칙 카드 */
+  .rules-side-panel {
+    flex: 0.95;
+    background: rgba(255, 255, 255, 0.98);
+    border: 4px solid #38bdf8;
+    border-radius: 20px;
+    padding: 14px 18px;
+    box-shadow: 0 8px 18px rgba(2, 132, 199, 0.12);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .rules-side-panel h3 {
+    font-size: 18px;
+    color: #0284c7;
+    text-align: center;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e0f2fe;
+    margin-bottom: 8px;
+  }
+  .rule-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .rule-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f0f9ff;
+    padding: 9px 12px;
+    border-radius: 13px;
+    border-left: 5px solid #0ea5e9;
+  }
+  .rule-icon {
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+  .rule-text strong {
+    display: block;
+    font-size: 14px;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+  .rule-text span {
+    font-size: 12px;
+    color: #475569;
+  }
+
+  /* 하단 중앙 액션 버튼 그룹 */
+  .bottom-center-actions {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+    color: #ffffff;
+    border: 4px solid #ffffff;
+    border-radius: 999px;
+    padding: 13px 38px;
+    font-size: 20px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 7px 0 #16a34a, 0 12px 20px rgba(0,0,0,0.14);
+    transition: transform 0.1s, box-shadow 0.1s;
+    white-space: nowrap;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  }
+  .btn-primary:active {
+    transform: translateY(4px);
+    box-shadow: 0 3px 0 #16a34a, 0 6px 12px rgba(0,0,0,0.14);
+  }
+
+  .btn-secondary {
+    background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+    color: #ffffff;
+    border: 4px solid #ffffff;
+    border-radius: 999px;
+    padding: 13px 24px;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 7px 0 #d97706, 0 12px 20px rgba(0,0,0,0.14);
+    transition: transform 0.1s, box-shadow 0.1s;
+    white-space: nowrap;
+  }
+  .btn-secondary:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  }
+  .btn-secondary:active {
+    transform: translateY(4px);
+    box-shadow: 0 3px 0 #d97706, 0 6px 12px rgba(0,0,0,0.14);
+  }
+
+  .btn-ranking {
+    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    color: #ffffff;
+    border: 4px solid #ffffff;
+    border-radius: 999px;
+    padding: 13px 24px;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 7px 0 #0369a1, 0 12px 20px rgba(0,0,0,0.14);
+    transition: transform 0.1s, box-shadow 0.1s;
+    white-space: nowrap;
+  }
+  .btn-ranking:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  }
+  .btn-ranking:active {
+    transform: translateY(4px);
+    box-shadow: 0 3px 0 #0369a1, 0 6px 12px rgba(0,0,0,0.14);
+  }
+
+  .btn-fridge {
+    background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+    color: #ffffff;
+    border: 4px solid #ffffff;
+    border-radius: 999px;
+    padding: 13px 20px;
+    font-size: 17px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 7px 0 #047857, 0 12px 20px rgba(0,0,0,0.14);
+    transition: transform 0.1s, box-shadow 0.1s;
+    white-space: nowrap;
+  }
+  .btn-fridge:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, #6ee7b7 0%, #059669 100%);
+  }
+  .btn-fridge:active {
+    transform: translateY(4px);
+    box-shadow: 0 3px 0 #047857, 0 6px 12px rgba(0,0,0,0.14);
+  }
+
+  /* =========================================
+     2. 게임 플레이 화면 (Play Screen)
+  ========================================= */
+  #play-screen {
+    padding: 12px 18px 14px;
+    justify-content: space-between;
+  }
+
+  .top-hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 20;
+  }
+
+  /* 밝은 스테인리스 급식판 */
+  .lunch-tray {
+    flex: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    border: 4px solid #94a3b8;
+    border-radius: 18px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: inset 0 2px 6px rgba(255,255,255,0.95), 0 5px 12px rgba(0,0,0,0.08);
+  }
+  .tray-guide {
+    font-size: 13px;
+    font-weight: 800;
+    color: #334155;
+    line-height: 1.3;
+    max-width: 140px;
+  }
+  .tray-slots {
+    display: flex;
+    gap: 10px;
+  }
+  .food-slot {
+    width: 122px;
+    height: 68px;
+    background: #f1f5f9;
+    border: 3px inset #cbd5e1;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    touch-action: none;
+    transition: transform 0.15s, background 0.2s, opacity 0.15s;
+  }
+  .food-slot.available {
+    background: #ffffff;
+    border: 3px solid #38bdf8;
+    cursor: grab;
+    box-shadow: 0 4px 8px rgba(2, 132, 199, 0.14);
+  }
+  .food-slot.available:hover {
+    transform: translateY(-3px) scale(1.03);
+    border-color: #fb923c;
+  }
+  .food-slot.dragging-source {
+    opacity: 0.35;
+    transform: scale(0.95);
+    border-style: dashed;
+  }
+  .food-slot.done {
+    background: #dcfce7;
+    border: 3px solid #22c55e;
+    opacity: 0.9;
+  }
+  .food-slot .emoji {
+    font-size: 28px;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .food-slot .name {
+    font-size: 12px;
+    font-weight: 800;
+    color: #1e293b;
+    margin-top: 3px;
+    pointer-events: none;
+  }
+  .food-slot .done-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: #16a34a;
+    color: #fff;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 10px;
+    pointer-events: none;
+  }
+
+  /* GPU 가속 부드러운 드래그 아이콘 */
+  #drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 9999;
+    font-size: 52px;
+    filter: drop-shadow(0 8px 14px rgba(0,0,0,0.25));
+    will-change: transform;
+    display: none;
+  }
+
+  /* 우측 상단 점수판 */
+  .score-panel {
+    background: #ffffff;
+    border: 4px solid #fbbf24;
+    border-radius: 18px;
+    padding: 6px 14px;
+    text-align: center;
+    min-width: 145px;
+    box-shadow: 0 5px 12px rgba(0,0,0,0.08);
+  }
+  .score-panel .label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #b45309;
+  }
+  .score-panel .value {
+    font-size: 24px;
+    font-weight: 900;
+    color: #ea580c;
+    line-height: 1.1;
+  }
+  .score-panel .progress-txt {
+    font-size: 11px;
+    font-weight: bold;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  /* 사운드 음소거 토글 버튼 */
+  .btn-sound-toggle {
+    background: #fef3c7;
+    border: 3px solid #f59e0b;
+    border-radius: 14px;
+    padding: 6px 8px;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #d97706;
+    transition: transform 0.1s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+  }
+  .btn-sound-toggle:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #d97706;
+  }
+  .btn-sound-toggle span {
+    font-size: 10px;
+    font-weight: 900;
+    color: #92400e;
+    margin-top: 2px;
+  }
+
+  /* 중앙 메인 영역 */
+  .middle-stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 2px 0;
+  }
+
+  .character-stage {
+    position: relative;
+    width: 330px;
+    height: 395px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* 캐릭터 내부를 이동하는 음식물 알갱이 + 반짝이는 위치 힌트 타겟 링 */
+  #digesting-bolus {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    z-index: 36;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #digesting-bolus .bolus-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3.5px solid #facc15;
+    background: radial-gradient(circle, rgba(254, 240, 138, 0.78) 0%, rgba(250, 204, 21, 0.25) 70%, transparent 100%);
+    box-shadow: 0 0 12px #f59e0b, inset 0 0 8px #ffffff;
+    animation: targetPing 1.1s infinite ease-in-out;
+  }
+  #digesting-bolus .bolus-emoji {
+    position: relative;
+    font-size: 22px;
+    z-index: 2;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4));
+  }
+  @keyframes targetPing {
+    0%, 100% { transform: scale(0.95); opacity: 0.95; }
+    50% { transform: scale(1.22); opacity: 1; }
+  }
+
+  /* 먹는 중 우물우물 말풍선 */
+  #chewing-bubble {
+    position: absolute;
+    top: 86px;
+    right: -28px;
+    background: #ffffff;
+    color: #ea580c;
+    border: 3px solid #fb923c;
+    border-radius: 16px;
+    padding: 5px 12px;
+    font-size: 14px;
+    font-weight: 900;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    z-index: 45;
+    display: none;
+    white-space: nowrap;
+    animation: chewBounce 0.32s infinite alternate;
+  }
+  @keyframes chewBounce {
+    from { transform: translateY(0) scale(0.96); }
+    to { transform: translateY(-4px) scale(1.05); }
+  }
+
+  @keyframes organPulse {
+    0%, 100% { filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.95)); opacity: 1; }
+    50% { filter: drop-shadow(0 0 16px rgba(239, 68, 68, 1)); opacity: 0.85; }
+  }
+  .organ-active {
+    animation: organPulse 1s infinite ease-in-out;
+  }
+
+  @keyframes mouthInvite {
+    0%, 100% { transform: translate(165px, 140px) scale(1); }
+    50% { transform: translate(165px, 140px) scale(1.16); }
+  }
+  .mouth-highlight {
+    animation: mouthInvite 0.65s infinite ease-in-out;
+  }
+
+  /* 오른쪽 중간: 시간 흐름 막대 게이지 */
+  .timer-sidebar {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 82px;
+    background: rgba(255, 255, 255, 0.98);
+    border: 4px solid #38bdf8;
+    border-radius: 20px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.08);
+    z-index: 30;
+  }
+  .timer-title {
+    font-size: 12px;
+    font-weight: 900;
+    color: #0284c7;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .timer-bar-track {
+    width: 26px;
+    height: 170px;
+    background: #f1f5f9;
+    border-radius: 14px;
+    border: 3px solid #94a3b8;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 2px;
+  }
+  .timer-bar-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(180deg, #4ade80 0%, #facc15 55%, #fb7185 100%);
+    border-radius: 10px;
+    transition: height 0.1s linear;
+  }
+  .timer-score-box {
+    margin-top: 8px;
+    background: #fef9c3;
+    border: 2px solid #fbbf24;
+    border-radius: 10px;
+    padding: 4px 6px;
+    text-align: center;
+    width: 100%;
+  }
+  .timer-score-box .pts {
+    font-size: 15px;
+    font-weight: 900;
+    color: #d97706;
+  }
+  .timer-score-box .sub {
+    font-size: 10px;
+    font-weight: bold;
+    color: #78350f;
+  }
+
+  /* 하단 퀴즈 카드 패널 */
+  .quiz-dock {
+    background: rgba(255, 255, 255, 0.98);
+    border: 4px solid #fb923c;
+    border-radius: 20px;
+    padding: 10px 18px;
+    box-shadow: 0 -4px 16px rgba(0,0,0,0.07);
+    z-index: 30;
+    min-height: 104px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .idle-hint {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 800;
+    color: #334155;
+  }
+  .idle-hint span {
+    color: #ea580c;
+  }
+
+  .question-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 10px;
+  }
+  .question-text {
+    font-size: 16px;
+    font-weight: 900;
+    color: #1e293b;
+  }
+  .question-badge {
+    background: #ffedd5;
+    color: #c2410c;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 3px 10px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .cards-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+  .choice-card {
+    flex: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+    border: 3px solid #38bdf8;
+    border-radius: 14px;
+    padding: 10px 8px;
+    font-size: 16px;
+    font-weight: 900;
+    color: #0f172a;
+    cursor: pointer;
+    text-align: center;
+    box-shadow: 0 4px 0 #0284c7;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .choice-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background: #e0f2fe;
+  }
+  .choice-card:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #0284c7;
+  }
+  .choice-card:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+  .choice-card.wrong {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #b91c1c;
+    box-shadow: 0 4px 0 #dc2626;
+  }
+  .choice-card.correct {
+    background: #dcfce7;
+    border-color: #22c55e;
+    color: #15803d;
+    box-shadow: 0 4px 0 #16a34a;
+  }
+
+  .retry-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fef2f2;
+    border: 2px solid #fca5a5;
+    border-radius: 12px;
+    padding: 6px 14px;
+    margin-top: 6px;
+  }
+  .retry-msg {
+    font-size: 14px;
+    font-weight: 800;
+    color: #b91c1c;
+  }
+  .btn-retry {
+    background: #ef4444;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 6px 16px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #991b1b;
+  }
+  .btn-retry:hover {
+    background: #dc2626;
+  }
+
+  /* =========================================
+     3. 결과 화면 (Result Screen - 급식실 배경 유지)
+  ========================================= */
+  #result-screen {
+    padding: 34px 26px 26px;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .btn-result-home {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    background: #ffffff;
+    color: #475569;
+    border: 3px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 7px 14px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #94a3b8;
+    transition: transform 0.1s, background 0.15s;
+    z-index: 20;
+  }
+  .btn-result-home:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .btn-result-home:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #94a3b8;
+  }
+
+  .result-banner {
+    background: linear-gradient(135deg, #4ade80, #10b981);
+    color: #ffffff;
+    padding: 12px 34px;
+    border-radius: 28px;
+    border: 4px solid #ffffff;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
+    text-align: center;
+    margin-top: 8px;
+  }
+  .result-banner h2 {
+    font-size: 30px;
+    font-weight: 900;
+    text-shadow: 1px 2px 0 rgba(6, 95, 70, 0.28);
+  }
+
+  .result-card {
+    background: rgba(255, 255, 255, 0.98);
+    border: 5px solid #fbbf24;
+    border-radius: 24px;
+    padding: 22px 30px;
+    width: 100%;
+    max-width: 650px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  .final-score-wrap {
+    margin-bottom: 16px;
+  }
+  .final-score-label {
+    font-size: 16px;
+    font-weight: 800;
+    color: #78350f;
+  }
+  .final-score-num {
+    font-size: 54px;
+    font-weight: 900;
+    color: #ea580c;
+    line-height: 1.1;
+    text-shadow: 2px 2px 0 #fef08a;
+  }
+  .grade-comment {
+    display: inline-block;
+    background: #fef9c3;
+    color: #b45309;
+    font-size: 15px;
+    font-weight: 800;
+    padding: 5px 16px;
+    border-radius: 14px;
+    margin-top: 6px;
+  }
+
+  .digested-summary {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 2px dashed #fde047;
+  }
+  .summary-chip {
+    background: #f0fdf4;
+    border: 2px solid #86efac;
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #166534;
+  }
+
+  /* =========================================
+     오답 확인 & 누적 점수 랭킹판 모달 오버레이
+  ========================================= */
+  .modal-overlay {
+    position: absolute;
+    inset: 24px;
+    background: rgba(255, 255, 255, 0.99);
+    border: 5px solid #fb923c;
+    border-radius: 24px;
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    padding: 20px 24px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.22);
+  }
+  .modal-overlay.active {
+    display: flex;
+  }
+  #ranking-overlay {
+    border-color: #0284c7;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid #fed7aa;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  #ranking-overlay .modal-header {
+    border-bottom-color: #bae6fd;
+  }
+  .modal-header h3 {
+    font-size: 22px;
+    color: #c2410c;
+    font-weight: 900;
+  }
+  #ranking-overlay .modal-header h3 {
+    color: #0369a1;
+  }
+  .btn-close-modal {
+    background: #475569;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    padding: 8px 18px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .modal-scroll-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 4px;
+  }
+  .wrong-item {
+    background: #fff7ed;
+    border: 2px solid #fdba74;
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+  .wrong-item .q-line {
+    font-size: 15px;
+    font-weight: 900;
+    color: #1e293b;
+    margin-bottom: 6px;
+  }
+  .wrong-item .ans-line {
+    font-size: 14px;
+    display: flex;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+  .my-wrong { color: #dc2626; font-weight: 800; }
+  .real-right { color: #16a34a; font-weight: 800; }
+  .wrong-item .exp-line {
+    font-size: 13px;
+    color: #475569;
+    background: #ffffff;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .perfect-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .perfect-box .big-emoji { font-size: 56px; }
+  .perfect-box p { font-size: 20px; font-weight: 900; color: #15803d; }
+
+  /* 랭킹판 전용 스타일 */
+  .ranking-summary-bar {
+    display: flex;
+    justify-content: space-around;
+    background: #f0f9ff;
+    border: 2px solid #7dd3fc;
+    border-radius: 14px;
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 900;
+    color: #0c4a6e;
+  }
+  .ranking-summary-bar span {
+    color: #ea580c;
+    font-size: 17px;
+  }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 10px 16px;
+  }
+  .rank-row.latest {
+    background: #fef9c3;
+    border-color: #f59e0b;
+    box-shadow: 0 3px 10px rgba(245, 158, 11, 0.18);
+  }
+  .rank-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .rank-medal {
+    font-size: 22px;
+    font-weight: 900;
+    min-width: 34px;
+    text-align: center;
+    color: #334155;
+  }
+  .rank-info .r-title {
+    font-size: 15px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+  .rank-info .r-menu {
+    font-size: 12px;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .rank-score {
+    font-size: 20px;
+    font-weight: 900;
+    color: #0284c7;
+  }
+  .rank-row.latest .rank-score {
+    color: #ea580c;
+  }
+
+  /* 조리대 냉장고 모달 전용 스타일 */
+  #fridge-overlay {
+    border-color: #10b981;
+  }
+  #fridge-overlay .modal-header {
+    border-bottom-color: #a7f3d0;
+  }
+  #fridge-overlay .modal-header h3 {
+    color: #047857;
+  }
+  .fridge-status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ecfdf5;
+    border: 2px solid #6ee7b7;
+    border-radius: 14px;
+    padding: 10px 16px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 900;
+    color: #065f46;
+  }
+  .fridge-status-bar span {
+    color: #ea580c;
+    font-size: 18px;
+  }
+  .fridge-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    overflow-y: auto;
+    padding-right: 4px;
+    flex: 1;
+  }
+  .fridge-item-card {
+    background: #ffffff;
+    border: 3px solid #34d399;
+    border-radius: 16px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.06);
+    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+  }
+  .fridge-item-card.selectable {
+    cursor: pointer;
+  }
+  .fridge-item-card.selectable:hover {
+    transform: translateY(-2px);
+    border-color: #38bdf8;
+  }
+  .fridge-item-card.selected-tray {
+    background: #fef9c3;
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px #fde047, 0 4px 10px rgba(245, 158, 11, 0.22);
+  }
+  .fridge-tray-preview {
+    background: #fffbeb;
+    border: 2px solid #fcd34d;
+    border-radius: 12px;
+    padding: 7px 14px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #92400e;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .fridge-item-card.locked {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+  .fridge-item-card .f-emoji {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  .fridge-item-card.locked .f-emoji {
+    background: #e2e8f0;
+    color: #64748b;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 900;
+    border: 2px dashed #94a3b8;
+  }
+  .fridge-item-card.locked .f-name {
+    color: #64748b;
+  }
+  @keyframes unlockCelebration {
+    0% { transform: scale(0.82); box-shadow: 0 0 0 rgba(250, 204, 21, 0); border-color: #f59e0b; background: #fef9c3; }
+    35% { transform: scale(1.08); box-shadow: 0 0 28px rgba(250, 204, 21, 0.95); border-color: #eab308; background: #fef08a; }
+    70% { transform: scale(0.98); box-shadow: 0 0 18px rgba(52, 211, 153, 0.8); }
+    100% { transform: scale(1); box-shadow: 0 3px 8px rgba(0,0,0,0.06); border-color: #34d399; background: #ffffff; }
+  }
+  .fridge-item-card.just-unlocked {
+    animation: unlockCelebration 1.1s ease-out;
+  }
+  .unlock-toast {
+    background: linear-gradient(90deg, #fef08a, #fde047, #fef08a);
+    border: 2px solid #f59e0b;
+    color: #92400e;
+    font-size: 14px;
+    font-weight: 900;
+    text-align: center;
+    padding: 7px 12px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    box-shadow: 0 4px 10px rgba(245, 158, 11, 0.2);
+    display: none;
+  }
+  .fridge-item-card .f-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+  .fridge-item-card .f-tag {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .fridge-item-card .f-status {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #16a34a;
+  }
+  .btn-unlock-food {
+    margin-top: 4px;
+    background: #f59e0b;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #b45309;
+  }
+  .btn-unlock-food:hover:not(:disabled) {
+    background: #d97706;
+  }
+  .btn-unlock-food:disabled {
+    background: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- 공통 밝고 화사한 급식실 배경 -->
+  <div class="cafeteria-bg">
+    <div class="garland">
+      <div class="flag"></div><div class="flag"></div><div class="flag"></div><div class="flag"></div>
+      <div class="flag"></div><div class="flag"></div><div class="flag"></div><div class="flag"></div>
+      <div class="flag"></div><div class="flag"></div><div class="flag"></div><div class="flag"></div>
+      <div class="flag"></div><div class="flag"></div><div class="flag"></div><div class="flag"></div>
+    </div>
+    <div class="cafeteria-window left"></div>
+    <div class="cafeteria-window right"></div>
+    <div class="cafeteria-clock"><span class="clock-label">점심시간 12:20</span></div>
+    <div class="cafeteria-tiles"></div>
+  </div>
+
+  <!-- =========================================
+       1. 시작 화면 (Start Screen)
+  ========================================= -->
+  <div id="start-screen" class="screen active">
+    <div class="title-banner">
+      <span class="sub-badge">🏫 중3 과학 소화기관 시뮬레이터</span>
+      <h1>🍱 내 점심의 소화 대탐험</h1>
+    </div>
+
+    <div class="start-center-grid">
+      <!-- 왼쪽: 급식 칠판 식단표 -->
+      <div class="chalkboard">
+        <div>
+          <div class="chalk-header">
+            <h2>📋 오늘의 급식 식단표</h2>
+          </div>
+          <ul class="chalk-menu-list">
+            <li><span>🍚 탄수화물 대표 메뉴</span><span class="nutrient-tag tag-carb">녹말 소화</span></li>
+            <li><span>🍖 단백질 대표 메뉴</span><span class="nutrient-tag tag-prot">단백질 소화</span></li>
+            <li><span>🥛 지방 대표 메뉴</span><span class="nutrient-tag tag-fat">지방 소화</span></li>
+          </ul>
+        </div>
+        <div class="chalk-footer">※ 입장할 때마다 새로운 급식 메뉴 3가지가 배식됩니다!</div>
+      </div>
+
+      <!-- 오른쪽 사이드: 초간단 규칙 카드 -->
+      <div class="rules-side-panel">
+        <h3>🎮 초간단 게임 규칙</h3>
+        <div class="rule-steps">
+          <div class="rule-item">
+            <div class="rule-icon">🥄</div>
+            <div class="rule-text">
+              <strong>1. 음식을 입으로 드래그!</strong>
+              <span>식판의 음식을 끌어다 학생 입에 넣어주세요.</span>
+            </div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">🧬</div>
+            <div class="rule-text">
+              <strong>2. 그림 속 음식 위치 확인 & 선택!</strong>
+              <span>몸속 반짝이는 기관에 맞는 답 카드를 고르세요.</span>
+            </div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon">⏱️</div>
+            <div class="rule-text">
+              <strong>3. 빠를수록 높은 점수!</strong>
+              <span>오른쪽 시간 막대 점수가 그대로 더해집니다.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-center-actions">
+      <button class="btn-primary" id="btn-enter-cafeteria">🍽️ 급식실 입장하기</button>
+    </div>
+  </div>
+
+  <!-- =========================================
+       2. 게임 플레이 화면 (Play Screen)
+  ========================================= -->
+  <div id="play-screen" class="screen">
+    <div class="top-hud">
+      <div class="lunch-tray">
+        <div class="tray-guide">👆 음식을 끌어<br>학생 입에 넣으세요!</div>
+        <div class="tray-slots" id="tray-slots"></div>
+      </div>
+      <div class="score-panel">
+        <div class="label">현재 소화 점수</div>
+        <div class="value" id="current-score">0점</div>
+        <div class="progress-txt" id="progress-txt">소화 완료: 0 / 3</div>
+      </div>
+      <button class="btn-sound-toggle" id="btn-sound-toggle" title="소리 켜기/끄기">
+        <div id="sound-icon">🔊</div>
+        <span id="sound-label">소리 ON</span>
+      </button>
+    </div>
+
+    <div class="middle-stage">
+      <div class="character-stage" id="character-stage">
+        <div id="chewing-bubble">우물우물 냠냠~ 😋</div>
+        <div id="digesting-bolus">
+          <div class="bolus-ring"></div>
+          <span class="bolus-emoji" id="bolus-emoji">🍚</span>
+        </div>
+
+        <!-- 깔끔하고 귀여운 학생 얼굴 + 정교한 소화기관 해부도 SVG -->
+        <svg id="student-svg" width="330" height="395" viewBox="0 0 330 480">
+          <defs>
+            <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffedd5"/>
+              <stop offset="100%" stop-color="#fed7aa"/>
+            </linearGradient>
+            <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4a352c"/>
+              <stop offset="100%" stop-color="#2e201b"/>
+            </linearGradient>
+            <linearGradient id="uniformGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3b82f6"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </linearGradient>
+            <linearGradient id="bodyCutGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff1f2"/>
+              <stop offset="100%" stop-color="#ffe4e6"/>
+            </linearGradient>
+          </defs>
+
+          <!-- 뒷머리 레이어 -->
+          <path d="M 88 92 C 82 145, 92 175, 112 180 L 218 180 C 238 175, 248 145, 242 92 Z" fill="url(#hairGrad)"/>
+
+          <!-- 귀 -->
+          <circle cx="94" cy="116" r="14" fill="#fed7aa" stroke="#fdba74" stroke-width="2"/>
+          <circle cx="236" cy="116" r="14" fill="#fed7aa" stroke="#fdba74" stroke-width="2"/>
+
+          <!-- 목 -->
+          <rect x="145" y="160" width="40" height="32" rx="10" fill="#fed7aa"/>
+
+          <!-- 교복 상의 몸통 -->
+          <path d="M 66 205 C 66 186, 105 180, 165 180 C 225 180, 264 186, 264 205 L 276 465 C 276 474, 268 478, 256 478 L 74 478 C 62 478, 54 474, 54 465 Z" fill="url(#uniformGrad)" stroke="#1e3a8a" stroke-width="3"/>
+
+          <!-- 교복 자켓 깃 라인 & 금단추 -->
+          <path d="M 122 186 L 146 226 L 165 212" fill="none" stroke="#1e40af" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 208 186 L 184 226 L 165 212" fill="none" stroke="#1e40af" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="80" cy="265" r="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+          <circle cx="80" cy="305" r="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+          <circle cx="250" cy="265" r="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+          <circle cx="250" cy="305" r="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+
+          <!-- 교복 흰색 셔츠 칼라 & 빨간 넥타이 -->
+          <polygon points="136,180 165,212 150,222 124,188" fill="#ffffff"/>
+          <polygon points="194,180 165,212 180,222 206,188" fill="#ffffff"/>
+          <polygon points="159,205 171,205 174,225 165,233 156,225" fill="#f43f5e"/>
+
+          <!-- 학생 명찰 -->
+          <rect x="74" y="212" width="40" height="16" rx="4" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+          <text x="94" y="223" font-size="9" font-weight="bold" fill="#1e3a8a" text-anchor="middle">중3과학</text>
+
+          <!-- 몸속 소화기관 투시 단면창 -->
+          <rect x="94" y="226" width="142" height="242" rx="42" fill="url(#bodyCutGrad)" stroke="#fda4af" stroke-width="4"/>
+
+          <!-- =====================================
+               정교한 소화기관 해부도 (식도 ~ 대장)
+          ====================================== -->
+          <!-- 1. 인두 & 식도 (Esophagus) -->
+          <g id="organ-esophagus">
+            <path d="M 158 166 L 158 278 C 158 286, 164 290, 170 290 L 172 278 L 172 166 Z" fill="#f9a8d4" stroke="#db2777" stroke-width="2.5"/>
+            <line x1="160" y1="205" x2="170" y2="205" stroke="#be185d" stroke-width="1.5"/>
+            <line x1="160" y1="225" x2="170" y2="225" stroke="#be185d" stroke-width="1.5"/>
+            <line x1="160" y1="245" x2="170" y2="245" stroke="#be185d" stroke-width="1.5"/>
+            <line x1="160" y1="265" x2="170" y2="265" stroke="#be185d" stroke-width="1.5"/>
+          </g>
+
+          <!-- 2. 간 & 쓸개 (Liver & Gallbladder) -->
+          <g id="organ-liver">
+            <path d="M 106 274 C 106 254, 146 250, 160 264 C 164 268, 152 288, 128 296 C 112 301, 106 288, 106 274 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2.5"/>
+            <ellipse cx="144" cy="293" rx="9" ry="6" transform="rotate(-20 144 293)" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
+            <path d="M 151 295 Q 160 305 162 325" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="3,2"/>
+          </g>
+
+          <!-- 3. 위 (Stomach - J자형 주머니) -->
+          <g id="organ-stomach">
+            <path d="M 164 282 C 185 276, 214 286, 214 312 C 214 336, 188 346, 166 338 C 156 334, 154 322, 162 316 C 167 312, 162 296, 164 282 Z" fill="#fb923c" stroke="#c2410c" stroke-width="2.8"/>
+            <path d="M 176 296 Q 194 302 196 318" fill="none" stroke="#9a3412" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M 173 310 Q 186 315 186 326" fill="none" stroke="#9a3412" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+
+          <!-- 4. 이자 (Pancreas) -->
+          <g id="organ-pancreas">
+            <path d="M 164 334 Q 192 332 212 342 Q 192 350 164 342 Z" fill="#fde047" stroke="#ca8a04" stroke-width="2"/>
+          </g>
+
+          <!-- 5. 대장 (Large Intestine) -->
+          <g id="organ-large">
+            <path d="M 114 434 L 114 364 C 114 350, 126 346, 140 346 L 190 346 C 204 346, 216 350, 216 364 L 216 426 C 216 438, 204 442, 190 442 L 166 442 L 166 462"
+                  fill="none" stroke="#d97706" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 114 434 L 114 364 C 114 350, 126 346, 140 346 L 190 346 C 204 346, 216 350, 216 364 L 216 426 C 216 438, 204 442, 190 442 L 166 442 L 166 462"
+                  fill="none" stroke="#fbbf24" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+
+          <!-- 6. 소장 (Small Intestine) -->
+          <g id="organ-small">
+            <rect x="128" y="358" width="74" height="72" rx="22" fill="#fda4af" stroke="#e11d48" stroke-width="2.5"/>
+            <path d="M 136 372 Q 165 364 194 374 Q 165 384 136 392 Q 165 400 194 408 Q 165 416 138 420"
+                  fill="none" stroke="#be123c" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 136 372 Q 165 364 194 374 Q 165 384 136 392 Q 165 400 194 408 Q 165 416 138 420"
+                  fill="none" stroke="#fecdd3" stroke-width="2" stroke-linecap="round"/>
+          </g>
+
+          <!-- =====================================
+               이전 버전의 깔끔하고 귀여운 기본 학생 얼굴 & 입
+          ====================================== -->
+          <path d="M 96 96 C 96 52, 234 52, 234 96 C 234 146, 206 172, 165 172 C 124 172, 96 146, 96 96 Z" fill="url(#skinGrad)" stroke="#fdba74" stroke-width="2.5"/>
+
+          <!-- 자연스러운 앞머리 & 정수리 아호게 -->
+          <path d="M 165 44 C 158 26, 174 20, 179 34 C 173 32, 168 38, 169 44 Z" fill="url(#hairGrad)"/>
+          <path d="M 92 98 C 90 48, 128 34, 165 34 C 202 34, 240 48, 238 98 C 232 76, 222 68, 212 84 C 204 68, 192 64, 182 86 C 172 64, 156 64, 146 86 C 136 66, 124 68, 116 84 C 106 68, 98 76, 92 98 Z" fill="url(#hairGrad)"/>
+          <path d="M 122 52 Q 142 46 156 52 M 176 52 Q 192 46 210 52" fill="none" stroke="#8c6858" stroke-width="3" stroke-linecap="round"/>
+
+          <!-- 눈썹 -->
+          <path d="M 122 92 Q 134 87 145 92" fill="none" stroke="#3f2e26" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 185 92 Q 196 87 208 92" fill="none" stroke="#3f2e26" stroke-width="3" stroke-linecap="round"/>
+
+          <!-- 초롱초롱한 눈 -->
+          <circle cx="134" cy="108" r="8.5" fill="#1e293b"/>
+          <circle cx="131" cy="105" r="3" fill="#ffffff"/>
+          <circle cx="196" cy="108" r="8.5" fill="#1e293b"/>
+          <circle cx="193" cy="105" r="3" fill="#ffffff"/>
+
+          <!-- 볼터치 -->
+          <ellipse cx="116" cy="124" rx="10" ry="5.5" fill="#fda4af" opacity="0.65"/>
+          <ellipse cx="214" cy="124" rx="10" ry="5.5" fill="#fda4af" opacity="0.65"/>
+
+          <!-- 입 (Mouth - 평소 / 크게 벌림 / 우물우물 씹기) -->
+          <g id="organ-mouth" transform="translate(165, 140)">
+            <!-- 1. 기본 상태 입 -->
+            <g id="mouth-normal">
+              <path d="M -14 -4 Q 0 -1 14 -4 C 15 10, -15 10, -14 -4 Z" fill="#9f1239" stroke="#881337" stroke-width="2"/>
+              <path d="M -8 3 Q 0 0 8 3 C 6 7, -6 7, -8 3 Z" fill="#fb7185"/>
+            </g>
+            <!-- 2. 음식 가까이 올 때 크게 '아~' 벌린 입 -->
+            <g id="mouth-wide" style="display:none;">
+              <ellipse cx="0" cy="2" rx="20" ry="16" fill="#881337" stroke="#fb7185" stroke-width="3"/>
+              <path d="M -12 -8 Q 0 -5 12 -8 L 10 -4 Q 0 -2 -10 -4 Z" fill="#ffffff"/>
+              <ellipse cx="0" cy="9" rx="11" ry="6" fill="#fb7185"/>
+            </g>
+            <!-- 3. 음식 먹을 때 우물우물 다문 입 -->
+            <g id="mouth-chew" style="display:none;">
+              <path d="M -16 1 Q -8 -4 0 1 Q 8 -4 16 1" fill="none" stroke="#881337" stroke-width="3.5" stroke-linecap="round"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- 오른쪽 중간: 시간 흐름 막대 게이지 -->
+      <div class="timer-sidebar">
+        <div class="timer-title">⏱️ 남은 시간</div>
+        <div class="timer-bar-track">
+          <div class="timer-bar-fill" id="timer-bar-fill"></div>
+        </div>
+        <div class="timer-score-box">
+          <div class="pts" id="timer-pts">+100점</div>
+          <div class="sub">획득 가능</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 퀴즈 카드 패널 -->
+    <div class="quiz-dock" id="quiz-dock">
+      <div class="idle-hint" id="idle-hint">
+        👆 위 급식판에서 <span>음식을 드래그</span>해서 학생의 입에 넣어주세요!
+      </div>
+
+      <div id="active-quiz-box" style="display:none;">
+        <div class="question-header">
+          <div class="question-text" id="question-text">문제 내용</div>
+          <div class="question-badge" id="question-badge">1 / 3 단계</div>
+        </div>
+        <div class="cards-row" id="cards-row"></div>
+        <div class="retry-bar" id="retry-bar" style="display:none;">
+          <span class="retry-msg">❌ 아쉬워요! 틀린 보기를 제외하고 바로 다시 선택해 보세요.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       3. 결과 화면 (Result Screen - 급식실 배경 유지)
+  ========================================= -->
+  <div id="result-screen" class="screen">
+    <button class="btn-result-home" id="btn-result-close" title="처음 화면으로 돌아가기">닫기 ✖</button>
+
+    <div class="result-banner">
+      <h2>🎉 오늘 점심 소화 대성공!</h2>
+    </div>
+
+    <div class="result-card">
+      <div class="final-score-wrap">
+        <div class="final-score-label">최종 소화 탐험 점수</div>
+        <div class="final-score-num" id="final-score-num">0점</div>
+        <div class="grade-comment" id="grade-comment">완벽한 소화 마스터!</div>
+      </div>
+
+      <div class="digested-summary" id="digested-summary"></div>
+    </div>
+
+    <!-- 하단 중앙: 오답 확인 · 내 점수 랭킹 · 조리대 냉장고 · 또하기 -->
+    <div class="bottom-center-actions" style="gap: 10px;">
+      <button class="btn-secondary" id="btn-show-wrong" style="padding: 13px 18px; font-size: 16px;">📝 오답 확인</button>
+      <button class="btn-ranking" id="btn-show-ranking" style="padding: 13px 18px; font-size: 16px;">🏆 내 점수 랭킹</button>
+      <button class="btn-fridge" id="btn-show-fridge" style="padding: 13px 18px; font-size: 16px;">🧊 조리대 냉장고</button>
+      <button class="btn-primary" id="btn-restart" style="padding: 13px 24px; font-size: 17px;">🍱 또하기</button>
+    </div>
+  </div>
+
+  <!-- =========================================
+       오답 확인 노트 모달
+  ========================================= -->
+  <div id="wrong-note-overlay" class="modal-overlay">
+    <div class="modal-header">
+      <h3>📝 틀린 문제 복습 노트</h3>
+      <button class="btn-close-modal" id="btn-close-wrong">닫기 ✖</button>
+    </div>
+    <div class="modal-scroll-list" id="wrong-list"></div>
+  </div>
+
+  <!-- =========================================
+       누적 점수 랭킹판 모달
+  ========================================= -->
+  <div id="ranking-overlay" class="modal-overlay">
+    <div class="modal-header">
+      <h3>🏆 내 소화 탐험 누적 점수 랭킹판</h3>
+      <button class="btn-close-modal" id="btn-close-ranking">닫기 ✖</button>
+    </div>
+    <div class="ranking-summary-bar" id="ranking-summary-bar">
+      <div>총 도전 횟수: <span id="rank-total-plays">0회</span></div>
+      <div>나의 최고 기록: <span id="rank-best-score">0점</span></div>
+    </div>
+    <div class="modal-scroll-list" id="ranking-list"></div>
+  </div>
+
+  <!-- =========================================
+       조리대 냉장고 (누적 점수 음식 해금) 모달
+  ========================================= -->
+  <div id="fridge-overlay" class="modal-overlay">
+    <div class="modal-header">
+      <h3>🧊 급식실 조리대 냉장고 (새 메뉴 해금)</h3>
+      <button class="btn-close-modal" id="btn-close-fridge">닫기 ✖</button>
+    </div>
+    <div class="fridge-status-bar">
+      <div>나의 누적 소화 점수: <span id="fridge-cum-score">0점</span></div>
+      <div>해금된 메뉴: <span id="fridge-unlocked-count">3 / 24개</span></div>
+    </div>
+    <div class="fridge-tray-preview" id="fridge-tray-preview">
+      <span>🍱 다음 급식판 예약: 🎲 자동 랜덤 배식</span>
+      <span style="font-size:11px; color:#b45309;">※ 해금된 음식을 클릭해 직접 골라보세요!</span>
+    </div>
+    <div class="unlock-toast" id="unlock-toast">🎉 새로운 비밀 급식 메뉴가 공개되었습니다!</div>
+    <div class="fridge-grid" id="fridge-grid"></div>
+  </div>
+</div>
+
+<!-- GPU 가속 드래그 플로팅 아이콘 (scale transform 영향을 받지 않도록 wrapper 바깥에 배치) -->
+<div id="drag-ghost">🍚</div>
+
+<script>
+  /* =========================================================
+     1. Web Audio API 통합 사운드 엔진 (학교 종소리 · 순차 BGM · 먹는 소리 · 효과음)
+  ========================================================= */
+  let audioCtx = null;
+  let isMuted = false;
+  let bgmTimer = null;
+  let bgmStep = 0;
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playNote(freq, type, duration, delay = 0, vol = 0.14) {
+    if (isMuted) return;
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch (e) {}
+  }
+
+  // 경쾌한 학교 종소리 (웨스트민스터 차임벨) 재생 후 콜백 실행
+  function sfxSchoolBell(onComplete) {
+    const bellNotes = [
+      { f: 659.25, t: 0.00, d: 0.50 }, // 미
+      { f: 523.25, t: 0.52, d: 0.50 }, // 도
+      { f: 587.33, t: 1.04, d: 0.50 }, // 레
+      { f: 392.00, t: 1.56, d: 0.85 }  // 솔
+    ];
+    bellNotes.forEach(n => {
+      playNote(n.f, 'sine', n.d, n.t, 0.18);
+      playNote(n.f * 2, 'triangle', n.d * 0.7, n.t, 0.05);
+    });
+    if (typeof onComplete === 'function') {
+      setTimeout(onComplete, 2450);
+    }
+  }
+
+  // 밝고 경쾌한 급식실 배경음악(BGM)
+  const BGM_MELODY = [
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 698.46, 880.00, 698.46,
+    523.25, 659.25, 783.99, 1046.50,
+    880.00, 783.99, 659.25, 587.33
+  ];
+
+  function startBGM() {
+    stopBGM();
+    bgmStep = 0;
+    bgmTimer = setInterval(() => {
+      if (isMuted) return;
+      const freq = BGM_MELODY[bgmStep % BGM_MELODY.length];
+      playNote(freq, 'triangle', 0.24, 0, 0.055);
+      if (bgmStep % 2 === 0) {
+        playNote(freq * 0.5, 'sine', 0.28, 0, 0.04);
+      }
+      bgmStep++;
+    }, 340);
+  }
+
+  function stopBGM() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  function sfxClick() { playNote(560, 'sine', 0.1, 0, 0.12); }
+  function sfxPop() { playNote(440, 'sine', 0.09, 0, 0.13); playNote(660, 'sine', 0.1, 0.04, 0.12); }
+  function sfxHoverMouth() { playNote(784, 'sine', 0.09, 0, 0.09); }
+
+  // 귀여운 '우물우물 냠냠~ 꿀꺽!' 먹는 소리
+  function sfxChewAndSwallow() {
+    const chews = [0, 0.2, 0.4, 0.6];
+    chews.forEach((delay, idx) => {
+      const base = idx % 2 === 0 ? 310 : 360;
+      playNote(base, 'triangle', 0.11, delay, 0.16);
+      playNote(base * 1.4, 'sine', 0.08, delay + 0.04, 0.10);
+    });
+    // 마지막 꿀꺽!
+    playNote(260, 'sine', 0.12, 0.76, 0.15);
+    playNote(520, 'sine', 0.16, 0.82, 0.15);
+  }
+
+  function sfxCorrect() {
+    playNote(523.25, 'sine', 0.12, 0, 0.15);
+    playNote(659.25, 'sine', 0.12, 0.09, 0.15);
+    playNote(783.99, 'sine', 0.24, 0.18, 0.17);
+  }
+
+  function sfxWrong() {
+    playNote(230, 'sawtooth', 0.18, 0, 0.14);
+    playNote(185, 'sawtooth', 0.24, 0.14, 0.14);
+  }
+
+  // 조리대 냉장고 새 메뉴 해금 축하 팡파르 효과음
+  function sfxUnlockCelebration() {
+    const notes = [
+      { f: 523.25, t: 0.00, d: 0.12 }, // 도
+      { f: 659.25, t: 0.10, d: 0.12 }, // 미
+      { f: 783.99, t: 0.20, d: 0.12 }, // 솔
+      { f: 1046.50, t: 0.32, d: 0.35 }, // 높은 도
+      { f: 880.00, t: 0.50, d: 0.14 }, // 라
+      { f: 1046.50, t: 0.64, d: 0.45 }  // 높은 도!
+    ];
+    notes.forEach(n => {
+      playNote(n.f, 'triangle', n.d, n.t, 0.18);
+      playNote(n.f * 1.5, 'sine', n.d * 0.8, n.t, 0.07);
+    });
+  }
+
+  // SVG 해부도(330x480 viewBox -> 330x395px 렌더링 비율 반영) 각 기관 정중앙 좌표
+  function svgPos(vx, vy) {
+    return {
+      x: Math.round(vx * (330 / 330)),
+      y: Math.round(vy * (395 / 480))
+    };
+  }
+
+  const ORGAN_COORDS = {
+    mouth:     svgPos(165, 140),
+    esophagus: svgPos(165, 224),
+    liver:     svgPos(133, 275),
+    stomach:   svgPos(188, 310),
+    pancreas:  svgPos(188, 340),
+    small:     svgPos(165, 394),
+    large:     svgPos(114, 394),
+    rectum:    svgPos(166, 444)
+  };
+
+  // 탄수화물 8종 · 단백질 8종 · 지방 8종 = 총 24종 메뉴 (중3 중·중하 기본 난이도)
+  const FOOD_POOL = {
+    carb: [
+      {
+        id: 'rice',
+        name: '따끈한 흰쌀밥',
+        emoji: '🍚',
+        nutrient: '탄수화물',
+        unlockCost: 0,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '입에서 밥을 꼭꼭 씹는 중! 침이 가장 먼저 분해하는 영양소는?',
+            options: ['녹말(탄수화물)', '단백질', '지방'],
+            answer: '녹말(탄수화물)',
+            explanation: '입의 침 속 소화 효소는 밥 속의 녹말(탄수화물)을 가장 먼저 분해합니다.'
+          },
+          {
+            organId: 'organ-esophagus',
+            organLabel: '식도',
+            pos: ORGAN_COORDS.esophagus,
+            question: '그림처럼 입과 위를 연결하며 음식물을 위로 내려보내는 긴 관은?',
+            options: ['식도', '대장', '쓸개'],
+            answer: '식도',
+            explanation: '식도는 입에서 삼킨 음식물을 위까지 이동시키는 통로입니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '그림 속 구불구불한 기관에서 탄수화물이 최종 분해된 영양소는?',
+            options: ['포도당', '아미노산', '지방산'],
+            answer: '포도당',
+            explanation: '탄수화물(녹말)은 소장에서 최종적으로 포도당으로 분해됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'noodle',
+        name: '멸치 잔치국수',
+        emoji: '🍜',
+        nutrient: '탄수화물',
+        unlockCost: 500,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '그림 위치에서 국수 속 녹말을 분해하는 소화액은 무엇일까요?',
+            options: ['침', '위액', '쓸개즙'],
+            answer: '침',
+            explanation: '입에서는 침이 분비되어 녹말을 분해합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '음식이 도착한 이 기관! 영양소의 최종 소화와 흡수가 일어나는 곳은?',
+            options: ['소장', '식도', '위'],
+            answer: '소장',
+            explanation: '소장은 영양소의 최종 소화와 흡수가 모두 일어나는 곳입니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 안쪽 벽에 촘촘히 나 있어 영양소를 흡수하는 작은 돌기는?',
+            options: ['융털', '기관지', '콩팥'],
+            answer: '융털',
+            explanation: '소장 벽의 수많은 융털이 영양소를 효율적으로 흡수합니다.'
+          }
+        ]
+      },
+      {
+        id: 'curry',
+        name: '감자 카레라이스',
+        emoji: '🍛',
+        nutrient: '탄수화물',
+        unlockCost: 1100,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '입에서 침 속 아밀레이스가 녹말을 분해해 만드는 단맛의 당은?',
+            options: ['엿당', '아미노산', '지방산'],
+            answer: '엿당',
+            explanation: '밥을 오래 씹으면 단맛이 나는 이유는 녹말이 엿당으로 변하기 때문입니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '그림 위치에서 탄수화물이 최종 분해된 형태는 무엇일까요?',
+            options: ['포도당', '단백질', '지방'],
+            answer: '포도당',
+            explanation: '탄수화물은 소장에서 최종적으로 포도당으로 분해됩니다.'
+          },
+          {
+            organId: 'organ-large',
+            organLabel: '대장',
+            pos: ORGAN_COORDS.large,
+            question: '소장을 둘러싼 이 굵은 관(대장)을 지날 때 주로 흡수되는 물질은?',
+            options: ['물', '포도당', '아미노산'],
+            answer: '물',
+            explanation: '대장에서는 소화 효소가 나오지 않고 남은 찌꺼기에서 주로 물을 흡수합니다.'
+          }
+        ]
+      },
+      {
+        id: 'sweetpotato',
+        name: '달콤 고구마맛탕',
+        emoji: '🍠',
+        nutrient: '탄수화물',
+        unlockCost: 1800,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '고구마 속 녹말을 분해하는 침 속 소화 효소 이름은?',
+            options: ['아밀레이스', '펩신', '라이페이스'],
+            answer: '아밀레이스',
+            explanation: '침 속의 아밀레이스는 녹말을 분해하는 소화 효소입니다.'
+          },
+          {
+            organId: 'organ-pancreas',
+            organLabel: '이자 → 소장',
+            pos: ORGAN_COORDS.pancreas,
+            question: '위 뒤쪽의 노란 기관! 소장으로 아밀레이스를 보내는 곳은?',
+            options: ['이자', '간', '식도'],
+            answer: '이자',
+            explanation: '이자에서 만든 이자액 속에는 녹말을 분해하는 아밀레이스가 들어 있습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 최종 분해된 포도당은 융털의 어디로 흡수될까요?',
+            options: ['모세혈관', '암죽관', '식도'],
+            answer: '모세혈관',
+            explanation: '포도당은 소장 융털의 모세혈관으로 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'tteok',
+        name: '쫄깃 가래떡구이',
+        emoji: '🍡',
+        nutrient: '탄수화물',
+        unlockCost: 2600,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '입안에서 이로 떡을 잘게 부수고 침과 골고루 섞는 소화는?',
+            options: ['기계적 소화', '배설 작용', '호흡 작용'],
+            answer: '기계적 소화',
+            explanation: '씹는 운동처럼 음식물을 잘게 부수고 섞는 것은 기계적 소화입니다.'
+          },
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '떡이 지나가는 이 주머니 모양 기관(위)에서 분비되는 소화액은?',
+            options: ['위액', '침', '쓸개즙'],
+            answer: '위액',
+            explanation: '위에서는 위액이 분비됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 탄수화물이 최종 분해되어 만들어지는 물질은?',
+            options: ['포도당', '단백질', '지방'],
+            answer: '포도당',
+            explanation: '탄수화물의 최종 소화 산물은 포도당입니다.'
+          }
+        ]
+      },
+      {
+        id: 'bread',
+        name: '부드러운 모닝빵',
+        emoji: '🥐',
+        nutrient: '탄수화물',
+        unlockCost: 3500,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '침 속 아밀레이스가 가장 활발하게 일하는 온도는 몇 ℃일까요?',
+            options: ['체온(약 36~37℃)', '얼음물(0℃)', '끓는 물(100℃)'],
+            answer: '체온(약 36~37℃)',
+            explanation: '소화 효소는 우리 몸의 체온 범위(약 36~37℃)에서 가장 활발히 작용합니다.'
+          },
+          {
+            organId: 'organ-esophagus',
+            organLabel: '식도',
+            pos: ORGAN_COORDS.esophagus,
+            question: '식도에서는 소화 효소가 나올까요, 나오지 않을까요?',
+            options: ['나오지 않는다', '침이 나온다', '위액이 나온다'],
+            answer: '나오지 않는다',
+            explanation: '식도는 소화 효소가 나오지 않고 음식물을 위로 내려보내기만 합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 융털로 흡수된 포도당은 혈액을 타고 어디로 갈까요?',
+            options: ['심장을 거쳐 온몸', '다시 입속', '바로 대장 밖'],
+            answer: '심장을 거쳐 온몸',
+            explanation: '흡수된 영양소는 심장을 거쳐 온몸의 세포로 전달됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'corn_soup',
+        name: '고소한 옥수수수프',
+        emoji: '🥣',
+        nutrient: '탄수화물',
+        unlockCost: 4500,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '3대 영양소 중 입에서 가장 먼저 소화가 시작되는 영양소는?',
+            options: ['탄수화물(녹말)', '단백질', '지방'],
+            answer: '탄수화물(녹말)',
+            explanation: '입의 침에는 녹말 분해 효소만 있어 탄수화물이 가장 먼저 소화됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 안쪽 벽에 주름과 융털이 많은 까닭은 무엇일까요?',
+            options: ['영양소 흡수 면적 확대', '음식을 얼리기 위해', '숨을 쉬기 위해'],
+            answer: '영양소 흡수 면적 확대',
+            explanation: '주름과 융털은 영양소와 닿는 면적을 넓혀 효율적으로 흡수하게 합니다.'
+          },
+          {
+            organId: 'organ-large',
+            organLabel: '대장',
+            pos: ORGAN_COORDS.large,
+            question: '그림 위치(대장)에서 주로 흡수되는 물질은 무엇인가요?',
+            options: ['물', '포도당', '지방'],
+            answer: '물',
+            explanation: '대장에서는 주로 물을 흡수합니다.'
+          }
+        ]
+      },
+      {
+        id: 'banana',
+        name: '달콤한 후식 바나나',
+        emoji: '🍌',
+        nutrient: '탄수화물',
+        unlockCost: 5600,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '바나나 속 녹말이 입에서 침을 만나 변하는 물질은?',
+            options: ['엿당', '아미노산', '지방산'],
+            answer: '엿당',
+            explanation: '침의 아밀레이스는 녹말을 엿당으로 분해합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 엿당이 최종 분해되어 만들어지는 영양소는?',
+            options: ['포도당', '녹말', '단백질'],
+            answer: '포도당',
+            explanation: '탄수화물은 소장에서 최종적으로 포도당이 됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '음식물 속 영양소를 잘게 분해(소화)해야 하는 이유는?',
+            options: ['세포막을 통과하기 위해', '맛을 느끼기 위해', '체온을 낮추기 위해'],
+            answer: '세포막을 통과하기 위해',
+            explanation: '영양소를 작게 분해해야 세포막을 통과해 몸속으로 흡수할 수 있습니다.'
+          }
+        ]
+      }
+    ],
+    protein: [
+      {
+        id: 'pork',
+        name: '바삭 수제돈가스',
+        emoji: '🍖',
+        nutrient: '단백질',
+        unlockCost: 0,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '음식이 머무는 이 주머니 모양 기관! 단백질이 처음 분해되는 곳은?',
+            options: ['위', '입', '대장'],
+            answer: '위',
+            explanation: '단백질은 입을 지나 위에서 위액(펩신)에 의해 처음으로 분해됩니다.'
+          },
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '이 기관에서 나오는 위액 속 단백질 소화 효소는?',
+            options: ['펩신', '아밀레이스', '라이페이스'],
+            answer: '펩신',
+            explanation: '위액에는 단백질 소화 효소인 펩신이 들어 있습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '그림 속 소장에서 단백질이 최종 분해되어 흡수되는 영양소는?',
+            options: ['아미노산', '포도당', '지방산'],
+            answer: '아미노산',
+            explanation: '단백질은 소장에서 최종적으로 아미노산으로 분해되어 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'egg',
+        name: '보들보들 달걀말이',
+        emoji: '🍳',
+        nutrient: '단백질',
+        unlockCost: 500,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '그림 위치에 도착! 달걀 속 단백질의 소화가 처음 시작되는 곳은?',
+            options: ['위', '식도', '대장'],
+            answer: '위',
+            explanation: '단백질은 위에서 처음으로 화학적 소화가 시작됩니다.'
+          },
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '위에서 펩신을 돕고 음식물 속 세균을 죽이는 강한 산성 물질은?',
+            options: ['염산', '침', '쓸개즙'],
+            answer: '염산',
+            explanation: '위액 속 염산은 펩신의 작용을 돕고 살균 작용을 합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 달걀 단백질이 최종 분해된 형태는 무엇일까요?',
+            options: ['아미노산', '엿당', '포도당'],
+            answer: '아미노산',
+            explanation: '단백질의 최종 소화 산물은 아미노산입니다.'
+          }
+        ]
+      },
+      {
+        id: 'chicken',
+        name: '간장 닭다리구이',
+        emoji: '🍗',
+        nutrient: '단백질',
+        unlockCost: 1100,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '그림 속 주머니 기관에서 분비되는 위액이 주로 소화하는 영양소는?',
+            options: ['단백질', '녹말', '지방'],
+            answer: '단백질',
+            explanation: '위액의 펩신은 단백질을 분해합니다.'
+          },
+          {
+            organId: 'organ-pancreas',
+            organLabel: '이자 → 소장',
+            pos: ORGAN_COORDS.pancreas,
+            question: '위 뒤쪽의 노란 기관! 3대 영양소 소화 효소를 모두 만드는 곳은?',
+            options: ['이자', '간', '식도'],
+            answer: '이자',
+            explanation: '이자액에는 3대 영양소를 모두 분해하는 소화 효소가 들어 있습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 융털의 모세혈관으로 흡수되는 단백질의 최종 산물은?',
+            options: ['아미노산', '포도당', '지방산'],
+            answer: '아미노산',
+            explanation: '단백질이 최종 분해된 아미노산은 융털의 모세혈관으로 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'tofu',
+        name: '고소한 두부조림',
+        emoji: '🧈',
+        nutrient: '단백질',
+        unlockCost: 1800,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '두부의 주영양소인 단백질은 입에서 침에 의해 분해될까요?',
+            options: ['분해되지 않는다', '포도당으로 변한다', '지방산으로 변한다'],
+            answer: '분해되지 않는다',
+            explanation: '침에는 녹말 분해 효소만 있으므로 단백질은 입에서 분해되지 않습니다.'
+          },
+          {
+            organId: 'organ-pancreas',
+            organLabel: '이자 → 소장',
+            pos: ORGAN_COORDS.pancreas,
+            question: '이자에서 만들어져 소장으로 분비되는 단백질 소화 효소는?',
+            options: ['트립신', '아밀레이스', '쓸개즙'],
+            answer: '트립신',
+            explanation: '이자액 속의 트립신은 소장에서 단백질을 분해합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 최종 분해된 아미노산은 융털의 어디로 흡수될까요?',
+            options: ['모세혈관', '암죽관', '기관지'],
+            answer: '모세혈관',
+            explanation: '아미노산과 포도당은 소장 융털의 모세혈관으로 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'bulgogi',
+        name: '짭짤 소불고기',
+        emoji: '🥩',
+        nutrient: '단백질',
+        unlockCost: 2600,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '강한 산성인 위액으로부터 위벽 스스로를 보호하는 끈적한 물질은?',
+            options: ['점액', '쓸개즙', '침'],
+            answer: '점액',
+            explanation: '위벽 안쪽은 점액으로 덮여 있어 염산과 펩신으로부터 위벽을 보호합니다.'
+          },
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '소불고기 속 단백질이 위에서 펩신을 만나 분해되는 곳은 어디인가요?',
+            options: ['위', '입', '대장'],
+            answer: '위',
+            explanation: '단백질은 위에서 펩신에 의해 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장을 거치며 단백질이 완전히 분해되어 생성되는 최종 물질은?',
+            options: ['아미노산', '엿당', '글리세롤'],
+            answer: '아미노산',
+            explanation: '소장에서 단백질이 최종 분해되면 아미노산이 됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'fish',
+        name: '매콤 생선까스',
+        emoji: '🐟',
+        nutrient: '단백질',
+        unlockCost: 3500,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '위 속의 단백질 소화 효소인 펩신은 어떤 환경에서 잘 작용할까요?',
+            options: ['산성(염산)', '얼음물', '공기 중'],
+            answer: '산성(염산)',
+            explanation: '펩신은 위액 속 염산이 만드는 산성 환경에서 활발하게 작용합니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '위에서 내려온 음식물이 본격적으로 최종 소화·흡수되는 이곳은?',
+            options: ['소장', '식도', '대장'],
+            answer: '소장',
+            explanation: '소장에서는 3대 영양소가 모두 최종 소화되어 흡수됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '생선 단백질이 분해되어 흡수된 아미노산의 주된 역할은?',
+            options: ['몸의 구성 성분', '즉각적인 배설', '빛 에너지 합성'],
+            answer: '몸의 구성 성분',
+            explanation: '흡수된 아미노산은 근육, 머리카락 등 우리 몸을 구성하는 데 주로 쓰입니다.'
+          }
+        ]
+      },
+      {
+        id: 'shrimp',
+        name: '통통 새우튀김',
+        emoji: '🍤',
+        nutrient: '단백질',
+        unlockCost: 4500,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '새우 속 단백질을 분해하는 위액의 소화 효소 이름은?',
+            options: ['펩신', '라이페이스', '아밀레이스'],
+            answer: '펩신',
+            explanation: '위액의 펩신이 단백질을 분해합니다.'
+          },
+          {
+            organId: 'organ-pancreas',
+            organLabel: '이자 → 소장',
+            pos: ORGAN_COORDS.pancreas,
+            question: '그림 위치(이자)에서 분비되어 단백질을 분해하는 효소는?',
+            options: ['트립신', '침', '염산'],
+            answer: '트립신',
+            explanation: '이자액에는 단백질 소화 효소인 트립신이 들어 있습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 융털의 모세혈관으로 함께 흡수되는 영양소 짝꿍은?',
+            options: ['포도당과 아미노산', '지방산과 글리세롤', '녹말과 지방'],
+            answer: '포도당과 아미노산',
+            explanation: '포도당과 아미노산은 융털의 모세혈관으로 함께 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'beans',
+        name: '달콤 검은콩자반',
+        emoji: '🫘',
+        nutrient: '단백질',
+        unlockCost: 5600,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '밭에서 나는 쇠고기라 불리는 콩! 주영양소인 단백질이 처음 소화되는 곳은?',
+            options: ['위', '입', '식도'],
+            answer: '위',
+            explanation: '단백질은 위에서 처음 화학적 소화가 시작됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 단백질이 최종 분해되어 만들어지는 물질은?',
+            options: ['아미노산', '포도당', '지방산'],
+            answer: '아미노산',
+            explanation: '단백질의 최종 소화 산물은 아미노산입니다.'
+          },
+          {
+            organId: 'organ-large',
+            organLabel: '대장',
+            pos: ORGAN_COORDS.large,
+            question: '소장을 지나 대장으로 넘어온 음식물 찌꺼기에서 주로 흡수되는 것은?',
+            options: ['물', '아미노산', '지방'],
+            answer: '물',
+            explanation: '대장에서는 남은 찌꺼기에서 주로 물을 흡수합니다.'
+          }
+        ]
+      }
+    ],
+    fat: [
+      {
+        id: 'milk',
+        name: '고소한 흰우유',
+        emoji: '🥛',
+        nutrient: '지방',
+        unlockCost: 0,
+        steps: [
+          {
+            organId: 'organ-liver',
+            organLabel: '간 · 쓸개 → 소장',
+            pos: ORGAN_COORDS.liver,
+            question: '그림 위치(간)에서 만들어져 지방 소화를 돕는 초록빛 액체는?',
+            options: ['쓸개즙', '침', '위액'],
+            answer: '쓸개즙',
+            explanation: '쓸개즙은 간에서 만들어져 쓸개에 저장되었다가 소장으로 분비되어 지방 소화를 돕습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '음식이 이동한 이 기관! 지방이 처음으로 분해되는 소화기관은?',
+            options: ['소장', '입', '위'],
+            answer: '소장',
+            explanation: '지방은 입과 위에서는 분해되지 않고 소장에서 처음 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 지방을 분해하는 소화 효소의 이름은 무엇일까요?',
+            options: ['라이페이스', '펩신', '아밀레이스'],
+            answer: '라이페이스',
+            explanation: '이자액의 라이페이스가 지방을 분해합니다.'
+          }
+        ]
+      },
+      {
+        id: 'cheese',
+        name: '달콤 치즈스틱',
+        emoji: '🧀',
+        nutrient: '지방',
+        unlockCost: 500,
+        steps: [
+          {
+            organId: 'organ-liver',
+            organLabel: '간 · 쓸개',
+            pos: ORGAN_COORDS.liver,
+            question: '그림 속 붉은 큰 기관! 지방 소화를 돕는 쓸개즙을 만드는 곳은?',
+            options: ['간', '위', '대장'],
+            answer: '간',
+            explanation: '쓸개즙은 간에서 생성됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 지방이 최종 분해되어 만들어지는 물질은?',
+            options: ['지방산과 모노글리세리드', '포도당', '아미노산'],
+            answer: '지방산과 모노글리세리드',
+            explanation: '지방은 소장에서 지방산과 모노글리세리드로 최종 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '분해된 지방 성분이 흡수되는 소장 융털 내부의 관은?',
+            options: ['암죽관', '식도', '기관지'],
+            answer: '암죽관',
+            explanation: '지방산과 모노글리세리드는 융털 가운데의 암죽관으로 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'corn',
+        name: '버터구이 옥수수',
+        emoji: '🌽',
+        nutrient: '지방',
+        unlockCost: 1100,
+        steps: [
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '그림 위치에 도착! 버터 속 지방이 소화 효소에 의해 분해되는 곳은?',
+            options: ['소장', '입', '식도'],
+            answer: '소장',
+            explanation: '지방은 소장에서 라이페이스에 의해 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 지방을 분해하는 소화 효소는 무엇일까요?',
+            options: ['라이페이스', '아밀레이스', '펩신'],
+            answer: '라이페이스',
+            explanation: '라이페이스는 지방을 분해하는 소화 효소입니다.'
+          },
+          {
+            organId: 'organ-large',
+            organLabel: '대장 끝(직장·항문)',
+            pos: ORGAN_COORDS.rectum,
+            question: '대장을 통과한 소화 찌꺼기가 마지막에 몸 밖으로 나가는 곳은?',
+            options: ['항문', '식도', '간'],
+            answer: '항문',
+            explanation: '대장에서 물을 흡수하고 남은 찌꺼기는 직장을 거쳐 항문으로 배출됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'nuts',
+        name: '고소한 아몬드멸치볶음',
+        emoji: '🥜',
+        nutrient: '지방',
+        unlockCost: 1800,
+        steps: [
+          {
+            organId: 'organ-liver',
+            organLabel: '간 · 쓸개',
+            pos: ORGAN_COORDS.liver,
+            question: '간에서 만들어진 쓸개즙에는 소화 효소가 들어 있을까요?',
+            options: ['소화 효소가 없다', '아밀레이스가 있다', '펩신이 있다'],
+            answer: '소화 효소가 없다',
+            explanation: '쓸개즙에는 소화 효소는 없지만 지방을 작은 알갱이로 섞어 소화를 돕습니다.'
+          },
+          {
+            organId: 'organ-pancreas',
+            organLabel: '이자 → 소장',
+            pos: ORGAN_COORDS.pancreas,
+            question: '아몬드 속 지방을 분해하는 라이페이스를 만들어 소장으로 보내는 기관은?',
+            options: ['이자', '위', '대장'],
+            answer: '이자',
+            explanation: '라이페이스는 이자에서 만들어져 소장으로 분비됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 융털의 암죽관으로 흡수되는 영양소는 무엇일까요?',
+            options: ['지방산과 모노글리세리드', '포도당', '아미노산'],
+            answer: '지방산과 모노글리세리드',
+            explanation: '지방산과 모노글리세리드는 융털의 암죽관으로 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'fries',
+        name: '바삭 감자튀김',
+        emoji: '🍟',
+        nutrient: '지방',
+        unlockCost: 2600,
+        steps: [
+          {
+            organId: 'organ-stomach',
+            organLabel: '위',
+            pos: ORGAN_COORDS.stomach,
+            question: '기름에 튀긴 감자의 지방 성분은 위액에 의해 분해될까요?',
+            options: ['분해되지 않는다', '포도당으로 변한다', '아미노산으로 변한다'],
+            answer: '분해되지 않는다',
+            explanation: '위액에는 단백질 분해 효소만 있으므로 지방은 위에서 분해되지 않습니다.'
+          },
+          {
+            organId: 'organ-liver',
+            organLabel: '간 · 쓸개',
+            pos: ORGAN_COORDS.liver,
+            question: '간에서 생성된 쓸개즙이 일시적으로 저장되는 초록색 주머니는?',
+            options: ['쓸개', '위', '이자'],
+            answer: '쓸개',
+            explanation: '쓸개즙은 간에서 만들어져 쓸개에 저장되었다가 소장으로 분비됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 지방이 분해될 때 라이페이스의 작용을 돕는 물질은?',
+            options: ['쓸개즙', '침', '염산'],
+            answer: '쓸개즙',
+            explanation: '쓸개즙이 지방을 잘게 쪼개어 라이페이스가 지방을 쉽게 분해하도록 돕습니다.'
+          }
+        ]
+      },
+      {
+        id: 'avocado',
+        name: '신선한 아보카도샐러드',
+        emoji: '🥑',
+        nutrient: '지방',
+        unlockCost: 3500,
+        steps: [
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '지방의 소화가 시작되고 끝나는 기관은 어디일까요?',
+            options: ['소장', '입', '위'],
+            answer: '소장',
+            explanation: '지방은 오직 소장에서만 소화 효소(라이페이스)에 의해 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '지방이 라이페이스에 의해 최종 분해되면 무엇이 될까요?',
+            options: ['지방산과 모노글리세리드', '포도당과 엿당', '아미노산과 물'],
+            answer: '지방산과 모노글리세리드',
+            explanation: '지방은 지방산과 모노글리세리드로 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '융털의 암죽관으로 흡수된 영양소가 최종적으로 합류하는 곳은?',
+            options: ['혈액(심장)', '식도', '대장'],
+            answer: '혈액(심장)',
+            explanation: '암죽관으로 흡수된 영양소도 결국 혈액과 합류해 심장으로 이동합니다.'
+          }
+        ]
+      },
+      {
+        id: 'butter_roll',
+        name: '달콤 버터와플',
+        emoji: '🧇',
+        nutrient: '지방',
+        unlockCost: 4500,
+        steps: [
+          {
+            organId: 'organ-liver',
+            organLabel: '간 · 쓸개',
+            pos: ORGAN_COORDS.liver,
+            question: '쓸개즙이 지방 덩어리를 작은 알갱이로 잘게 섞어 소화를 돕는 곳은?',
+            options: ['소장', '입', '식도'],
+            answer: '소장',
+            explanation: '간에서 만든 쓸개즙은 소장으로 분비되어 지방 소화를 돕습니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장에서 지방을 분해하는 소화 효소는 무엇인가요?',
+            options: ['라이페이스', '펩신', '아밀레이스'],
+            answer: '라이페이스',
+            explanation: '라이페이스는 지방을 분해하는 효소입니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '소장 융털의 구조를 바르게 설명한 것은?',
+            options: ['가운데 암죽관, 주변 모세혈관', '가운데 식도, 주변 대장', '가운데 간, 주변 위'],
+            answer: '가운데 암죽관, 주변 모세혈관',
+            explanation: '융털의 중심에는 암죽관이 있고, 그 주위를 모세혈관이 둘러싸고 있습니다.'
+          }
+        ]
+      },
+      {
+        id: 'bacon',
+        name: '노릇노릇 베이컨구이',
+        emoji: '🥓',
+        nutrient: '지방',
+        unlockCost: 5600,
+        steps: [
+          {
+            organId: 'organ-mouth',
+            organLabel: '입 (구강)',
+            pos: ORGAN_COORDS.mouth,
+            question: '베이컨의 지방 성분은 입에서 침에 의해 소화될까요?',
+            options: ['소화되지 않는다', '지방산으로 변한다', '포도당으로 변한다'],
+            answer: '소화되지 않는다',
+            explanation: '지방은 입과 위에서는 분해되지 않고 소장에서만 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '지방이 소장에서 최종 분해되어 생성되는 두 가지 물질은?',
+            options: ['지방산과 모노글리세리드', '포도당과 아미노산', '엿당과 염산'],
+            answer: '지방산과 모노글리세리드',
+            explanation: '지방은 소장에서 지방산과 모노글리세리드로 최종 분해됩니다.'
+          },
+          {
+            organId: 'organ-small',
+            organLabel: '소장',
+            pos: ORGAN_COORDS.small,
+            question: '지방산과 모노글리세리드가 흡수되는 소장 융털 내부의 통로는?',
+            options: ['암죽관', '모세혈관', '기관'],
+            answer: '암죽관',
+            explanation: '지방산과 모노글리세리드는 융털의 암죽관으로 흡수됩니다.'
+          }
+        ]
+      }
+    ]
+  };
+
+  /* =========================================================
+     3. 게임 상태 변수 & 해금/전 판 비겹침 관리 변수
+  ========================================================= */
+  let currentMenu = [];
+  let unlockedFoodIds = new Set(['rice', 'pork', 'milk']); // 처음엔 탄·단·지 기본 1개씩만 해금
+  let cumulativeScore = 0; // 누적 점수 (음식 해금 기준)
+  let selectedNextMenu = { carb: null, protein: null, fat: null }; // 조리대 냉장고에서 직접 고른 다음 식단
+
+  let lastRoundFoodIds = new Set();
+  let usedHistoryByType = {
+    carb: new Set(),
+    protein: new Set(),
+    fat: new Set()
+  };
+
+  let digestedIds = new Set();
+  let activeFood = null;
+  let activeStepIdx = 0;
+  let totalScore = 0;
+  let wrongRecords = [];
+  let isQuestionLocked = false;
+  let isChewing = false;
+
+  let scoreHistory = [];
+  let playAttemptCount = 0;
+
+  const MAX_TIME = 12.0;
+  let timeLeft = MAX_TIME;
+  let timerInterval = null;
+  let currentPotentialPts = 100;
+
+  let draggingFood = null;
+  let draggingSlotEl = null;
+  let wasNearMouth = false;
+
+  /* =========================================================
+     4. DOM 요소 참조
+  ========================================================= */
+  const startScreen = document.getElementById('start-screen');
+  const playScreen = document.getElementById('play-screen');
+  const resultScreen = document.getElementById('result-screen');
+
+  const traySlotsEl = document.getElementById('tray-slots');
+  const currentScoreEl = document.getElementById('current-score');
+  const progressTxtEl = document.getElementById('progress-txt');
+
+  const timerBarFillEl = document.getElementById('timer-bar-fill');
+  const timerPtsEl = document.getElementById('timer-pts');
+
+  const idleHintEl = document.getElementById('idle-hint');
+  const activeQuizBoxEl = document.getElementById('active-quiz-box');
+  const questionTextEl = document.getElementById('question-text');
+  const questionBadgeEl = document.getElementById('question-badge');
+  const cardsRowEl = document.getElementById('cards-row');
+  const retryBarEl = document.getElementById('retry-bar');
+
+  const bolusEl = document.getElementById('digesting-bolus');
+  const bolusEmojiEl = document.getElementById('bolus-emoji');
+  const chewingBubbleEl = document.getElementById('chewing-bubble');
+  const mouthNormalEl = document.getElementById('mouth-normal');
+  const mouthWideEl = document.getElementById('mouth-wide');
+  const mouthChewEl = document.getElementById('mouth-chew');
+  const organMouthEl = document.getElementById('organ-mouth');
+  const dragGhostEl = document.getElementById('drag-ghost');
+
+  const wrongOverlayEl = document.getElementById('wrong-note-overlay');
+  const wrongListEl = document.getElementById('wrong-list');
+
+  const rankingOverlayEl = document.getElementById('ranking-overlay');
+  const rankingListEl = document.getElementById('ranking-list');
+  const rankTotalPlaysEl = document.getElementById('rank-total-plays');
+  const rankBestScoreEl = document.getElementById('rank-best-score');
+
+  const fridgeOverlayEl = document.getElementById('fridge-overlay');
+  const fridgeGridEl = document.getElementById('fridge-grid');
+  const fridgeCumScoreEl = document.getElementById('fridge-cum-score');
+  const fridgeUnlockedCountEl = document.getElementById('fridge-unlocked-count');
+  const fridgeTrayPreviewEl = document.getElementById('fridge-tray-preview');
+  const unlockToastEl = document.getElementById('unlock-toast');
+
+  /* =========================================================
+     5. 유틸리티 & 입 모양 제어
+  ========================================================= */
+  function showScreen(screenEl) {
+    [startScreen, playScreen, resultScreen].forEach(s => s.classList.remove('active'));
+    screenEl.classList.add('active');
+  }
+
+  function shuffle(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  // 해금된 음식 중에서 전 판과 겹치지 않게 우선 출제
+  function pickNonRepeatingFood(category) {
+    const unlockedPool = FOOD_POOL[category].filter(item => unlockedFoodIds.has(item.id));
+    const pool = unlockedPool.length > 0 ? unlockedPool : [FOOD_POOL[category][0]];
+    const usedSet = usedHistoryByType[category];
+
+    let candidates = pool.filter(item => !usedSet.has(item.id) && !lastRoundFoodIds.has(item.id));
+
+    if (candidates.length === 0) {
+      usedSet.clear();
+      candidates = pool.filter(item => !lastRoundFoodIds.has(item.id));
+    }
+
+    if (candidates.length === 0) {
+      candidates = [...pool];
+    }
+
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    usedSet.add(chosen.id);
+    return chosen;
+  }
+
+  function pickRandomMenu() {
+    const c = selectedNextMenu.carb
+      ? FOOD_POOL.carb.find(item => item.id === selectedNextMenu.carb)
+      : pickNonRepeatingFood('carb');
+    const p = selectedNextMenu.protein
+      ? FOOD_POOL.protein.find(item => item.id === selectedNextMenu.protein)
+      : pickNonRepeatingFood('protein');
+    const f = selectedNextMenu.fat
+      ? FOOD_POOL.fat.find(item => item.id === selectedNextMenu.fat)
+      : pickNonRepeatingFood('fat');
+
+    if (selectedNextMenu.carb) usedHistoryByType.carb.add(c.id);
+    if (selectedNextMenu.protein) usedHistoryByType.protein.add(p.id);
+    if (selectedNextMenu.fat) usedHistoryByType.fat.add(f.id);
+
+    lastRoundFoodIds = new Set([c.id, p.id, f.id]);
+    return [c, p, f];
+  }
+
+  function clearOrganHighlights() {
+    document.querySelectorAll('.organ-active').forEach(el => el.classList.remove('organ-active'));
+  }
+
+  function setMouthState(state) {
+    mouthNormalEl.style.display = 'none';
+    mouthWideEl.style.display = 'none';
+    mouthChewEl.style.display = 'none';
+    organMouthEl.classList.remove('mouth-highlight');
+
+    if (state === 'wide') {
+      mouthWideEl.style.display = 'block';
+      organMouthEl.classList.add('mouth-highlight');
+    } else if (state === 'chew') {
+      mouthChewEl.style.display = 'block';
+    } else {
+      mouthNormalEl.style.display = 'block';
+    }
+  }
+
+  function initNewGame() {
+    stopTimer();
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', onDragEnd);
+    window.removeEventListener('pointercancel', onDragEnd);
+    draggingFood = null;
+    draggingSlotEl = null;
+    wasNearMouth = false;
+    dragGhostEl.style.display = 'none';
+
+    currentMenu = pickRandomMenu();
+    digestedIds.clear();
+    activeFood = null;
+    activeStepIdx = 0;
+    totalScore = 0;
+    wrongRecords = [];
+    isQuestionLocked = false;
+    isChewing = false;
+
+    currentScoreEl.textContent = '0점';
+    progressTxtEl.textContent = '소화 완료: 0 / 3';
+    bolusEl.style.display = 'none';
+    chewingBubbleEl.style.display = 'none';
+    clearOrganHighlights();
+    setMouthState('normal');
+    resetTimerDisplay();
+
+    idleHintEl.innerHTML = '👆 위 급식판에서 <span>음식을 드래그</span>해서 학생의 입에 넣어주세요!';
+    idleHintEl.style.display = 'block';
+    activeQuizBoxEl.style.display = 'none';
+    wrongOverlayEl.classList.remove('active');
+    rankingOverlayEl.classList.remove('active');
+    fridgeOverlayEl.classList.remove('active');
+
+    renderTray();
+    showScreen(playScreen);
+  }
+
+  /* =========================================================
+     6. 부드러운 급식판 드래그 앤 드롭 (GPU translate3d)
+  ========================================================= */
+  function renderTray() {
+    traySlotsEl.innerHTML = '';
+    currentMenu.forEach(food => {
+      const isDone = digestedIds.has(food.id);
+      const isBusy = activeFood !== null || isChewing;
+
+      const slot = document.createElement('div');
+      slot.className = 'food-slot' + (isDone ? ' done' : (!isBusy ? ' available' : ''));
+      slot.setAttribute('draggable', 'false');
+      slot.innerHTML = `
+        ${isDone ? '<span class="done-badge">소화완료</span>' : ''}
+        <div class="emoji">${food.emoji}</div>
+        <div class="name">${food.name}</div>
+      `;
+
+      if (!isDone && !isBusy) {
+        slot.addEventListener('pointerdown', (e) => startDragFood(e, food, slot));
+      }
+      traySlotsEl.appendChild(slot);
+    });
+  }
+
+  function moveGhost(clientX, clientY) {
+    dragGhostEl.style.transform = `translate3d(${clientX - 26}px, ${clientY - 26}px, 0) scale(1.1)`;
+  }
+
+  function startDragFood(e, food, slotEl) {
+    if (activeFood || isChewing || digestedIds.has(food.id)) return;
+    e.preventDefault();
+    sfxPop();
+
+    draggingFood = food;
+    draggingSlotEl = slotEl;
+    wasNearMouth = false;
+    slotEl.classList.add('dragging-source');
+
+    dragGhostEl.textContent = food.emoji;
+    moveGhost(e.clientX, e.clientY);
+    dragGhostEl.style.display = 'block';
+
+    setMouthState('wide');
+
+    window.addEventListener('pointermove', onDragMove, { passive: false });
+    window.addEventListener('pointerup', onDragEnd);
+    window.addEventListener('pointercancel', onDragEnd);
+  }
+
+  function onDragMove(e) {
+    if (!draggingFood) return;
+    e.preventDefault();
+    moveGhost(e.clientX, e.clientY);
+
+    const charRect = document.getElementById('character-stage').getBoundingClientRect();
+    const isNear =
+      e.clientX >= charRect.left - 15 &&
+      e.clientX <= charRect.right + 15 &&
+      e.clientY >= charRect.top - 15 &&
+      e.clientY <= charRect.bottom + 10;
+
+    if (isNear && !wasNearMouth) {
+      sfxHoverMouth();
+    }
+    wasNearMouth = isNear;
+  }
+
+  function onDragEnd(e) {
+    if (!draggingFood) return;
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', onDragEnd);
+    window.removeEventListener('pointercancel', onDragEnd);
+
+    dragGhostEl.style.display = 'none';
+    if (draggingSlotEl) {
+      draggingSlotEl.classList.remove('dragging-source');
+      draggingSlotEl = null;
+    }
+
+    const charRect = document.getElementById('character-stage').getBoundingClientRect();
+    const isDroppedOnStudent =
+      e.clientX >= charRect.left - 15 &&
+      e.clientX <= charRect.right + 15 &&
+      e.clientY >= charRect.top - 15 &&
+      e.clientY <= charRect.bottom + 10;
+
+    const chosenFood = draggingFood;
+    draggingFood = null;
+
+    if (isDroppedOnStudent) {
+      beginFoodDigestion(chosenFood);
+    } else {
+      setMouthState('normal');
+    }
+  }
+
+  /* =========================================================
+     7. '우물우물' 먹는 연출 + 소화 진행 & 퀴즈 출제
+  ========================================================= */
+  function beginFoodDigestion(food) {
+    activeFood = food;
+    activeStepIdx = 0;
+    isChewing = true;
+    renderTray();
+
+    sfxChewAndSwallow();
+
+    chewingBubbleEl.textContent = `${food.emoji} 우물우물 냠냠~`;
+    chewingBubbleEl.style.display = 'block';
+    idleHintEl.innerHTML = `😋 <span>${food.name}</span>을(를) 꼭꼭 씹어 삼키는 중...`;
+
+    let chewToggle = false;
+    const chewAnim = setInterval(() => {
+      chewToggle = !chewToggle;
+      setMouthState(chewToggle ? 'chew' : 'normal');
+    }, 180);
+
+    setTimeout(() => {
+      clearInterval(chewAnim);
+      setMouthState('normal');
+      chewingBubbleEl.style.display = 'none';
+      isChewing = false;
+
+      idleHintEl.style.display = 'none';
+      activeQuizBoxEl.style.display = 'block';
+
+      bolusEmojiEl.textContent = food.emoji;
+      bolusEl.style.left = ORGAN_COORDS.mouth.x + 'px';
+      bolusEl.style.top = ORGAN_COORDS.mouth.y + 'px';
+      bolusEl.style.display = 'flex';
+
+      loadCurrentStep();
+    }, 880);
+  }
+
+  function loadCurrentStep() {
+    isQuestionLocked = false;
+    retryBarEl.style.display = 'none';
+    clearOrganHighlights();
+
+    const step = activeFood.steps[activeStepIdx];
+
+    bolusEl.style.left = step.pos.x + 'px';
+    bolusEl.style.top = step.pos.y + 'px';
+
+    const targetOrganEl = document.getElementById(step.organId);
+    if (targetOrganEl) {
+      targetOrganEl.classList.add('organ-active');
+    }
+
+    questionTextEl.textContent = `${activeFood.emoji} ${step.question}`;
+    questionBadgeEl.textContent = `${activeStepIdx + 1} / ${activeFood.steps.length} 단계`;
+
+    cardsRowEl.innerHTML = '';
+    const shuffledOptions = shuffle(step.options);
+    shuffledOptions.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-card';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => handleAnswerSelect(btn, opt));
+      cardsRowEl.appendChild(btn);
+    });
+
+    startTimer();
+  }
+
+  function handleAnswerSelect(btnEl, selectedOption) {
+    if (isQuestionLocked) return;
+    const step = activeFood.steps[activeStepIdx];
+
+    if (selectedOption === step.answer) {
+      isQuestionLocked = true;
+      stopTimer();
+      sfxCorrect();
+      btnEl.classList.add('correct');
+
+      totalScore += currentPotentialPts;
+      currentScoreEl.textContent = `${totalScore}점`;
+
+      document.querySelectorAll('.choice-card').forEach(c => c.disabled = true);
+
+      setTimeout(() => {
+        activeStepIdx++;
+        if (activeStepIdx < activeFood.steps.length) {
+          loadCurrentStep();
+        } else {
+          completeCurrentFood();
+        }
+      }, 650);
+    } else {
+      // 오답 시 별도 버튼 클릭 없이 틀린 카드만 비활성화하고 즉시 다른 보기 선택 가능
+      sfxWrong();
+      btnEl.classList.add('wrong');
+      btnEl.disabled = true;
+
+      const recordKey = `${activeFood.id}-${activeStepIdx}-${selectedOption}`;
+      if (!wrongRecords.some(r => r.key === recordKey)) {
+        wrongRecords.push({
+          key: recordKey,
+          foodName: `${activeFood.emoji} ${activeFood.name}`,
+          organLabel: step.organLabel,
+          question: step.question,
+          myAnswer: selectedOption,
+          correctAnswer: step.answer,
+          explanation: step.explanation
+        });
+      }
+
+      retryBarEl.style.display = 'flex';
+    }
+  }
+
+  function completeCurrentFood() {
+    digestedIds.add(activeFood.id);
+    activeFood = null;
+    clearOrganHighlights();
+    bolusEl.style.display = 'none';
+    resetTimerDisplay();
+
+    progressTxtEl.textContent = `소화 완료: ${digestedIds.size} / 3`;
+    renderTray();
+
+    if (digestedIds.size >= 3) {
+      setTimeout(showFinalResult, 500);
+    } else {
+      activeQuizBoxEl.style.display = 'none';
+      idleHintEl.innerHTML = `✨ 잘했어요! 남은 급식을 <span>드래그해서 입에 넣어주세요!</span>`;
+      idleHintEl.style.display = 'block';
+    }
+  }
+
+  /* =========================================================
+     8. 오른쪽 세로 시간 흐름 막대 게이지
+  ========================================================= */
+  function resetTimerDisplay() {
+    timeLeft = MAX_TIME;
+    currentPotentialPts = 100;
+    timerBarFillEl.style.height = '100%';
+    timerPtsEl.textContent = '+100점';
+  }
+
+  function startTimer(resume = false) {
+    stopTimer();
+    if (!resume) {
+      timeLeft = MAX_TIME;
+    }
+    updateTimerUI();
+
+    timerInterval = setInterval(() => {
+      timeLeft = Math.max(0, timeLeft - 0.1);
+      updateTimerUI();
+      if (timeLeft <= 0) {
+        stopTimer();
+      }
+    }, 100);
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function updateTimerUI() {
+    const ratio = timeLeft / MAX_TIME;
+    timerBarFillEl.style.height = `${ratio * 100}%`;
+    currentPotentialPts = Math.max(10, Math.round(ratio * 100));
+    timerPtsEl.textContent = `+${currentPotentialPts}점`;
+  }
+
+  /* =========================================================
+     9. 결과 화면, 오답 확인 & 누적 점수 랭킹판
+  ========================================================= */
+  function showFinalResult() {
+    stopBGM();
+    sfxSchoolBell();
+
+    cumulativeScore += totalScore;
+    playAttemptCount++;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const menuText = currentMenu.map(m => `${m.emoji}${m.name}`).join(' · ');
+
+    scoreHistory.forEach(item => item.isLatest = false);
+    scoreHistory.push({
+      attempt: playAttemptCount,
+      score: totalScore,
+      menuText: menuText,
+      timeStr: timeStr,
+      isLatest: true
+    });
+
+    document.getElementById('final-score-num').textContent = `${totalScore}점`;
+
+    let comment = '🌟 완벽한 중3 과학 소화기관 박사님이에요!';
+    if (totalScore < 500) comment = '👍 열심히 소화 탐험을 마쳤어요! 오답을 복습해 볼까요?';
+    else if (totalScore < 750) comment = '👏 훌륭해요! 소화 과정을 아주 잘 이해하고 있네요!';
+    document.getElementById('grade-comment').textContent = comment;
+
+    const summaryEl = document.getElementById('digested-summary');
+    summaryEl.innerHTML = currentMenu.map(f => `
+      <div class="summary-chip">${f.emoji} ${f.name} (${f.nutrient}) ✅</div>
+    `).join('');
+
+    showScreen(resultScreen);
+  }
+
+  function openFridgeModal(newlyUnlockedFood = null) {
+    if (!newlyUnlockedFood) {
+      sfxClick();
+      unlockToastEl.style.display = 'none';
+    } else {
+      unlockToastEl.textContent = `🎉 축하합니다! [${newlyUnlockedFood.emoji} ${newlyUnlockedFood.name}] 메뉴가 공개되었습니다!`;
+      unlockToastEl.style.display = 'block';
+    }
+
+    fridgeCumScoreEl.textContent = `${cumulativeScore}점`;
+    fridgeUnlockedCountEl.textContent = `${unlockedFoodIds.size} / 24개`;
+
+    const allFoods = [
+      ...FOOD_POOL.carb.map(f => ({ ...f, category: 'carb' })),
+      ...FOOD_POOL.protein.map(f => ({ ...f, category: 'protein' })),
+      ...FOOD_POOL.fat.map(f => ({ ...f, category: 'fat' }))
+    ].sort((a, b) => a.unlockCost - b.unlockCost);
+
+    const pickedNames = ['carb', 'protein', 'fat']
+      .map(cat => {
+        if (!selectedNextMenu[cat]) return null;
+        const found = FOOD_POOL[cat].find(item => item.id === selectedNextMenu[cat]);
+        return found ? `${found.emoji}${found.name}` : null;
+      })
+      .filter(Boolean);
+
+    fridgeTrayPreviewEl.innerHTML = `
+      <span>🍱 다음 급식판 예약: <strong>${pickedNames.length > 0 ? pickedNames.join(' · ') : '🎲 자동 랜덤 배식'}</strong></span>
+      <span style="font-size:11px; color:#b45309;">※ 영양소별 1개씩 클릭해 선택/해제!</span>
+    `;
+
+    fridgeGridEl.innerHTML = '';
+    allFoods.forEach(food => {
+      const isUnlocked = unlockedFoodIds.has(food.id);
+      const canUnlock = !isUnlocked && cumulativeScore >= food.unlockCost;
+      const isJustUnlocked = newlyUnlockedFood && newlyUnlockedFood.id === food.id;
+      const isSelectedForNext = isUnlocked && selectedNextMenu[food.category] === food.id;
+
+      const card = document.createElement('div');
+      card.className = 'fridge-item-card'
+        + (isUnlocked ? ' selectable' : ' locked')
+        + (isSelectedForNext ? ' selected-tray' : '')
+        + (isJustUnlocked ? ' just-unlocked' : '');
+      card.innerHTML = `
+        <div class="f-emoji">${isUnlocked ? food.emoji : '❓'}</div>
+        <div class="f-name">${isUnlocked ? food.name : '비공개 비밀 메뉴'}</div>
+        <div class="f-tag">${food.nutrient} 재료</div>
+        ${isUnlocked
+          ? `<div class="f-status" style="${isSelectedForNext ? 'color:#d97706;' : ''}">
+               ${isSelectedForNext ? '🍽️ 다음 급식판 선택됨!' : (isJustUnlocked ? '✨ NEW! 클릭해 식판에 담기' : '👆 클릭해 다음 메뉴로 선택')}
+             </div>`
+          : `<button class="btn-unlock-food" ${canUnlock ? '' : 'disabled'}>
+               ${canUnlock ? `🔓 ${food.unlockCost}점 달성! 공개하기` : `🔒 누적 ${food.unlockCost}점 필요`}
+             </button>`
+        }
+      `;
+
+      if (isUnlocked) {
+        card.addEventListener('click', () => {
+          if (selectedNextMenu[food.category] === food.id) {
+            selectedNextMenu[food.category] = null;
+          } else {
+            selectedNextMenu[food.category] = food.id;
+          }
+          openFridgeModal(null);
+        });
+      } else if (canUnlock) {
+        card.querySelector('.btn-unlock-food').addEventListener('click', () => {
+          sfxUnlockCelebration();
+          unlockedFoodIds.add(food.id);
+          selectedNextMenu[food.category] = food.id; // 해금 즉시 다음 급식판에도 자동 예약
+          openFridgeModal(food);
+        });
+      }
+
+      fridgeGridEl.appendChild(card);
+    });
+
+    fridgeOverlayEl.classList.add('active');
+  }
+
+  function openWrongNote() {
+    sfxClick();
+    wrongListEl.innerHTML = '';
+
+    if (wrongRecords.length === 0) {
+      wrongListEl.innerHTML = `
+        <div class="perfect-box">
+          <div class="big-emoji">🏆</div>
+          <p>틀린 문제가 하나도 없습니다! 완벽해요!</p>
+        </div>
+      `;
+    } else {
+      wrongRecords.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'wrong-item';
+        div.innerHTML = `
+          <div class="q-line">${idx + 1}. [${item.foodName} - ${item.organLabel}] ${item.question}</div>
+          <div class="ans-line">
+            <span class="my-wrong">❌ 내가 고른 답: ${item.myAnswer}</span>
+            <span class="real-right">⭕ 정답: ${item.correctAnswer}</span>
+          </div>
+          <div class="exp-line">💡 ${item.explanation}</div>
+        `;
+        wrongListEl.appendChild(div);
+      });
+    }
+
+    wrongOverlayEl.classList.add('active');
+  }
+
+  function openRankingBoard() {
+    sfxClick();
+    const sorted = [...scoreHistory].sort((a, b) => b.score - a.score || b.attempt - a.attempt);
+    const bestScore = sorted.length > 0 ? sorted[0].score : 0;
+
+    rankTotalPlaysEl.textContent = `${scoreHistory.length}회`;
+    rankBestScoreEl.textContent = `${bestScore}점`;
+
+    rankingListEl.innerHTML = '';
+    sorted.forEach((entry, idx) => {
+      const rankNum = idx + 1;
+      let medal = `${rankNum}위`;
+      if (rankNum === 1) medal = '🥇';
+      else if (rankNum === 2) medal = '🥈';
+      else if (rankNum === 3) medal = '🥉';
+
+      const row = document.createElement('div');
+      row.className = 'rank-row' + (entry.isLatest ? ' latest' : '');
+      row.innerHTML = `
+        <div class="rank-left">
+          <div class="rank-medal">${medal}</div>
+          <div class="rank-info">
+            <div class="r-title">${entry.attempt}회차 탐험 (${entry.timeStr}) ${entry.isLatest ? '🆕 방금 기록!' : ''}</div>
+            <div class="r-menu">${entry.menuText}</div>
+          </div>
+        </div>
+        <div class="rank-score">${entry.score}점</div>
+      `;
+      rankingListEl.appendChild(row);
+    });
+
+    rankingOverlayEl.classList.add('active');
+  }
+
+  /* =========================================================
+     10. 이벤트 바인딩 (종소리 끝난 뒤 BGM 순차 재생)
+  ========================================================= */
+  const soundIconEl = document.getElementById('sound-icon');
+  const soundLabelEl = document.getElementById('sound-label');
+
+  document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (isMuted) {
+      soundIconEl.textContent = '🔇';
+      soundLabelEl.textContent = '음소거';
+    } else {
+      soundIconEl.textContent = '🔊';
+      soundLabelEl.textContent = '소리 ON';
+      sfxClick();
+    }
+  });
+
+  document.getElementById('btn-enter-cafeteria').addEventListener('click', () => {
+    ensureAudio();
+    stopBGM();
+    initNewGame();
+    sfxSchoolBell(() => {
+      if (playScreen.classList.contains('active')) {
+        startBGM();
+      }
+    });
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    ensureAudio();
+    stopBGM();
+    initNewGame();
+    sfxSchoolBell(() => {
+      if (playScreen.classList.contains('active')) {
+        startBGM();
+      }
+    });
+  });
+
+  document.getElementById('btn-show-wrong').addEventListener('click', openWrongNote);
+  document.getElementById('btn-close-wrong').addEventListener('click', () => {
+    sfxClick();
+    wrongOverlayEl.classList.remove('active');
+  });
+
+  document.getElementById('btn-show-ranking').addEventListener('click', openRankingBoard);
+  document.getElementById('btn-close-ranking').addEventListener('click', () => {
+    sfxClick();
+    rankingOverlayEl.classList.remove('active');
+  });
+
+  document.getElementById('btn-show-fridge').addEventListener('click', () => openFridgeModal(null));
+  document.getElementById('btn-close-fridge').addEventListener('click', () => {
+    sfxClick();
+    fridgeOverlayEl.classList.remove('active');
+  });
+
+  document.getElementById('btn-result-close').addEventListener('click', () => {
+    sfxClick();
+    stopBGM();
+    wrongOverlayEl.classList.remove('active');
+    rankingOverlayEl.classList.remove('active');
+    fridgeOverlayEl.classList.remove('active');
+    showScreen(startScreen);
+  });
+
+  /* =========================================================
+     11. 화면 크기 맞춤 자동 스케일(Scale) 조정
+  ========================================================= */
+  function fitGameScale() {
+    const wrapper = document.getElementById('game-wrapper');
+    const pad = 4;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const scaleX = (vw - pad) / 800;
+    const scaleY = (vh - pad) / 640;
+    const scale = Math.min(scaleX, scaleY);
+    wrapper.style.transform = `scale(${Math.max(0.25, scale)})`;
+  }
+  window.addEventListener('resize', fitGameScale);
+  window.addEventListener('load', fitGameScale);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(fitGameScale).observe(document.documentElement);
+  }
+  fitGameScale();
+</script>
+</body>
+</html>

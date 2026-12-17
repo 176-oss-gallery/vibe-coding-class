@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동물 선장과 함께 항해!</title>
+  <style>
+    /* 기본 초기화 및 시스템 폰트 설정 (외부 폰트 미사용) */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #7dd3fc 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      color: #1e293b;
+    }
+
+    /* 가로 800px 기준 메인 컨테이너 */
+    .game-wrapper {
+      width: 100%;
+      max-width: 800px;
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 20px 40px rgba(3, 105, 161, 0.18), 0 0 0 4px rgba(255, 255, 255, 0.7);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 헤더 바 (제목, 음소거 버튼, 오른쪽 위 점수판) */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 22px;
+      background: linear-gradient(90deg, #0284c7, #0369a1);
+      color: #ffffff;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sound-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .sound-btn:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* 오른쪽 위 점수판 */
+    .score-board {
+      background: #fef08a;
+      color: #854d0e;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 1.05rem;
+      box-shadow: 0 3px 0 #eab308;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .score-board.pop {
+      transform: scale(1.18);
+    }
+
+    /* 바다 무대 오른쪽 아래 1분 타이머 배지 */
+    .timer-board {
+      position: absolute;
+      right: 14px;
+      bottom: 8px;
+      z-index: 12;
+      background: rgba(255, 255, 255, 0.95);
+      color: #0369a1;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2px solid #0284c7;
+      font-weight: 900;
+      font-size: 1.02rem;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      display: none;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      transition: all 0.25s;
+    }
+
+    .timer-board.active {
+      display: flex;
+    }
+
+    .timer-board.urgent {
+      background: #fee2e2;
+      color: #dc2626;
+      border-color: #dc2626;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.35);
+      animation: timerPulse 0.8s ease-in-out infinite;
+    }
+
+    @keyframes timerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .score-delta {
+      position: absolute;
+      right: 26px;
+      top: 56px;
+      font-weight: 900;
+      font-size: 1.1rem;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 30;
+    }
+
+    .score-delta.show-plus {
+      color: #16a34a;
+      animation: floatDelta 1.1s ease-out forwards;
+    }
+
+    .score-delta.show-minus {
+      color: #dc2626;
+      animation: floatDelta 1.1s ease-out forwards;
+    }
+
+    @keyframes floatDelta {
+      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      50% { opacity: 1; transform: translateY(-10px) scale(1.15); }
+      100% { opacity: 0; transform: translateY(-22px) scale(1); }
+    }
+
+    /* 실시간 바다 시뮬레이션 무대 (태양과 바닷가) */
+    .ocean-stage {
+      position: relative;
+      width: 100%;
+      height: 230px;
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 70%, #fef3c7 100%);
+      overflow: hidden;
+      border-bottom: 4px solid #d97706;
+    }
+
+    /* 시간이 흐를수록 어두워지는 노을/밤하늘 오버레이 */
+    .sky-dark-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.9s linear;
+      z-index: 1;
+    }
+
+    .sky-stars {
+      position: absolute;
+      top: 16px;
+      left: 195px;
+      color: #fef08a;
+      font-size: 0.95rem;
+      letter-spacing: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.9s ease;
+      z-index: 2;
+    }
+
+    /* 태양과 햇살 효과 */
+    .sun {
+      position: absolute;
+      top: 18px;
+      left: 28px;
+      width: 58px;
+      height: 58px;
+      background: radial-gradient(circle, #fef08a 20%, #facc15 65%, #f59e0b 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 28px #fde047, 0 0 50px rgba(250, 204, 21, 0.6);
+      animation: sunPulse 4s ease-in-out infinite;
+      transition: top 0.9s linear, opacity 0.9s linear;
+      z-index: 2;
+    }
+
+    @keyframes sunPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    /* 달 아이콘 (어려움 난이도나 원리 설명 시 보조 표시) */
+    .moon-badge {
+      position: absolute;
+      top: 18px;
+      left: 102px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fef9c3;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      z-index: 5;
+      backdrop-filter: blur(2px);
+    }
+
+    /* 구름과 갈매기 */
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 50px;
+      z-index: 2;
+    }
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 50%;
+    }
+    .cloud-1 {
+      width: 84px;
+      height: 26px;
+      top: 26px;
+      left: 38%;
+      animation: cloudMove 28s linear infinite;
+    }
+    .cloud-1::before { width: 36px; height: 36px; top: -18px; left: 14px; }
+    .cloud-1::after { width: 26px; height: 26px; top: -12px; left: 42px; }
+
+    .cloud-2 {
+      width: 68px;
+      height: 22px;
+      top: 52px;
+      left: 65%;
+      animation: cloudMove 36s linear infinite reverse;
+    }
+    .cloud-2::before { width: 28px; height: 28px; top: -14px; left: 10px; }
+    .cloud-2::after { width: 22px; height: 22px; top: -10px; left: 32px; }
+
+    @keyframes cloudMove {
+      0% { transform: translateX(-20px); }
+      50% { transform: translateX(35px); }
+      100% { transform: translateX(-20px); }
+    }
+
+    .seagull {
+      position: absolute;
+      top: 38px;
+      right: 170px;
+      font-size: 1.2rem;
+      z-index: 3;
+      animation: flyBird 5s ease-in-out infinite;
+    }
+
+    @keyframes flyBird {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-18px, -8px); }
+    }
+
+    /* 오른쪽 해안 절벽 및 등대 */
+    .cliff-area {
+      position: absolute;
+      right: 0;
+      bottom: 28px;
+      width: 145px;
+      height: 95px;
+      background: linear-gradient(135deg, #92400e, #78350f);
+      border-top-left-radius: 42px;
+      z-index: 4;
+      box-shadow: inset 4px 4px 10px rgba(255, 255, 255, 0.15);
+    }
+
+    .cliff-grass {
+      position: absolute;
+      top: 0;
+      left: 8px;
+      right: 0;
+      height: 14px;
+      background: #16a34a;
+      border-top-left-radius: 30px;
+    }
+
+    .lighthouse {
+      position: absolute;
+      right: 34px;
+      bottom: 92px;
+      font-size: 2.4rem;
+      z-index: 5;
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+    }
+
+    .harbor-sign {
+      position: absolute;
+      right: 78px;
+      bottom: 94px;
+      background: #fef3c7;
+      border: 2px solid #92400e;
+      color: #78350f;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      z-index: 5;
+    }
+
+    /* 바닥 갯벌 및 모래사장 (썰물 시 드러나는 영역) */
+    .seabed-sand {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 46px;
+      background: linear-gradient(180deg, #d97706 0%, #b45309 45%, #78350f 100%);
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 130px 0 30px;
+    }
+
+    /* 갯벌 생물들 (조개, 게, 소라) */
+    .tidal-creature {
+      font-size: 1.25rem;
+      transform: translateY(-6px);
+      transition: transform 0.5s ease, opacity 0.5s ease;
+    }
+
+    /* 바닷물 레이어 (높이 애니메이션의 핵심!) */
+    .sea-water {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      width: 100%;
+      height: 85px; /* 기본 평균 해수면 높이 (범위: 36px ~ 138px) */
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.84) 0%, rgba(3, 105, 161, 0.94) 100%);
+      transition: height 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 6;
+      border-top: 4px solid #bae6fd;
+      box-shadow: 0 -4px 15px rgba(14, 165, 233, 0.35);
+    }
+
+    /* 물결 무늬 애니메이션 */
+    .wave-crest {
+      position: absolute;
+      top: -10px;
+      left: 0;
+      width: 200%;
+      height: 12px;
+      background: repeating-radial-gradient(circle at 12px 12px, transparent 0, transparent 10px, rgba(255, 255, 255, 0.65) 11px, rgba(255, 255, 255, 0.65) 13px);
+      background-size: 24px 12px;
+      animation: waveSlide 3s linear infinite;
+    }
+
+    @keyframes waveSlide {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-24px); }
+    }
+
+    /* 배 (정답 시 수위 변화에 따라 출항/입항 이동) */
+    .boat-container {
+      position: absolute;
+      top: -66px;
+      left: 110px;
+      width: 112px;
+      height: 76px;
+      transition: left 1.8s cubic-bezier(0.25, 1, 0.5, 1), transform 0.5s ease;
+      animation: boatBob 2.4s ease-in-out infinite;
+      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.25));
+      z-index: 8;
+    }
+
+    /* 배의 조타실/뒷선실 */
+    .boat-cabin {
+      position: absolute;
+      bottom: 24px;
+      left: 14px;
+      width: 34px;
+      height: 22px;
+      background: #f8fafc;
+      border: 2px solid #0284c7;
+      border-radius: 8px 8px 0 0;
+      z-index: 7;
+    }
+    .boat-cabin::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      width: 18px;
+      height: 8px;
+      background: #38bdf8;
+      border-radius: 4px;
+    }
+
+    /* 배 위에 탑승하는 귀여운 아기 동물 선장 일러스트 (갑판 안쪽에 쏙 탑승) */
+    .boat-passenger {
+      position: absolute;
+      bottom: 18px;
+      left: 48px;
+      width: 42px;
+      height: 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 8;
+      animation: passengerHop 1.6s ease-in-out infinite;
+    }
+
+    /* 앙증맞은 흰색+금색 선장 모자 (순수 CSS 그림) */
+    .captain-hat {
+      position: relative;
+      width: 24px;
+      height: 11px;
+      background: #ffffff;
+      border: 2px solid #1e293b;
+      border-radius: 10px 10px 3px 3px;
+      margin-bottom: -4px;
+      z-index: 12;
+    }
+    .captain-hat::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      height: 5px;
+      background: #facc15;
+      border-radius: 50%;
+    }
+    .captain-hat::after {
+      content: "";
+      position: absolute;
+      bottom: -3px;
+      left: -3px;
+      width: 26px;
+      height: 4px;
+      background: #0f172a;
+      border-radius: 4px;
+    }
+
+    /* 순수 CSS 귀여운 동물 전신(머리 + 조그만 몸통 + 양팔) 컴포넌트 */
+    .cute-pet-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .cute-pet {
+      position: relative;
+      width: 36px;
+      height: 30px;
+      border-radius: 50% 50% 46% 46%;
+      border: 2px solid #334155;
+      box-sizing: border-box;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+
+    /* 조그맣고 통통한 몸통 & 양팔 */
+    .pet-body {
+      position: relative;
+      width: 26px;
+      height: 16px;
+      margin-top: -5px;
+      border: 2px solid #334155;
+      border-radius: 42% 42% 35% 35%;
+      box-sizing: border-box;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9;
+    }
+
+    .pet-belly {
+      width: 14px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      margin-top: 2px;
+    }
+
+    .pet-arm {
+      position: absolute;
+      top: 2px;
+      width: 8px;
+      height: 11px;
+      border: 2px solid #334155;
+      border-radius: 50%;
+      box-sizing: border-box;
+      z-index: 11;
+    }
+    .pet-arm.left {
+      left: -5px;
+      transform: rotate(28deg);
+    }
+    .pet-arm.right {
+      right: -5px;
+      transform: rotate(-28deg);
+    }
+
+    /* 귀 (좌/우) */
+    .pet-ear {
+      position: absolute;
+      top: -6px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid #334155;
+      z-index: -1;
+    }
+    .pet-ear.left { left: 1px; }
+    .pet-ear.right { right: 1px; }
+
+    /* 반짝이는 눈 (좌/우) */
+    .pet-eye {
+      position: absolute;
+      top: 10px;
+      width: 5px;
+      height: 6px;
+      background: #0f172a;
+      border-radius: 50%;
+    }
+    .pet-eye::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 2px;
+      height: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+    }
+    .pet-eye.left { left: 7px; }
+    .pet-eye.right { right: 7px; }
+
+    /* 항구 도착 시 동물 캐릭터 반달 눈웃음 & 활짝 웃는 입 */
+    .boat-passenger.smiling .pet-eye {
+      width: 7px;
+      height: 5px;
+      top: 10px;
+      background: transparent;
+      border-top: 2.5px solid #0f172a;
+      border-radius: 50% 50% 0 0;
+    }
+    .boat-passenger.smiling .pet-eye::after {
+      display: none;
+    }
+    .boat-passenger.smiling .pet-cheek {
+      background: #f43f5e;
+      opacity: 0.95;
+      transform: scale(1.25);
+    }
+    .boat-passenger.smiling .pet-mouth {
+      font-size: 8px;
+      color: #e11d48;
+    }
+
+    /* 시간 초과 시 동물 캐릭터 우는 표정 & 눈물방울 */
+    .boat-passenger.crying .pet-eye {
+      width: 7px;
+      height: 5px;
+      top: 11px;
+      background: transparent;
+      border-top: 2.5px solid #0f172a;
+      border-radius: 0;
+    }
+    .boat-passenger.crying .pet-eye::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2.2px;
+      height: 5px;
+      background: #0f172a;
+    }
+    .boat-passenger.crying .pet-eye::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 1px;
+      width: 4px;
+      height: 6px;
+      background: #38bdf8;
+      border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+      animation: tearDrop 0.9s ease-in infinite;
+    }
+    .boat-passenger.crying .pet-cheek {
+      background: #93c5fd;
+      opacity: 0.85;
+    }
+    .boat-passenger.crying .pet-mouth {
+      font-size: 8px;
+      color: #1e293b;
+    }
+
+    @keyframes tearDrop {
+      0% { opacity: 0.95; transform: translateY(0) scale(0.9); }
+      70% { opacity: 1; transform: translateY(6px) scale(1.1); }
+      100% { opacity: 0; transform: translateY(10px) scale(0.8); }
+    }
+
+    /* 발그레 핑크 볼터치 */
+    .pet-cheek {
+      position: absolute;
+      top: 15px;
+      width: 6px;
+      height: 4px;
+      background: #fb7185;
+      border-radius: 50%;
+      opacity: 0.75;
+    }
+    .pet-cheek.left { left: 3px; }
+    .pet-cheek.right { right: 3px; }
+
+    /* 코와 ㅅ자 귀여운 입 */
+    .pet-muzzle {
+      position: absolute;
+      bottom: 2px;
+      width: 12px;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .pet-nose {
+      width: 5px;
+      height: 3.5px;
+      background: #1e293b;
+      border-radius: 50%;
+      margin-top: 1px;
+    }
+    .pet-mouth {
+      font-size: 7px;
+      line-height: 5px;
+      font-weight: 900;
+      color: #334155;
+    }
+
+    /* 동물별 테마 스타일 (머리 + 몸통 + 양팔 색상 일치) */
+    /* 1. 아기 펭귄 */
+    .cute-pet-wrap[data-type="penguin"] .cute-pet,
+    .cute-pet-wrap[data-type="penguin"] .pet-body,
+    .cute-pet-wrap[data-type="penguin"] .pet-arm { background: #1e293b; }
+    .cute-pet-wrap[data-type="penguin"] .pet-ear { display: none; }
+    .cute-pet-wrap[data-type="penguin"] .cute-pet::before {
+      content: "";
+      position: absolute;
+      bottom: 1px;
+      width: 26px;
+      height: 20px;
+      background: #ffffff;
+      border-radius: 50% 50% 45% 45%;
+    }
+    .cute-pet-wrap[data-type="penguin"] .pet-belly { background: #ffffff; width: 16px; }
+    .cute-pet-wrap[data-type="penguin"] .pet-muzzle { background: transparent; }
+    .cute-pet-wrap[data-type="penguin"] .pet-nose { background: #f97316; width: 7px; height: 4px; }
+
+    /* 2. 꼬마 수달 */
+    .cute-pet-wrap[data-type="otter"] .cute-pet,
+    .cute-pet-wrap[data-type="otter"] .pet-body,
+    .cute-pet-wrap[data-type="otter"] .pet-arm { background: #b45309; }
+    .cute-pet-wrap[data-type="otter"] .pet-ear { background: #92400e; width: 9px; height: 9px; top: -4px; }
+    .cute-pet-wrap[data-type="otter"] .pet-muzzle,
+    .cute-pet-wrap[data-type="otter"] .pet-belly { background: #fef3c7; }
+
+    /* 3. 하프 물개 */
+    .cute-pet-wrap[data-type="seal"] .cute-pet,
+    .cute-pet-wrap[data-type="seal"] .pet-body,
+    .cute-pet-wrap[data-type="seal"] .pet-arm { background: #f8fafc; }
+    .cute-pet-wrap[data-type="seal"] .pet-ear { display: none; }
+    .cute-pet-wrap[data-type="seal"] .pet-muzzle,
+    .cute-pet-wrap[data-type="seal"] .pet-belly { background: #e2e8f0; }
+
+    /* 4. 아기 고양이 */
+    .cute-pet-wrap[data-type="cat"] .cute-pet,
+    .cute-pet-wrap[data-type="cat"] .pet-body,
+    .cute-pet-wrap[data-type="cat"] .pet-arm { background: #fde68a; }
+    .cute-pet-wrap[data-type="cat"] .pet-ear {
+      background: #f59e0b;
+      border-radius: 4px 12px 0 12px;
+      top: -6px;
+    }
+    .cute-pet-wrap[data-type="cat"] .pet-ear.right { transform: scaleX(-1); }
+    .cute-pet-wrap[data-type="cat"] .pet-belly { background: #fffbeb; }
+
+    /* 5. 아기 토끼 */
+    .cute-pet-wrap[data-type="rabbit"] .cute-pet,
+    .cute-pet-wrap[data-type="rabbit"] .pet-body,
+    .cute-pet-wrap[data-type="rabbit"] .pet-arm { background: #ffe4e6; }
+    .cute-pet-wrap[data-type="rabbit"] .pet-ear {
+      background: #fecdd3;
+      width: 8px;
+      height: 15px;
+      top: -11px;
+      border-radius: 8px;
+    }
+    .cute-pet-wrap[data-type="rabbit"] .pet-ear.left { left: 5px; transform: rotate(-8deg); }
+    .cute-pet-wrap[data-type="rabbit"] .pet-ear.right { right: 5px; transform: rotate(8deg); }
+    .cute-pet-wrap[data-type="rabbit"] .pet-belly { background: #ffffff; }
+
+    /* 6. 아기 북극곰 */
+    .cute-pet-wrap[data-type="bear"] .cute-pet,
+    .cute-pet-wrap[data-type="bear"] .pet-body,
+    .cute-pet-wrap[data-type="bear"] .pet-arm { background: #ffffff; }
+    .cute-pet-wrap[data-type="bear"] .pet-ear { background: #f1f5f9; }
+    .cute-pet-wrap[data-type="bear"] .pet-belly { background: #e0f2fe; }
+
+    /* 배의 난간, 선체, 창문 스타일 */
+    .boat-railing {
+      position: absolute;
+      bottom: 22px;
+      left: 10px;
+      width: 92px;
+      height: 7px;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      border-radius: 4px;
+      z-index: 9;
+    }
+
+    .boat-hull-shape {
+      position: absolute;
+      bottom: 0;
+      left: 4px;
+      width: 104px;
+      height: 24px;
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 65%, #991b1b 100%);
+      border: 2px solid #7f1d1d;
+      border-radius: 4px 4px 22px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      padding: 0 14px;
+      z-index: 10;
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .boat-porthole {
+      width: 9px;
+      height: 9px;
+      background: #fef08a;
+      border: 1.5px solid #7f1d1d;
+      border-radius: 50%;
+    }
+
+    /* 정답 시 동물 선장 머리 위로 하트 뿅! */
+    .passenger-cheer {
+      position: absolute;
+      top: -16px;
+      right: -12px;
+      font-size: 0.9rem;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .boat-passenger.happy .passenger-cheer {
+      animation: cheerHeart 1.2s ease-out forwards;
+    }
+
+    @keyframes cheerHeart {
+      0% { opacity: 0; transform: translateY(4px) scale(0.6); }
+      35% { opacity: 1; transform: translateY(-4px) scale(1.25); }
+      100% { opacity: 0; transform: translateY(-16px) scale(1); }
+    }
+
+    @keyframes passengerHop {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-4px) rotate(3deg); }
+    }
+
+    @keyframes boatBob {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+
+    /* 수위 측정 눈금표 (만조 / 평균 / 간조) */
+    .tide-gauge {
+      position: absolute;
+      left: 14px;
+      bottom: 24px;
+      height: 132px;
+      width: 78px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 2px solid #0284c7;
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 800;
+      z-index: 9;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+
+    .gauge-mark {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px dashed #94a3b8;
+      padding-bottom: 2px;
+    }
+    .gauge-mark:last-child { border-bottom: none; padding-bottom: 0; }
+    .mark-high { color: #0369a1; }
+    .mark-mid { color: #475569; }
+    .mark-low { color: #b45309; }
+
+    /* 실시간 상태 배너 (무대 하단 중앙) */
+    .stage-status-pill {
+      position: absolute;
+      bottom: 8px;
+      left: 44%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.82);
+      color: #ffffff;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      z-index: 10;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+
+    /* 메인 콘텐츠 영역 (시작 화면 / 퀴즈 화면 / 결과 화면 전환) */
+    .content-area {
+      padding: 24px 28px 28px;
+      min-height: 330px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      animation: fadeIn 0.35s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 시작 화면 스타일 */
+    .start-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .teacher-badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .main-game-title {
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 8px;
+      letter-spacing: -0.6px;
+    }
+
+    .game-subtitle {
+      font-size: 0.98rem;
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    /* 난이도 선택 카드 */
+    .difficulty-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 12px 0 14px;
+    }
+
+    /* 닉네임 & 동물 선장 선택 박스 */
+    .captain-setup-box {
+      background: #f0f9ff;
+      border: 2px solid #bae6fd;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .setup-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: #0369a1;
+      margin-bottom: 6px;
+    }
+
+    .nickname-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid #7dd3fc;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #0f172a;
+      background: #ffffff;
+      outline: none;
+      user-select: text;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .nickname-input:focus {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+    }
+
+    .nickname-error {
+      display: none;
+      color: #dc2626;
+      font-size: 0.78rem;
+      font-weight: 800;
+      margin-top: 5px;
+    }
+
+    .nickname-error.show {
+      display: block;
+    }
+
+    .animal-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .animal-btn {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 7px 2px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .animal-btn:hover {
+      border-color: #38bdf8;
+      transform: translateY(-3px) scale(1.04);
+    }
+
+    .animal-btn.selected {
+      border-color: #0284c7;
+      background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%);
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.24);
+      transform: translateY(-2px);
+    }
+
+    .animal-avatar-wrap {
+      position: relative;
+      width: 46px;
+      height: 52px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 2px;
+    }
+
+    .animal-name {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .diff-card {
+      border: 3px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #f8fafc;
+      text-align: left;
+      position: relative;
+    }
+
+    .diff-card:hover {
+      border-color: #38bdf8;
+      background: #f0f9ff;
+    }
+
+    .diff-card.selected {
+      border-color: #0284c7;
+      background: #e0f2fe;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.16);
+    }
+
+    .diff-card.selected::after {
+      content: "✔ 선택됨";
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .diff-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .diff-desc {
+      font-size: 0.86rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    .rules-strip {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: #f1f5f9;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 18px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 24px;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 16px;
+      font-size: 1.18rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #0369a1;
+      transition: all 0.15s;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0369a1;
+    }
+
+    /* 퀴즈 진행 화면 스타일 */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .q-badge {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 800;
+      font-size: 0.88rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .progress-bar-wrap {
+      flex: 1;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      margin: 0 14px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #0284c7);
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    .q-type-tag {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #64748b;
+    }
+
+    /* 상황 설명 박스 및 문제 질문 */
+    .situation-box {
+      background: #fffbeb;
+      border-left: 5px solid #f59e0b;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      color: #92400e;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .question-text {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    /* 선택지 그리드 (OX 및 4지선다 공용) */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .option-btn {
+      background: #f8fafc;
+      border: 2.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #1e293b;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.18s;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: #0ea5e9;
+      background: #f0f9ff;
+      transform: translateY(-2px);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-btn.ox-btn {
+      justify-content: center;
+      font-size: 1.45rem;
+      padding: 20px;
+    }
+
+    .option-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.2);
+    }
+
+    .option-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    .opt-num {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    /* 오답 해설 카드 및 정답 피드백 카드 */
+    .feedback-card {
+      display: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      animation: popUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .feedback-card.is-correct {
+      display: block;
+      background: #f0fdf4;
+      border: 2px solid #22c55e;
+      color: #166534;
+    }
+
+    .feedback-card.is-wrong {
+      display: block;
+      background: #fef2f2;
+      border: 2px solid #ef4444;
+      color: #991b1b;
+    }
+
+    .feedback-header {
+      font-weight: 900;
+      font-size: 1rem;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feedback-one-liner {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .next-btn {
+      display: none;
+      width: 100%;
+      padding: 13px;
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .next-btn:hover {
+      background: #1e293b;
+    }
+
+    /* 최종 결과 화면 */
+    .result-box {
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .result-medal {
+      font-size: 3.4rem;
+      margin-bottom: 6px;
+    }
+
+    .result-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .result-stats {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin: 14px 0;
+    }
+
+    .stat-pill {
+      background: #f0f9ff;
+      border: 2px solid #bae6fd;
+      border-radius: 16px;
+      padding: 12px 22px;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: #0369a1;
+      font-weight: 800;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .teacher-comment {
+      background: #fefce8;
+      border: 2px solid #fde047;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #713f12;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    /* 탐험대 순위표 스타일 */
+    .leaderboard-box {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .leaderboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .my-rank-badge {
+      background: #0284c7;
+      color: #ffffff;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .leaderboard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 155px;
+      overflow-y: auto;
+    }
+
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .rank-row.is-me {
+      background: #e0f2fe;
+      border-color: #0284c7;
+      color: #0369a1;
+      font-weight: 900;
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rank-num {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      min-width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      font-size: 0.8rem;
+      font-weight: 900;
+    }
+
+    .rank-row.is-me .rank-num {
+      background: #0284c7;
+      color: #ffffff;
+    }
+
+    .result-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .secondary-btn {
+      padding: 14px;
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      border-radius: 16px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .secondary-btn:hover {
+      background: #cbd5e1;
+    }
+
+    /* 반응형 대응 (모바일에서도 깔끔하게) */
+    @media (max-width: 600px) {
+      .difficulty-grid, .options-grid, .result-actions, .captain-setup-box {
+        grid-template-columns: 1fr;
+      }
+      .animal-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .ocean-stage {
+        height: 200px;
+      }
+      .main-game-title {
+        font-size: 1.5rem;
+      }
+      .question-text {
+        font-size: 1.08rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <!-- 상단 헤더: 타이틀 & 음소거 & 오른쪽 위 점수 -->
+  <header class="top-bar">
+    <div class="brand-title">
+      <span>🌊</span>
+      <span>동물 선장과 함께 항해!</span>
+    </div>
+    <div class="top-controls">
+      <button type="button" id="soundToggleBtn" class="sound-btn" aria-label="효과음 켜기/끄기">🔊 소리 켜짐</button>
+      <div id="scoreBoard" class="score-board" title="현재 점수">
+        <span>⭐</span>
+        <span id="scoreValue">0</span><span>점</span>
+      </div>
+    </div>
+    <div id="scoreDelta" class="score-delta"></div>
+  </header>
+
+  <!-- 실시간 바닷물 높이 애니메이션 무대 -->
+  <section class="ocean-stage" aria-label="실시간 바닷물 높이 변화 시뮬레이션">
+    <!-- 시간 경과에 따른 밤하늘 및 별빛 레이어 -->
+    <div class="sky-dark-overlay" id="skyDarkOverlay"></div>
+    <div class="sky-stars" id="skyStars">✦ ✧ ✦</div>
+    <!-- 태양 -->
+    <div class="sun" id="stageSun" title="태양"></div>
+    <!-- 달과 조석 상태 배지 -->
+    <div class="moon-badge" id="moonBadge">🌙 달의 인력 작용 중</div>
+
+    <!-- 구름 및 갈매기 -->
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="seagull">🕊️</div>
+
+    <!-- 왼쪽 수위 측정 눈금표 -->
+    <div class="tide-gauge">
+      <div class="gauge-mark mark-high"><span>만조(밀물)</span><span>▲</span></div>
+      <div class="gauge-mark mark-mid"><span>평균 수위</span><span>─</span></div>
+      <div class="gauge-mark mark-low"><span>간조(썰물)</span><span>▼</span></div>
+    </div>
+
+    <!-- 오른쪽 해안 절벽 및 등대 -->
+    <div class="lighthouse" title="등대">🗼</div>
+    <div class="harbor-sign">항구</div>
+    <div class="cliff-area">
+      <div class="cliff-grass"></div>
+    </div>
+
+    <!-- 갯벌 바닥 (썰물 때 조개와 게가 드러남) -->
+    <div class="seabed-sand" id="seabedSand">
+      <span class="tidal-creature" title="바지락 조개">🐚</span>
+      <span class="tidal-creature" title="갯벌 게">🦀</span>
+      <span class="tidal-creature" title="소라">🐌</span>
+    </div>
+
+    <!-- 움직이는 바닷물 레이어 -->
+    <div class="sea-water" id="seaWater" style="height: 85px;">
+      <div class="wave-crest"></div>
+      <div class="boat-container" id="boatContainer" style="left: 110px;">
+        <div class="boat-cabin"></div>
+        <div class="boat-passenger" id="boatPassengerWrap" title="귀여운 동물 선장">
+          <span class="passenger-cheer" id="passengerCheer">💖</span>
+          <div class="captain-hat"></div>
+          <div id="boatPassengerSlot"></div>
+        </div>
+        <div class="boat-railing"></div>
+        <div class="boat-hull-shape">
+          <span class="boat-porthole"></span>
+          <span class="boat-porthole"></span>
+          <span class="boat-porthole"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 현재 바다 상태 안내 배너 -->
+    <div class="stage-status-pill" id="stageStatusText">현재 해수면: 평균 수위 (정답을 맞히면 배가 항구로 전진해요!)</div>
+
+    <!-- 오른쪽 아래 1분 타이머 -->
+    <div id="timerBoard" class="timer-board" title="남은 제한 시간">
+      <span>⏱️</span>
+      <span id="timerValue">01:00</span>
+    </div>
+  </section>
+
+  <!-- 하단 인터랙티브 화면 영역 -->
+  <main class="content-area">
+
+    <!-- 1. 시작 화면 -->
+    <section id="startScreen" class="screen active">
+      <div class="start-header">
+        <span class="teacher-badge">🧑‍🏫 과학 선생님과 함께하는 해양 탐구</span>
+        <h1 class="main-game-title">동물 선장과 함께 항해!</h1>
+        <p class="game-subtitle">
+          <strong>밀물과 썰물</strong>부터 <strong>해수의 층상 구조, 염분, 우리나라 주변 해류</strong>까지!<br />
+          제한 시간 <strong>1분</strong> 안에 문제를 풀고 동물 선장과 함께 항구에 도착해 보세요.
+        </p>
+      </div>
+
+      <!-- 닉네임 입력 및 배에 탈 동물 캐릭터 선택 -->
+      <div class="captain-setup-box">
+        <div>
+          <label for="nicknameInput" class="setup-label">✏️ 탐험대원 닉네임</label>
+          <input type="text" id="nicknameInput" class="nickname-input" maxlength="10" placeholder="닉네임 입력 (최대 10자)" autocomplete="off" />
+          <div id="nicknameError" class="nickname-error">⚠️ 닉네임을 입력해 주세요!</div>
+        </div>
+        <div>
+          <span class="setup-label">🐾 배에 태울 아기 동물 선장 선택</span>
+          <div class="animal-grid" id="animalGrid" role="radiogroup" aria-label="동물 캐릭터 선택">
+            <button type="button" class="animal-btn selected" data-animal="penguin" data-name="아기 펭귄">
+              <span class="animal-avatar-wrap" data-pet-slot="penguin"></span>
+              <span class="animal-name">아기 펭귄</span>
+            </button>
+            <button type="button" class="animal-btn" data-animal="otter" data-name="꼬마 수달">
+              <span class="animal-avatar-wrap" data-pet-slot="otter"></span>
+              <span class="animal-name">꼬마 수달</span>
+            </button>
+            <button type="button" class="animal-btn" data-animal="seal" data-name="하프 물개">
+              <span class="animal-avatar-wrap" data-pet-slot="seal"></span>
+              <span class="animal-name">하프 물개</span>
+            </button>
+            <button type="button" class="animal-btn" data-animal="cat" data-name="치즈 냥이">
+              <span class="animal-avatar-wrap" data-pet-slot="cat"></span>
+              <span class="animal-name">치즈 냥이</span>
+            </button>
+            <button type="button" class="animal-btn" data-animal="rabbit" data-name="딸기 토끼">
+              <span class="animal-avatar-wrap" data-pet-slot="rabbit"></span>
+              <span class="animal-name">딸기 토끼</span>
+            </button>
+            <button type="button" class="animal-btn" data-animal="bear" data-name="아기 북극곰">
+              <span class="animal-avatar-wrap" data-pet-slot="bear"></span>
+              <span class="animal-name">아기 북극곰</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="difficulty-grid" role="radiogroup" aria-label="난이도 선택">
+        <div class="diff-card selected" id="diffEasy" data-diff="easy" tabindex="0">
+          <div class="diff-title">🌱 쉬움 (기초 개념)</div>
+          <div class="diff-desc">
+            밀물·썰물, 만조·간조, 해수의 연직 층상 구조, 염분의 뜻, 난류와 한류 등 기초 개념 퀴즈
+          </div>
+        </div>
+        <div class="diff-card" id="diffHard" data-diff="hard" tabindex="0">
+          <div class="diff-title">🚀 어려움 (심화 탐구)</div>
+          <div class="diff-desc">
+            조석 주기·사리·조금, 수온약층의 안정성, 염분비 일정 법칙, 우리나라 해류와 조경 수역 퀴즈
+          </div>
+        </div>
+      </div>
+
+      <div class="rules-strip">
+        <span>⏱️ 제한 시간 1분</span>
+        <span>✅ 정답 시 +10점 &amp; 배 전진</span>
+        <span>❌ 오답 시 -2점 &amp; 한 줄 해설</span>
+      </div>
+
+      <button type="button" id="startGameBtn" class="primary-btn">🚢 탐험 시작하기</button>
+    </section>
+
+    <!-- 2. 퀴즈 진행 화면 -->
+    <section id="quizScreen" class="screen">
+      <div>
+        <div class="quiz-meta">
+          <span class="q-badge" id="questionCounter">문제 1 / 8</span>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progressBar"></div>
+          </div>
+          <span class="q-type-tag" id="questionTypeTag">4지선다</span>
+        </div>
+
+        <div class="situation-box" id="situationBox">
+          <span>🧭</span>
+          <span id="situationText">상황 설명</span>
+        </div>
+
+        <h2 class="question-text" id="questionText">질문 내용이 여기에 표시됩니다.</h2>
+
+        <div class="options-grid" id="optionsGrid"></div>
+
+        <!-- 정답/오답 한 줄 해설 카드 -->
+        <div class="feedback-card" id="feedbackCard" role="alert">
+          <div class="feedback-header" id="feedbackHeader"></div>
+          <div class="feedback-one-liner" id="feedbackOneLiner"></div>
+        </div>
+      </div>
+
+      <button type="button" id="nextQuestionBtn" class="next-btn">다음 문제로 이동 ➔</button>
+    </section>
+
+    <!-- 3. 결과 화면 -->
+    <section id="resultScreen" class="screen">
+      <div class="result-box">
+        <div class="result-medal" id="resultMedal">🏆</div>
+        <h2 class="result-title" id="resultTitle">탐험 완료!</h2>
+
+        <div class="result-stats">
+          <div class="stat-pill">
+            <div class="stat-label">최종 획득 점수</div>
+            <div class="stat-value"><span id="finalScore">0</span>점</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-label">정답 개수</div>
+            <div class="stat-value"><span id="finalCorrect">0</span> / <span id="finalTotal">8</span>문제</div>
+          </div>
+        </div>
+
+        <div class="teacher-comment" id="teacherComment">
+          과학 선생님의 총평 메시지
+        </div>
+
+        <!-- 우리 반 탐험대 실시간 순위표 -->
+        <div class="leaderboard-box">
+          <div class="leaderboard-header">
+            <span>🏅 해양 과학 탐험대 순위표</span>
+            <span class="my-rank-badge" id="myRankBadge">내 순위: 1위</span>
+          </div>
+          <div class="leaderboard-list" id="leaderboardList"></div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" id="retrySameBtn" class="primary-btn" style="font-size: 1.05rem;">🔄 같은 난이도 다시 풀기</button>
+          <button type="button" id="goHomeBtn" class="secondary-btn">🏠 닉네임·난이도 변경하기</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  /* =========================================================
+     1. 과학적으로 정확하게 검증된 문제 데이터베이스 (쉬움 / 어려움)
+     - 밀물과 썰물(조석) + 해양 과학(해수의 연직 수온 분포, 염분, 해류) 포함
+     ========================================================= */
+  const QUIZ_DATA = {
+    easy: [
+      {
+        type: "OX",
+        situation: "주말에 가족과 함께 서해안 바닷가에 놀러 갔더니 바닷물이 육지 쪽으로 점점 밀려 들어오고 있습니다.",
+        question: "바닷물이 육지 쪽으로 밀려 들어와 해수면이 높아지는 현상을 '밀물'이라고 한다.",
+        options: ["O (맞다)", "X (틀리다)"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🌊 밀물 유입 중! 해수면이 높아지며 배가 안전하게 출항할 수 있어요!",
+        oneLiner: "핵심 개념: 바닷물이 밀려 들어와 해수면이 높아지는 현상은 '밀물', 빠져나가는 현상은 '썰물'입니다."
+      },
+      {
+        type: "4지선다",
+        situation: "갯벌 체험을 하기 위해 바닷물이 가장 많이 빠져나간 시각을 물때표에서 확인하려고 합니다.",
+        question: "썰물로 바닷물이 빠져나가 해수면이 가장 낮아졌을 때를 무엇이라고 부르나요?",
+        options: ["간조", "만조", "사리", "조금"],
+        answerIndex: 0,
+        tideAction: "low",
+        statusMessage: "🦀 간조 도달! 바닷물이 가장 낮게 빠져 넓은 갯벌이 드러났어요!",
+        oneLiner: "핵심 개념: 해수면이 가장 낮아졌을 때는 '간조', 가장 높아졌을 때는 '만조'라고 합니다."
+      },
+      {
+        type: "4지선다",
+        situation: "과학 시간에 밀물과 썰물이 일어나는 근본적인 원인을 탐구하고 있습니다.",
+        question: "지구에서 밀물과 썰물(조석 현상)을 일으키는 가장 큰 원인은 무엇일까요?",
+        options: [
+          "달과 태양이 바닷물을 끌어당기는 인력",
+          "바다 위에서 불어오는 강한 계절풍",
+          "바닷속 화산 폭발과 지진 해일",
+          "북극의 빙하가 녹아 내리는 현상"
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🌕 달의 인력이 바닷물을 끌어당겨 밀물과 썰물이 생깁니다!",
+        oneLiner: "핵심 개념: 밀물과 썰물은 주로 지구와 가까운 달의 인력(중력)과 태양의 인력 때문에 일어납니다."
+      },
+      {
+        type: "4지선다",
+        situation: "바닷속 깊이에 따른 수온 변화를 측정해 3개의 층으로 나누어 보았습니다.",
+        question: "바다 표면에서 태양 에너지를 흡수하고 바람에 의해 바닷물이 섞여 수온이 일정한 맨 위층은 무엇인가요?",
+        options: ["혼합층", "수온약층", "심해층", "성층권"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🌬️ 바람이 강하게 불수록 해수가 잘 섞여 혼합층의 두께가 두꺼워집니다!",
+        oneLiner: "핵심 개념: 해수면 부근에서 바람의 혼합 작용으로 수온이 거의 일정하게 유지되는 층을 '혼합층'이라고 합니다."
+      },
+      {
+        type: "4지선다",
+        situation: "바닷물 속에 녹아 있는 소금기(염류)의 양을 나타낼 때 쓰는 단위입니다.",
+        question: "해수 1,000g(1kg) 속에 녹아 있는 염류의 총량을 g 수로 나타낸 값과 단위는 무엇일까요?",
+        options: ["염분 (단위: psu 또는 ‰)", "수온 (단위: ℃)", "밀도 (단위: g/cm³)", "기압 (단위: hPa)"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🧂 전 세계 바다의 평균 염분은 약 35 psu로, 해수 1kg에 염류 약 35g이 녹아 있어요!",
+        oneLiner: "핵심 개념: 해수 1,000g에 녹아 있는 염류의 총량을 '염분'이라 하며 단위는 주로 psu(실용염분단위)를 씁니다."
+      },
+      {
+        type: "OX",
+        situation: "바닷물이 짠맛과 쓴맛이 나는 이유를 알아보기 위해 염류의 성분을 조사했습니다.",
+        question: "바닷물에 녹아 있는 염류 중 가장 많은 비율을 차지하는 것은 짠맛을 내는 '염화 나트륨'이다.",
+        options: ["O (맞다)", "X (틀리다)"],
+        answerIndex: 0,
+        tideAction: "low",
+        statusMessage: "🧪 염류 중 약 77.7%가 염화 나트륨(짠맛), 두 번째로 많은 약 10.9%가 염화 마그네슘(쓴맛)이에요!",
+        oneLiner: "핵심 개념: 해수 속 염류 중 가장 많은 것은 염화 나트륨(약 77.7%)이고, 다음은 염화 마그네슘(약 10.9%)입니다."
+      },
+      {
+        type: "4지선다",
+        situation: "우리나라 주변 바다를 흐르는 따뜻한 해류와 차가운 해류를 구분해 봅시다.",
+        question: "저위도(적도 부근)에서 고위도(극지방 부근)로 흐르는 따뜻한 해류를 무엇이라고 할까요?",
+        options: ["난류", "한류", "조류", "지하수"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🌡️ 저위도의 열에너지를 고위도로 운반하는 따뜻한 해류를 '난류'라고 합니다!",
+        oneLiner: "핵심 개념: 저위도에서 고위도로 흐르는 따뜻한 해류는 '난류', 고위도에서 저위도로 흐르는 차가운 해류는 '한류'입니다."
+      },
+      {
+        type: "4지선다",
+        situation: "깊이가 매우 깊은 심해의 수온 특징을 탐구선으로 측정했습니다.",
+        question: "햇빛이 도달하지 않아 계절이나 위도에 관계없이 수온이 약 0~4℃로 매우 낮고 일정한 층은 어디일까요?",
+        options: ["심해층", "혼합층", "수온약층", "조간대"],
+        answerIndex: 0,
+        tideAction: "low",
+        statusMessage: "🌑 심해층은 태양 에너지가 도달하지 않아 연중 수온 변화가 거의 없습니다!",
+        oneLiner: "핵심 개념: 깊은 바다인 '심해층'은 태양 복사 에너지가 닿지 않아 계절과 위도에 상관없이 수온이 낮고 일정합니다."
+      },
+      {
+        type: "4지선다",
+        situation: "해수면에서 물이 증발하거나 비가 내릴 때 염분이 어떻게 변할지 예측해 봅시다.",
+        question: "다음 중 바닷물의 '염분'이 높아지는 경우로 알맞은 것은 무엇일까요?",
+        options: [
+          "강수량보다 증발량이 많은 건조한 바다",
+          "강물이 많이 흘러들어오는 하구 부근",
+          "비가 아주 많이 내리는 장마철 바다",
+          "극지방에서 빙하가 녹아 물이 유입되는 곳"
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "☀️ 물만 증발하고 소금기(염류)는 남기 때문에 증발량이 많을수록 염분이 높아져요!",
+        oneLiner: "핵심 개념: 증발량이 강수량보다 많거나 해수가 결빙(얼음 생성)될 때 바닷물의 염분이 높아집니다."
+      },
+      {
+        type: "OX",
+        situation: "동해 바다에서 난류와 한류가 만나는 해역에 고깃배들이 모여들고 있습니다.",
+        question: "난류와 한류가 만나는 '조경 수역'에는 영양염류와 플랑크톤이 풍부하여 좋은 어장이 형성된다.",
+        options: ["O (맞다)", "X (틀리다)"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🐟 난류성 어종과 한류성 어종이 모두 모여드는 황금 어장 '조경 수역'입니다!",
+        oneLiner: "핵심 개념: 난류와 한류가 만나는 조경 수역은 먹이가 풍부하고 다양한 어종이 모여 좋은 어장을 이룹니다."
+      }
+    ],
+
+    hard: [
+      {
+        type: "4지선다",
+        situation: "오늘 오전 6시 00분에 바닷물이 가장 높이 차오르는 '만조'가 나타났습니다.",
+        question: "하루에 만조와 간조가 각각 약 2번씩 일어난다고 할 때, 다음 '간조'가 나타날 예상 시각은 언제일까요?",
+        options: [
+          "낮 12시 12분경 (약 6시간 12분 뒤)",
+          "오전 9시 00분경 (정확히 3시간 뒤)",
+          "오후 6시 25분경 (약 12시간 25분 뒤)",
+          "다음 날 오전 6시 00분경 (24시간 뒤)"
+        ],
+        answerIndex: 0,
+        tideAction: "low",
+        statusMessage: "⏱️ 조석 주기는 약 12시간 25분이므로, 만조에서 간조까지는 그 절반인 약 6시간 12분이 걸려요!",
+        oneLiner: "핵심 개념: 조석 주기(만조→다음 만조)는 약 12시간 25분이며, 만조에서 간조까지는 약 6시간 12분이 걸립니다."
+      },
+      {
+        type: "4지선다",
+        situation: "음력 15일(보름달)이 뜬 날, 바닷물이 평소보다 훨씬 높이 들어오고 많이 빠졌습니다.",
+        question: "태양-지구-달이 일직선에 놓여 조차가 가장 크게 나타나는 이 시기를 무엇이라고 하나요?",
+        options: ["사리 (대조)", "조금 (소조)", "간조", "해일"],
+        answerIndex: 0,
+        tideAction: "spring",
+        statusMessage: "🌕 사리(대조) 발생! 태양과 달의 인력이 합쳐져 조차가 최대가 됩니다!",
+        oneLiner: "핵심 개념: 음력 1일(삭)과 15일(망) 무렵 태양·지구·달이 일직선이 되어 조차가 최대가 되는 시기는 '사리'입니다."
+      },
+      {
+        type: "4지선다",
+        situation: "서해안 시화호에서는 밀물과 썰물의 높이 차이를 이용해 전기를 생산하고 있습니다.",
+        question: "만조와 간조의 해수면 높이 차이인 '조차'를 이용해 터빈을 돌려 전기를 얻는 친환경 발전 방식은?",
+        options: ["조력 발전", "풍력 발전", "지열 발전", "화력 발전"],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "⚡ 조력 발전 가동! 밀물과 썰물의 조차를 이용한 대표적 해양 에너지입니다!",
+        oneLiner: "핵심 개념: 조차가 큰 해안에 방조제를 쌓아 밀물과 썰물의 수위 차로 전기를 생산하는 방식을 '조력 발전'이라 합니다."
+      },
+      {
+        type: "OX",
+        situation: "음력 7~8일(상현달) 무렵 바닷가에 나가 조수 간만의 차이를 측정하고 있습니다.",
+        question: "음력 7~8일(상현)과 22~23일(하현) 무렵에는 태양과 달이 직각을 이루어 조차가 가장 큰 '사리'가 나타난다.",
+        options: ["O (맞다)", "X (틀리다)"],
+        answerIndex: 1,
+        tideAction: "neap",
+        statusMessage: "🌓 상현과 하현에는 조차가 가장 작은 '조금(소조)'이 나타납니다!",
+        oneLiner: "핵심 개념: 상현(음력 7~8일)과 하현(음력 22~23일)에는 태양과 달의 인력이 분산되어 조차가 가장 작은 '조금'이 됩니다."
+      },
+      {
+        type: "4지선다",
+        situation: "깊이에 따라 수온이 급격히 낮아지는 '수온약층'의 역할을 분석하고 있습니다.",
+        question: "수온약층이 매우 안정하여 혼합층과 심해층 사이의 물질 및 열 교환을 차단하는 과학적 이유는 무엇인가요?",
+        options: [
+          "위쪽에는 따뜻한 물(가벼움), 아래쪽에는 찬 물(무거움)이 있어 대류가 일어나지 않기 때문",
+          "바닷속에서 가장 바람이 강하게 불어 물이 수평으로만 흐르기 때문",
+          "염분이 전혀 없어 물이 얼어붙은 상태이기 때문",
+          "심해층의 수온이 혼합층보다 훨씬 높기 때문"
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "📊 수온약층은 위가 따뜻하고 아래가 차가운 안정한 구조라 대류가 억제됩니다!",
+        oneLiner: "핵심 개념: 수온약층은 위층이 따뜻하고 아래층이 차가워 대류가 일어나지 않으므로 혼합층과 심해층의 교환을 막습니다."
+      },
+      {
+        type: "4지선다",
+        situation: "위도별 해수의 연직 수온 분포 그래프(적도, 중위도, 고위도)를 비교하고 있습니다.",
+        question: "연중 바람이 강하게 부는 중위도 해역과 햇빛이 약한 고위도 해역의 층상 구조 특징으로 옳은 것은?",
+        options: [
+          "중위도는 바람이 강해 혼합층이 두껍고, 고위도는 표층 수온이 낮아 층상 구조가 나타나지 않는다.",
+          "고위도는 태양 에너지가 가장 강해 수온약층이 가장 뚜렷하게 발달한다.",
+          "적도 해역은 바람이 가장 강해 혼합층이 전 세계에서 가장 두껍다.",
+          "모든 위도에서 혼합층·수온약층·심해층의 두께가 똑같다."
+        ],
+        answerIndex: 0,
+        tideAction: "low",
+        statusMessage: "🌐 고위도 해역은 표층부터 심해까지 수온이 낮아 층상 구조가 구분되지 않습니다!",
+        oneLiner: "핵심 개념: 중위도는 강한 바람으로 혼합층이 두껍고, 고위도는 표층과 심해의 수온 차가 없어 층상 구조가 나타나지 않습니다."
+      },
+      {
+        type: "4지선다",
+        situation: "염분이 40 psu인 홍해와 염분이 30 psu인 북극해의 바닷물을 각각 1kg씩 채취했습니다.",
+        question: "두 바다의 염분은 서로 다르지만, 전체 염류 중 염화 나트륨이 차지하는 비율(약 77.7%)이 똑같은 원리는 무엇인가요?",
+        options: [
+          "염분비 일정 법칙",
+          "질량 보존 법칙",
+          "일정 성분비 법칙",
+          "기체 반응 법칙"
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "⚖️ 해수가 끊임없이 순환하며 섞이기 때문에 어느 바다든 염류 사이의 비율은 일정합니다!",
+        oneLiner: "핵심 개념: 바다마다 염분은 달라도 염류를 구성하는 주요 성분들의 비율은 항상 일정한데 이를 '염분비 일정 법칙'이라 합니다."
+      },
+      {
+        type: "4지선다",
+        situation: "염분이 35 psu인 바닷물 2,000g(2kg)을 모두 증발시켜 소금기(염류)를 얻으려 합니다.",
+        question: "이 바닷물 2,000g 속에 녹아 있는 염류의 총량은 몇 g일까요?",
+        options: [
+          "70 g",
+          "35 g",
+          "17.5 g",
+          "350 g"
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🧮 1,000g에 35g이 녹아 있으므로, 2배인 2,000g에는 35g × 2 = 70g의 염류가 들어 있습니다!",
+        oneLiner: "핵심 개념: 염분 35 psu는 해수 1,000g당 염류 35g을 뜻하므로, 해수 2,000g에는 70g의 염류가 녹아 있습니다."
+      },
+      {
+        type: "4지선다",
+        situation: "우리나라 주변을 흐르는 난류와 한류의 이름 및 이동 경로를 지도로 확인 중입니다.",
+        question: "우리나라 주변 해류에 대한 설명으로 옳은 것을 모두 고른 것은?",
+        options: [
+          "쿠로시오 해류에서 갈라져 동해로 흐르는 난류는 '동한 난류', 북쪽에서 내려오는 한류는 '북한 한류'이다.",
+          "황해(서해)로 올라가는 한류를 '황해 한류'라고 하며 연중 차가운 물만 흐른다.",
+          "북한 한류와 동한 난류는 주로 제주도 남쪽 먼 바다에서 만나 조경 수역을 이룬다.",
+          "쿠로시오 해류는 북극해에서 발원하여 우리나라 남해안으로 내려오는 차가운 한류이다."
+        ],
+        answerIndex: 0,
+        tideAction: "high",
+        statusMessage: "🗺️ 동해에서는 북상하는 '동한 난류'와 남하하는 '북한 한류'가 만나 조경 수역을 만듭니다!",
+        oneLiner: "핵심 개념: 우리나라 난류의 근원은 쿠로시오 해류(황해 난류·동한 난류)이며, 동해에서 동한 난류와 북한 한류가 만납니다."
+      },
+      {
+        type: "OX",
+        situation: "계절에 따라 우리나라 동해안의 조경 수역 위치가 어떻게 이동하는지 관찰하고 있습니다.",
+        question: "여름철에는 동한 난류의 세력이 강해져 조경 수역이 북쪽으로 올라가고, 겨울철에는 북한 한류의 세력이 강해져 남쪽으로 내려온다.",
+        options: ["O (맞다)", "X (틀리다)"],
+        answerIndex: 0,
+        tideAction: "spring",
+        statusMessage: "🧭 계절에 따른 난류와 한류의 세력 변화로 조경 수역의 위치가 남북으로 이동합니다!",
+        oneLiner: "핵심 개념: 여름에는 동한 난류가 강해 조경 수역이 북상하고, 겨울에는 북한 한류가 강해 조경 수역이 남하합니다."
+      }
+    ]
+  };
+
+  /* =========================================================
+     2. Web Audio API 순수 사운드 엔진 (외부 파일 없음, 사용자 클릭 후 동작)
+     ========================================================= */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          this.ctx = new AudioContext();
+        }
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+
+    playTone(freq, type, duration, delay = 0, volume = 0.14) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    click() {
+      this.playTone(520, "sine", 0.08, 0, 0.1);
+    }
+
+    tick() {
+      this.playTone(880, "sine", 0.05, 0, 0.07);
+    }
+
+    correct() {
+      // 경쾌한 도-미-솔-도 아르페지오
+      this.playTone(523.25, "triangle", 0.16, 0, 0.15);
+      this.playTone(659.25, "triangle", 0.16, 0.09, 0.15);
+      this.playTone(783.99, "triangle", 0.18, 0.18, 0.15);
+      this.playTone(1046.50, "triangle", 0.32, 0.27, 0.16);
+    }
+
+    wrong() {
+      // 부드러운 저음 2연음
+      this.playTone(260, "sine", 0.22, 0, 0.14);
+      this.playTone(210, "sine", 0.32, 0.16, 0.14);
+    }
+
+    timeUp() {
+      // 제한 시간 종료 알림음
+      this.playTone(440, "sawtooth", 0.18, 0, 0.12);
+      this.playTone(349.23, "sawtooth", 0.28, 0.18, 0.12);
+    }
+
+    finish() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        this.playTone(n, "triangle", 0.2, idx * 0.11, 0.15);
+      });
+    }
+  }
+
+  const sound = new SoundEngine();
+
+  /* =========================================================
+     3. 게임 상태 관리 & 세션 순위표 데이터 (localStorage 미사용)
+     ========================================================= */
+  const BOAT_START_LEFT = 110;
+  const BOAT_HARBOR_LEFT = 555;
+  const GAME_TIME_LIMIT = 60; // 1분 = 60초
+
+  // 기본 비교용 탐험대원 기록 (세션 메모리 내 순위 비교용)
+  const ANIMAL_NAMES = {
+    penguin: "아기 펭귄",
+    otter: "꼬마 수달",
+    seal: "하프 물개",
+    cat: "치즈 냥이",
+    rabbit: "딸기 토끼",
+    bear: "아기 북극곰"
+  };
+
+  function createCutePetHTML(type) {
+    return `
+      <div class="cute-pet-wrap" data-type="${type}">
+        <div class="cute-pet">
+          <span class="pet-ear left"></span>
+          <span class="pet-ear right"></span>
+          <span class="pet-eye left"></span>
+          <span class="pet-eye right"></span>
+          <span class="pet-cheek left"></span>
+          <span class="pet-cheek right"></span>
+          <div class="pet-muzzle">
+            <span class="pet-nose"></span>
+            <span class="pet-mouth">ω</span>
+          </div>
+        </div>
+        <div class="pet-body">
+          <span class="pet-arm left"></span>
+          <span class="pet-belly"></span>
+          <span class="pet-arm right"></span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 실제 플레이한 사람들만 기록이 누적되는 순위표 배열
+  const leaderboardRecords = [];
+
+  const state = {
+    nickname: "",
+    animal: "penguin",
+    difficulty: "easy",
+    questions: [],
+    currentIndex: 0,
+    score: 0,
+    correctCount: 0,
+    boatLeft: BOAT_START_LEFT,
+    answered: false,
+    timeLeft: GAME_TIME_LIMIT,
+    timerId: null,
+    isTimeOver: false
+  };
+
+  /* DOM 요소 참조 */
+  const el = {
+    soundToggleBtn: document.getElementById("soundToggleBtn"),
+    timerBoard: document.getElementById("timerBoard"),
+    timerValue: document.getElementById("timerValue"),
+    scoreBoard: document.getElementById("scoreBoard"),
+    scoreValue: document.getElementById("scoreValue"),
+    scoreDelta: document.getElementById("scoreDelta"),
+    skyDarkOverlay: document.getElementById("skyDarkOverlay"),
+    skyStars: document.getElementById("skyStars"),
+    stageSun: document.getElementById("stageSun"),
+    seaWater: document.getElementById("seaWater"),
+    boatContainer: document.getElementById("boatContainer"),
+    boatPassengerWrap: document.getElementById("boatPassengerWrap"),
+    boatPassengerSlot: document.getElementById("boatPassengerSlot"),
+    stageStatusText: document.getElementById("stageStatusText"),
+    moonBadge: document.getElementById("moonBadge"),
+    startScreen: document.getElementById("startScreen"),
+    quizScreen: document.getElementById("quizScreen"),
+    resultScreen: document.getElementById("resultScreen"),
+    nicknameInput: document.getElementById("nicknameInput"),
+    nicknameError: document.getElementById("nicknameError"),
+    animalGrid: document.getElementById("animalGrid"),
+    diffEasy: document.getElementById("diffEasy"),
+    diffHard: document.getElementById("diffHard"),
+    startGameBtn: document.getElementById("startGameBtn"),
+    questionCounter: document.getElementById("questionCounter"),
+    progressBar: document.getElementById("progressBar"),
+    questionTypeTag: document.getElementById("questionTypeTag"),
+    situationText: document.getElementById("situationText"),
+    questionText: document.getElementById("questionText"),
+    optionsGrid: document.getElementById("optionsGrid"),
+    feedbackCard: document.getElementById("feedbackCard"),
+    feedbackHeader: document.getElementById("feedbackHeader"),
+    feedbackOneLiner: document.getElementById("feedbackOneLiner"),
+    nextQuestionBtn: document.getElementById("nextQuestionBtn"),
+    resultMedal: document.getElementById("resultMedal"),
+    resultTitle: document.getElementById("resultTitle"),
+    finalScore: document.getElementById("finalScore"),
+    finalCorrect: document.getElementById("finalCorrect"),
+    finalTotal: document.getElementById("finalTotal"),
+    teacherComment: document.getElementById("teacherComment"),
+    myRankBadge: document.getElementById("myRankBadge"),
+    leaderboardList: document.getElementById("leaderboardList"),
+    retrySameBtn: document.getElementById("retrySameBtn"),
+    goHomeBtn: document.getElementById("goHomeBtn")
+  };
+
+  /* 초기 동물 일러스트 렌더링 */
+  function renderPetOnBoat(animalType) {
+    el.boatPassengerSlot.innerHTML = createCutePetHTML(animalType);
+  }
+
+  document.querySelectorAll("[data-pet-slot]").forEach(slot => {
+    slot.innerHTML = createCutePetHTML(slot.dataset.petSlot);
+  });
+  renderPetOnBoat(state.animal);
+
+  /* =========================================================
+     4. 타이머 & 바다 시뮬레이션 애니메이션 제어
+     ========================================================= */
+  function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function updateSkyByTime() {
+    const elapsedRatio = Math.min(1, Math.max(0, (GAME_TIME_LIMIT - state.timeLeft) / GAME_TIME_LIMIT));
+    // 시간이 지날수록 하늘이 점차 어두워지고 태양이 수평선 아래로 내려감
+    el.skyDarkOverlay.style.opacity = (elapsedRatio * 0.78).toFixed(2);
+    el.skyStars.style.opacity = elapsedRatio > 0.45 ? ((elapsedRatio - 0.45) / 0.55 * 0.95).toFixed(2) : "0";
+    el.stageSun.style.top = `${18 + elapsedRatio * 95}px`;
+    el.stageSun.style.opacity = (1 - elapsedRatio * 0.75).toFixed(2);
+  }
+
+  function resetSkyLighting() {
+    el.skyDarkOverlay.style.opacity = "0";
+    el.skyStars.style.opacity = "0";
+    el.stageSun.style.top = "18px";
+    el.stageSun.style.opacity = "1";
+  }
+
+  function updateTimerDisplay() {
+    el.timerValue.textContent = formatTime(state.timeLeft);
+    if (state.timeLeft <= 15) {
+      el.timerBoard.classList.add("urgent");
+    } else {
+      el.timerBoard.classList.remove("urgent");
+    }
+    updateSkyByTime();
+  }
+
+  function stopTimer() {
+    if (state.timerId !== null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    state.timeLeft = GAME_TIME_LIMIT;
+    state.isTimeOver = false;
+    el.timerBoard.classList.add("active");
+    updateTimerDisplay();
+
+    state.timerId = setInterval(() => {
+      state.timeLeft -= 1;
+      updateTimerDisplay();
+
+      if (state.timeLeft <= 10 && state.timeLeft > 0) {
+        sound.tick();
+      }
+
+      // 1분이 모두 지나면 문제를 다 풀지 못했어도 즉시 게임 종료
+      if (state.timeLeft <= 0) {
+        stopTimer();
+        state.isTimeOver = true;
+        sound.timeUp();
+        showResultScreen(true);
+      }
+    }, 1000);
+  }
+
+  function setOceanState(mode, boatLeftPx, statusMsg) {
+    el.seaWater.style.height = "85px";
+
+    const moonMap = {
+      mid: "🌙 달의 인력 작용 중",
+      high: "🌕 밀물 유입 (만조 방향)",
+      spring: "🌕 사리(대조) - 인력 최대!",
+      low: "🌘 썰물 유출 (간조 방향)",
+      neap: "🌓 조금(소조) - 조차 최소"
+    };
+
+    if (typeof boatLeftPx === "number") {
+      state.boatLeft = boatLeftPx;
+      el.boatContainer.style.left = boatLeftPx + "px";
+    }
+
+    if (moonMap[mode]) {
+      el.moonBadge.textContent = moonMap[mode];
+    }
+
+    if (statusMsg) {
+      el.stageStatusText.textContent = statusMsg;
+    }
+  }
+
+  /* 점수 업데이트 및 +10 / -2 애니메이션 (0점 이하로도 감점 허용) */
+  function updateScore(delta) {
+    state.score = state.score + delta;
+    el.scoreValue.textContent = state.score;
+
+    el.scoreBoard.classList.remove("pop");
+    void el.scoreBoard.offsetWidth;
+    el.scoreBoard.classList.add("pop");
+
+    if (delta !== 0) {
+      el.scoreDelta.textContent = delta > 0 ? `+${delta}점!` : `${delta}점`;
+      el.scoreDelta.className = "score-delta " + (delta > 0 ? "show-plus" : "show-minus");
+    }
+  }
+
+  /* 화면 전환 헬퍼 */
+  function showScreen(screenEl) {
+    [el.startScreen, el.quizScreen, el.resultScreen].forEach(s => s.classList.remove("active"));
+    screenEl.classList.add("active");
+  }
+
+  /* =========================================================
+     5. 게임 흐름 제어 (닉네임·동물 선택 -> 문제 출제 -> 채점 -> 순위 결과)
+     ========================================================= */
+  function shuffleArray(array) {
+    const cloned = [...array];
+    for (let i = cloned.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cloned[i], cloned[j]] = [cloned[j], cloned[i]];
+    }
+    return cloned;
+  }
+
+  function selectAnimal(btn) {
+    sound.click();
+    el.animalGrid.querySelectorAll(".animal-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    state.animal = btn.dataset.animal;
+    renderPetOnBoat(state.animal);
+    triggerPassengerCheer();
+  }
+
+  function triggerPassengerCheer() {
+    el.boatPassengerWrap.classList.remove("happy");
+    void el.boatPassengerWrap.offsetWidth;
+    el.boatPassengerWrap.classList.add("happy");
+  }
+
+  function selectDifficulty(diff) {
+    sound.click();
+    state.difficulty = diff;
+    el.diffEasy.classList.toggle("selected", diff === "easy");
+    el.diffHard.classList.toggle("selected", diff === "hard");
+  }
+
+  function startGame() {
+    const rawName = el.nicknameInput.value.trim();
+    if (!rawName) {
+      el.nicknameError.classList.add("show");
+      el.nicknameInput.focus();
+      sound.wrong();
+      return;
+    }
+
+    el.nicknameError.classList.remove("show");
+    state.nickname = rawName;
+    renderPetOnBoat(state.animal);
+    el.boatPassengerWrap.classList.remove("smiling", "crying");
+    const mouthEl = el.boatPassengerSlot.querySelector(".pet-mouth");
+    if (mouthEl) mouthEl.textContent = "ω";
+
+    sound.click();
+    const shuffledPool = shuffleArray(QUIZ_DATA[state.difficulty]);
+    state.questions = shuffledPool.slice(0, 10);
+    state.currentIndex = 0;
+    state.score = 0;
+    state.correctCount = 0;
+    state.boatLeft = BOAT_START_LEFT;
+    state.answered = false;
+
+    el.scoreValue.textContent = "0";
+    resetSkyLighting();
+    setOceanState("mid", BOAT_START_LEFT, `${ANIMAL_NAMES[state.animal]} & ${state.nickname} 선장 출항! 1분 안에 항구로 전진하세요!`);
+    showScreen(el.quizScreen);
+    startTimer();
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    if (state.isTimeOver) return;
+    state.answered = false;
+    const q = state.questions[state.currentIndex];
+    const total = state.questions.length;
+
+    el.questionCounter.textContent = `문제 ${state.currentIndex + 1} / ${total}`;
+    el.progressBar.style.width = `${(state.currentIndex / total) * 100}%`;
+    el.questionTypeTag.textContent = q.type === "OX" ? "⭕❌ OX 퀴즈" : "🔢 4지선다 퀴즈";
+
+    setOceanState("mid", state.boatLeft, `${ANIMAL_NAMES[state.animal]} & ${state.nickname} 선장 항해 중 (${state.correctCount}/${total}단계 전진)`);
+
+    el.situationText.textContent = `상황 ${state.currentIndex + 1}: ${q.situation}`;
+    el.questionText.textContent = q.question;
+
+    el.feedbackCard.className = "feedback-card";
+    el.nextQuestionBtn.style.display = "none";
+
+    el.optionsGrid.innerHTML = "";
+    q.options.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "option-btn" + (q.type === "OX" ? " ox-btn" : "");
+
+      if (q.type === "OX") {
+        btn.textContent = optText;
+      } else {
+        const numBadge = document.createElement("span");
+        numBadge.className = "opt-num";
+        numBadge.textContent = idx + 1;
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = optText;
+        btn.appendChild(numBadge);
+        btn.appendChild(labelSpan);
+      }
+
+      btn.addEventListener("click", () => handleAnswer(idx));
+      el.optionsGrid.appendChild(btn);
+    });
+  }
+
+  function handleAnswer(selectedIndex) {
+    if (state.answered || state.isTimeOver) return;
+    state.answered = true;
+
+    const q = state.questions[state.currentIndex];
+    const isCorrect = selectedIndex === q.answerIndex;
+    const buttons = el.optionsGrid.querySelectorAll(".option-btn");
+
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === q.answerIndex) {
+        btn.classList.add("correct");
+      } else if (idx === selectedIndex && !isCorrect) {
+        btn.classList.add("wrong");
+      }
+    });
+
+    if (isCorrect) {
+      sound.correct();
+      state.correctCount += 1;
+      updateScore(10);
+      triggerPassengerCheer();
+
+      const stepDistance = (BOAT_HARBOR_LEFT - BOAT_START_LEFT) / state.questions.length;
+      const nextBoatLeft = Math.min(BOAT_HARBOR_LEFT, Math.round(BOAT_START_LEFT + stepDistance * state.correctCount));
+      setOceanState(q.tideAction, nextBoatLeft, `🚢 순항 중! ${ANIMAL_NAMES[state.animal]} 선장의 배가 앞으로 전진했습니다!`);
+
+      el.feedbackCard.className = "feedback-card is-correct";
+      el.feedbackHeader.textContent = "🎉 정답입니다! (+10점) 배가 항구를 향해 앞으로 나아갔어요!";
+      el.feedbackOneLiner.textContent = q.oneLiner;
+    } else {
+      sound.wrong();
+      updateScore(-2);
+
+      setOceanState("mid", state.boatLeft, "⚠️ 오답이에요! 배가 제자리에 멈춰 섰습니다. 핵심 개념을 확인해 보세요.");
+
+      el.feedbackCard.className = "feedback-card is-wrong";
+      el.feedbackHeader.textContent = `💡 오답입니다! (-2점) 정답은 '${q.options[q.answerIndex]}'이에요.`;
+      el.feedbackOneLiner.textContent = q.oneLiner;
+    }
+
+    const isLast = state.currentIndex === state.questions.length - 1;
+    el.nextQuestionBtn.textContent = isLast ? "🏆 최종 결과 및 순위 확인하기" : "다음 문제로 이동 ➔";
+    el.nextQuestionBtn.style.display = "block";
+  }
+
+  function handleNextQuestion() {
+    if (state.isTimeOver) return;
+    sound.click();
+    if (state.currentIndex < state.questions.length - 1) {
+      state.currentIndex += 1;
+      renderQuestion();
+    } else {
+      showResultScreen(false);
+    }
+  }
+
+  /* 순위표 기록 추가 및 렌더링 */
+  function updateAndRenderLeaderboard() {
+    // 이전 '내 기록' 강조 표시 초기화
+    leaderboardRecords.forEach(item => { item.isMe = false; });
+
+    const myRecord = {
+      id: "me-" + Date.now(),
+      nickname: state.nickname,
+      animal: state.animal,
+      score: state.score,
+      difficulty: state.difficulty === "hard" ? "어려움" : "쉬움",
+      timeLeft: state.timeLeft,
+      isMe: true
+    };
+    leaderboardRecords.push(myRecord);
+
+    // 점수 내림차순, 동점일 경우 남은 시간 내림차순 정렬
+    leaderboardRecords.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.timeLeft - a.timeLeft;
+    });
+
+    const myRank = leaderboardRecords.findIndex(r => r.id === myRecord.id) + 1;
+    el.myRankBadge.textContent = `${state.nickname}님의 순위: ${myRank}위 / ${leaderboardRecords.length}명`;
+
+    el.leaderboardList.innerHTML = "";
+    leaderboardRecords.forEach((rec, index) => {
+      const rank = index + 1;
+      const medalIcon = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `${rank}위`;
+      const row = document.createElement("div");
+      row.className = "rank-row" + (rec.isMe ? " is-me" : "");
+
+      const leftDiv = document.createElement("div");
+      leftDiv.className = "rank-left";
+      const petLabel = ANIMAL_NAMES[rec.animal] || "아기 펭귄";
+      leftDiv.innerHTML = `<span class="rank-num">${medalIcon}</span> <span>${rec.nickname}${rec.isMe ? " (나)" : ""}</span> <span style="font-size:0.75rem; opacity:0.8;">[${petLabel} · ${rec.difficulty}]</span>`;
+
+      const rightDiv = document.createElement("div");
+      rightDiv.textContent = `${rec.score}점 (남은시간 ${formatTime(rec.timeLeft)})`;
+
+      row.appendChild(leftDiv);
+      row.appendChild(rightDiv);
+      el.leaderboardList.appendChild(row);
+    });
+  }
+
+  function showResultScreen(endedByTimeout = false) {
+    stopTimer();
+    el.timerBoard.classList.remove("urgent");
+
+    if (!endedByTimeout) {
+      sound.finish();
+    }
+
+    el.progressBar.style.width = "100%";
+    const total = state.questions.length;
+    el.finalScore.textContent = state.score;
+    el.finalCorrect.textContent = state.correctCount;
+    el.finalTotal.textContent = total;
+
+    if (endedByTimeout) {
+      setOceanState("mid", state.boatLeft, `⏰ 제한 시간 1분 종료! ${ANIMAL_NAMES[state.animal]} 선장이 아쉬워하며 울고 있어요.`);
+      el.boatPassengerWrap.classList.remove("smiling");
+      el.boatPassengerWrap.classList.add("crying");
+      const mouthEl = el.boatPassengerSlot.querySelector(".pet-mouth");
+      if (mouthEl) mouthEl.textContent = "へ";
+    } else {
+      setOceanState("high", BOAT_HARBOR_LEFT, `🎊 항구 도착 완료! ${ANIMAL_NAMES[state.animal]} 선장이 활짝 웃으며 반겨줍니다!`);
+      el.boatPassengerWrap.classList.remove("crying");
+      el.boatPassengerWrap.classList.add("smiling");
+      const mouthEl = el.boatPassengerSlot.querySelector(".pet-mouth");
+      if (mouthEl) mouthEl.textContent = "◡";
+      triggerPassengerCheer();
+    }
+
+    let medal = "🏆";
+    let title = `${state.nickname}님은 최고의 해양 과학 박사님!`;
+    let comment = "와우! 밀물과 썰물의 원리부터 다양한 해양 과학 개념까지 완벽하게 이해했네요. 우리 반 최고의 과학 탐험대원입니다!";
+
+    if (state.correctCount <= 4) {
+      medal = "🌱";
+      title = `${state.nickname}님은 새싹 해양 탐험대원!`;
+      comment = endedByTimeout
+        ? "아쉽게 제한 시간 1분이 지났지만 끝까지 도전해서 정말 멋져요! 핵심 개념을 떠올리며 다시 항해해 볼까요?"
+        : "끝까지 포기하지 않고 도전해서 정말 멋져요! 오답 해설 카드의 핵심 개념들을 떠올리며 한 번 더 도전해 볼까요?";
+    } else if (state.correctCount <= 8) {
+      medal = "⛵";
+      title = `${state.nickname}님은 든든한 항해사 대원!`;
+      comment = endedByTimeout
+        ? "제한 시간 안에 많은 문제를 정확히 맞혔어요! 조금만 더 속도를 내면 항구 끝까지 완주할 수 있어요!"
+        : "해양 과학의 핵심 개념들을 아주 잘 알고 있어요! 헷갈렸던 문제만 다시 복습하면 금방 만점에 도달할 수 있어요!";
+    }
+
+    el.resultMedal.textContent = endedByTimeout ? "⏰" : medal;
+    el.resultTitle.textContent = endedByTimeout ? `시간 종료! (${state.nickname} 선장)` : title;
+    el.teacherComment.textContent = "🧑‍🏫 과학 선생님 총평: " + comment;
+
+    updateAndRenderLeaderboard();
+    showScreen(el.resultScreen);
+  }
+
+  /* =========================================================
+     6. 이벤트 리스너 바인딩
+     ========================================================= */
+  el.soundToggleBtn.addEventListener("click", () => {
+    const isMuted = sound.toggleMute();
+    el.soundToggleBtn.textContent = isMuted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐";
+    if (!isMuted) sound.click();
+  });
+
+  el.nicknameInput.addEventListener("input", () => {
+    if (el.nicknameInput.value.trim()) {
+      el.nicknameError.classList.remove("show");
+    }
+  });
+
+  el.nicknameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      startGame();
+    }
+  });
+
+  el.animalGrid.querySelectorAll(".animal-btn").forEach(btn => {
+    btn.addEventListener("click", () => selectAnimal(btn));
+  });
+
+  el.diffEasy.addEventListener("click", () => selectDifficulty("easy"));
+  el.diffHard.addEventListener("click", () => selectDifficulty("hard"));
+
+  // 키보드 접근성 지원 (Enter/Space로 난이도 카드 선택)
+  [el.diffEasy, el.diffHard].forEach(card => {
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectDifficulty(card.dataset.diff);
+      }
+    });
+  });
+
+  el.startGameBtn.addEventListener("click", startGame);
+  el.nextQuestionBtn.addEventListener("click", handleNextQuestion);
+  el.retrySameBtn.addEventListener("click", startGame);
+  el.goHomeBtn.addEventListener("click", () => {
+    sound.click();
+    stopTimer();
+    el.timerBoard.classList.remove("active", "urgent");
+    el.boatPassengerWrap.classList.remove("smiling", "crying");
+    const mouthEl = el.boatPassengerSlot.querySelector(".pet-mouth");
+    if (mouthEl) mouthEl.textContent = "ω";
+    resetSkyLighting();
+    setOceanState("mid", BOAT_START_LEFT, "현재 해수면: 평균 수위 (닉네임과 동물 선장을 선택하고 시작하세요!)");
+    showScreen(el.startScreen);
+  });
+</script>
+</body>
+</html>

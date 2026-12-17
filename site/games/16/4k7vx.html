@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA 로켓 발사 시뮬레이터: 달 탐사 미션</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    background-color: #090d16;
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 12px;
+    overflow-x: hidden;
+  }
+
+  /* 가로 800px~900px 화면에 최적화된 메인 컨테이너 */
+  #app-container {
+    width: 100%;
+    max-width: 880px;
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* 상단 NASA 관제 헤더 */
+  header {
+    background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #2563eb;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .nasa-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nasa-logo {
+    background: #dc2626;
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 16px;
+    padding: 4px 11px;
+    border-radius: 20px;
+    letter-spacing: 1.2px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 12px rgba(220, 38, 38, 0.65);
+  }
+
+  .mission-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #f1f5f9;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-pill {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #38bdf8;
+    color: #38bdf8;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-pill.danger {
+    border-color: #ef4444;
+    color: #fca5a5;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    background: #22c55e;
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+
+  .status-pill.danger .status-dot {
+    background: #ef4444;
+  }
+
+  #btn-mute {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid #64748b;
+    color: #e2e8f0;
+    border-radius: 20px;
+    padding: 5px 11px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  #btn-mute:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  /* 메인 시뮬레이션 캔버스 영역 */
+  #viewport-wrapper {
+    position: relative;
+    width: 100%;
+    height: 500px;
+    background: #02040a;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 좌측 상단 원격 측정 계기판 (HUD) */
+  #telemetry-hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    padding: 11px 15px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 16px;
+    pointer-events: none;
+    min-width: 245px;
+    backdrop-filter: blur(4px);
+  }
+
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hud-label {
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+
+  .hud-value {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-value.highlight {
+    color: #38bdf8;
+  }
+
+  /* 우측 상단 카메라 시점 표시 */
+  #camera-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(250, 204, 21, 0.55);
+    color: #fde047;
+    padding: 7px 13px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .rec-dot {
+    width: 9px;
+    height: 9px;
+    background: #ef4444;
+    border-radius: 50%;
+    animation: pulse 1s infinite;
+  }
+
+  /* 중앙 카운트다운 및 이벤트 알림 배너 */
+  #center-announcement {
+    position: absolute;
+    top: 32%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  #countdown-text {
+    font-size: 76px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 4px 25px rgba(239, 68, 68, 0.95), 0 0 12px #000;
+    opacity: 0;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  #event-toast {
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid #38bdf8;
+    color: #ffffff;
+    padding: 9px 20px;
+    border-radius: 30px;
+    font-size: 14.5px;
+    font-weight: 700;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s ease;
+    white-space: nowrap;
+  }
+
+  #event-toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  #event-toast.danger {
+    border-color: #ef4444;
+    background: rgba(127, 29, 29, 0.95);
+    color: #fef2f2;
+  }
+
+  /* 하단 NASA 관제사 과학 브리핑 배너 */
+  #science-banner {
+    background: #0f172a;
+    border-top: 1px solid #334155;
+    border-bottom: 1px solid #334155;
+    padding: 11px 18px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    font-size: 13.5px;
+    line-height: 1.48;
+  }
+
+  .officer-avatar {
+    font-size: 24px;
+    background: #1e3a8a;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    border: 2px solid #60a5fa;
+  }
+
+  #science-text {
+    color: #cbd5e1;
+  }
+
+  #science-text strong {
+    color: #38bdf8;
+  }
+
+  /* 하단 핵심 3개 컨트롤 버튼 */
+  #control-panel {
+    background: #1e293b;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .ctrl-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 10px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.15s ease;
+    position: relative;
+    color: #ffffff;
+  }
+
+  .ctrl-btn span.sub {
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.92;
+  }
+
+  .ctrl-btn:active:not(:disabled) {
+    transform: translateY(3px);
+  }
+
+  .ctrl-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none !important;
+  }
+
+  #btn-build {
+    background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 5px 0 #1e3a8a, 0 8px 16px rgba(37, 99, 235, 0.35);
+  }
+  #btn-build:hover:not(:disabled) {
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  }
+
+  #btn-launch {
+    background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+    box-shadow: 0 5px 0 #7f1d1d, 0 8px 16px rgba(239, 68, 68, 0.4);
+  }
+  #btn-launch:hover:not(:disabled) {
+    background: linear-gradient(180deg, #f87171 0%, #ef4444 100%);
+  }
+
+  #btn-camera {
+    background: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+    box-shadow: 0 5px 0 #115e59, 0 8px 16px rgba(13, 148, 136, 0.35);
+  }
+  #btn-camera:hover:not(:disabled) {
+    background: linear-gradient(180deg, #14b8a6 0%, #0d9488 100%);
+  }
+
+  /* 첫 화면(타이틀 오버레이) & 미션 완료/실패 오버레이 */
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(9, 13, 22, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px;
+    z-index: 20;
+    transition: opacity 0.4s ease;
+  }
+
+  .overlay-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .overlay-badge {
+    background: #1e3a8a;
+    color: #93c5fd;
+    border: 1px solid #3b82f6;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+
+  .overlay-badge.fail {
+    background: #7f1d1d;
+    color: #fecaca;
+    border-color: #ef4444;
+  }
+
+  .overlay-title {
+    font-size: 29px;
+    font-weight: 900;
+    color: #ffffff;
+    margin-bottom: 12px;
+    line-height: 1.25;
+    text-shadow: 0 4px 20px rgba(56, 189, 248, 0.45);
+  }
+
+  .overlay-desc {
+    max-width: 570px;
+    font-size: 14.5px;
+    color: #cbd5e1;
+    line-height: 1.62;
+    margin-bottom: 20px;
+  }
+
+  .mission-steps {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .step-card {
+    background: rgba(30, 41, 59, 0.92);
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #e2e8f0;
+  }
+
+  .primary-action-btn {
+    background: linear-gradient(135deg, #2563eb 0%, #38bdf8 100%);
+    color: #ffffff;
+    border: none;
+    padding: 14px 32px;
+    font-size: 17px;
+    font-weight: 800;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(37, 99, 235, 0.5);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .primary-action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(56, 189, 248, 0.65);
+  }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    width: 100%;
+    max-width: 530px;
+    margin-bottom: 22px;
+  }
+
+  .stat-box {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .stat-box .label {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-bottom: 4px;
+  }
+
+  .stat-box .val {
+    font-size: 18px;
+    font-weight: 800;
+    color: #fde047;
+  }
+
+  /* 폭발 섬광 효과 */
+  #flash-layer {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 12;
+    transition: opacity 0.12s ease-out;
+  }
+
+  @media (max-width: 680px) {
+    #viewport-wrapper { height: 420px; }
+    .overlay-title { font-size: 22px; }
+    #control-panel { gap: 8px; padding: 12px; }
+    .ctrl-btn { font-size: 13.5px; padding: 11px 6px; }
+    .ctrl-btn span.sub { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app-container">
+  <!-- 상단 NASA 관제 헤더 -->
+  <header>
+    <div class="nasa-badge">
+      <div class="nasa-logo">NASA</div>
+      <div class="mission-title">로켓 발사 시뮬레이터: 달 탐사 미션</div>
+    </div>
+    <div class="header-right">
+      <div class="status-pill" id="status-pill">
+        <div class="status-dot"></div>
+        <span id="mission-phase-label">관제 시스템 준비됨</span>
+      </div>
+      <button id="btn-mute" title="효과음 켜기/끄기">🔊 소리 켜짐</button>
+    </div>
+  </header>
+
+  <!-- 메인 시뮬레이션 뷰포트 -->
+  <div id="viewport-wrapper">
+    <canvas id="simCanvas"></canvas>
+    <div id="flash-layer"></div>
+
+    <!-- 좌측 상단 계기판 (HUD) -->
+    <div id="telemetry-hud">
+      <div class="hud-item">
+        <span class="hud-label">고도 / 지구 거리 (ALT)</span>
+        <span class="hud-value highlight" id="hud-alt">0.0 km</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">비행 속도 (VELOCITY)</span>
+        <span class="hud-value" id="hud-vel">0.00 km/s</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">비행 시간 (TIMER)</span>
+        <span class="hud-value" id="hud-time">T+ 00:00</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">탐사 점수 (SCORE)</span>
+        <span class="hud-value highlight" id="hud-score">0 PTS</span>
+      </div>
+    </div>
+
+    <!-- 우측 상단 카메라 시점 표시 -->
+    <div id="camera-badge">
+      <div class="rec-dot"></div>
+      <span id="camera-mode-text">CAM 1: 발사대 원거리 시점</span>
+    </div>
+
+    <!-- 중앙 카운트다운 및 이벤트 알림 -->
+    <div id="center-announcement">
+      <div id="countdown-text">3</div>
+      <div id="event-toast">1단 부스터 분리 완료!</div>
+    </div>
+
+    <!-- 첫 화면(타이틀 오버레이) -->
+    <div id="start-screen" class="overlay-screen">
+      <div class="overlay-badge">👨‍🚀 NASA 과학 교육용 우주 비행 시뮬레이터</div>
+      <h1 class="overlay-title">NASA 로켓 발사 시뮬레이터:<br>달 탐사 미션</h1>
+      <p class="overlay-desc">
+        환영합니다, 학생 여러분! 저는 NASA 발사 통제실 관제사입니다.<br>
+        아침 햇살이 비치는 평지 발사장에서 3단 로켓을 조립하고 발사해 <strong>384,400 km</strong> 떨어진 거대한 달에 착륙하고, 우주비행사가 내려와 태극기를 흔드는 순간까지 직접 실험해 보세요!<br>
+        <span style="color:#fca5a5; font-size:13px;">※ 실제 우주 발사처럼 10% 확률로 상승 중 추진체 이상 폭발이 발생할 수 있습니다.</span>
+      </p>
+      <div class="mission-steps">
+        <div class="step-card">1️⃣ <strong>로켓 생성</strong>: 다단 로켓 조립</div>
+        <div class="step-card">2️⃣ <strong>로켓 발사</strong>: 점화 및 단 분리</div>
+        <div class="step-card">3️⃣ <strong>시점 변경</strong>: 영화 같은 3중 카메라</div>
+      </div>
+      <button id="btn-start-mission" class="primary-action-btn">🚀 미션 시작하기</button>
+    </div>
+
+    <!-- 미션 완료 / 폭발 실패 결과 오버레이 -->
+    <div id="complete-screen" class="overlay-screen hidden">
+      <div class="overlay-badge" id="result-badge">🌕 LUNAR LANDING & FLAG CEREMONY COMPLETE!</div>
+      <h2 class="overlay-title" id="result-title">달 표면 착륙 및 태극기 게양 성공!</h2>
+      <p class="overlay-desc" id="result-desc">
+        축하합니다! 작용·반작용의 법칙과 3단계 로켓 분리 원리를 성공적으로 실험하여 달의 크레이터 평원에 연착륙하고 대한민국 태극기를 힘차게 흔들었습니다!
+      </p>
+      <div class="result-stats">
+        <div class="stat-box">
+          <div class="label">도달 고도 / 거리</div>
+          <div class="val" id="final-dist">384,400 km</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">비행 소요 시간</div>
+          <div class="val" id="final-time">00:00</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">최종 탐사 점수</div>
+          <div class="val" id="final-score">1,250 PTS</div>
+        </div>
+      </div>
+      <button id="btn-restart-mission" class="primary-action-btn">🔄 새로운 실험 다시하기</button>
+    </div>
+  </div>
+
+  <!-- 하단 NASA 관제사 과학 브리핑 배너 -->
+  <div id="science-banner">
+    <div class="officer-avatar">👨‍🚀</div>
+    <div id="science-text">
+      <strong>[NASA 관제탑 안내]</strong> 실험실에 입장한 뒤 아래 <strong>[🛠️ 로켓 생성]</strong> 버튼을 눌러 평지 발사대 위에 다단 로켓을 조립하세요!
+    </div>
+  </div>
+
+  <!-- 하단 핵심 3개 컨트롤 버튼 -->
+  <div id="control-panel">
+    <button id="btn-build" class="ctrl-btn" disabled>
+      <span>🛠️ 로켓 생성</span>
+      <span class="sub">다단 로켓 조립 및 연료 충전</span>
+    </button>
+    <button id="btn-launch" class="ctrl-btn" disabled>
+      <span>🔥 발사</span>
+      <span class="sub">3-2-1 카운트다운 및 엔진 점화</span>
+    </button>
+    <button id="btn-camera" class="ctrl-btn" disabled>
+      <span>🎥 시점 변경</span>
+      <span class="sub">원거리 / 근접 추적 / 선체 1인칭</span>
+    </button>
+  </div>
+</div>
+
+<script>
+/**
+ * NASA 로켓 발사 시뮬레이터: 달 탐사 미션
+ * 순수 HTML, CSS, Vanilla JavaScript + Canvas 2D + Web Audio API
+ */
+(function() {
+  // 1. DOM 요소 참조
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const flashLayer = document.getElementById('flash-layer');
+
+  const startScreen = document.getElementById('start-screen');
+  const completeScreen = document.getElementById('complete-screen');
+  const btnStart = document.getElementById('btn-start-mission');
+  const btnRestart = document.getElementById('btn-restart-mission');
+  const btnMute = document.getElementById('btn-mute');
+
+  const btnBuild = document.getElementById('btn-build');
+  const btnLaunch = document.getElementById('btn-launch');
+  const btnCamera = document.getElementById('btn-camera');
+
+  const hudAlt = document.getElementById('hud-alt');
+  const hudVel = document.getElementById('hud-vel');
+  const hudTime = document.getElementById('hud-time');
+  const hudScore = document.getElementById('hud-score');
+  const statusPill = document.getElementById('status-pill');
+  const phaseLabel = document.getElementById('mission-phase-label');
+  const cameraModeText = document.getElementById('camera-mode-text');
+  const scienceText = document.getElementById('science-text');
+  const countdownText = document.getElementById('countdown-text');
+  const eventToast = document.getElementById('event-toast');
+
+  const resultBadge = document.getElementById('result-badge');
+  const resultTitle = document.getElementById('result-title');
+  const resultDesc = document.getElementById('result-desc');
+  const finalDistEl = document.getElementById('final-dist');
+  const finalTimeEl = document.getElementById('final-time');
+  const finalScoreEl = document.getElementById('final-score');
+
+  // 2. Web Audio API 사운드 합성 엔진 (버튼 클릭 이후 활성화)
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.rumbleNode = null;
+      this.rumbleGain = null;
+      this.isMuted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.isMuted = !this.isMuted;
+      if (this.isMuted) {
+        this.stopEngineRumble();
+      }
+      return this.isMuted;
+    }
+
+    playBeep(freq = 880, duration = 0.15, type = 'sine', vol = 0.2) {
+      if (this.isMuted || !this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    }
+
+    playBuildSound() {
+      this.init();
+      this.playBeep(330, 0.12, 'triangle', 0.2);
+      setTimeout(() => this.playBeep(495, 0.15, 'triangle', 0.2), 140);
+      setTimeout(() => this.playBeep(660, 0.25, 'sine', 0.22), 300);
+    }
+
+    playSeparationSound() {
+      if (this.isMuted || !this.ctx) return;
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.45);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.12));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, this.ctx.currentTime);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.45, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.45);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+    }
+
+    playExplosionSound() {
+      if (this.isMuted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufferSize = Math.floor(this.ctx.sampleRate * 1.4);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.38));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(320, now);
+      filter.frequency.exponentialRampToValueAtTime(65, now + 1.3);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.65, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+
+      // 경고음 2회
+      this.playBeep(520, 0.18, 'sawtooth', 0.25);
+      setTimeout(() => this.playBeep(390, 0.28, 'sawtooth', 0.25), 220);
+    }
+
+    startEngineRumble() {
+      if (this.isMuted || !this.ctx) return;
+      this.stopEngineRumble();
+
+      const bufferSize = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(145, this.ctx.currentTime);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.32, this.ctx.currentTime + 1.0);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+
+      this.rumbleNode = noise;
+      this.rumbleGain = gain;
+    }
+
+    updateEngineRumble(intensity) {
+      if (!this.isMuted && this.ctx && this.rumbleGain) {
+        const target = Math.max(0.02, Math.min(0.34, intensity * 0.34));
+        this.rumbleGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.1);
+      }
+    }
+
+    stopEngineRumble() {
+      if (this.rumbleNode) {
+        try {
+          this.rumbleNode.stop();
+          this.rumbleNode.disconnect();
+        } catch (e) {}
+        this.rumbleNode = null;
+        this.rumbleGain = null;
+      }
+    }
+
+    playSuccessFanfare() {
+      if (this.isMuted || !this.ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          this.playBeep(freq, idx === 5 ? 0.65 : 0.2, 'triangle', 0.24);
+        }, idx * 175);
+      });
+    }
+  }
+
+  const sound = new SoundEngine();
+
+  // 3. 시뮬레이션 상태 변수 및 카메라 정의
+  const CAMERA_MODES = [
+    { id: 0, name: 'CAM 1: 발사대 원거리 시점' },
+    { id: 1, name: 'CAM 2: 로켓 근접 추적 시점' },
+    { id: 2, name: 'CAM 3: 우주선 선체 1인칭 시점' }
+  ];
+
+  let state = {
+    started: false,
+    // IDLE, BUILDING, READY, COUNTDOWN, ASCENT, LUNAR_TRANSIT, LUNAR_DESCENT, MOONWALK, EXPLODED, COMPLETED
+    phase: 'IDLE',
+    cameraMode: 0,
+    buildProgress: 0,
+    countdownVal: 3,
+    countdownTimer: 0,
+    missionTime: 0,
+    altitude: 0,          // km (0 ~ 384,400)
+    velocity: 0,          // km/s
+    score: 0,
+    rocketWorldY: 0,
+    shakeIntensity: 0,
+
+    // 10% 확률 공중 폭발 시나리오 변수
+    willExplode: false,
+    explodeAltitude: 0,
+    explosionTimer: 0,
+
+    // 3단계 분리 플래그
+    stage1Separated: false,
+    fairingSeparated: false,
+    stage2Separated: false,
+
+    // 달 착륙 하강 및 우주비행사 연출 상태
+    lunarLanderHeight: 235,
+    astronautProgress: 0,
+    flagWavePhase: 0,
+    ceremonyTimer: 0,
+    toastTimer: 0
+  };
+
+  let particles = [];
+  let detachedParts = [];
+  let stars = [];
+  let clouds = [];
+  let birds = [];
+  let moonCraters = [];
+
+  // 4. 캔버스 반응형 크기 조절
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    initBackgroundElements();
+  }
+
+  function initBackgroundElements() {
+    stars = [];
+    for (let i = 0; i < 165; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.8 + 0.4,
+        twinkle: Math.random() * Math.PI * 2,
+        isMilkyWay: Math.random() < 0.35
+      });
+    }
+
+    clouds = [];
+    for (let i = 0; i < 8; i++) {
+      clouds.push({
+        x: Math.random() * canvas.width,
+        y: 50 + Math.random() * 155,
+        scale: 0.75 + Math.random() * 0.75,
+        speed: 4 + Math.random() * 7
+      });
+    }
+
+    birds = [];
+    for (let i = 0; i < 5; i++) {
+      birds.push({
+        x: Math.random() * canvas.width,
+        y: 120 + Math.random() * 110,
+        speed: 22 + Math.random() * 18,
+        wingPhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    moonCraters = [
+      { rx: -0.35, ry: -0.22, r: 0.16 },
+      { rx: 0.28, ry: -0.28, r: 0.21 },
+      { rx: 0.05, ry: 0.12, r: 0.25 },
+      { rx: -0.45, ry: 0.25, r: 0.14 },
+      { rx: 0.42, ry: 0.22, r: 0.17 },
+      { rx: -0.12, ry: -0.45, r: 0.11 },
+      { rx: 0.18, ry: 0.42, r: 0.13 },
+      { rx: -0.22, ry: 0.38, r: 0.09 }
+    ];
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // 5. UI 메시지 & 브리핑 도우미
+  function showToast(msg, isDanger = false) {
+    eventToast.textContent = msg;
+    eventToast.classList.toggle('danger', isDanger);
+    eventToast.classList.add('visible');
+    state.toastTimer = 3.5;
+  }
+
+  function setScienceBriefing(title, body) {
+    scienceText.innerHTML = `<strong>[${title}]</strong> ${body}`;
+  }
+
+  function addScore(pts) {
+    state.score += pts;
+    hudScore.textContent = `${state.score.toLocaleString()} PTS`;
+  }
+
+  // 6. 버튼 이벤트 리스너
+  btnMute.addEventListener('click', () => {
+    sound.init();
+    const muted = sound.toggleMute();
+    btnMute.textContent = muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐';
+    if (!muted && (state.phase === 'ASCENT' || state.phase === 'LUNAR_TRANSIT' || state.phase === 'LUNAR_DESCENT')) {
+      sound.startEngineRumble();
+    }
+  });
+
+  btnStart.addEventListener('click', () => {
+    sound.init();
+    sound.playBeep(660, 0.15);
+    startScreen.classList.add('hidden');
+    state.started = true;
+    resetSimulation();
+  });
+
+  btnRestart.addEventListener('click', () => {
+    sound.init();
+    sound.playBeep(660, 0.15);
+    completeScreen.classList.add('hidden');
+    resetSimulation();
+  });
+
+  function resetSimulation() {
+    sound.stopEngineRumble();
+    state.phase = 'IDLE';
+    state.buildProgress = 0;
+    state.countdownVal = 3;
+    state.countdownTimer = 0;
+    state.missionTime = 0;
+    state.altitude = 0;
+    state.velocity = 0;
+    state.score = 0;
+    state.rocketWorldY = 0;
+    state.shakeIntensity = 0;
+
+    state.willExplode = false;
+    state.explodeAltitude = 0;
+    state.explosionTimer = 0;
+
+    state.stage1Separated = false;
+    state.fairingSeparated = false;
+    state.stage2Separated = false;
+
+    state.lunarLanderHeight = 235;
+    state.astronautProgress = 0;
+    state.flagWavePhase = 0;
+    state.ceremonyTimer = 0;
+    state.toastTimer = 0;
+
+    particles = [];
+    detachedParts = [];
+
+    countdownText.style.opacity = '0';
+    eventToast.classList.remove('visible', 'danger');
+    statusPill.classList.remove('danger');
+
+    btnBuild.disabled = false;
+    btnLaunch.disabled = true;
+    btnCamera.disabled = false;
+
+    phaseLabel.textContent = '발사대 대기 중';
+    hudAlt.textContent = '0.0 km';
+    hudVel.textContent = '0.00 km/s';
+    hudTime.textContent = 'T+ 00:00';
+    hudScore.textContent = '0 PTS';
+
+    setScienceBriefing(
+      'NASA 관제탑 안내',
+      '아침 황금빛 햇살이 비치는 평지 발사장입니다. <strong>[🛠️ 로켓 생성]</strong> 버튼을 눌러 1단·2단 추진체와 달 착륙선을 조립하세요!'
+    );
+  }
+
+  // [🛠️ 로켓 생성]
+  btnBuild.addEventListener('click', () => {
+    if (state.phase !== 'IDLE' && state.phase !== 'EXPLODED') return;
+    if (state.phase === 'EXPLODED') {
+      completeScreen.classList.add('hidden');
+      resetSimulation();
+    }
+    sound.playBuildSound();
+    state.phase = 'BUILDING';
+    state.buildProgress = 0;
+    btnBuild.disabled = true;
+    phaseLabel.textContent = '다단 로켓 조립 및 연료 주입 중...';
+    setScienceBriefing(
+      '다단 로켓 구조',
+      '로켓은 거대한 추력을 내는 <strong>1단 부스터</strong>, 우주 궤도 진입용 <strong>2단 추진체</strong>, 공기저항을 막는 <strong>페어링</strong>과 내부의 <strong>달 착륙선</strong>으로 조립됩니다.'
+    );
+  });
+
+  // [🔥 발사]
+  btnLaunch.addEventListener('click', () => {
+    if (state.phase !== 'READY') return;
+    sound.init();
+    state.phase = 'COUNTDOWN';
+    state.countdownVal = 3;
+    state.countdownTimer = 1.0;
+    btnLaunch.disabled = true;
+    phaseLabel.textContent = '발사 카운트다운 진행 중';
+
+    // 10% 확률로 상승 도중(고도 20km ~ 170km 구간) 추진체 압력 이상 폭발 설정
+    state.willExplode = Math.random() < 0.10;
+    if (state.willExplode) {
+      state.explodeAltitude = 20 + Math.random() * 150;
+    }
+
+    countdownText.textContent = '3';
+    countdownText.style.opacity = '1';
+    sound.playBeep(780, 0.22, 'sine', 0.25);
+
+    setScienceBriefing(
+      '점화 시퀀스 시작',
+      '발사대 하단 화염 유도로에 냉각수를 분사하고 액체 산소·케로신 추진제 밸브를 개방합니다!'
+    );
+  });
+
+  // [🎥 시점 변경]
+  btnCamera.addEventListener('click', () => {
+    sound.init();
+    sound.playBeep(520, 0.1, 'triangle', 0.18);
+    state.cameraMode = (state.cameraMode + 1) % CAMERA_MODES.length;
+    const mode = CAMERA_MODES[state.cameraMode];
+    cameraModeText.textContent = mode.name;
+    showToast(`🎥 ${mode.name}`);
+  });
+
+  // 7. 파티클 생성 함수 (화염, 흙먼지, 수증기, 분리 스파크, 공중 폭발)
+  function spawnLaunchParticles(x, y, isOnGround, isLunarRetro = false) {
+    const flameCount = isLunarRetro ? 4 : 6;
+    for (let i = 0; i < flameCount; i++) {
+      particles.push({
+        type: 'flame',
+        x: x + (Math.random() - 0.5) * (isLunarRetro ? 10 : 16),
+        y: y + Math.random() * 6,
+        vx: (Math.random() - 0.5) * (isLunarRetro ? 30 : 45),
+        vy: (isLunarRetro ? 85 : 145) + Math.random() * 120,
+        size: (isLunarRetro ? 7 : 11) + Math.random() * 10,
+        life: 1.0,
+        decay: 3.0 + Math.random() * 1.4
+      });
+    }
+
+    if (!isLunarRetro) {
+      for (let i = 0; i < 4; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        particles.push({
+          type: 'smoke',
+          x: x + (Math.random() - 0.5) * 24,
+          y: y + 10,
+          vx: isOnGround ? side * (65 + Math.random() * 125) : (Math.random() - 0.5) * 40,
+          vy: isOnGround ? -(6 + Math.random() * 25) : 55 + Math.random() * 60,
+          size: 16 + Math.random() * 20,
+          life: 1.0,
+          decay: 0.72 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // 평지 발사대 지면 흙먼지 구름
+    if (isOnGround && !isLunarRetro) {
+      for (let i = 0; i < 7; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        particles.push({
+          type: 'dust',
+          x: x + side * (16 + Math.random() * 52),
+          y: y + 14,
+          vx: side * (110 + Math.random() * 180),
+          vy: -(16 + Math.random() * 48),
+          size: 11 + Math.random() * 16,
+          life: 1.0,
+          decay: 0.8 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // 달 표면 역추진 착륙 시 월면 먼지
+    if (isLunarRetro && isOnGround) {
+      for (let i = 0; i < 5; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        particles.push({
+          type: 'lunarDust',
+          x: x + side * (14 + Math.random() * 36),
+          y: y + 12,
+          vx: side * (95 + Math.random() * 150),
+          vy: -(6 + Math.random() * 22),
+          size: 9 + Math.random() * 13,
+          life: 1.0,
+          decay: 1.1 + Math.random() * 0.4
+        });
+      }
+    }
+  }
+
+  function spawnSeparationSparks(x, y) {
+    for (let i = 0; i < 28; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 55 + Math.random() * 150;
+      particles.push({
+        type: 'spark',
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: 2.5 + Math.random() * 2.5,
+        life: 1.0,
+        decay: 1.7 + Math.random() * 0.9
+      });
+    }
+  }
+
+  function triggerMidFlightExplosion() {
+    state.phase = 'EXPLODED';
+    state.explosionTimer = 0;
+    state.shakeIntensity = 18;
+    sound.stopEngineRumble();
+    sound.playExplosionSound();
+
+    // 화면 섬광 연출
+    flashLayer.style.opacity = '0.9';
+    setTimeout(() => {
+      flashLayer.style.opacity = '0';
+    }, 160);
+
+    statusPill.classList.add('danger');
+    phaseLabel.textContent = '⚠️ 기체 압력 이상 · 공중 폭발 발생';
+    btnBuild.disabled = false;
+
+    showToast('💥 경고! 연료 탱크 압력 이상으로 기체가 공중 폭발했습니다!', true);
+    setScienceBriefing(
+      '비행 이상 발생 (RUD: 예기치 않은 급속 분해)',
+      '로켓 발사는 극한의 온도와 압력을 견뎌야 하는 고난도 공학입니다. 아래 <strong>[🛠️ 로켓 생성]</strong> 버튼을 눌러 새로운 기체로 다시 도전하세요!'
+    );
+
+    const pos = getRocketCenterScreenPos();
+    // 대량의 폭발 화염, 짙은 연기, 불꽃 파편 생성
+    for (let i = 0; i < 65; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 240;
+      particles.push({
+        type: i % 3 === 0 ? 'smoke' : 'flame',
+        x: pos.x + (Math.random() - 0.5) * 20,
+        y: pos.y + (Math.random() - 0.5) * 30,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 16 + Math.random() * 26,
+        life: 1.0,
+        decay: 0.65 + Math.random() * 0.65
+      });
+    }
+
+    for (let i = 0; i < 45; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 90 + Math.random() * 310;
+      particles.push({
+        type: 'spark',
+        x: pos.x,
+        y: pos.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 3 + Math.random() * 3.5,
+        life: 1.0,
+        decay: 0.85 + Math.random() * 0.6
+      });
+    }
+
+    // 날아가는 파편 부품들
+    ['stage1', 'stage2', 'fairingL', 'fairingR'].forEach((partType, idx) => {
+      const ang = (idx / 4) * Math.PI * 2 + 0.4;
+      detachedParts.push({
+        type: partType,
+        x: pos.x,
+        y: pos.y,
+        vx: Math.cos(ang) * 140,
+        vy: Math.sin(ang) * 140 - 40,
+        angle: 0,
+        vAngle: (idx % 2 === 0 ? 1 : -1) * 3.2,
+        life: 1.0
+      });
+    });
+  }
+
+  // 8. 물리 및 시뮬레이션 상태 업데이트
+  function update(dt) {
+    clouds.forEach(c => {
+      c.x += c.speed * dt;
+      if (c.x > canvas.width + 130) c.x = -130;
+    });
+
+    birds.forEach(b => {
+      b.x += b.speed * dt;
+      b.wingPhase += dt * 10;
+      if (b.x > canvas.width + 40) b.x = -40;
+    });
+
+    if (state.toastTimer > 0) {
+      state.toastTimer -= dt;
+      if (state.toastTimer <= 0) {
+        eventToast.classList.remove('visible', 'danger');
+      }
+    }
+
+    if (state.phase === 'BUILDING') {
+      state.buildProgress += dt * 0.88;
+      if (state.buildProgress >= 1) {
+        state.buildProgress = 1;
+        state.phase = 'READY';
+        btnLaunch.disabled = false;
+        phaseLabel.textContent = '연료 충전 완료 · 발사 준비 끝';
+        addScore(100);
+        showToast('✅ 다단 로켓 조립 및 연료 주입 완료! (+100점)');
+        setScienceBriefing(
+          '발사 준비 완료',
+          '로켓이 발사대에 고정되었습니다. 이제 <strong>[🔥 발사]</strong> 버튼을 눌러 우주로 떠나보세요!'
+        );
+      }
+    } else if (state.phase === 'COUNTDOWN') {
+      state.countdownTimer -= dt;
+      const groundY = canvas.height - 78;
+      particles.push({
+        type: 'smoke',
+        x: canvas.width * 0.5 + (Math.random() - 0.5) * 32,
+        y: groundY - 12,
+        vx: (Math.random() - 0.5) * 85,
+        vy: -10 - Math.random() * 16,
+        size: 13 + Math.random() * 10,
+        life: 1.0,
+        decay: 1.2
+      });
+
+      if (state.countdownTimer <= 0) {
+        state.countdownVal--;
+        if (state.countdownVal > 0) {
+          countdownText.textContent = String(state.countdownVal);
+          sound.playBeep(780, 0.22, 'sine', 0.25);
+          state.countdownTimer = 1.0;
+        } else {
+          countdownText.textContent = 'IGNITION!';
+          sound.playBeep(1046.5, 0.45, 'sawtooth', 0.28);
+          sound.startEngineRumble();
+          state.phase = 'ASCENT';
+          phaseLabel.textContent = '1단 메인 엔진 연소 · 상승 중';
+          addScore(150);
+          setScienceBriefing(
+            '작용과 반작용의 법칙 (뉴턴 제3법칙)',
+            '뜨거운 연소 가스를 아래로 강하게 뿜어내는 힘(작용)의 반작용으로 거대한 로켓이 중력을 이기고 하늘로 솟구칩니다!'
+          );
+          setTimeout(() => {
+            countdownText.style.opacity = '0';
+          }, 900);
+        }
+      }
+    } else if (state.phase === 'ASCENT') {
+      state.missionTime += dt;
+
+      // 10% 확률 공중 폭발 체크
+      if (state.willExplode && state.altitude >= state.explodeAltitude) {
+        triggerMidFlightExplosion();
+        return;
+      }
+
+      if (state.altitude < 45) {
+        state.velocity = Math.min(2.5, state.velocity + dt * 0.45);
+        state.altitude += state.velocity * dt * 4.2;
+        state.shakeIntensity = Math.max(0.6, 4.8 - state.altitude * 0.08);
+      } else if (state.altitude < 100) {
+        if (!state.stage1Separated) {
+          triggerStage1Separation();
+        }
+        state.velocity = Math.min(6.4, state.velocity + dt * 0.95);
+        state.altitude += state.velocity * dt * 3.8;
+        state.shakeIntensity = 1.3;
+      } else if (state.altitude < 240) {
+        if (!state.fairingSeparated) {
+          triggerFairingSeparation();
+        }
+        state.velocity = Math.min(9.8, state.velocity + dt * 1.15);
+        state.altitude += state.velocity * dt * 6.5;
+        state.shakeIntensity = 0.8;
+      } else {
+        if (!state.stage2Separated) {
+          triggerStage2Separation();
+        }
+        state.phase = 'LUNAR_TRANSIT';
+        phaseLabel.textContent = '달 전이 궤도 비행 중';
+      }
+
+      state.rocketWorldY += state.velocity * dt * 42;
+      const isNearGround = state.altitude < 3.8;
+      const nozzlePos = getRocketNozzleScreenPos();
+      spawnLaunchParticles(nozzlePos.x, nozzlePos.y, isNearGround, false);
+
+    } else if (state.phase === 'EXPLODED') {
+      state.shakeIntensity = Math.max(0, state.shakeIntensity - dt * 14);
+      state.explosionTimer += dt;
+      if (state.explosionTimer >= 2.6 && completeScreen.classList.contains('hidden')) {
+        showExplosionFailureModal();
+      }
+    } else if (state.phase === 'LUNAR_TRANSIT') {
+      state.missionTime += dt;
+      state.velocity = Math.min(11.2, state.velocity + dt * 0.45);
+
+      const progress = (state.altitude - 240) / (384400 - 240);
+      const speedMult = 24000 + Math.sin(progress * Math.PI) * 42000;
+      state.altitude = Math.min(384400, state.altitude + dt * speedMult);
+      state.rocketWorldY += state.velocity * dt * 35;
+      state.shakeIntensity = 0.25;
+      sound.updateEngineRumble(0.4);
+
+      const nozzlePos = getRocketNozzleScreenPos();
+      spawnLaunchParticles(nozzlePos.x, nozzlePos.y, false, true);
+
+      if (state.altitude >= 384400) {
+        state.altitude = 384400;
+        state.phase = 'LUNAR_DESCENT';
+        state.lunarLanderHeight = 235;
+        phaseLabel.textContent = '달 표면 역추진 연착륙 진행 중';
+        showToast('🌕 달 중력권 진입! 역추진 엔진으로 표면 착륙을 시작합니다!');
+        setScienceBriefing(
+          '달의 중력과 역추진 착륙',
+          '달의 중력은 지구의 약 <strong>1/6</strong>에 불과합니다. 대기가 없어 낙하산을 쓸 수 없으므로 착륙선 하단의 역추진 엔진을 분사해 속도를 줄여 사뿐히 착륙합니다!'
+        );
+      }
+
+    } else if (state.phase === 'LUNAR_DESCENT') {
+      state.missionTime += dt;
+      const descentSpeed = Math.max(18, state.lunarLanderHeight * 0.48);
+      state.lunarLanderHeight = Math.max(0, state.lunarLanderHeight - descentSpeed * dt);
+      state.velocity = Math.max(0, (state.lunarLanderHeight / 235) * 1.6);
+      state.shakeIntensity = state.lunarLanderHeight < 45 ? 0.6 : 0.2;
+      sound.updateEngineRumble(0.32);
+
+      const landerPos = getLunarSurfaceLanderPos();
+      const isNearMoonGround = state.lunarLanderHeight < 55;
+      spawnLaunchParticles(landerPos.x, landerPos.y + 22, isNearMoonGround, true);
+
+      if (state.lunarLanderHeight <= 0) {
+        state.lunarLanderHeight = 0;
+        state.velocity = 0;
+        state.shakeIntensity = 0;
+        sound.stopEngineRumble();
+        sound.playSuccessFanfare();
+        state.phase = 'MOONWALK';
+        state.astronautProgress = 0;
+        state.ceremonyTimer = 0;
+        phaseLabel.textContent = '달 착륙 성공 · 우주비행사 선외 활동(EVA)';
+        addScore(350);
+        showToast('🇰🇷 달 표면 연착륙 성공! 우주비행사가 내려와 태극기를 게양합니다!');
+        setScienceBriefing(
+          '인류의 위대한 도약 & 태극기 게양',
+          '달에는 공기가 없어 바람이 불지 않지만, 깃발 상단의 가로 지지대와 우주비행사가 깃대를 흔드는 힘에 의해 태극기가 힘차게 물결칩니다!'
+        );
+      }
+
+    } else if (state.phase === 'MOONWALK') {
+      state.missionTime += dt;
+      state.astronautProgress = Math.min(1, state.astronautProgress + dt * 0.34);
+      state.flagWavePhase += dt * 7.5;
+
+      if (state.astronautProgress >= 1) {
+        state.ceremonyTimer += dt;
+        if (state.ceremonyTimer >= 4.5) {
+          completeLunarMission();
+        }
+      }
+    }
+
+    // 파티클 업데이트
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      if (p.type === 'smoke' || p.type === 'dust' || p.type === 'lunarDust') {
+        p.size += 18 * dt;
+      }
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    // 분리된 부품 회전 및 표류 업데이트
+    for (let i = detachedParts.length - 1; i >= 0; i--) {
+      const part = detachedParts[i];
+      part.x += part.vx * dt;
+      part.y += part.vy * dt;
+      if (state.altitude < 100) {
+        part.vy += 45 * dt;
+      }
+      part.angle += part.vAngle * dt;
+      part.life -= dt * 0.22;
+      if (part.life <= 0) {
+        detachedParts.splice(i, 1);
+      }
+    }
+
+    updateHUD();
+  }
+
+  function triggerStage1Separation() {
+    state.stage1Separated = true;
+    phaseLabel.textContent = '1단 부스터 분리 · 2단 엔진 점화';
+    sound.playSeparationSound();
+    addScore(200);
+    showToast('🚀 고도 45km 돌파! 1단 부스터 분리 완료! (+200점)');
+    setScienceBriefing(
+      '다단 로켓의 과학 원리 (1단 분리)',
+      '연료를 다 쓴 무거운 <strong>1단 부스터를 분리</strong>해 버리면 로켓의 전체 질량이 크게 줄어들어, 훨씬 적은 연료로 더 빠른 가속도를 얻을 수 있습니다!'
+    );
+
+    const pos = getRocketCenterScreenPos();
+    spawnSeparationSparks(pos.x, pos.y + 12);
+    detachedParts.push({
+      type: 'stage1',
+      x: pos.x,
+      y: pos.y + 44,
+      vx: -20,
+      vy: 35,
+      angle: 0,
+      vAngle: -0.5,
+      life: 1.0
+    });
+  }
+
+  function triggerFairingSeparation() {
+    state.fairingSeparated = true;
+    phaseLabel.textContent = '카르만 라인(100km) 돌파 · 페어링 분리';
+    sound.playSeparationSound();
+    addScore(200);
+    showToast('🌌 우주 경계선(100km) 돌파! 페어링 좌우 분리! (+200점)');
+    setScienceBriefing(
+      '카르만 라인과 페어링 분리',
+      '고도 100km(카르만 라인) 이상은 공기가 거의 없는 <strong>우주 공간</strong>입니다. 공기 마찰열로부터 달 착륙선을 보호하던 덮개(페어링)를 분리합니다!'
+    );
+
+    const pos = getRocketCenterScreenPos();
+    spawnSeparationSparks(pos.x, pos.y - 36);
+    detachedParts.push({
+      type: 'fairingL',
+      x: pos.x - 10,
+      y: pos.y - 48,
+      vx: -60,
+      vy: -12,
+      angle: 0,
+      vAngle: -1.3,
+      life: 1.0
+    });
+    detachedParts.push({
+      type: 'fairingR',
+      x: pos.x + 10,
+      y: pos.y - 48,
+      vx: 60,
+      vy: -12,
+      angle: 0,
+      vAngle: 1.3,
+      life: 1.0
+    });
+  }
+
+  function triggerStage2Separation() {
+    state.stage2Separated = true;
+    phaseLabel.textContent = '2단 추진체 분리 · 달 착륙선 단독 비행';
+    sound.playSeparationSound();
+    addScore(250);
+    showToast('🛰️ 고도 240km! 2단 추진체 분리 후 달 착륙선 단독 비행 시작! (+250점)');
+    setScienceBriefing(
+      '달 전이 궤도 진입 (TLI)',
+      '지구 궤도 탈출 속도에 도달한 뒤 <strong>2단 추진체를 분리</strong>하고, 가벼운 달 착륙선(Lunar Lander)만으로 384,400km 떨어진 달을 향해 비행합니다!'
+    );
+
+    const pos = getRocketCenterScreenPos();
+    spawnSeparationSparks(pos.x, pos.y - 6);
+    detachedParts.push({
+      type: 'stage2',
+      x: pos.x,
+      y: pos.y + 8,
+      vx: 18,
+      vy: 42,
+      angle: 0,
+      vAngle: 0.4,
+      life: 1.0
+    });
+  }
+
+  function showExplosionFailureModal() {
+    resultBadge.textContent = '⚠️ MISSION ANOMALY · MID-FLIGHT EXPLOSION';
+    resultBadge.classList.add('fail');
+    resultTitle.textContent = '추진체 압력 이상으로 미션 실패';
+    resultDesc.textContent =
+      `고도 ${state.altitude.toFixed(1)} km 지점에서 연료 탱크 압력 이상(10% 확률 이벤트)이 발생하여 기체가 분해되었습니다. 우주 탐사는 수많은 시험과 개선을 통해 완성됩니다. 다시 도전해 보세요!`;
+    finalDistEl.textContent = `${state.altitude.toFixed(1)} km`;
+    finalTimeEl.textContent = formatTime(state.missionTime);
+    finalScoreEl.textContent = `${state.score.toLocaleString()} PTS`;
+    completeScreen.classList.remove('hidden');
+  }
+
+  function completeLunarMission() {
+    state.phase = 'COMPLETED';
+    resultBadge.textContent = '🌕 LUNAR LANDING & FLAG CEREMONY COMPLETE!';
+    resultBadge.classList.remove('fail');
+    resultTitle.textContent = '달 표면 착륙 및 태극기 게양 성공!';
+    resultDesc.textContent =
+      '축하합니다! 작용·반작용의 법칙과 3단계 로켓 분리 원리를 성공적으로 실험하여 달의 크레이터 평원에 연착륙하고 대한민국 태극기를 힘차게 흔들었습니다!';
+    finalDistEl.textContent = '384,400 km';
+    finalTimeEl.textContent = formatTime(state.missionTime);
+    finalScoreEl.textContent = `${state.score.toLocaleString()} PTS`;
+    completeScreen.classList.remove('hidden');
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateHUD() {
+    if (state.altitude < 1000) {
+      hudAlt.textContent = `${state.altitude.toFixed(1)} km`;
+    } else {
+      hudAlt.textContent = `${Math.floor(state.altitude).toLocaleString()} km`;
+    }
+    hudVel.textContent = `${state.velocity.toFixed(2)} km/s`;
+    hudTime.textContent = `T+ ${formatTime(state.missionTime)}`;
+  }
+
+  // 9. 카메라 오프셋 및 좌표 계산
+  function getCameraOffset() {
+    if (state.cameraMode === 0) {
+      const followY = Math.max(0, state.rocketWorldY - 140);
+      return { offsetY: followY, scale: 1.0 };
+    } else if (state.cameraMode === 1) {
+      return { offsetY: state.rocketWorldY, scale: 1.35 };
+    } else {
+      return { offsetY: state.rocketWorldY - 65, scale: 1.65 };
+    }
+  }
+
+  function getRocketCenterScreenPos() {
+    const groundY = canvas.height - 78;
+    const cam = getCameraOffset();
+    const baseRocketY = groundY - 68 - state.rocketWorldY + cam.offsetY;
+    return {
+      x: canvas.width * 0.5,
+      y: Math.max(canvas.height * 0.42, baseRocketY)
+    };
+  }
+
+  function getRocketNozzleScreenPos() {
+    const center = getRocketCenterScreenPos();
+    const cam = getCameraOffset();
+    let nozzleOffset = 64 * cam.scale;
+    if (state.stage2Separated) {
+      nozzleOffset = -22 * cam.scale;
+    } else if (state.stage1Separated) {
+      nozzleOffset = 18 * cam.scale;
+    }
+    return {
+      x: center.x,
+      y: center.y + nozzleOffset
+    };
+  }
+
+  function getLunarSurfaceLanderPos() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const moonGroundY = h - 92;
+
+    if (state.cameraMode === 0) {
+      return {
+        x: w * 0.42,
+        y: moonGroundY - 30 - state.lunarLanderHeight,
+        scale: 1.25,
+        groundY: moonGroundY
+      };
+    } else if (state.cameraMode === 1) {
+      return {
+        x: w * 0.40,
+        y: moonGroundY - 38 - state.lunarLanderHeight * 0.85,
+        scale: 1.65,
+        groundY: moonGroundY
+      };
+    } else {
+      return {
+        x: w * 0.34,
+        y: moonGroundY - 34 - state.lunarLanderHeight * 0.9,
+        scale: 1.45,
+        groundY: moonGroundY
+      };
+    }
+  }
+
+  // 10. 배경 렌더링 (아침 하늘 -> 성층권 -> 우주 -> 거대한 달)
+  function drawSkyAndSpace() {
+    const w = canvas.width;
+    const h = canvas.height;
+
+    const spaceFactor = Math.min(1, state.altitude / 95);
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+    if (spaceFactor < 0.5) {
+      const t = spaceFactor * 2;
+      skyGrad.addColorStop(0, lerpColor('#1e40af', '#090d16', t));
+      skyGrad.addColorStop(0.5, lerpColor('#3b82f6', '#1e293b', t));
+      skyGrad.addColorStop(0.82, lerpColor('#93c5fd', '#334155', t));
+      skyGrad.addColorStop(1, lerpColor('#fed7aa', '#475569', t));
+    } else {
+      const t = (spaceFactor - 0.5) * 2;
+      skyGrad.addColorStop(0, lerpColor('#090d16', '#02040a', t));
+      skyGrad.addColorStop(0.6, lerpColor('#1e293b', '#040711', t));
+      skyGrad.addColorStop(1, lerpColor('#475569', '#090d16', t));
+    }
+
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 아침 태양 및 황금빛 산란광
+    if (spaceFactor < 0.65) {
+      const sunAlpha = (1 - spaceFactor / 0.65) * 0.75;
+      const sunX = w * 0.80;
+      const sunY = h * 0.64 + state.rocketWorldY * 0.14;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 260);
+      sunGlow.addColorStop(0, `rgba(255, 251, 235, ${sunAlpha})`);
+      sunGlow.addColorStop(0.3, `rgba(253, 224, 71, ${sunAlpha * 0.55})`);
+      sunGlow.addColorStop(0.7, `rgba(251, 146, 60, ${sunAlpha * 0.2})`);
+      sunGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 우주 별빛 및 은하수
+    if (state.altitude > 22) {
+      const starAlpha = Math.min(1, (state.altitude - 22) / 55);
+      stars.forEach(s => {
+        const flicker = 0.65 + 0.35 * Math.sin(state.missionTime * 3 + s.twinkle);
+        ctx.fillStyle = s.isMilkyWay
+          ? `rgba(186, 230, 253, ${starAlpha * flicker * 0.9})`
+          : `rgba(255, 255, 255, ${starAlpha * flicker})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // 지구 지평선 & 접근하는 거대한 달
+    if (state.phase !== 'LUNAR_DESCENT' && state.phase !== 'MOONWALK' && state.phase !== 'COMPLETED') {
+      if (state.altitude > 75) {
+        const earthProgress = Math.min(1, (state.altitude - 75) / 140000);
+        const earthRadius = w * (1.85 - earthProgress * 1.15);
+        const earthCenterY = h + earthRadius - (145 - earthProgress * 115);
+
+        const atmoGrad = ctx.createRadialGradient(
+          w * 0.5, earthCenterY, earthRadius - 12,
+          w * 0.5, earthCenterY, earthRadius + 28
+        );
+        atmoGrad.addColorStop(0, 'rgba(56, 189, 248, 0.9)');
+        atmoGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = atmoGrad;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, earthCenterY, earthRadius + 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath();
+        ctx.arc(w * 0.5, earthCenterY, earthRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.44, earthCenterY - earthRadius + 42, earthRadius * 0.22, 14, -0.1, 0, Math.PI * 2);
+        ctx.ellipse(w * 0.58, earthCenterY - earthRadius + 65, earthRadius * 0.18, 11, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (state.altitude > 90) {
+        const moonRatio = Math.min(1, (state.altitude - 90) / (384400 - 90));
+        const moonRadius = 26 + Math.pow(moonRatio, 1.15) * 215;
+        const moonX = w * 0.75 - moonRatio * (w * 0.25);
+        const moonY = 85 + moonRatio * 145;
+
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, moonRadius * 0.85, moonX, moonY, moonRadius * 1.45);
+        moonGlow.addColorStop(0, 'rgba(241, 245, 249, 0.42)');
+        moonGlow.addColorStop(1, 'rgba(241, 245, 249, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonRadius * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        const moonBodyGrad = ctx.createRadialGradient(
+          moonX - moonRadius * 0.3, moonY - moonRadius * 0.3, moonRadius * 0.1,
+          moonX, moonY, moonRadius
+        );
+        moonBodyGrad.addColorStop(0, '#f8fafc');
+        moonBodyGrad.addColorStop(0.65, '#cbd5e1');
+        moonBodyGrad.addColorStop(1, '#64748b');
+
+        ctx.fillStyle = moonBodyGrad;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
+        ctx.clip();
+
+        moonCraters.forEach(c => {
+          const cx = moonX + c.rx * moonRadius;
+          const cy = moonY + c.ry * moonRadius;
+          const cr = c.r * moonRadius;
+
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.48)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.38)';
+          ctx.lineWidth = Math.max(1, cr * 0.08);
+          ctx.beginPath();
+          ctx.arc(cx + cr * 0.08, cy + cr * 0.08, cr * 0.92, 0.2, Math.PI * 1.1);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+    }
+  }
+
+  // 11. 지구 아침 평지 발사장 & 엄빌리컬 타워 렌더링
+  function drawGroundAndLaunchpad() {
+    if (state.phase === 'LUNAR_DESCENT' || state.phase === 'MOONWALK' || state.phase === 'COMPLETED') return;
+
+    const cam = getCameraOffset();
+    const groundScreenY = canvas.height - 78 + cam.offsetY;
+    if (groundScreenY > canvas.height + 260) return;
+
+    const w = canvas.width;
+
+    // 아침 햇살 구름 & 날아가는 새들
+    if (state.altitude < 22) {
+      clouds.forEach(c => {
+        const cy = c.y + cam.offsetY * 0.65;
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.86)';
+        ctx.beginPath();
+        ctx.arc(c.x, cy, 22 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 21 * c.scale, cy - 6 * c.scale, 27 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 45 * c.scale, cy, 20 * c.scale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      birds.forEach(b => {
+        const by = b.y + cam.offsetY * 0.8;
+        const flap = Math.sin(b.wingPhase) * 4;
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(b.x - 6, by - flap);
+        ctx.quadraticCurveTo(b.x - 3, by - 4, b.x, by);
+        ctx.quadraticCurveTo(b.x + 3, by - 4, b.x + 6, by - flap);
+        ctx.stroke();
+      });
+    }
+
+    // 원경 아침 산맥 실루엣
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.moveTo(0, groundScreenY);
+    ctx.lineTo(0, groundScreenY - 46);
+    ctx.lineTo(w * 0.17, groundScreenY - 88);
+    ctx.lineTo(w * 0.35, groundScreenY - 40);
+    ctx.lineTo(w * 0.65, groundScreenY - 44);
+    ctx.lineTo(w * 0.84, groundScreenY - 96);
+    ctx.lineTo(w, groundScreenY - 52);
+    ctx.lineTo(w, groundScreenY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 넓고 평탄한 발사 기지 초원 평지
+    const groundGrad = ctx.createLinearGradient(0, groundScreenY, 0, groundScreenY + 130);
+    groundGrad.addColorStop(0, '#65a30d');
+    groundGrad.addColorStop(0.28, '#4d7c0f');
+    groundGrad.addColorStop(1, '#1a2e05');
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, groundScreenY, w, 260);
+
+    // 콘크리트 발사 패드 및 화염 유도로
+    const padCenterX = w * 0.5;
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(padCenterX - 105, groundScreenY - 12, 210, 16);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(padCenterX - 125, groundScreenY, 250, 14);
+
+    // NASA 엄빌리컬 발사 타워
+    const towerX = padCenterX - 60;
+    const towerTopY = groundScreenY - 158;
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(towerX, towerTopY, 22, 146);
+
+    ctx.beginPath();
+    for (let ty = towerTopY; ty < groundScreenY - 15; ty += 20) {
+      ctx.moveTo(towerX, ty);
+      ctx.lineTo(towerX + 22, ty + 20);
+      ctx.moveTo(towerX + 22, ty);
+      ctx.lineTo(towerX, ty + 20);
+    }
+    ctx.stroke();
+
+    // 스윙 암(Swing Arm)
+    const armAngle = (state.phase === 'ASCENT' || state.altitude > 0.1) ? -0.58 : 0;
+    ctx.save();
+    ctx.translate(towerX + 22, groundScreenY - 106);
+    ctx.rotate(armAngle);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, -3, 28, 6);
+    ctx.restore();
+
+    // 피뢰침 및 항공 경고등
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(towerX + 11, towerTopY);
+    ctx.lineTo(towerX + 11, towerTopY - 22);
+    ctx.stroke();
+
+    ctx.fillStyle = Math.sin(Date.now() * 0.008) > 0 ? '#ef4444' : '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(towerX + 11, towerTopY - 24, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 12. 다단 로켓 렌더링
+  function drawRocket() {
+    if (
+      state.phase === 'IDLE' ||
+      state.phase === 'EXPLODED' ||
+      state.phase === 'LUNAR_DESCENT' ||
+      state.phase === 'MOONWALK' ||
+      state.phase === 'COMPLETED'
+    ) {
+      return;
+    }
+
+    const pos = getRocketCenterScreenPos();
+    const cam = getCameraOffset();
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.scale(cam.scale, cam.scale);
+
+    const buildOffset = (1 - state.buildProgress) * -60;
+    ctx.globalAlpha = Math.min(1, state.buildProgress * 1.5);
+    ctx.translate(0, buildOffset);
+
+    // 1) 1단 부스터
+    if (!state.stage1Separated) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-13, 8, 26, 48);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-13, 8, 26, 7);
+      ctx.fillRect(-13, 48, 26, 8);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-13, 24, 26, 5);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(-13, 38);
+      ctx.lineTo(-24, 58);
+      ctx.lineTo(-13, 56);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(13, 38);
+      ctx.lineTo(24, 58);
+      ctx.lineTo(13, 56);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-10, 56, 6, 8);
+      ctx.fillRect(-3, 56, 6, 9);
+      ctx.fillRect(4, 56, 6, 8);
+    }
+
+    // 2) 2단 추진체
+    if (!state.stage2Separated) {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-11, -26, 22, 34);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-11, -14, 22, 6);
+
+      if (state.stage1Separated) {
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(-6, 8);
+        ctx.lineTo(-9, 17);
+        ctx.lineTo(9, 17);
+        ctx.lineTo(6, 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // 3) 페어링 또는 달 착륙선 캡슐
+    if (!state.fairingSeparated) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-11, -26);
+      ctx.quadraticCurveTo(-11, -52, 0, -68);
+      ctx.quadraticCurveTo(11, -52, 11, -26);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -68);
+      ctx.lineTo(0, -26);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -68);
+      ctx.lineTo(0, -82);
+      ctx.stroke();
+    } else {
+      drawLunarLanderSprite(0, -34, 0.72, false);
+    }
+
+    if (state.cameraMode === 2) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-34, -88, 68, 155);
+    }
+
+    ctx.restore();
+  }
+
+  function drawLunarLanderSprite(cx, cy, scale, deployLadder) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-14, 6);
+    ctx.lineTo(-28, 26);
+    ctx.moveTo(-10, 14);
+    ctx.lineTo(-22, 18);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(14, 6);
+    ctx.lineTo(28, 26);
+    ctx.moveTo(10, 14);
+    ctx.lineTo(22, 18);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(-34, 24, 12, 4);
+    ctx.fillRect(22, 24, 12, 4);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(-16, -4, 32, 16);
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-16, -4, 32, 16);
+
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(-6, 12);
+    ctx.lineTo(-9, 20);
+    ctx.lineTo(9, 20);
+    ctx.lineTo(6, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-13, -4);
+    ctx.lineTo(-10, -22);
+    ctx.lineTo(10, -22);
+    ctx.lineTo(13, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(-8, -16);
+    ctx.lineTo(-2, -16);
+    ctx.lineTo(-3, -11);
+    ctx.lineTo(-7, -11);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(2, -16);
+    ctx.lineTo(8, -16);
+    ctx.lineTo(7, -11);
+    ctx.lineTo(3, -11);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(0, -34);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -34, 5, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+
+    if (deployLadder) {
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, -2);
+      ctx.lineTo(20, 26);
+      ctx.moveTo(16, -2);
+      ctx.lineTo(24, 26);
+      for (let step = 2; step <= 24; step += 5) {
+        const t = (step + 2) / 28;
+        ctx.moveTo(12 + t * 8, step);
+        ctx.lineTo(16 + t * 8, step);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // 13. 달 표면 지평선 & 착륙선 & 우주비행사 + 태극기 렌더링
+  function drawLunarSurfaceScene() {
+    if (state.phase !== 'LUNAR_DESCENT' && state.phase !== 'MOONWALK' && state.phase !== 'COMPLETED') {
+      return;
+    }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const landerInfo = getLunarSurfaceLanderPos();
+    const moonGroundY = landerInfo.groundY;
+
+    // 우주 하늘 너머 푸른 지구
+    const earthX = w * 0.80;
+    const earthY = 92;
+    const earthR = 34;
+
+    const earthGlow = ctx.createRadialGradient(earthX, earthY, earthR * 0.8, earthX, earthY, earthR * 1.5);
+    earthGlow.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+    earthGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = earthGlow;
+    ctx.beginPath();
+    ctx.arc(earthX, earthY, earthR * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.arc(earthX - 8, earthY - 6, 11, 0, Math.PI * 2);
+    ctx.arc(earthX + 10, earthY + 8, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(earthX, earthY - 12, 22, 5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(earthX - 5, earthY + 14, 18, 4, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 거대한 달 표면 지평선 & 크레이터 지형
+    const surfaceGrad = ctx.createLinearGradient(0, moonGroundY - 25, 0, h);
+    surfaceGrad.addColorStop(0, '#cbd5e1');
+    surfaceGrad.addColorStop(0.25, '#94a3b8');
+    surfaceGrad.addColorStop(1, '#475569');
+
+    ctx.fillStyle = surfaceGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, moonGroundY + 14);
+    ctx.quadraticCurveTo(w * 0.25, moonGroundY - 16, w * 0.52, moonGroundY - 4);
+    ctx.quadraticCurveTo(w * 0.78, moonGroundY + 8, w, moonGroundY - 12);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    const surfaceCraters = [
+      { x: w * 0.14, y: moonGroundY + 34, rx: 58, ry: 15 },
+      { x: w * 0.56, y: moonGroundY + 46, rx: 74, ry: 18 },
+      { x: w * 0.85, y: moonGroundY + 28, rx: 48, ry: 13 },
+      { x: w * 0.32, y: moonGroundY + 68, rx: 42, ry: 11 }
+    ];
+
+    surfaceCraters.forEach(sc => {
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, sc.rx, sc.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y + 2, sc.rx * 0.96, sc.ry * 0.88, 0, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+    });
+
+    const showLadder = state.phase === 'MOONWALK' || state.phase === 'COMPLETED';
+    drawLunarLanderSprite(landerInfo.x, landerInfo.y, landerInfo.scale, showLadder);
+
+    if (showLadder) {
+      drawAstronautAndTaegeukgi(landerInfo.x, moonGroundY, landerInfo.scale);
+    }
+  }
+
+  function drawAstronautAndTaegeukgi(landerX, moonGroundY, scale) {
+    const p = state.astronautProgress;
+    let astroX = landerX + 24 * scale;
+    let astroY = moonGroundY - 22 * scale;
+    let walkBounce = 0;
+    let armWaveAngle = 0;
+
+    if (p < 0.35) {
+      const t = p / 0.35;
+      astroX = landerX + (18 + t * 14) * scale;
+      astroY = moonGroundY - (42 - t * 38) * scale;
+    } else if (p < 0.78) {
+      const t = (p - 0.35) / 0.43;
+      astroX = landerX + (32 + t * 88) * scale;
+      walkBounce = Math.abs(Math.sin(t * Math.PI * 5)) * 9 * scale;
+      astroY = moonGroundY - 4 * scale - walkBounce;
+    } else {
+      astroX = landerX + 120 * scale;
+      astroY = moonGroundY - 4 * scale;
+      armWaveAngle = Math.sin(state.flagWavePhase) * 0.42;
+    }
+
+    const flagX = astroX + 26 * scale;
+    const flagBaseY = moonGroundY - 2 * scale;
+
+    if (p >= 0.72) {
+      const plantProgress = Math.min(1, (p - 0.72) / 0.12);
+      drawTaegeukgi(flagX, flagBaseY, scale * 1.15, plantProgress);
+    }
+
+    ctx.save();
+    ctx.translate(astroX, astroY);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 4 + walkBounce / scale, 11, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-11, -24, 7, 15);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-11, -24, 7, 15);
+
+    const legSwing = (p >= 0.35 && p < 0.78) ? Math.sin(p * 42) * 4 : 0;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-5 + legSwing, -10, 4.5, 11);
+    ctx.fillRect(1 - legSwing, -10, 4.5, 11);
+
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-5.5 + legSwing, 0, 5.5, 3);
+    ctx.fillRect(0.5 - legSwing, 0, 5.5, 3);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-6, -24, 13, 15, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(1, -21, 5, 5);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(2, -20, 2, 2);
+
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, -21);
+    ctx.lineTo(-8, -12);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(5, -21);
+    ctx.rotate(-0.45 + armWaveAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(13, -6);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(1, -30, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(3, -30, 6.2, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.beginPath();
+    ctx.ellipse(5, -32, 1.5, 2.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawTaegeukgi(x, groundY, scale, plantProgress) {
+    ctx.save();
+    const poleHeight = 64 * scale * plantProgress;
+    const poleTopY = groundY - poleHeight;
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2.6 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x, groundY);
+    ctx.lineTo(x, poleTopY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(x, poleTopY, 3 * scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (plantProgress > 0.5) {
+      const flagW = 48 * scale;
+      const flagH = 32 * scale;
+      const waveOffset = Math.sin(state.flagWavePhase) * 3.5 * scale;
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.6 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, poleTopY + 1);
+      ctx.lineTo(x + flagW, poleTopY + 1 + waveOffset * 0.5);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(x + 1.5 * scale, poleTopY + 2 * scale);
+      ctx.transform(1, Math.sin(state.flagWavePhase) * 0.08, 0, 1, 0, 0);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, flagW, flagH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(0, 0, flagW, flagH);
+
+      const cx = flagW * 0.5;
+      const cy = flagH * 0.5;
+      const r = flagH * 0.25;
+      const angle = Math.atan2(flagH, flagW);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      ctx.fillStyle = '#cd2e3a';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, Math.PI, 0, false);
+      ctx.fill();
+
+      ctx.fillStyle = '#0047a0';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI, false);
+      ctx.fill();
+
+      ctx.fillStyle = '#cd2e3a';
+      ctx.beginPath();
+      ctx.arc(-r * 0.5, 0, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0047a0';
+      ctx.beginPath();
+      ctx.arc(r * 0.5, 0, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawTrigram(-r * 1.65, 0, r * 0.72, [1, 1, 1]);
+      drawTrigram(r * 1.65, 0, r * 0.72, [0, 0, 0]);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-angle);
+      drawTrigram(r * 1.65, 0, r * 0.72, [0, 1, 0]);
+      drawTrigram(-r * 1.65, 0, r * 0.72, [1, 0, 1]);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawTrigram(offsetX, offsetY, size, bars) {
+    ctx.fillStyle = '#0f172a';
+    const barW = size * 0.22;
+    const barH = size * 1.15;
+    const gap = size * 0.34;
+    const sign = offsetX < 0 ? -1 : 1;
+
+    bars.forEach((isSolid, idx) => {
+      const bx = offsetX + sign * (idx * gap) - barW * 0.5;
+      const by = offsetY - barH * 0.5;
+      if (isSolid === 1) {
+        ctx.fillRect(bx, by, barW, barH);
+      } else {
+        const halfH = barH * 0.44;
+        ctx.fillRect(bx, by, barW, halfH);
+        ctx.fillRect(bx, by + barH - halfH, barW, halfH);
+      }
+    });
+  }
+
+  // 14. 분리된 로켓 부품 & 파티클 렌더링
+  function drawDetachedParts() {
+    detachedParts.forEach(part => {
+      ctx.save();
+      ctx.translate(part.x, part.y);
+      ctx.rotate(part.angle);
+      ctx.globalAlpha = Math.max(0, part.life);
+
+      if (part.type === 'stage1') {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-13, -24, 26, 48);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-13, -24, 26, 7);
+      } else if (part.type === 'stage2') {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-11, -17, 22, 34);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(-11, -5, 22, 6);
+      } else if (part.type === 'fairingL') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(-11, 20);
+        ctx.quadraticCurveTo(-11, -6, 0, -22);
+        ctx.lineTo(0, 20);
+        ctx.closePath();
+        ctx.fill();
+      } else if (part.type === 'fairingR') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.quadraticCurveTo(11, -6, 11, 20);
+        ctx.lineTo(0, 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    });
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      if (p.type === 'flame') {
+        const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.size);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.35, '#fde047');
+        grad.addColorStop(0.75, '#f97316');
+        grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = grad;
+      } else if (p.type === 'smoke') {
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.58)';
+      } else if (p.type === 'dust') {
+        ctx.fillStyle = 'rgba(133, 94, 54, 0.78)';
+      } else if (p.type === 'lunarDust') {
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+      } else if (p.type === 'spark') {
+        ctx.fillStyle = '#fde047';
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function lerpColor(hexA, hexB, t) {
+    const a = parseInt(hexA.slice(1), 16);
+    const b = parseInt(hexB.slice(1), 16);
+    const rA = (a >> 16) & 255, gA = (a >> 8) & 255, bA = a & 255;
+    const rB = (b >> 16) & 255, gB = (b >> 8) & 255, bB = b & 255;
+    const r = Math.round(rA + (rB - rA) * t);
+    const g = Math.round(gA + (gB - gA) * t);
+    const bl = Math.round(bA + (bB - bA) * t);
+    return `rgb(${r}, ${g}, ${bl})`;
+  }
+
+  // 15. 메인 게임 루프
+  let lastTime = performance.now();
+  function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+
+    ctx.save();
+    if (state.shakeIntensity > 0) {
+      const sx = (Math.random() - 0.5) * state.shakeIntensity * 2;
+      const sy = (Math.random() - 0.5) * state.shakeIntensity * 2;
+      ctx.translate(sx, sy);
+    }
+
+    drawSkyAndSpace();
+    drawGroundAndLaunchpad();
+    drawLunarSurfaceScene();
+    drawDetachedParts();
+    drawParticles();
+    drawRocket();
+
+    ctx.restore();
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = function() {
+    resizeCanvas();
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>

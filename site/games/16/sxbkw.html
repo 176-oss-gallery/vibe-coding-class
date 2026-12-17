@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스피드 소화기관 퍼즐</title>
+    <style>
+        /* 기본 초기화 및 시스템 고딕 폰트 설정 (외부 폰트 미사용) */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            /* 과학실 바닥 타일 느낌 배경 */
+            background-color: #dce4ec;
+            background-image: 
+                linear-gradient(90deg, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+                linear-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+            background-size: 44px 44px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 12px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 화면 가로를 길게 가로지르는 흰색 과학실 긴 책상(상판) */
+        body::before {
+            content: "";
+            position: fixed;
+            left: -4vw;
+            right: -4vw;
+            top: 50%;
+            transform: translateY(-50%);
+            height: min(86vh, 660px);
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 65%, #eef2f6 100%);
+            border-top: 8px solid #cbd5e1;
+            border-bottom: 16px solid #94a3b8;
+            box-shadow: 
+                0 22px 48px rgba(15, 23, 42, 0.2),
+                inset 0 2px 8px rgba(255, 255, 255, 0.95);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 1:1 정사각형 메인 게임 화면 (흰색 과학실 긴 책상 중앙 보드) */
+        .science-desk {
+            position: relative;
+            z-index: 2;
+            width: min(92vw, 90vh, 680px);
+            height: min(92vw, 90vh, 680px);
+            aspect-ratio: 1 / 1;
+            flex-shrink: 0;
+            /* 정사각형 게임 보드 영역 */
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 70%, #f1f5f9 100%);
+            background-image: 
+                radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.96) 0%, rgba(226, 232, 240, 0.45) 100%),
+                repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.08) 0px, rgba(148, 163, 184, 0.08) 1px, transparent 1px, transparent 18px),
+                repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.08) 0px, rgba(148, 163, 184, 0.08) 1px, transparent 1px, transparent 18px);
+            border: 4px solid #64748b;
+            border-bottom-width: 10px;
+            border-radius: 22px;
+            box-shadow: 
+                0 14px 32px rgba(15, 23, 42, 0.18),
+                inset 0 0 18px rgba(203, 213, 225, 0.35);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+            overflow: hidden;
+        }
+
+        /* 책상 위 실험용 눈금 매트 영역 */
+        .desk-mat {
+            position: absolute;
+            top: 78px;
+            bottom: 18px;
+            left: 26px;
+            right: 26px;
+            background-color: rgba(240, 249, 255, 0.65);
+            border: 2px solid rgba(125, 211, 252, 0.55);
+            border-radius: 16px;
+            background-image: 
+                linear-gradient(to right, rgba(14, 165, 233, 0.1) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(14, 165, 233, 0.1) 1px, transparent 1px);
+            background-size: 24px 24px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 과학실 책상 가장자리 소품 일러스트 (배경 장식) */
+        .desk-prop {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+            filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.14));
+        }
+        .prop-beaker {
+            bottom: 10px;
+            left: 10px;
+            width: 58px;
+            height: 58px;
+        }
+        .prop-flask {
+            bottom: 10px;
+            right: 12px;
+            width: 68px;
+            height: 58px;
+        }
+
+        /* 상단 HUD 영역 (왼쪽 위: 획득 카드 수 & 점수 / 오른쪽 위: 120초 스톱워치) */
+        .hud-bar {
+            position: relative;
+            z-index: 5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 54px;
+            gap: 10px;
+        }
+
+        .hud-box {
+            background: #ffffff;
+            border: 2.5px solid #334155;
+            border-radius: 14px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+        }
+
+        .hud-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #475569;
+            display: block;
+        }
+
+        .hud-value {
+            font-size: 1.12rem;
+            font-weight: 900;
+            color: #0f172a;
+        }
+
+        .score-badge {
+            background: #fef08a;
+            color: #854d0e;
+            border: 2px solid #eab308;
+            padding: 2px 9px;
+            border-radius: 8px;
+            font-weight: 900;
+            font-size: 0.92rem;
+        }
+
+        /* 스톱워치 스타일 */
+        .stopwatch-box {
+            border-color: #0284c7;
+            background: #f0f9ff;
+        }
+
+        .stopwatch-box.warning {
+            border-color: #dc2626;
+            background: #fef2f2;
+            animation: pulseWarning 0.8s infinite alternate;
+        }
+
+        .stopwatch-box.warning .hud-value {
+            color: #dc2626;
+        }
+
+        @keyframes pulseWarning {
+            from { transform: scale(1); }
+            to { transform: scale(1.04); }
+        }
+
+        /* 중앙 4x4 카드 격자 영역 */
+        .board-wrapper {
+            position: relative;
+            z-index: 5;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px 14px 6px 14px;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 개별 카드 스타일 및 3D 뒤집기 애니메이션 */
+        .card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            perspective: 900px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-style: preserve-3d;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            transform: rotateY(180deg) scale(0.96);
+            box-shadow: 0 0 0 3px #22c55e, 0 4px 10px rgba(34, 197, 94, 0.35);
+        }
+
+        .card.matched {
+            cursor: default;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 6px;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        /* 카드 뒷면 (책상 위에 뒤집혀 놓인 상태) */
+        .card-back {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            border: 3px solid #93c5fd;
+            color: #ffffff;
+        }
+
+        .card-back::before {
+            content: "";
+            position: absolute;
+            inset: 5px;
+            border: 1.5px dashed rgba(255, 255, 255, 0.45);
+            border-radius: 8px;
+        }
+
+        .card-back-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            margin-top: 4px;
+            color: #dbeafe;
+        }
+
+        /* 카드 앞면 (소화기관 카드 vs 소화기능 카드) */
+        .card-front {
+            transform: rotateY(180deg);
+            background: #ffffff;
+            border: 3px solid #cbd5e1;
+            color: #1e293b;
+        }
+
+        .card-front.type-organ {
+            background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+            border-color: #f97316;
+        }
+
+        .card-front.type-role {
+            background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+            border-color: #16a34a;
+        }
+
+        .card.matched .card-front {
+            background: #f8fafc;
+            border-color: #22c55e;
+            opacity: 0.88;
+        }
+
+        .card-tag {
+            position: absolute;
+            top: 4px;
+            left: 5px;
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 5px;
+        }
+
+        .type-organ .card-tag {
+            background: #f97316;
+            color: #ffffff;
+        }
+
+        .type-role .card-tag {
+            background: #16a34a;
+            color: #ffffff;
+        }
+
+        .organ-svg {
+            width: 44px;
+            height: 44px;
+            margin-top: 8px;
+            margin-bottom: 2px;
+            flex-shrink: 0;
+        }
+
+        .organ-name {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #9a3412;
+        }
+
+        .role-text {
+            font-size: 0.88rem;
+            font-weight: 800;
+            line-height: 1.3;
+            color: #14532d;
+            margin-top: 12px;
+            word-break: keep-all;
+        }
+
+        .matched-badge {
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            background: #22c55e;
+            color: #ffffff;
+            font-size: 0.62rem;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 5px;
+        }
+
+        /* 정답/오답 알림 토스트 */
+        .feedback-toast {
+            position: absolute;
+            top: 74px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            z-index: 20;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 800;
+            font-size: 0.88rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.22s ease;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+            white-space: nowrap;
+        }
+
+        .feedback-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .feedback-toast.success {
+            background: #16a34a;
+            color: #ffffff;
+            border: 2px solid #bbf7d0;
+        }
+
+        .feedback-toast.fail {
+            background: #475569;
+            color: #f8fafc;
+            border: 2px solid #cbd5e1;
+        }
+
+        /* 모달 오버레이 (시작 안내 & 종료 후 소화기관 요약 노트) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(3px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .overlay-screen.hidden {
+            display: none;
+        }
+
+        /* 과학실 실험 노트 디자인 */
+        .science-notebook {
+            background: #fffbeb;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 27px,
+                #e2e8f0 28px
+            );
+            border: 3.5px solid #334155;
+            border-left: 14px solid #dc2626;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 630px;
+            max-height: 94%;
+            padding: 18px 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            color: #1e293b;
+        }
+
+        .notebook-header {
+            border-bottom: 3px double #94a3b8;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .notebook-title {
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: #0f172a;
+        }
+
+        .notebook-subtitle {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #475569;
+            margin-top: 4px;
+        }
+
+        .rule-list {
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .rule-list li {
+            margin-left: 18px;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        /* 결과 화면 요약 바 */
+        .result-summary-bar {
+            display: flex;
+            justify-content: space-around;
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .summary-item span {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #78350f;
+        }
+
+        .summary-item strong {
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #b45309;
+        }
+
+        .notes-section-title {
+            font-size: 0.92rem;
+            font-weight: 900;
+            padding: 5px 10px;
+            border-radius: 8px;
+            margin: 6px 0;
+            display: inline-block;
+        }
+
+        .title-missed {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1.5px solid #f87171;
+        }
+
+        .title-earned {
+            background: #dcfce7;
+            color: #166534;
+            border: 1.5px solid #4ade80;
+        }
+
+        .note-cards-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .note-item {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 8px 12px;
+            border-left: 5px solid #94a3b8;
+            font-size: 0.84rem;
+            line-height: 1.4;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+        }
+
+        .note-item.missed {
+            border-left-color: #ef4444;
+        }
+
+        .note-item.earned {
+            border-left-color: #22c55e;
+        }
+
+        .note-item strong {
+            font-size: 0.92rem;
+            color: #0f172a;
+            margin-right: 6px;
+        }
+
+        .empty-note-msg {
+            font-size: 0.84rem;
+            color: #64748b;
+            font-weight: 700;
+            padding: 6px 4px;
+        }
+
+        /* 액션 버튼 */
+        .action-btn {
+            background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            border: none;
+            border-bottom: 4px solid #1e3a8a;
+            border-radius: 12px;
+            padding: 12px 24px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.15s;
+            width: 100%;
+            margin-top: 6px;
+        }
+
+        .action-btn:hover {
+            filter: brightness(1.07);
+        }
+
+        .action-btn:active {
+            transform: translateY(2px);
+            border-bottom-width: 2px;
+        }
+
+        /* 모바일 및 좁은 화면 반응형 최적화 */
+        @media (max-width: 560px) {
+            .science-desk {
+                padding: 10px;
+                border-radius: 14px;
+            }
+            .desk-mat {
+                top: 64px;
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+            }
+            .hud-bar {
+                height: 46px;
+            }
+            .hud-box {
+                padding: 4px 8px;
+                gap: 6px;
+            }
+            .hud-label {
+                font-size: 0.7rem;
+            }
+            .hud-value {
+                font-size: 0.94rem;
+            }
+            .score-badge {
+                font-size: 0.8rem;
+                padding: 2px 6px;
+            }
+            .board-wrapper {
+                padding: 8px 4px 2px 4px;
+            }
+            .card-grid {
+                gap: 6px;
+            }
+            .organ-svg {
+                width: 28px;
+                height: 28px;
+            }
+            .organ-name {
+                font-size: 0.85rem;
+            }
+            .role-text {
+                font-size: 0.72rem;
+                line-height: 1.2;
+                margin-top: 12px;
+            }
+            .card-tag, .matched-badge {
+                font-size: 0.52rem;
+                padding: 1px 4px;
+            }
+            .science-notebook {
+                padding: 14px;
+            }
+            .notebook-title {
+                font-size: 1.18rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 흰색 과학실 긴 책상 중앙 정사각형 게임 보드 -->
+    <main class="science-desk" aria-label="스피드 소화기관 퍼즐 흰색 과학실 책상">
+        
+        <!-- 책상 위 실험용 눈금 매트 -->
+        <div class="desk-mat" aria-hidden="true"></div>
+
+        <!-- 과학실 책상 위 소품 SVG (비커, 삼각플라스크와 연필) -->
+        <svg class="desk-prop prop-beaker" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <circle cx="38" cy="42" r="26" fill="rgba(224, 242, 254, 0.8)" stroke="#38bdf8" stroke-width="2.5"/>
+            <circle cx="38" cy="42" r="20" fill="rgba(56, 189, 248, 0.3)"/>
+            <line x1="27" y1="36" x2="36" y2="36" stroke="#0284c7" stroke-width="1.5"/>
+            <line x1="27" y1="42" x2="40" y2="42" stroke="#0284c7" stroke-width="1.5"/>
+            <line x1="27" y1="48" x2="36" y2="48" stroke="#0284c7" stroke-width="1.5"/>
+        </svg>
+
+        <svg class="desk-prop prop-flask" viewBox="0 0 90 80" fill="none" aria-hidden="true">
+            <circle cx="48" cy="42" r="24" fill="rgba(220, 252, 231, 0.8)" stroke="#22c55e" stroke-width="2.5"/>
+            <circle cx="48" cy="42" r="17" fill="rgba(74, 222, 128, 0.3)"/>
+            <circle cx="48" cy="42" r="8" fill="rgba(255, 255, 255, 0.75)" stroke="#16a34a" stroke-width="2"/>
+            <rect x="6" y="60" width="60" height="5.5" rx="2" transform="rotate(-12 6 60)" fill="#facc15" stroke="#854d0e" stroke-width="1.2"/>
+        </svg>
+
+        <!-- 상단 HUD 영역 -->
+        <header class="hud-bar">
+            <!-- 왼쪽 위: 내가 가져간 카드 수 및 점수 -->
+            <div class="hud-box" aria-live="polite">
+                <div>
+                    <span class="hud-label">내 카드</span>
+                    <span class="hud-value"><span id="matched-count">0</span> / 8쌍</span>
+                </div>
+                <span class="score-badge" id="score-display">0점</span>
+            </div>
+
+            <!-- 오른쪽 위: 120초 스톱워치 -->
+            <div class="hud-box stopwatch-box" id="stopwatch-box" aria-live="polite">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="13" r="8"/>
+                    <path d="M12 9v4l2.5 2.5"/>
+                    <path d="M9 2h6"/>
+                    <path d="M12 2v3"/>
+                </svg>
+                <div>
+                    <span class="hud-label">남은 시간</span>
+                    <span class="hud-value"><span id="timer-display">120</span>초</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 정답/오답 피드백 토스트 -->
+        <div id="feedback-toast" class="feedback-toast" role="status"></div>
+
+        <!-- 흰색 과학실 책상 가운데: 뒤집힌 카드 16장 (4x4 격자) -->
+        <section class="board-wrapper" aria-label="소화기관 카드 영역">
+            <div class="card-grid" id="card-grid"></div>
+        </section>
+
+        <!-- 게임 시작 안내 모달 -->
+        <div class="overlay-screen" id="start-overlay">
+            <div class="science-notebook">
+                <div class="notebook-header">
+                    <h1 class="notebook-title">🔬 스피드 소화기관 퍼즐</h1>
+                    <p class="notebook-subtitle">소화기관과 역할을 짝지어 보세요!</p>
+                </div>
+                <ul class="rule-list">
+                    <li><strong>제한 시간:</strong> 120초 동안 카드 2장씩 뒤집기</li>
+                    <li><strong>점수 규칙:</strong> 맞히면 <strong>+5점</strong> / 틀리면 <strong>0점</strong></li>
+                    <li><strong>종료 노트:</strong> 끝나면 <strong>내 카드</strong>와 <strong>못 맞힌 노트</strong> 공개</li>
+                </ul>
+                <button type="button" class="action-btn" id="start-btn">게임 시작</button>
+            </div>
+        </div>
+
+        <!-- 게임 종료 후 소화기관 요약 노트 모달 -->
+        <div class="overlay-screen hidden" id="result-overlay">
+            <div class="science-notebook">
+                <div class="notebook-header">
+                    <h2 class="notebook-title" id="result-title">📒 소화기관 요약 노트</h2>
+                    <p class="notebook-subtitle" id="result-subtitle">결과를 확인해 보세요!</p>
+                </div>
+
+                <div class="result-summary-bar">
+                    <div class="summary-item">
+                        <span>점수</span>
+                        <strong id="final-score">0점</strong>
+                    </div>
+                    <div class="summary-item">
+                        <span>내 카드</span>
+                        <strong id="final-matched">0 / 8쌍</strong>
+                    </div>
+                    <div class="summary-item">
+                        <span>남은 시간</span>
+                        <strong id="final-time">0초</strong>
+                    </div>
+                </div>
+
+                <!-- 못 뒤집은(남은) 카드들의 소화기관 노트 -->
+                <div id="missed-section">
+                    <div class="notes-section-title title-missed">📌 못 맞힌 카드 노트</div>
+                    <div class="note-cards-list" id="missed-notes-list"></div>
+                </div>
+
+                <!-- 내가 얻은 카드 목록 -->
+                <div id="earned-section">
+                    <div class="notes-section-title title-earned">✅ 내가 얻은 카드</div>
+                    <div class="note-cards-list" id="earned-notes-list"></div>
+                </div>
+
+                <button type="button" class="action-btn" id="restart-btn">다시 하기</button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * [Web Audio API 효과음 전용 생성기]
+         * - 배경음(BGM)은 일절 없으며, 맞혔을 때의 '맑은 소리'와 틀렸을 때의 '아쉬운 소리'만 구현
+         */
+        class SoundEffectPlayer {
+            constructor() {
+                this.ctx = null;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                return this.ctx;
+            }
+
+            // 정답 효과음: 맑고 청아한 실로폰 벨 화음 (딩동댕동~)
+            playSuccess() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
+                    notes.forEach((freq, idx) => {
+                        const startTime = ctx.currentTime + idx * 0.065;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, startTime);
+
+                        gain.gain.setValueAtTime(0.001, startTime);
+                        gain.gain.linearRampToValueAtTime(0.22, startTime + 0.015);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.38);
+
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.4);
+                    });
+                } catch (e) {}
+            }
+
+            // 오답 효과음: 부드럽게 하강하는 아쉬운 소리 (띠용~)
+            playFail() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const notes = [349.23, 277.18]; // 파 -> 도# 하강
+                    notes.forEach((freq, idx) => {
+                        const startTime = ctx.currentTime + idx * 0.14;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, startTime);
+                        osc.frequency.linearRampToValueAtTime(freq * 0.9, startTime + 0.18);
+
+                        gain.gain.setValueAtTime(0.16, startTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.24);
+
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.25);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * [초·중등 과학 교과 기준 핵심 소화기관 8쌍 데이터]
+         */
+        const DIGESTIVE_PAIRS = [
+            {
+                id: 1,
+                organ: "입",
+                role: "음식 씹기 · 침 섞기",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M10 32C16 18 48 18 54 32C48 48 16 48 10 32Z" fill="#fda4af" stroke="#be123c" stroke-width="3"/>
+                        <path d="M16 31H48" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M22 40C27 36 37 36 42 40" stroke="#e11d48" stroke-width="3" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 2,
+                organ: "식도",
+                role: "음식을 위로 보내기",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M27 8V56M37 8V56" stroke="#ea580c" stroke-width="3.5" stroke-linecap="round"/>
+                        <rect x="28.5" y="8" width="7" height="48" fill="#fed7aa"/>
+                        <circle cx="32" cy="30" r="3.5" fill="#f97316"/>
+                      </svg>`
+            },
+            {
+                id: 3,
+                organ: "위",
+                role: "위액으로 단백질 분해",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M26 10V18C18 20 14 32 18 42C22 52 38 54 46 46C52 40 48 28 38 28C33 28 32 23 32 18V10" fill="#fdba74" stroke="#c2410c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>`
+            },
+            {
+                id: 4,
+                organ: "작은창자",
+                role: "영양소 소화 · 흡수",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M20 20H44C47 20 47 26 44 26H20C17 26 17 32 20 32H44C47 32 47 38 44 38H20C17 38 17 44 20 44H42" stroke="#db2777" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>`
+            },
+            {
+                id: 5,
+                organ: "큰창자",
+                role: "물 흡수 · 찌꺼기 모으기",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M16 48V20C16 16 20 14 24 14H40C44 14 48 16 48 20V44C48 48 44 50 40 50H32V54" stroke="#9a3412" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>`
+            },
+            {
+                id: 6,
+                organ: "간",
+                role: "쓸개즙 만들기",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M12 24C12 16 34 14 52 20C54 28 42 36 30 42C18 48 12 38 12 24Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3" stroke-linejoin="round"/>
+                      </svg>`
+            },
+            {
+                id: 7,
+                organ: "쓸개",
+                role: "쓸개즙 저장 · 분비",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M32 12C32 18 32 22 32 24C23 26 20 38 25 46C29 52 37 52 41 46C46 38 43 26 34 24" fill="#4ade80" stroke="#15803d" stroke-width="3" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 8,
+                organ: "이자",
+                role: "3대 영양소 소화액 분비",
+                svg: `<svg class="organ-svg" viewBox="0 0 64 64" fill="none">
+                        <path d="M12 36C12 28 24 26 36 26C44 26 52 22 54 28C56 34 44 40 32 40C20 40 12 42 12 36Z" fill="#fde047" stroke="#a16207" stroke-width="3" stroke-linejoin="round"/>
+                      </svg>`
+            }
+        ];
+
+        // 게임 상태 변수 (120초 스톱워치)
+        const GAME_DURATION = 120;
+        const soundPlayer = new SoundEffectPlayer();
+
+        let timeLeft = GAME_DURATION;
+        let score = 0;
+        let matchedPairIds = new Set();
+        let flippedCards = [];
+        let isBoardLocked = false;
+        let isGameRunning = false;
+        let timerInterval = null;
+        let toastTimeout = null;
+
+        // DOM 요소 참조
+        const cardGridEl = document.getElementById('card-grid');
+        const matchedCountEl = document.getElementById('matched-count');
+        const scoreDisplayEl = document.getElementById('score-display');
+        const timerDisplayEl = document.getElementById('timer-display');
+        const stopwatchBoxEl = document.getElementById('stopwatch-box');
+        const feedbackToastEl = document.getElementById('feedback-toast');
+
+        const startOverlayEl = document.getElementById('start-overlay');
+        const resultOverlayEl = document.getElementById('result-overlay');
+        const startBtnEl = document.getElementById('start-btn');
+        const restartBtnEl = document.getElementById('restart-btn');
+
+        /**
+         * 배열 무작위 셔플 (Fisher-Yates 알고리즘)
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        /**
+         * 16장의 카드(소화기관 8장 + 소화기능 8장) 생성 및 책상 위 배치
+         */
+        function buildBoard() {
+            cardGridEl.innerHTML = '';
+            const deck = [];
+
+            DIGESTIVE_PAIRS.forEach(pair => {
+                deck.push({
+                    pairId: pair.id,
+                    type: 'organ',
+                    organ: pair.organ,
+                    svg: pair.svg
+                });
+                deck.push({
+                    pairId: pair.id,
+                    type: 'role',
+                    role: pair.role
+                });
+            });
+
+            const shuffledDeck = shuffleArray(deck);
+
+            shuffledDeck.forEach((cardData, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card';
+                cardEl.dataset.pairId = cardData.pairId;
+                cardEl.dataset.type = cardData.type;
+                cardEl.setAttribute('role', 'button');
+                cardEl.setAttribute('tabindex', '0');
+                cardEl.setAttribute('aria-label', `뒤집힌 소화기관 퍼즐 카드 ${index + 1}번`);
+
+                const frontContent = cardData.type === 'organ'
+                    ? `
+                        <span class="card-tag">기관</span>
+                        ${cardData.svg}
+                        <div class="organ-name">${cardData.organ}</div>
+                      `
+                    : `
+                        <span class="card-tag">역할</span>
+                        <div class="role-text">${cardData.role}</div>
+                      `;
+
+                cardEl.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-face card-back">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 3h6v4l4 8a2 2 0 0 1-1.8 2.9H6.8A2 2 0 0 1 5 15l4-8V3z"/>
+                                <path d="M7 13h10"/>
+                            </svg>
+                            <span class="card-back-title">소화 퍼즐</span>
+                        </div>
+                        <div class="card-face card-front type-${cardData.type}">
+                            ${frontContent}
+                        </div>
+                    </div>
+                `;
+
+                cardEl.addEventListener('click', () => handleCardClick(cardEl));
+                cardEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardClick(cardEl);
+                    }
+                });
+
+                cardGridEl.appendChild(cardEl);
+            });
+        }
+
+        /**
+         * 카드 클릭 이벤트 처리
+         */
+        function handleCardClick(cardEl) {
+            if (!isGameRunning || isBoardLocked) return;
+            if (cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+
+            cardEl.classList.add('flipped');
+            flippedCards.push(cardEl);
+
+            if (flippedCards.length === 2) {
+                isBoardLocked = true;
+                checkMatch();
+            }
+        }
+
+        /**
+         * 두 카드가 같은 쌍([소화기관] + [소화기능])인지 판별
+         */
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            const isSamePair = card1.dataset.pairId === card2.dataset.pairId;
+            const isDifferentType = card1.dataset.type !== card2.dataset.type;
+
+            if (isSamePair && isDifferentType) {
+                // 정답 처리: 맑은 소리 + 5점 획득
+                const pairId = Number(card1.dataset.pairId);
+                matchedPairIds.add(pairId);
+                score += 5;
+
+                soundPlayer.playSuccess();
+                showFeedback("정답! +5점 🎉", true);
+
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+
+                [card1, card2].forEach(c => {
+                    const front = c.querySelector('.card-front');
+                    if (front && !front.querySelector('.matched-badge')) {
+                        const badge = document.createElement('span');
+                        badge.className = 'matched-badge';
+                        badge.textContent = '획득!';
+                        front.appendChild(badge);
+                    }
+                });
+
+                updateHud();
+                flippedCards = [];
+                isBoardLocked = false;
+
+                // 8쌍을 모두 맞히면 즉시 요약 노트 공개
+                if (matchedPairIds.size === DIGESTIVE_PAIRS.length) {
+                    setTimeout(() => endGame(true), 500);
+                }
+            } else {
+                // 오답 처리: 아쉬운 소리 + 0점 + 카드 다시 뒤집기
+                soundPlayer.playFail();
+                showFeedback("땡! 다시 도전 (0점)", false);
+
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                    isBoardLocked = false;
+                }, 850);
+            }
+        }
+
+        /**
+         * 상단 HUD(획득 카드 수, 점수, 120초 스톱워치) 갱신
+         */
+        function updateHud() {
+            matchedCountEl.textContent = matchedPairIds.size;
+            scoreDisplayEl.textContent = `${score}점`;
+            timerDisplayEl.textContent = timeLeft;
+
+            if (timeLeft <= 15) {
+                stopwatchBoxEl.classList.add('warning');
+            } else {
+                stopwatchBoxEl.classList.remove('warning');
+            }
+        }
+
+        /**
+         * 피드백 토스트 메시지 표시
+         */
+        function showFeedback(message, isSuccess) {
+            clearTimeout(toastTimeout);
+            feedbackToastEl.textContent = message;
+            feedbackToastEl.className = `feedback-toast show ${isSuccess ? 'success' : 'fail'}`;
+            toastTimeout = setTimeout(() => {
+                feedbackToastEl.classList.remove('show');
+            }, 1300);
+        }
+
+        /**
+         * 게임 시작 및 120초 스톱워치 작동
+         */
+        function startGame() {
+            soundPlayer.ensureContext();
+            clearInterval(timerInterval);
+            clearTimeout(toastTimeout);
+
+            timeLeft = GAME_DURATION;
+            score = 0;
+            matchedPairIds.clear();
+            flippedCards = [];
+            isBoardLocked = false;
+            isGameRunning = true;
+
+            feedbackToastEl.classList.remove('show');
+            startOverlayEl.classList.add('hidden');
+            resultOverlayEl.classList.add('hidden');
+
+            buildBoard();
+            updateHud();
+
+            timerInterval = setInterval(() => {
+                if (!isGameRunning) return;
+                timeLeft--;
+                updateHud();
+
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    updateHud();
+                    endGame(false);
+                }
+            }, 1000);
+        }
+
+        /**
+         * 게임 종료 시 소화기관 요약 노트(내가 얻은 카드 + 못 뒤집은 카드 노트) 표시
+         */
+        function endGame(isAllCleared) {
+            isGameRunning = false;
+            clearInterval(timerInterval);
+
+            const resultTitleEl = document.getElementById('result-title');
+            const resultSubtitleEl = document.getElementById('result-subtitle');
+            const finalScoreEl = document.getElementById('final-score');
+            const finalMatchedEl = document.getElementById('final-matched');
+            const finalTimeEl = document.getElementById('final-time');
+            const missedListEl = document.getElementById('missed-notes-list');
+            const earnedListEl = document.getElementById('earned-notes-list');
+
+            if (isAllCleared) {
+                resultTitleEl.textContent = "🏆 퍼즐 완성!";
+                resultSubtitleEl.textContent = "모든 소화기관을 맞혔어요!";
+            } else {
+                resultTitleEl.textContent = "⏰ 시간 종료! 요약 노트";
+                resultSubtitleEl.textContent = "못 맞힌 카드를 복습해 보세요!";
+            }
+
+            finalScoreEl.textContent = `${score}점`;
+            finalMatchedEl.textContent = `${matchedPairIds.size} / 8쌍`;
+            finalTimeEl.textContent = `${timeLeft}초`;
+
+            const missedPairs = DIGESTIVE_PAIRS.filter(p => !matchedPairIds.has(p.id));
+            const earnedPairs = DIGESTIVE_PAIRS.filter(p => matchedPairIds.has(p.id));
+
+            // 못 뒤집은 카드들의 소화기관 노트 렌더링
+            missedListEl.innerHTML = '';
+            if (missedPairs.length === 0) {
+                missedListEl.innerHTML = `<div class="empty-note-msg">모두 다 맞혔어요! 👏</div>`;
+            } else {
+                missedPairs.forEach(pair => {
+                    const item = document.createElement('div');
+                    item.className = 'note-item missed';
+                    item.innerHTML = `<strong>${pair.organ}</strong> : ${pair.role}`;
+                    missedListEl.appendChild(item);
+                });
+            }
+
+            // 내가 얻은 카드 목록 렌더링
+            earnedListEl.innerHTML = '';
+            if (earnedPairs.length === 0) {
+                earnedListEl.innerHTML = `<div class="empty-note-msg">얻은 카드가 없어요.</div>`;
+            } else {
+                earnedPairs.forEach(pair => {
+                    const item = document.createElement('div');
+                    item.className = 'note-item earned';
+                    item.innerHTML = `<strong>${pair.organ}</strong> : ${pair.role}`;
+                    earnedListEl.appendChild(item);
+                });
+            }
+
+            resultOverlayEl.classList.remove('hidden');
+        }
+
+        // 버튼 이벤트 연결
+        startBtnEl.addEventListener('click', startGame);
+        restartBtnEl.addEventListener('click', startGame);
+
+        // 초기 화면 렌더링
+        buildBoard();
+    </script>
+</body>
+</html>

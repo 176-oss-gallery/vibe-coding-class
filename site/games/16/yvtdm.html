@@ -1,0 +1,2938 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 일기도 캐스터! - 기단과 전선 날씨 예측 시뮬레이션</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 초기화 및 깔끔한 순백색 화이트 테마 설정
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* 가로 840px 기준 방송국 스튜디오 프레임 */
+    .studio-wrapper {
+      width: 100%;
+      max-width: 840px;
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 22px;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       2. 상단 방송국 상태바 (ON AIR 배지, 모드 탭, 효과음 제어)
+       ========================================================================== */
+    .top-bar {
+      background: #ffffff;
+      padding: 14px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #f1f5f9;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-badge {
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 4px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+      animation: livePulse 1.8s infinite;
+    }
+
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .brand-title {
+      font-size: 18.5px;
+      font-weight: 900;
+      color: #0284c7;
+      letter-spacing: -0.3px;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-tab-btn {
+      background: #f8fafc;
+      color: #475569;
+      border: 1.5px solid #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-tab-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #94a3b8;
+    }
+
+    .nav-tab-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+
+    .sound-btn {
+      background: #fffbeb;
+      color: #b45309;
+      border: 1.5px solid #fde68a;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .sound-btn:hover {
+      background: #fef3c7;
+    }
+
+    /* ==========================================================================
+       3. 첫 화면 (타이틀 및 시작 버튼)
+       ========================================================================== */
+    .start-screen {
+      padding: 36px 26px;
+      text-align: center;
+      background: #ffffff;
+    }
+
+    .hero-icon {
+      font-size: 62px;
+      display: inline-block;
+      margin-bottom: 10px;
+      animation: floatHero 3s ease-in-out infinite;
+    }
+
+    @keyframes floatHero {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .start-screen h1 {
+      font-size: 30px;
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .start-subtitle {
+      font-size: 14.5px;
+      color: #64748b;
+      margin-bottom: 26px;
+      font-weight: 600;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .feature-box {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .feature-box:hover {
+      transform: translateY(-3px);
+      border-color: #38bdf8;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.12);
+    }
+
+    .feature-box .f-emoji {
+      font-size: 26px;
+      margin-bottom: 8px;
+    }
+
+    .feature-box h3 {
+      font-size: 15px;
+      color: #0284c7;
+      margin-bottom: 6px;
+      font-weight: 800;
+    }
+
+    .feature-box p {
+      font-size: 12.8px;
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    .start-btn-group {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      color: #ffffff;
+      border: none;
+      padding: 14px 26px;
+      font-size: 15.5px;
+      font-weight: 800;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28);
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.38);
+    }
+
+    .btn-secondary {
+      background: #f0f9ff;
+      color: #0284c7;
+      border: 2px solid #7dd3fc;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 800;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+    }
+
+    /* ==========================================================================
+       4. 공통 화면 전환 및 실험실(시뮬레이터) 레이아웃
+       ========================================================================== */
+    .screen {
+      display: none;
+      padding: 20px 22px 24px;
+      background: #ffffff;
+      animation: fadeScreen 0.3s ease;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeScreen {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* 왼쪽 시각화 모니터 */
+    .monitor-panel {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .monitor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .monitor-tag {
+      background: #e0f2fe;
+      color: #0284c7;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    /* 4대 기단 동아시아·세계지도 스테이지 (대한민국 정중앙 배치) */
+    .korea-map-stage {
+      position: relative;
+      width: 100%;
+      height: 295px;
+      background: radial-gradient(circle at center, #e0f2fe 0%, #bae6fd 100%);
+      border-radius: 12px;
+      border: 1.5px solid #7dd3fc;
+      overflow: hidden;
+    }
+
+    .world-map-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* 한반도 중앙 강조 마커 */
+    .korea-center-badge {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .korea-emoji {
+      font-size: 24px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.9));
+    }
+
+    .korea-name {
+      font-size: 10.5px;
+      font-weight: 900;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid #2563eb;
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-top: 2px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    /* 4대 기단 카드 */
+    .airmass-card {
+      position: absolute;
+      padding: 7px 9px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+      border: 2px dashed #94a3b8;
+      background: rgba(255, 255, 255, 0.92);
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      z-index: 4;
+      line-height: 1.28;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .airmass-card:hover {
+      transform: scale(1.05);
+      border-color: #0284c7;
+      color: #0f172a;
+    }
+
+    .pos-siberia { top: 10px; left: 10px; }
+    .pos-okhotsk { top: 10px; right: 10px; }
+    .pos-yangtze { bottom: 10px; left: 10px; }
+    .pos-pacific { bottom: 10px; right: 10px; }
+
+    .airmass-card.active-cold-dry {
+      background: #2563eb;
+      border: 2px solid #1d4ed8;
+      color: #ffffff;
+      transform: scale(1.06);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    .airmass-card.active-cold-wet {
+      background: #0d9488;
+      border: 2px solid #0f766e;
+      color: #ffffff;
+      transform: scale(1.06);
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.35);
+    }
+
+    .airmass-card.active-warm-dry {
+      background: #d97706;
+      border: 2px solid #b45309;
+      color: #ffffff;
+      transform: scale(1.06);
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.35);
+    }
+
+    .airmass-card.active-hot-wet {
+      background: #dc2626;
+      border: 2px solid #b91c1c;
+      color: #ffffff;
+      transform: scale(1.06);
+      box-shadow: 0 6px 16px rgba(220, 38, 38, 0.35);
+    }
+
+    /* 바람 흐름 SVG 애니메이션 */
+    .wind-flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .wind-stream-path {
+      fill: none;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-dasharray: 14 10;
+      animation: windFlowMove 1.1s linear infinite;
+    }
+
+    @keyframes windFlowMove {
+      from { stroke-dashoffset: 48; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .wind-label-pill {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid #0284c7;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      z-index: 5;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       5. 전선 이동 타임라인 단면 시뮬레이터 (교과서 과학 원리 반영 SVG)
+       ========================================================================== */
+    .front-stage {
+      position: relative;
+      width: 100%;
+      height: 295px;
+      background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 76%, #dcfce7 76%, #bbf7d0 100%);
+      border-radius: 12px;
+      border: 1.5px solid #bae6fd;
+      overflow: hidden;
+    }
+
+    .sky-direction {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0369a1;
+      z-index: 6;
+    }
+
+    .front-diagram-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .rain-drop-anim {
+      animation: rainDropSvg 0.7s infinite linear;
+    }
+
+    @keyframes rainDropSvg {
+      0% { transform: translateY(-3px); opacity: 0.5; }
+      100% { transform: translateY(7px); opacity: 1; }
+    }
+
+    .school-station {
+      position: absolute;
+      bottom: 24%;
+      left: 56%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 6;
+    }
+
+    .station-tag {
+      background: #f59e0b;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+      margin-bottom: 2px;
+    }
+
+    .station-temp-pill {
+      position: absolute;
+      bottom: 6px;
+      left: 56%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1e293b;
+      white-space: nowrap;
+      z-index: 6;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    /* 오른쪽 조작 및 해설 패널 */
+    .control-panel {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sub-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+    }
+
+    .sub-tab {
+      background: transparent;
+      border: none;
+      color: #475569;
+      padding: 9px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .sub-tab.active {
+      background: #ffffff;
+      color: #0284c7;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+      padding: 10px 10px;
+      border-radius: 10px;
+      font-size: 12.8px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .preset-btn:hover {
+      border-color: #38bdf8;
+      background: #f0f9ff;
+    }
+
+    .preset-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.22);
+    }
+
+    .timeline-box {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .timeline-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #0284c7;
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .science-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-left: 4px solid #0284c7;
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+
+    .science-card h4 {
+      font-size: 15.5px;
+      color: #0284c7;
+      margin-bottom: 8px;
+      font-weight: 800;
+    }
+
+    .science-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 12.8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      line-height: 1.4;
+    }
+
+    .science-row:last-child {
+      border-bottom: none;
+    }
+
+    .s-key {
+      color: #64748b;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .s-val {
+      color: #0f172a;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    /* 실험실 미니 퀴즈 카드 */
+    .lab-quiz-box {
+      background: #f0f9ff;
+      border: 1.5px solid #bae6fd;
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-top: 2px;
+    }
+
+    .lab-quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .lab-quiz-badge {
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .lab-quiz-next-mini {
+      background: #ffffff;
+      border: 1px solid #7dd3fc;
+      color: #0284c7;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .lab-quiz-next-mini:hover {
+      background: #e0f2fe;
+    }
+
+    .lab-quiz-q {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+
+    .lab-quiz-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .lab-opt-btn {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #1e293b;
+      padding: 8px 9px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.18s;
+      line-height: 1.3;
+    }
+
+    .lab-opt-btn:hover:not(:disabled) {
+      border-color: #0284c7;
+      background: #e0f2fe;
+    }
+
+    .lab-opt-btn.correct {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+
+    .lab-opt-btn.wrong {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+
+    .lab-quiz-explain {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .lab-quiz-explain.show {
+      display: block;
+    }
+
+    .lab-quiz-explain.ok {
+      background: #ecfdf5;
+      border: 1px solid #10b981;
+      color: #065f46;
+    }
+
+    .lab-quiz-explain.no {
+      background: #fef2f2;
+      border: 1px solid #ef4444;
+      color: #991b1b;
+    }
+
+    /* 일기예보 방송 모드 내 서브 탭 (방송 미션 / 긴급 기상특보 / 기상청 도감) */
+    .broadcast-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      border: 1.5px solid #e2e8f0;
+    }
+
+    .b-tab-btn {
+      background: transparent;
+      border: none;
+      color: #475569;
+      padding: 9px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .b-tab-btn.active {
+      background: #ffffff;
+      color: #0284c7;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .alert-game-box {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .alert-situation {
+      background: #ffffff;
+      border: 1.5px solid #bae6fd;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .alert-badges-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .alert-choice-card {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .alert-choice-card:hover:not(:disabled) {
+      border-color: #0284c7;
+      background: #f0f9ff;
+    }
+
+    .alert-choice-card.correct {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+
+    .alert-choice-card.wrong {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+
+    /* 정답 초록 불빛 동그라미 / 오답 빨간 불빛 X 시각 이펙트 */
+    .studio-wrapper {
+      position: relative;
+    }
+
+    .judge-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+    }
+
+    .judge-overlay.show {
+      animation: judgePop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes judgePop {
+      0% { opacity: 0; transform: scale(0.5); }
+      25% { opacity: 1; transform: scale(1.08); }
+      75% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.95); }
+    }
+
+    .judge-circle {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 14px solid #10b981;
+      background: rgba(16, 185, 129, 0.14);
+      box-shadow: 0 0 36px #10b981, inset 0 0 24px #10b981;
+    }
+
+    .judge-cross {
+      width: 140px;
+      height: 140px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .judge-cross::before,
+    .judge-cross::after {
+      content: "";
+      position: absolute;
+      width: 145px;
+      height: 16px;
+      border-radius: 8px;
+      background: #ef4444;
+      box-shadow: 0 0 32px #ef4444, 0 0 12px #dc2626;
+    }
+
+    .judge-cross::before {
+      transform: rotate(45deg);
+    }
+
+    .judge-cross::after {
+      transform: rotate(-45deg);
+    }
+
+    /* ==========================================================================
+       6. 일기예보 방송 미션 (6라운드 퀴즈 게임)
+       ========================================================================== */
+    .quiz-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1.5px solid #e2e8f0;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hud-stat {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .hud-stat span {
+      color: #0284c7;
+      font-size: 17px;
+      margin-left: 5px;
+    }
+
+    .quiz-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 16px;
+    }
+
+    .chart-panel {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .chart-display {
+      background: radial-gradient(circle at center, #e0f2fe 0%, #bae6fd 100%);
+      border-radius: 12px;
+      height: 205px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      border: 1.5px solid #7dd3fc;
+    }
+
+    .chart-emoji {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    .chart-headline {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #bae6fd;
+    }
+
+    .chart-observation {
+      margin-top: 12px;
+      font-size: 12.8px;
+      color: #334155;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      padding: 11px 12px;
+      border-radius: 10px;
+      line-height: 1.5;
+    }
+
+    .question-panel {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .question-text {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #1e293b;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 13.2px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      line-height: 1.38;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: #0284c7;
+      background: #f0f9ff;
+    }
+
+    .choice-btn.correct {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+
+    .choice-btn.wrong {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+
+    .quiz-feedback {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 12.8px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .quiz-feedback.show {
+      display: block;
+    }
+
+    .quiz-feedback.success {
+      background: #ecfdf5;
+      border: 1.5px solid #10b981;
+      color: #065f46;
+    }
+
+    .quiz-feedback.fail {
+      background: #fef2f2;
+      border: 1.5px solid #ef4444;
+      color: #991b1b;
+    }
+
+    .next-round-btn {
+      margin-top: 10px;
+      width: 100%;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+
+    .next-round-btn.show {
+      display: block;
+    }
+
+    /* ==========================================================================
+       7. 최종 방송 결과 및 핵심 개념 요약표
+       ========================================================================== */
+    .result-screen {
+      text-align: center;
+      padding: 20px 14px;
+    }
+
+    .rank-badge-icon {
+      font-size: 56px;
+      margin-bottom: 8px;
+    }
+
+    .rank-title {
+      font-size: 25px;
+      font-weight: 900;
+      color: #0284c7;
+      margin-bottom: 6px;
+    }
+
+    .final-score-text {
+      font-size: 19px;
+      font-weight: 800;
+      color: #d97706;
+      margin-bottom: 14px;
+    }
+
+    .concept-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 22px;
+      font-size: 12.8px;
+      text-align: left;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid #e2e8f0;
+    }
+
+    .concept-table th, .concept-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+    }
+
+    .concept-table th {
+      background: #f0f9ff;
+      color: #0284c7;
+      font-weight: 800;
+    }
+
+    .concept-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    @media (max-width: 720px) {
+      .feature-grid, .sim-layout, .quiz-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-wrapper">
+    <!-- 상단 방송국 스튜디오 상태바 -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="live-badge">ON AIR</span>
+        <span class="brand-title">오늘의 일기도 캐스터!</span>
+      </div>
+      <div class="nav-controls" id="navControls" style="display: none;">
+        <button type="button" class="nav-tab-btn active" id="tabSimBtn" onclick="switchMainMode('sim')">🔬 기단·전선 실험실</button>
+        <button type="button" class="nav-tab-btn" id="tabQuizBtn" onclick="switchMainMode('quiz')">🎙️ 일기예보 방송</button>
+        <button type="button" class="sound-btn" id="soundToggleBtn" onclick="toggleSound()">🔊 소리 켜짐</button>
+      </div>
+    </header>
+
+    <!-- 1. 첫 시작 화면 -->
+    <section class="start-screen" id="startScreen">
+      <div class="hero-icon">🌦️</div>
+      <h1>오늘의 일기도 캐스터!</h1>
+      <p class="start-subtitle">중학교 과학 [기권과 날씨] — 세계지도 위 4대 기단과 전선 날씨 예측 시뮬레이션</p>
+
+      <div class="feature-grid">
+        <div class="feature-box">
+          <div class="f-emoji">🌍</div>
+          <h3>1. 세계지도 4대 기단 배치</h3>
+          <p>대한민국을 중심으로 시베리아·북태평양·양쯔강·오호츠크해 기단에서 불어오는 바람과 날씨를 관찰해요.</p>
+        </div>
+        <div class="feature-box">
+          <div class="f-emoji">⚡</div>
+          <h3>2. 전선 이동 타임라인</h3>
+          <p>한랭 전선과 온난 전선을 직접 이동시키며 구름 종류(적운형·층운형), 강수 구역, 돌발 퀴즈를 풀어보세요.</p>
+        </div>
+        <div class="feature-box">
+          <div class="f-emoji">🎙️</div>
+          <h3>3. 일기예보 방송 스튜디오</h3>
+          <p>정규 일기예보 미션과 긴급 기상특보 발령 미니게임으로 최고 기상캐스터에 도전해요!</p>
+        </div>
+      </div>
+
+      <div class="start-btn-group">
+        <button type="button" class="btn-primary" onclick="startStudio('sim')">🔬 기단·전선 실험실 시작</button>
+        <button type="button" class="btn-secondary" onclick="startStudio('quiz')">🎙️ 일기예보 방송 시작</button>
+      </div>
+    </section>
+
+    <!-- 2. 시뮬레이션 실험실 화면 -->
+    <section class="screen" id="simScreen">
+      <div class="sim-layout">
+        <!-- 왼쪽 시각화 모니터 -->
+        <div class="monitor-panel">
+          <div class="monitor-header">
+            <span id="monitorTitle">🗺️ 한반도 주변 4대 기단과 계절 날씨</span>
+            <span class="monitor-tag" id="monitorBadge">기단 클릭 실험</span>
+          </div>
+
+          <!-- 기능 1: 대한민국이 정중앙에 위치한 세계지도 & 바람 불어오는 애니메이션 -->
+          <div class="korea-map-stage" id="airmassStage">
+            <!-- 세계지도(대한민국 정중앙 배치: 동아시아·유라시아·태평양·동남아·호주 북부) SVG 배경 -->
+            <svg class="world-map-svg" viewBox="0 0 400 295" preserveAspectRatio="xMidYMid slice">
+              <!-- 위도·경도 그리드 -->
+              <g stroke="#7dd3fc" stroke-width="0.7" stroke-dasharray="3 3" opacity="0.75">
+                <line x1="0" y1="59" x2="400" y2="59" />
+                <line x1="0" y1="118" x2="400" y2="118" />
+                <line x1="0" y1="177" x2="400" y2="177" />
+                <line x1="0" y1="236" x2="400" y2="236" />
+                <line x1="80" y1="0" x2="80" y2="295" />
+                <line x1="160" y1="0" x2="160" y2="295" />
+                <line x1="240" y1="0" x2="240" y2="295" />
+                <line x1="320" y1="0" x2="320" y2="295" />
+              </g>
+              <!-- 유라시아·시베리아·중앙아시아·중국·인도 대륙 -->
+              <path d="M-10,0 L248,0 L272,22 L302,32 L322,18 L352,36 L316,64 L270,62 L246,86 L228,112 L210,120 L185,124 L176,146 L188,170 L176,196 L148,218 L122,224 L112,246 L96,232 L82,216 L58,238 L38,212 L15,216 L-10,195 Z"
+                    fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+              <!-- 캄차카 반도 및 북동 시베리아 -->
+              <path d="M328,10 L358,4 L368,36 L345,66 L330,52 Z"
+                    fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+              <!-- 알래스카 서단 (세계지도 동쪽 끝 표현) -->
+              <path d="M405,8 L382,16 L378,34 L405,40 Z"
+                    fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" />
+              <!-- 일본 열도 -->
+              <path d="M254,114 L268,108 L272,126 L256,134 Z M255,142 L266,144 L260,174 L236,192 L222,196 L228,182 L248,166 Z"
+                    fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+              <!-- 대만 & 필리핀 & 인도네시아·보르네오·뉴기니 (세계지도 남부) -->
+              <ellipse cx="174" cy="222" rx="4.5" ry="10" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" />
+              <path d="M180,242 L195,248 L200,272 L182,275 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" />
+              <path d="M126,262 L156,260 L164,282 L132,286 Z M84,274 L120,282 L116,292 L80,284 Z M212,280 L252,276 L262,292 L216,292 Z"
+                    fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" />
+              <!-- 정중앙 대한민국(한반도) 강조 -->
+              <path id="koreaMapPath"
+                    d="M192,118 L208,116 L213,131 L211,154 L205,174 L194,176 L190,158 L193,138 Z"
+                    fill="#dbeafe" stroke="#2563eb" stroke-width="2.3" />
+              <!-- 제주도 -->
+              <ellipse cx="195" cy="184" rx="4.5" ry="2.5" fill="#2563eb" />
+            </svg>
+
+            <!-- 화살표 대신 물결치며 불어오는 바람줄기(Wind Stream) SVG 애니메이션 -->
+            <svg class="wind-flow-svg" id="windFlowSvg" viewBox="0 0 400 295" preserveAspectRatio="xMidYMid slice">
+              <g id="windStreamGroup">
+                <path class="wind-stream-path" d="M 75,64 C 108,58 138,104 186,128" stroke="#2563eb" />
+                <path class="wind-stream-path" d="M 98,46 C 132,42 158,88 198,114" stroke="#2563eb" style="animation-delay: -0.35s;" />
+                <path class="wind-stream-path" d="M 62,86 C 96,80 128,124 182,148" stroke="#2563eb" style="animation-delay: -0.7s;" />
+              </g>
+            </svg>
+
+            <div class="airmass-card pos-siberia active-cold-dry" id="zone-siberia" onclick="selectAirMass('siberia')">
+              ❄️ 시베리아 기단<br><small>(한랭 · 건조)</small>
+            </div>
+            <div class="airmass-card pos-okhotsk" id="zone-okhotsk" onclick="selectAirMass('okhotsk')">
+              🌫️ 오호츠크해 기단<br><small>(한랭 · 다습)</small>
+            </div>
+            <div class="airmass-card pos-yangtze" id="zone-yangtze" onclick="selectAirMass('yangtze')">
+              🌤️ 양쯔강 기단<br><small>(온난 · 건조)</small>
+            </div>
+            <div class="airmass-card pos-pacific" id="zone-pacific" onclick="selectAirMass('pacific')">
+              ☀️ 북태평양 기단<br><small>(고온 · 다습)</small>
+            </div>
+
+            <div class="wind-label-pill" id="windLabelPill" style="top: 32%; left: 26%; border-color: #2563eb; color: #1d4ed8;">🌬️ 차가운 북서풍</div>
+
+            <div class="korea-center-badge" id="koreaLand">
+              <span class="korea-emoji" id="koreaIcon">🥶</span>
+              <span class="korea-name" id="koreaNameBadge">대한민국</span>
+            </div>
+          </div>
+
+          <!-- 기능 2: 전선 이동 타임라인 단면도 (교과서 과학 원리 반영 SVG) -->
+          <div class="front-stage" id="frontStage" style="display: none;">
+            <div class="sky-direction">
+              <span>⬅️ 서쪽 (전선 이동 방향 ➡️)</span>
+              <span>동쪽</span>
+            </div>
+
+            <svg class="front-diagram-svg" id="frontDiagramSvg" viewBox="0 0 400 295" preserveAspectRatio="none">
+              <!-- JavaScript로 한랭전선(급경사 파고듦 + 적운형 구름) 및 온난전선(완만한 타고 오름 + 층운형 구름) 동적 렌더링 -->
+            </svg>
+
+            <div class="school-station">
+              <div class="station-tag">🏫 우리 학교 관측소</div>
+              <div style="font-size: 20px;">📍</div>
+            </div>
+
+            <div class="station-temp-pill" id="stationStatusPill">관측소 상태: 따뜻한 공기 구역 (맑고 기온 높음)</div>
+          </div>
+        </div>
+
+        <!-- 오른쪽 조작 및 과학 해설 패널 -->
+        <div class="control-panel">
+          <div class="sub-switch">
+            <button type="button" class="sub-tab active" id="subTabAir" onclick="switchSimSubMode('airmass')">🧭 4대 기단 배치</button>
+            <button type="button" class="sub-tab" id="subTabFront" onclick="switchSimSubMode('front')">⚡ 전선 이동 타임라인</button>
+          </div>
+
+          <!-- 기단 계절 버튼 -->
+          <div id="airmassControls">
+            <div class="preset-grid">
+              <button type="button" class="preset-btn active" id="btn-siberia" onclick="selectAirMass('siberia')">❄️ 겨울 (시베리아)</button>
+              <button type="button" class="preset-btn" id="btn-pacific" onclick="selectAirMass('pacific')">☀️ 여름 (북태평양)</button>
+              <button type="button" class="preset-btn" id="btn-yangtze" onclick="selectAirMass('yangtze')">🌸 봄·가을 (양쯔강)</button>
+              <button type="button" class="preset-btn" id="btn-okhotsk" onclick="selectAirMass('okhotsk')">☔ 초여름 (오호츠크해)</button>
+            </div>
+          </div>
+
+          <!-- 전선 종류 및 타임라인 슬라이더 -->
+          <div id="frontControls" style="display: none;">
+            <div class="preset-grid" style="margin-bottom: 10px;">
+              <button type="button" class="preset-btn active" id="btn-coldFront" onclick="selectFrontType('cold')">🔵 한랭 전선 (급경사)</button>
+              <button type="button" class="preset-btn" id="btn-warmFront" onclick="selectFrontType('warm')">🔴 온난 전선 (완만함)</button>
+            </div>
+            <div class="timeline-box">
+              <div class="timeline-label">
+                <span>전선 이동 위치 (서 → 동)</span>
+                <span id="timelinePosText" style="color: #0284c7;">관측소 통과 전 (30%)</span>
+              </div>
+              <input type="range" id="frontSlider" min="15" max="85" value="30" oninput="updateFrontTimeline(this.value)" />
+            </div>
+          </div>
+
+          <!-- 과학 개념 분석표 -->
+          <div class="science-card">
+            <h4 id="infoHeading">❄️ 시베리아 기단 (겨울철)</h4>
+            <div class="science-row">
+              <span class="s-key" id="rowKey1">기단 성질</span>
+              <span class="s-val" id="rowVal1">한랭 · 건조 (차갑고 메마름)</span>
+            </div>
+            <div class="science-row">
+              <span class="s-key" id="rowKey2">발원지 / 바람</span>
+              <span class="s-val" id="rowVal2">시베리아 대륙 / 북서 계절풍</span>
+            </div>
+            <div class="science-row">
+              <span class="s-key" id="rowKey3">대표 날씨</span>
+              <span class="s-val" id="rowVal3">강한 추위(한파), 서해안 폭설</span>
+            </div>
+            <div class="science-row">
+              <span class="s-key" id="rowKey4">캐스터 조언</span>
+              <span class="s-val" id="rowVal4" style="color: #b45309;">두꺼운 패딩과 목도리를 꼭 챙기세요!</span>
+            </div>
+          </div>
+
+          <!-- 실험실 실시간 미니 퀴즈 -->
+          <div class="lab-quiz-box">
+            <div class="lab-quiz-header">
+              <span class="lab-quiz-badge" id="labQuizTag">⚡ 실험실 돌발 퀴즈</span>
+              <button type="button" class="lab-quiz-next-mini" onclick="nextLabQuiz()">다른 문제 ↻</button>
+            </div>
+            <div class="lab-quiz-q" id="labQuizQuestion">질문 로딩 중...</div>
+            <div class="lab-quiz-opts" id="labQuizOptions"></div>
+            <div class="lab-quiz-explain" id="labQuizExplain"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 일기예보 방송 모드 (방송 미션 + 긴급 기상특보 + 기상청 도감) -->
+    <section class="screen" id="quizScreen">
+      <div class="broadcast-tabs">
+        <button type="button" class="b-tab-btn active" id="bTabMission" onclick="switchBroadcastSub('mission')">🎙️ 정규 일기예보 미션</button>
+        <button type="button" class="b-tab-btn" id="bTabAlert" onclick="switchBroadcastSub('alert')">🚨 긴급 기상특보 발령</button>
+        <button type="button" class="b-tab-btn" id="bTabGuide" onclick="switchBroadcastSub('guide')">📘 기상청 핵심 도감</button>
+      </div>
+
+      <div id="quizPlayContainer">
+        <div class="quiz-hud">
+          <div class="hud-stat">방송 라운드 <span id="hudRound">1 / 6</span></div>
+          <div class="hud-stat">시청률 점수 <span id="hudScore">0점</span></div>
+          <div class="hud-stat">연속 정답 <span id="hudStreak">0연속</span></div>
+        </div>
+
+        <div class="quiz-layout">
+          <div class="chart-panel">
+            <div class="chart-display">
+              <div class="chart-emoji" id="quizChartEmoji">🥶💨</div>
+              <div class="chart-headline" id="quizChartHeadline">시베리아 기단 세력 확장</div>
+            </div>
+            <div class="chart-observation" id="quizChartClue">
+              <strong>[기상청 관측 단서]</strong><br>
+              관측 자료를 불러오는 중입니다.
+            </div>
+          </div>
+
+          <div class="question-panel">
+            <div>
+              <div class="question-text" id="quizQuestionText">Q1. 질문을 불러오는 중입니다...</div>
+              <div class="choice-list" id="quizChoiceList"></div>
+            </div>
+
+            <div>
+              <div class="quiz-feedback" id="quizFeedbackBox"></div>
+              <button type="button" class="next-round-btn" id="nextRoundBtn" onclick="goNextRound()">다음 예보 진행하기 ➔</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 긴급 기상특보 발령 미니게임 -->
+      <div id="alertGameContainer" style="display: none;">
+        <div id="alertPlaySub">
+          <div class="quiz-hud">
+            <div class="hud-stat">특보 상황 <span id="alertRoundHud">1 / 4</span></div>
+            <div class="hud-stat">특보 점수 <span id="alertScoreHud">0점</span></div>
+            <div class="hud-stat">점수 규칙 <span>정답 +100 / 오답 -10</span></div>
+          </div>
+          <div class="alert-game-box">
+            <div class="alert-situation">
+              <div style="font-size: 42px; margin-bottom: 6px;" id="alertEmoji">❄️🌬️</div>
+              <div style="font-size: 16px; font-weight: 900; color: #0f172a; margin-bottom: 6px;" id="alertTitle">긴급 속보 상황</div>
+              <p style="font-size: 13.5px; color: #475569; line-height: 1.5;" id="alertDesc">상황 설명</p>
+            </div>
+            <div class="alert-badges-grid" id="alertChoicesGrid"></div>
+            <div class="quiz-feedback" id="alertFeedbackBox"></div>
+            <button type="button" class="next-round-btn" id="nextAlertBtn" onclick="nextAlertRound()">다음 기상특보 상황 보기 ➔</button>
+          </div>
+        </div>
+
+        <!-- 긴급 기상특보 최종 결과 요약 -->
+        <div class="result-screen" id="alertResultContainer" style="display: none;">
+          <div class="rank-badge-icon" id="alertResultIcon">🚨</div>
+          <div class="rank-title" id="alertResultTitle">기상청 특보 발령 임무 완료!</div>
+          <div class="final-score-text" id="alertResultScore">최종 합산 총 점수: 400점</div>
+          <p style="color: #64748b; font-size: 13.5px; margin-bottom: 18px;" id="alertResultDetail">정답 +100점, 오답 -10점이 반영된 최종 점수입니다.</p>
+          <div class="start-btn-group">
+            <button type="button" class="btn-primary" onclick="switchBroadcastSub('alert')">🔄 긴급 기상특보 다시 도전</button>
+            <button type="button" class="btn-secondary" onclick="switchBroadcastSub('mission')">🎙️ 정규 일기예보 미션으로</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 기상청 핵심 개념 도감 -->
+      <div id="guideBookContainer" style="display: none;">
+        <div class="result-screen" style="padding-top: 8px;">
+          <div class="rank-title" style="font-size: 21px;">📘 중학교 과학 [기단과 전선] 기상청 도감</div>
+          <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">방송 전이나 실험 중에 언제든 기단과 전선의 핵심 성질을 복습할 수 있습니다.</p>
+
+          <!-- 정규 미션 + 긴급 기상특보 최종 합산 총 점수 요약 카드 -->
+          <div style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1.5px solid #7dd3fc; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px;">
+            <div style="font-size: 12.5px; font-weight: 800; color: #0369a1; margin-bottom: 4px;">🏆 일기예보 방송 최종 합산 총 점수</div>
+            <div id="guideGrandTotalScore" style="font-size: 24px; font-weight: 900; color: #0284c7; margin-bottom: 6px;">0점 <span style="font-size: 13px; color: #64748b; font-weight: 700;">(만점 1,000점)</span></div>
+            <div id="guideScoreBreakdown" style="font-size: 12.8px; font-weight: 700; color: #334155; margin-bottom: 10px;">
+              🎙️ 정규 일기예보 미션: 0점 &nbsp;|&nbsp; 🚨 긴급 기상특보 발령: 0점
+            </div>
+            <button type="button" class="btn-primary" style="padding: 9px 18px; font-size: 13.5px; border-radius: 10px;" onclick="toggleRankingPanel()">🏆 내 점수 랭킹 순위 확인하기</button>
+
+            <!-- 실시간 점수 랭킹 보드 (버튼 클릭 시 열림) -->
+            <div id="rankingBoardPanel" style="display: none; margin-top: 12px; background: #ffffff; border: 1.5px solid #bae6fd; border-radius: 12px; padding: 12px 14px; text-align: left;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                <span style="font-size: 13.5px; font-weight: 900; color: #0f172a;">📊 캐스터별 누적 합산 점수 랭킹</span>
+                <span id="myCurrentRankBadge" style="background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; font-size: 12px; font-weight: 900; padding: 3px 9px; border-radius: 999px;">현재 내 순위: -위</span>
+              </div>
+
+              <!-- 내 캐스터 별명(이름) 입력 및 저장 영역 -->
+              <div style="display: flex; gap: 6px; margin-bottom: 10px; align-items: center; flex-wrap: wrap;">
+                <input type="text" id="casterNameInput" maxlength="12" placeholder="내 캐스터 별명 입력 (예: 번개캐스터)"
+                       style="flex: 1; min-width: 160px; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: #0f172a; outline: none;" />
+                <button type="button" onclick="applyCasterName()"
+                        style="background: #0284c7; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 800; cursor: pointer;">이름 등록</button>
+              </div>
+              <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">※ 같은 별명으로 플레이하면 점수가 계속 누적 합산됩니다. (실명 대신 별명을 입력해 주세요)</div>
+
+              <table class="concept-table" style="margin: 0; font-size: 12.5px;">
+                <thead>
+                  <tr>
+                    <th style="width: 58px; text-align: center;">순위</th>
+                    <th>캐스터 이름 (누적 도전 횟수)</th>
+                    <th style="text-align: right;">누적 합산 점수</th>
+                  </tr>
+                </thead>
+                <tbody id="rankingTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <table class="concept-table">
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>공기 성질 / 전선 특징</th>
+                <th>우리나라 날씨 및 기온 변화</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>시베리아 기단</strong></td>
+                <td>한랭 · 건조 (겨울철)</td>
+                <td>북서 계절풍, 매서운 한파 및 서해안 폭설</td>
+              </tr>
+              <tr>
+                <td><strong>북태평양 기단</strong></td>
+                <td>고온 · 다습 (여름철)</td>
+                <td>남동 계절풍, 무더위·폭염 및 열대야</td>
+              </tr>
+              <tr>
+                <td><strong>양쯔강 기단</strong></td>
+                <td>온난 · 건조 (봄·가을철)</td>
+                <td>이동성 고기압, 맑고 포근하며 일교차가 큼</td>
+              </tr>
+              <tr>
+                <td><strong>오호츠크해 기단</strong></td>
+                <td>한랭 · 다습 (초여름)</td>
+                <td>북태평양 기단과 만나 정체 전선(장마전선) 형성</td>
+              </tr>
+              <tr>
+                <td><strong>한랭 전선</strong></td>
+                <td>찬 공기가 파고듦 (급경사, 적운형 구름)</td>
+                <td>전선 뒤쪽 좁은 구역 소나기, 통과 후 기온 하강</td>
+              </tr>
+              <tr>
+                <td><strong>온난 전선</strong></td>
+                <td>따뜻한 공기가 타고 오름 (완만함, 층운형 구름)</td>
+                <td>전선 앞쪽 넓은 구역 지속적인 비, 통과 후 기온 상승</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 퀴즈 종료 후 등급 및 핵심 개념 요약표 -->
+      <div class="result-screen" id="quizResultContainer" style="display: none;">
+        <div class="rank-badge-icon" id="resultRankIcon">🏆</div>
+        <div class="rank-title" id="resultRankTitle">수석 기상캐스터 임명!</div>
+        <div class="final-score-text" id="resultFinalScore">최종 시청률 점수: 600점</div>
+        <p style="color: #64748b; font-size: 13.5px;">중학교 과학 [기권과 날씨] 핵심 개념 정리표를 확인해 보세요!</p>
+
+        <table class="concept-table">
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>공기 성질 / 전선 특징</th>
+              <th>우리나라 날씨 및 기온 변화</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>시베리아 기단</strong></td>
+              <td>한랭 · 건조 (겨울철)</td>
+              <td>북서 계절풍, 매서운 한파 및 서해안 폭설</td>
+            </tr>
+            <tr>
+              <td><strong>북태평양 기단</strong></td>
+              <td>고온 · 다습 (여름철)</td>
+              <td>남동 계절풍, 무더위·폭염 및 열대야</td>
+            </tr>
+            <tr>
+              <td><strong>양쯔강 기단</strong></td>
+              <td>온난 · 건조 (봄·가을철)</td>
+              <td>이동성 고기압, 맑고 포근하며 일교차가 큼</td>
+            </tr>
+            <tr>
+              <td><strong>오호츠크해 기단</strong></td>
+              <td>한랭 · 다습 (초여름)</td>
+              <td>북태평양 기단과 만나 정체 전선(장마전선) 형성</td>
+            </tr>
+            <tr>
+              <td><strong>한랭 전선</strong></td>
+              <td>찬 공기가 파고듦 (급경사, 적운형 구름)</td>
+              <td>전선 뒤쪽 좁은 구역 소나기, 통과 후 기온 하강</td>
+            </tr>
+            <tr>
+              <td><strong>온난 전선</strong></td>
+              <td>따뜻한 공기가 타고 오름 (완만함, 층운형 구름)</td>
+              <td>전선 앞쪽 넓은 구역 지속적인 비, 통과 후 기온 상승</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="start-btn-group">
+          <button type="button" class="btn-primary" onclick="initQuizGame()">🔄 방송 미션 다시 도전</button>
+          <button type="button" class="btn-secondary" onclick="switchMainMode('sim')">🔬 기단·전선 실험실로 이동</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 정답 초록 불빛 동그라미 / 오답 빨간 불빛 X 오버레이 -->
+  <div class="judge-overlay" id="judgeOverlay"></div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * 1. Web Audio API 효과음 합성기 (사용자 클릭 이후에만 활성화)
+     * ==========================================================================
+     */
+    let isSoundOn = true;
+    let audioContext = null;
+
+    function unlockAudio() {
+      try {
+        if (!audioContext) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) audioContext = new AudioCtx();
+        }
+        if (audioContext && audioContext.state === 'suspended') {
+          audioContext.resume();
+        }
+      } catch (e) {
+        // 오디오 미지원 환경 예외 처리
+      }
+    }
+
+    function playTone(freq, waveType, duration, delay = 0, vol = 0.14) {
+      if (!isSoundOn) return;
+      unlockAudio();
+      if (!audioContext) return;
+
+      try {
+        const now = audioContext.currentTime + delay;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        osc.type = waveType;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {
+        // 사운드 재생 오류 무시
+      }
+    }
+
+    function playClickSfx() {
+      playTone(540, 'sine', 0.08, 0, 0.10);
+    }
+
+    function playCorrectSfx() {
+      if (!isSoundOn) return;
+      unlockAudio();
+      if (!audioContext) return;
+      try {
+        // 상향 곡선 멜로디 (주파수가 부드럽게 위로 상승하며 화음 완성)
+        const now = audioContext.currentTime;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(392.00, now); // G4
+        osc.frequency.exponentialRampToValueAtTime(523.25, now + 0.12); // C5
+        osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.25); // G5
+        osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.42); // C6
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      } catch (e) {}
+    }
+
+    function playWrongSfx() {
+      if (!isSoundOn) return;
+      unlockAudio();
+      if (!audioContext) return;
+      try {
+        // 하향 곡선 멜로디 (주파수가 아래로 뚝 떨어지는 하강 부저음)
+        const now = audioContext.currentTime;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(330.00, now); // E4
+        osc.frequency.exponentialRampToValueAtTime(220.00, now + 0.22); // A3
+        osc.frequency.exponentialRampToValueAtTime(110.00, now + 0.48); // A2
+
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.50);
+
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(now);
+        osc.stop(now + 0.50);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      isSoundOn = !isSoundOn;
+      const btn = document.getElementById('soundToggleBtn');
+      btn.textContent = isSoundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+      if (isSoundOn) playClickSfx();
+    }
+
+    let judgeTimer = null;
+    function showJudgeEffect(isCorrect) {
+      const overlay = document.getElementById('judgeOverlay');
+      if (!overlay) return;
+      if (judgeTimer) clearTimeout(judgeTimer);
+
+      overlay.className = 'judge-overlay';
+      overlay.innerHTML = isCorrect
+        ? '<div class="judge-circle"></div>'
+        : '<div class="judge-cross"></div>';
+
+      // 리플로우 강제 실행으로 연속 클릭 시에도 애니메이션 재시작
+      void overlay.offsetWidth;
+      overlay.classList.add('show');
+
+      judgeTimer = setTimeout(() => {
+        overlay.classList.remove('show');
+      }, 880);
+    }
+
+    /**
+     * ==========================================================================
+     * 2. 화면 전환 및 모드 제어
+     * ==========================================================================
+     */
+    function startStudio(initialMode) {
+      playClickSfx();
+      document.getElementById('startScreen').style.display = 'none';
+      document.getElementById('navControls').style.display = 'flex';
+      switchMainMode(initialMode);
+    }
+
+    function switchMainMode(mode) {
+      playClickSfx();
+      const simScreen = document.getElementById('simScreen');
+      const quizScreen = document.getElementById('quizScreen');
+      const tabSimBtn = document.getElementById('tabSimBtn');
+      const tabQuizBtn = document.getElementById('tabQuizBtn');
+
+      simScreen.classList.remove('active');
+      quizScreen.classList.remove('active');
+      tabSimBtn.classList.remove('active');
+      tabQuizBtn.classList.remove('active');
+
+      if (mode === 'sim') {
+        simScreen.classList.add('active');
+        tabSimBtn.classList.add('active');
+        renderLabQuiz();
+      } else {
+        quizScreen.classList.add('active');
+        tabQuizBtn.classList.add('active');
+        switchBroadcastSub('mission');
+      }
+    }
+
+    /**
+     * ==========================================================================
+     * 2-1. 기단·전선 실험실 내 돌발 미니 퀴즈 (상향/하향 곡선 소리 + 상세 오답 해설)
+     * ==========================================================================
+     */
+    const LAB_MINI_QUIZZES = {
+      siberia: [
+        {
+          q: '겨울철 시베리아 기단이 확장할 때 우리나라에 부는 계절풍은?',
+          opts: ['북서 계절풍', '남동 계절풍', '남서 계절풍', '북동 무역풍'],
+          ans: 0,
+          wrongReasons: [
+            '',
+            '남동 계절풍은 여름철 북태평양 기단이 확장할 때 부는 바람입니다.',
+            '남서 계절풍은 주로 여름철에 부는 따뜻하고 습한 바람입니다.',
+            '무역풍은 저위도(적도 부근)에서 부는 대기 대순환 바람입니다.'
+          ],
+          rightNote: '시베리아 기단은 우리나라 북서쪽에 위치하므로 차갑고 건조한 북서 계절풍이 붑니다.'
+        }
+      ],
+      pacific: [
+        {
+          q: '북태평양 기단의 성질로 옳은 짝은 무엇일까요?',
+          opts: ['한랭 · 건조', '고온 · 다습', '온난 · 건조', '한랭 · 다습'],
+          ans: 1,
+          wrongReasons: [
+            '한랭·건조는 겨울철 대륙에서 오는 시베리아 기단의 성질입니다.',
+            '',
+            '온난·건조는 봄·가을철 양쯔강 기단의 성질입니다.',
+            '한랭·다습은 초여름 북동쪽 바다에서 오는 오호츠크해 기단의 성질입니다.'
+          ],
+          rightNote: '북태평양 기단은 저위도 바다에서 발생해 기온이 높고(고온) 수증기가 많습니다(다습).'
+        }
+      ],
+      yangtze: [
+        {
+          q: '봄과 가을에 양쯔강 기단의 영향을 받을 때의 날씨 특징은?',
+          opts: ['날씨가 맑고 일교차가 크다', '장맛비가 며칠간 계속된다', '매서운 한파와 폭설이 온다', '열대야와 폭염이 이어진다'],
+          ans: 0,
+          wrongReasons: [
+            '',
+            '장맛비는 초여름 오호츠크해 기단과 북태평양 기단이 만날 때 내립니다.',
+            '한파와 폭설은 겨울철 시베리아 기단의 특징입니다.',
+            '열대야와 폭염은 한여름 북태평양 기단의 특징입니다.'
+          ],
+          rightNote: '양쯔강 기단은 온난·건조한 이동성 고기압을 만들어 맑고 포근하며 일교차가 큽니다.'
+        }
+      ],
+      okhotsk: [
+        {
+          q: '초여름 오호츠크해 기단과 북태평양 기단이 만나 형성되는 전선은?',
+          opts: ['한랭 전선', '온난 전선', '정체 전선(장마전선)', '폐색 전선'],
+          ans: 2,
+          wrongReasons: [
+            '한랭 전선은 찬 공기가 따뜻한 공기를 빠르게 파고들 때 생깁니다.',
+            '온난 전선은 따뜻한 공기가 찬 공기 위로 완만히 타고 오를 때 생깁니다.',
+            '',
+            '폐색 전선은 한랭 전선이 온난 전선을 따라잡아 겹칠 때 생깁니다.'
+          ],
+          rightNote: '성질이 다른 두 기단의 세력이 비슷해 한자리에 오래 머무르면 정체 전선(장마전선)이 됩니다.'
+        }
+      ],
+      cold: [
+        {
+          q: '한랭 전선이 통과할 때 나타나는 구름과 강수 구역은?',
+          opts: ['적운형 구름 / 전선 뒤쪽 소나기', '층운형 구름 / 전선 앞쪽 이슬비', '적운형 구름 / 전선 앞쪽 폭설', '구름이 생기지 않고 맑다'],
+          ans: 0,
+          wrongReasons: [
+            '',
+            '층운형 구름과 전선 앞쪽의 지속적인 비는 온난 전선의 특징입니다.',
+            '한랭 전선은 전선면 경사가 급해 강수 구역이 전선 뒤쪽 좁은 범위에 생깁니다.',
+            '찬 공기가 따뜻한 공기를 급격히 밀어 올려 구름과 소나기가 강하게 발달합니다.'
+          ],
+          rightNote: '한랭 전선은 전선면 경사가 급해 적운형 구름이 발달하며 전선 뒤쪽 좁은 구역에 소나기가 내립니다.'
+        }
+      ],
+      warm: [
+        {
+          q: '온난 전선이 우리 학교 관측소를 통과한 직후 기온 변화는?',
+          opts: ['기온이 크게 내려간다', '기온이 올라간다', '기온 변화가 전혀 없다', '영하로 급강하한다'],
+          ans: 1,
+          wrongReasons: [
+            '기온이 내려가는 것은 찬 공기가 뒤따라오는 한랭 전선 통과 후의 특징입니다.',
+            '',
+            '전선을 경계로 찬 공기 구역에서 따뜻한 공기 구역으로 바뀌므로 기온이 변합니다.',
+            '온난 전선 뒤쪽에는 따뜻한 공기가 위치하므로 기온이 상승합니다.'
+          ],
+          rightNote: '온난 전선이 통과하면 관측소가 따뜻한 공기 구역에 들어가므로 기온이 상승합니다.'
+        }
+      ]
+    };
+
+    let currentLabTopic = 'siberia';
+    let labQuizAnswered = false;
+
+    function renderLabQuiz(topicKey) {
+      if (topicKey) currentLabTopic = topicKey;
+      const list = LAB_MINI_QUIZZES[currentLabTopic] || LAB_MINI_QUIZZES.siberia;
+      const item = list[0];
+      labQuizAnswered = false;
+
+      document.getElementById('labQuizQuestion').textContent = 'Q. ' + item.q;
+      const optsWrap = document.getElementById('labQuizOptions');
+      optsWrap.innerHTML = '';
+
+      item.opts.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lab-opt-btn';
+        btn.textContent = `${idx + 1}. ${opt}`;
+        btn.onclick = () => checkLabQuiz(idx);
+        optsWrap.appendChild(btn);
+      });
+
+      const expBox = document.getElementById('labQuizExplain');
+      expBox.className = 'lab-quiz-explain';
+      expBox.innerHTML = '';
+    }
+
+    function checkLabQuiz(chosenIdx) {
+      if (labQuizAnswered) return;
+      labQuizAnswered = true;
+
+      const item = (LAB_MINI_QUIZZES[currentLabTopic] || LAB_MINI_QUIZZES.siberia)[0];
+      const btns = document.querySelectorAll('.lab-opt-btn');
+      const expBox = document.getElementById('labQuizExplain');
+
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === item.ans) b.classList.add('correct');
+        else if (i === chosenIdx) b.classList.add('wrong');
+      });
+
+      if (chosenIdx === item.ans) {
+        playCorrectSfx();
+        expBox.className = 'lab-quiz-explain show ok';
+        expBox.innerHTML = `<strong>🎵 정답입니다!</strong> ${item.rightNote}`;
+      } else {
+        playWrongSfx();
+        const reason = item.wrongReasons[chosenIdx] || '선택한 보기의 과학적 조건이 맞지 않습니다.';
+        expBox.className = 'lab-quiz-explain show no';
+        expBox.innerHTML = `<strong>❌ 오답 이유:</strong> ${reason}<br><strong>💡 정답 해설:</strong> ${item.rightNote}`;
+      }
+    }
+
+    function nextLabQuiz() {
+      playClickSfx();
+      const allKeys = ['siberia', 'pacific', 'yangtze', 'okhotsk', 'cold', 'warm'];
+      const nextIdx = (allKeys.indexOf(currentLabTopic) + 1) % allKeys.length;
+      const nextTopic = allKeys[nextIdx];
+      if (nextTopic === 'cold' || nextTopic === 'warm') {
+        switchSimSubMode('front');
+        selectFrontType(nextTopic);
+      } else {
+        switchSimSubMode('airmass');
+        selectAirMass(nextTopic);
+      }
+    }
+
+    /**
+     * ==========================================================================
+     * 3. 핵심 기능 1: 계절별 4대 기단 배치 시뮬레이터
+     * ==========================================================================
+     */
+    const AIR_MASS_DB = {
+      siberia: {
+        heading: '❄️ 시베리아 기단 (겨울철)',
+        prop: '한랭 · 건조 (차갑고 메마름)',
+        wind: '시베리아 대륙 / 북서 계절풍',
+        weather: '강한 추위(한파), 서해안 폭설',
+        advice: '두꺼운 패딩과 목도리를 꼭 챙기세요!',
+        emoji: '🥶',
+        windText: '🌬️ 차가운 북서풍',
+        windColor: '#2563eb',
+        windLabelTop: '32%',
+        windLabelLeft: '24%',
+        windPaths: [
+          'M 75,64 C 108,58 138,104 186,128',
+          'M 98,46 C 132,42 158,88 198,114',
+          'M 62,86 C 96,80 128,124 182,148'
+        ],
+        activeClass: 'active-cold-dry',
+        landBg: '#93c5fd',
+        landBorder: '#1d4ed8'
+      },
+      pacific: {
+        heading: '☀️ 북태평양 기단 (여름철)',
+        prop: '고온 · 다습 (무덥고 습함)',
+        wind: '북태평양 바다 / 남동 계절풍',
+        weather: '무더위, 폭염, 열대야, 소나기',
+        advice: '시원한 반팔 차림과 수분 보충 필수!',
+        emoji: '🥵',
+        windText: '🌬️ 무더운 남동풍',
+        windColor: '#dc2626',
+        windLabelTop: '62%',
+        windLabelLeft: '55%',
+        windPaths: [
+          'M 325,232 C 292,238 258,192 214,162',
+          'M 302,248 C 270,252 242,206 204,174',
+          'M 338,210 C 304,216 268,174 218,148'
+        ],
+        activeClass: 'active-hot-wet',
+        landBg: '#fca5a5',
+        landBorder: '#b91c1c'
+      },
+      yangtze: {
+        heading: '🌤️ 양쯔강 기단 (봄 · 가을철)',
+        prop: '온난 · 건조 (따뜻하고 건조함)',
+        wind: '중국 양쯔강 유역 / 이동성 고기압',
+        weather: '맑고 포근함, 큰 일교차, 봄철 황사',
+        advice: '일교차가 크니 얇은 겉옷을 챙기세요!',
+        emoji: '😊',
+        windText: '🌬️ 따뜻한 편서풍',
+        windColor: '#d97706',
+        windLabelTop: '62%',
+        windLabelLeft: '23%',
+        windPaths: [
+          'M 78,228 C 112,234 142,188 186,160',
+          'M 98,246 C 130,250 156,204 195,172',
+          'M 64,206 C 98,212 132,172 184,146'
+        ],
+        activeClass: 'active-warm-dry',
+        landBg: '#fcd34d',
+        landBorder: '#b45309'
+      },
+      okhotsk: {
+        heading: '☔ 오호츠크해 기단 (초여름)',
+        prop: '한랭 · 다습 (차갑고 습함)',
+        wind: '오호츠크해 / 북동풍',
+        weather: '동해안 저온 현상, 북태평양 기단과 만나 장마',
+        advice: '장맛비가 길게 이어지니 튼튼한 우산 필수!',
+        emoji: '☔',
+        windText: '🌬️ 서늘한 북동풍',
+        windColor: '#0d9488',
+        windLabelTop: '32%',
+        windLabelLeft: '55%',
+        windPaths: [
+          'M 325,64 C 292,58 260,104 214,128',
+          'M 302,46 C 270,42 244,88 204,114',
+          'M 338,86 C 304,80 270,124 218,148'
+        ],
+        activeClass: 'active-cold-wet',
+        landBg: '#5eead4',
+        landBorder: '#0f766e'
+      }
+    };
+
+    function selectAirMass(key) {
+      playClickSfx();
+      const info = AIR_MASS_DB[key];
+      const keys = ['siberia', 'pacific', 'yangtze', 'okhotsk'];
+
+      keys.forEach(k => {
+        const card = document.getElementById('zone-' + k);
+        const btn = document.getElementById('btn-' + k);
+        card.className = 'airmass-card pos-' + k;
+        btn.classList.remove('active');
+      });
+
+      document.getElementById('zone-' + key).classList.add(info.activeClass);
+      document.getElementById('btn-' + key).classList.add('active');
+
+      const koreaPath = document.getElementById('koreaMapPath');
+      if (koreaPath) {
+        koreaPath.setAttribute('fill', info.landBg);
+        koreaPath.setAttribute('stroke', info.landBorder);
+      }
+      const koreaNameBadge = document.getElementById('koreaNameBadge');
+      if (koreaNameBadge) {
+        koreaNameBadge.style.borderColor = info.landBorder;
+      }
+      document.getElementById('koreaIcon').textContent = info.emoji;
+
+      // 물결치는 바람줄기 흐름 애니메이션 업데이트 (화살표 머리 제거)
+      const windGroup = document.getElementById('windStreamGroup');
+      if (windGroup && info.windPaths) {
+        windGroup.innerHTML = info.windPaths
+          .map((d, idx) => `<path class="wind-stream-path" d="${d}" stroke="${info.windColor}" style="animation-delay: ${-idx * 0.35}s;" />`)
+          .join('');
+      }
+
+      const windPill = document.getElementById('windLabelPill');
+      if (windPill) {
+        windPill.textContent = info.windText;
+        windPill.style.top = info.windLabelTop;
+        windPill.style.left = info.windLabelLeft;
+        windPill.style.borderColor = info.windColor;
+        windPill.style.color = info.windColor;
+      }
+
+      document.getElementById('infoHeading').textContent = info.heading;
+      document.getElementById('rowKey1').textContent = '기단 성질';
+      document.getElementById('rowVal1').textContent = info.prop;
+      document.getElementById('rowKey2').textContent = '발원지 / 바람';
+      document.getElementById('rowVal2').textContent = info.wind;
+      document.getElementById('rowKey3').textContent = '대표 날씨';
+      document.getElementById('rowVal3').textContent = info.weather;
+      document.getElementById('rowKey4').textContent = '캐스터 조언';
+      document.getElementById('rowVal4').textContent = info.advice;
+
+      renderLabQuiz(key);
+    }
+
+    /**
+     * ==========================================================================
+     * 4. 핵심 기능 2: 한랭·온난 전선 이동 타임라인 시뮬레이터
+     * ==========================================================================
+     */
+    let activeFrontType = 'cold';
+
+    function switchSimSubMode(subMode) {
+      playClickSfx();
+      const subTabAir = document.getElementById('subTabAir');
+      const subTabFront = document.getElementById('subTabFront');
+
+      subTabAir.classList.remove('active');
+      subTabFront.classList.remove('active');
+
+      if (subMode === 'airmass') {
+        subTabAir.classList.add('active');
+        document.getElementById('airmassStage').style.display = 'block';
+        document.getElementById('frontStage').style.display = 'none';
+        document.getElementById('airmassControls').style.display = 'block';
+        document.getElementById('frontControls').style.display = 'none';
+        document.getElementById('monitorTitle').textContent = '🗺️ 한반도 주변 4대 기단과 계절 날씨';
+        document.getElementById('monitorBadge').textContent = '기단 클릭 실험';
+        selectAirMass('siberia');
+      } else {
+        subTabFront.classList.add('active');
+        document.getElementById('airmassStage').style.display = 'none';
+        document.getElementById('frontStage').style.display = 'block';
+        document.getElementById('airmassControls').style.display = 'none';
+        document.getElementById('frontControls').style.display = 'block';
+        document.getElementById('monitorTitle').textContent = '⚡ 전선 단면도와 구름·강수 구역';
+        document.getElementById('monitorBadge').textContent = '슬라이더 이동 실험';
+        selectFrontType(activeFrontType);
+      }
+    }
+
+    function selectFrontType(type) {
+      playClickSfx();
+      activeFrontType = type;
+      document.getElementById('btn-coldFront').classList.remove('active');
+      document.getElementById('btn-warmFront').classList.remove('active');
+
+      if (type === 'cold') {
+        document.getElementById('btn-coldFront').classList.add('active');
+      } else {
+        document.getElementById('btn-warmFront').classList.add('active');
+      }
+
+      const currentSlider = document.getElementById('frontSlider').value;
+      updateFrontTimeline(currentSlider);
+      renderLabQuiz(type);
+    }
+
+    function updateFrontTimeline(rawVal) {
+      const pos = Number(rawVal);
+      const posLabel = document.getElementById('timelinePosText');
+      const stationPill = document.getElementById('stationStatusPill');
+      const svg = document.getElementById('frontDiagramSvg');
+
+      // 우리 학교 관측소 위치는 가로 56% 지점
+      let phaseText = '관측소 통과 전';
+      if (pos >= 50 && pos <= 62) phaseText = '관측소 통과 중!';
+      else if (pos > 62) phaseText = '관측소 통과 후';
+      posLabel.textContent = `${phaseText} (${pos}%)`;
+
+      // SVG 좌표계 (width: 400, 지면 y: 224)
+      const groundY = 224;
+      const topY = 44;
+      const fx = (pos / 100) * 400; // 지표면 위 전선 위치 X
+
+      if (activeFrontType === 'cold') {
+        // [한랭 전선] 찬 공기(왼쪽)가 따뜻한 공기(오른쪽) 아래로 급격하게 파고듦
+        // 전선면 경사: 지표면 fx에서 왼쪽 상단(fx - 48)으로 급경사
+        const slopeTopX = Math.max(10, fx - 48);
+
+        // 수직으로 높게 솟은 적운형 구름(적란운) - 전선 뒤쪽(왼쪽) 좁은 구역
+        const cx = Math.max(38, fx - 32);
+        const cumulonimbusSvg = `
+          <g>
+            <!-- 적운형 구름 (수직으로 웅장하게 발달한 뭉게구름) -->
+            <path d="M ${cx - 32},142
+                     C ${cx - 42},142 ${cx - 44},122 ${cx - 32},116
+                     C ${cx - 38},98 ${cx - 24},84 ${cx - 14},86
+                     C ${cx - 18},64 ${cx - 4},48 ${cx + 8},54
+                     C ${cx + 22},48 ${cx + 34},66 ${cx + 26},86
+                     C ${cx + 38},92 ${cx + 40},112 ${cx + 28},120
+                     C ${cx + 38},128 ${cx + 34},142 ${cx + 22},142 Z"
+                  fill="#475569" stroke="#1e293b" stroke-width="1.8" />
+            <path d="M ${cx - 24},136
+                     C ${cx - 30},136 ${cx - 30},120 ${cx - 20},114
+                     C ${cx - 24},98 ${cx - 12},86 ${cx - 4},88
+                     C ${cx - 6},68 ${cx + 4},56 ${cx + 12},60
+                     C ${cx + 20},56 ${cx + 26},70 ${cx + 20},88
+                     C ${cx + 28},94 ${cx + 28},112 ${cx + 20},118
+                     C ${cx + 26},124 ${cx + 22},136 ${cx + 14},136 Z"
+                  fill="#94a3b8" opacity="0.65" />
+            <text x="${cx}" y="104" text-anchor="middle" font-size="10.5" font-weight="900" fill="#ffffff">적운형 구름</text>
+            <!-- 전선 뒤쪽 좁은 구역 소나기 (굵은 빗줄기) -->
+            <g class="rain-drop-anim" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round">
+              <line x1="${cx - 16}" y1="148" x2="${cx - 20}" y2="168" />
+              <line x1="${cx - 4}"  y1="148" x2="${cx - 8}"  y2="172" />
+              <line x1="${cx + 8}"  y1="148" x2="${cx + 4}"  y2="168" />
+              <line x1="${cx + 18}" y1="148" x2="${cx + 14}" y2="170" />
+              <line x1="${cx - 10}" y1="178" x2="${cx - 14}" y2="198" />
+              <line x1="${cx + 3}"  y1="178" x2="${cx - 1}"  y2="200" />
+              <line x1="${cx + 15}" y1="178" x2="${cx + 11}" y2="196" />
+            </g>
+          </g>
+        `;
+
+        svg.innerHTML = `
+          <!-- 따뜻한 공기 영역 (전선면 위쪽 및 오른쪽 전체) -->
+          <polygon points="${slopeTopX},${topY} 400,${topY} 400,${groundY} ${fx},${groundY}"
+                   fill="rgba(244, 63, 94, 0.22)" />
+          <!-- 찬 공기 쐐기 영역 (왼쪽에서 아래로 급격히 파고듦) -->
+          <polygon points="0,${topY} ${slopeTopX},${topY} ${fx},${groundY} 0,${groundY}"
+                   fill="rgba(59, 130, 246, 0.30)" />
+          <!-- 급경사 한랭 전선면 경계선 -->
+          <line x1="${slopeTopX}" y1="${topY}" x2="${fx}" y2="${groundY}"
+                stroke="#2563eb" stroke-width="3.2" />
+          <!-- 찬 공기 파고드는 이동 화살표 -->
+          <path d="M ${Math.max(18, fx - 64)},192 L ${Math.max(38, fx - 24)},192"
+                stroke="#1d4ed8" stroke-width="3" stroke-linecap="round" />
+          <polygon points="${Math.max(44, fx - 18)},192 ${Math.max(35, fx - 27)},187 ${Math.max(35, fx - 27)},197"
+                   fill="#1d4ed8" />
+          <!-- 따뜻한 공기가 급격히 밀려 올라가는 상승 기류 화살표 -->
+          <path d="M ${fx - 6},184 Q ${fx - 18},154 ${slopeTopX + 10},126"
+                fill="none" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3" />
+          <polygon points="${slopeTopX + 7},121 ${slopeTopX + 6},131 ${slopeTopX + 15},126"
+                   fill="#e11d48" />
+          <!-- 공기 덩어리 이름표 -->
+          <text x="${Math.max(34, (fx - 20) / 2)}" y="212" text-anchor="middle" font-size="12" font-weight="900" fill="#1e40af">찬 공기</text>
+          <text x="${Math.min(355, fx + (400 - fx) / 2)}" y="155" text-anchor="middle" font-size="12" font-weight="900" fill="#9f1239">따뜻한 공기</text>
+          <!-- 적운형 구름 & 소나기 -->
+          ${cumulonimbusSvg}
+          <!-- 지표면 한랭전선 기호 (파란 삼각형) -->
+          <polygon points="${fx},${groundY - 12} ${fx - 7},${groundY} ${fx + 7},${groundY}" fill="#2563eb" />
+          <rect x="${fx - 32}" y="${groundY + 5}" width="64" height="18" rx="5" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" />
+          <text x="${fx}" y="${groundY + 17}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#2563eb">▲ 한랭 전선</text>
+        `;
+
+        if (pos < 44) {
+          stationPill.textContent = '관측소 상태: 따뜻한 공기 구역 (맑고 기온 높음)';
+          stationPill.style.borderColor = '#fb7185';
+        } else if (pos <= 62) {
+          stationPill.textContent = '관측소 상태: 적운형 구름 통과! 강한 소나기 ⛈️';
+          stationPill.style.borderColor = '#2563eb';
+        } else {
+          stationPill.textContent = '관측소 상태: 찬 공기 유입! 기온 급격히 하강 📉';
+          stationPill.style.borderColor = '#1d4ed8';
+        }
+
+        document.getElementById('infoHeading').textContent = '🔵 한랭 전선 이동 분석';
+        document.getElementById('rowKey1').textContent = '전선면 기울기';
+        document.getElementById('rowVal1').textContent = '급경사 (찬 공기가 아래로 파고듦)';
+        document.getElementById('rowKey2').textContent = '구름 · 강수 구역';
+        document.getElementById('rowVal2').textContent = '적운형 구름 / 전선 뒤쪽 좁은 구역 소나기';
+        document.getElementById('rowKey3').textContent = '통과 후 기온';
+        document.getElementById('rowVal3').textContent = pos > 56 ? '기온 급격히 하강 📉 (찬 공기 영향)' : '통과 후 기온이 크게 낮아짐';
+        document.getElementById('rowKey4').textContent = '캐스터 조언';
+        document.getElementById('rowVal4').textContent = '갑작스러운 소나기와 기온 하강에 대비하세요!';
+      } else {
+        // [온난 전선] 따뜻한 공기(왼쪽)가 찬 공기(오른쪽) 위로 완만하게 타고 오름
+        // 전선면 경사: 지표면 fx에서 오른쪽 상단(fx + 150)으로 완만한 경사
+        const slopeTopX = Math.min(395, fx + 150);
+
+        // 옆으로 넓고 얇게 퍼진 층운형 구름 - 전선 앞쪽(오른쪽) 넓은 구역
+        const cx = Math.min(315, fx + 78);
+        const stratusSvg = `
+          <g>
+            <!-- 층운형 구름 (수평으로 넓고 얇게 퍼진 층구름) -->
+            <path d="M ${cx - 62},120
+                     C ${cx - 72},120 ${cx - 74},104 ${cx - 58},102
+                     C ${cx - 50},88 ${cx - 26},86 ${cx - 14},94
+                     C ${cx - 2},84 ${cx + 24},84 ${cx + 36},94
+                     C ${cx + 52},88 ${cx + 72},96 ${cx + 68},108
+                     C ${cx + 78},112 ${cx + 74},122 ${cx + 58},122 Z"
+                  fill="#cbd5e1" stroke="#64748b" stroke-width="1.6" />
+            <path d="M ${cx - 48},138
+                     C ${cx - 58},138 ${cx - 60},126 ${cx - 44},124
+                     C ${cx - 32},116 ${cx - 8},116 ${cx + 6},122
+                     C ${cx + 22},116 ${cx + 46},118 ${cx + 52},128
+                     C ${cx + 62},132 ${cx + 58},140 ${cx + 44},140 Z"
+                  fill="#94a3b8" stroke="#475569" stroke-width="1.4" />
+            <text x="${cx}" y="110" text-anchor="middle" font-size="10.5" font-weight="900" fill="#1e293b">층운형 구름 (넓게 퍼짐)</text>
+            <!-- 전선 앞쪽 넓은 구역에 내리는 지속적인 비 (가는 빗방울) -->
+            <g class="rain-drop-anim" stroke="#0284c7" stroke-width="1.7" stroke-dasharray="4 4" stroke-linecap="round">
+              <line x1="${cx - 42}" y1="145" x2="${cx - 46}" y2="198" />
+              <line x1="${cx - 24}" y1="145" x2="${cx - 28}" y2="202" />
+              <line x1="${cx - 6}"  y1="145" x2="${cx - 10}" y2="198" />
+              <line x1="${cx + 12}" y1="145" x2="${cx + 8}"  y2="202" />
+              <line x1="${cx + 30}" y1="145" x2="${cx + 26}" y2="198" />
+              <line x1="${cx + 46}" y1="145" x2="${cx + 42}" y2="200" />
+            </g>
+          </g>
+        `;
+
+        svg.innerHTML = `
+          <!-- 따뜻한 공기 영역 (왼쪽에서 완만한 경사면을 타고 위로 올라감) -->
+          <polygon points="0,${topY} ${slopeTopX},${topY} ${fx},${groundY} 0,${groundY}"
+                   fill="rgba(244, 63, 94, 0.24)" />
+          <!-- 찬 공기 쐐기 영역 (전선면 아래쪽 및 오른쪽에 깔려 있음) -->
+          <polygon points="${slopeTopX},${topY} 400,${topY} 400,${groundY} ${fx},${groundY}"
+                   fill="rgba(59, 130, 246, 0.28)" />
+          <!-- 완만한 온난 전선면 경계선 -->
+          <line x1="${fx}" y1="${groundY}" x2="${slopeTopX}" y2="${topY}"
+                stroke="#e11d48" stroke-width="3.2" />
+          <!-- 따뜻한 공기가 전선면을 타고 완만히 상승하는 화살표 -->
+          <path d="M ${Math.max(16, fx - 32)},176 L ${Math.min(370, fx + 72)},96"
+                fill="none" stroke="#e11d48" stroke-width="2.6" stroke-dasharray="5 3" />
+          <polygon points="${Math.min(376, fx + 77)},92 ${Math.min(366, fx + 67)},94 ${Math.min(372, fx + 73)},102"
+                   fill="#e11d48" />
+          <!-- 공기 덩어리 이름표 -->
+          <text x="${Math.max(36, fx / 2)}" y="160" text-anchor="middle" font-size="12" font-weight="900" fill="#9f1239">따뜻한 공기</text>
+          <text x="${Math.min(362, fx + (400 - fx) * 0.65)}" y="212" text-anchor="middle" font-size="12" font-weight="900" fill="#1e40af">찬 공기</text>
+          <!-- 층운형 구름 & 지속적인 비 -->
+          ${stratusSvg}
+          <!-- 지표면 온난전선 기호 (빨간 반원) -->
+          <path d="M ${fx - 8},${groundY} A 8,8 0 0,1 ${fx + 8},${groundY} Z" fill="#e11d48" />
+          <rect x="${fx - 32}" y="${groundY + 5}" width="64" height="18" rx="5" fill="#ffffff" stroke="#e11d48" stroke-width="1.5" />
+          <text x="${fx}" y="${groundY + 17}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#e11d48">● 온난 전선</text>
+        `;
+
+        if (pos < 24) {
+          stationPill.textContent = '관측소 상태: 찬 공기 구역 (기온 낮음)';
+          stationPill.style.borderColor = '#60a5fa';
+        } else if (pos <= 56) {
+          stationPill.textContent = '관측소 상태: 전선 앞쪽 층운형 구름! 지속적인 비 🌦️';
+          stationPill.style.borderColor = '#f59e0b';
+        } else {
+          stationPill.textContent = '관측소 상태: 따뜻한 공기 유입! 기온 상승 📈';
+          stationPill.style.borderColor = '#e11d48';
+        }
+
+        document.getElementById('infoHeading').textContent = '🔴 온난 전선 이동 분석';
+        document.getElementById('rowKey1').textContent = '전선면 기울기';
+        document.getElementById('rowVal1').textContent = '완만함 (따뜻한 공기가 타고 오름)';
+        document.getElementById('rowKey2').textContent = '구름 · 강수 구역';
+        document.getElementById('rowVal2').textContent = '층운형 구름 / 전선 앞쪽 넓은 구역 지속적 비';
+        document.getElementById('rowKey3').textContent = '통과 후 기온';
+        document.getElementById('rowVal3').textContent = pos > 56 ? '기온 상승 📈 (따뜻한 공기 영향)' : '전선 통과 후 기온이 올라감';
+        document.getElementById('rowKey4').textContent = '캐스터 조언';
+        document.getElementById('rowVal4').textContent = '넓은 지역에 비가 길게 내리니 우산을 챙기세요!';
+      }
+    }
+
+    /**
+     * ==========================================================================
+     * 5. 핵심 기능 3: 일기예보 방송 미션 (6라운드 퀴즈 게임)
+     * ==========================================================================
+     */
+    const BROADCAST_QUIZZES = [
+      {
+        emoji: '🥶💨',
+        headline: '시베리아 기단 세력 확장 (서고동저형 기압배치)',
+        clue: '북서쪽 대륙에서 차갑고 건조한 공기 덩어리가 한반도로 강하게 확장하고 있습니다.',
+        question: 'Q1. 오늘 우리 반 친구들에게 전할 가장 정확한 일기예보와 옷차림은?',
+        choices: [
+          '남동 계절풍이 불어 덥고 습하니 시원한 반팔 옷을 입으세요.',
+          '북서 계절풍이 불며 매서운 한파가 찾아오니 두꺼운 외투를 입으세요.',
+          '온난 전선이 지나가며 넓은 지역에 지속적인 이슬비가 내립니다.',
+          '초여름 정체 전선이 만들어져 후텁지근한 장마가 시작됩니다.'
+        ],
+        correctIdx: 1,
+        wrongReasons: [
+          '남동 계절풍과 무더위는 여름철 북태평양 기단이 확장할 때 나타나는 날씨입니다.',
+          '',
+          '온난 전선 통과 시의 이슬비는 따뜻한 공기가 찬 공기 위로 완만히 타고 오를 때 나타납니다.',
+          '초여름 정체 전선(장마)은 오호츠크해 기단과 북태평양 기단이 만날 때 형성됩니다.'
+        ],
+        explanation: '시베리아 기단은 한랭·건조한 성질을 가지며, 겨울철 우리나라에 북서 계절풍과 한파, 서해안 폭설을 일으킵니다.'
+      },
+      {
+        emoji: '🥵🌴',
+        headline: '북태평양 기단 세력 확장 (남고북저형 기압배치)',
+        clue: '남동쪽 열대 바다에서 수증기를 가득 머금은 뜨거운 공기가 한반도를 덮었습니다.',
+        question: 'Q2. 이 기단의 영향을 받을 때 나타나는 우리나라의 날씨 특징은?',
+        choices: [
+          '고온 다습하여 무더위와 폭염, 열대야가 나타난다.',
+          '한랭 건조하여 대기가 메마르고 한파 특보가 내려진다.',
+          '기온이 급격히 떨어지고 강한 북서풍이 분다.',
+          '이동성 고기압이 지나가며 선선하고 일교차가 크다.'
+        ],
+        correctIdx: 0,
+        wrongReasons: [
+          '',
+          '한랭·건조한 성질과 한파 특보는 겨울철 시베리아 기단의 특징입니다.',
+          '기온 급강하와 강한 북서풍은 겨울철 시베리아 기단 확장 시 나타납니다.',
+          '이동성 고기압과 큰 일교차는 봄·가을철 양쯔강 기단의 특징입니다.'
+        ],
+        explanation: '북태평양 기단은 고온·다습한 성질로 여름철 남동 계절풍을 불게 하며 무더위와 열대야를 일으킵니다.'
+      },
+      {
+        emoji: '🔵⛈️',
+        headline: '한랭 전선이 우리 학교 관측소를 막 통과함!',
+        clue: '찬 공기가 따뜻한 공기 아래로 급하게 파고들며 위로 솟구친 적운형 구름이 발달했습니다.',
+        question: 'Q3. 한랭 전선 통과 직후 우리 학교의 날씨 변화로 옳은 것은?',
+        choices: [
+          '전선 앞쪽 넓은 지역에 이슬비가 내리고 기온이 올라간다.',
+          '전선 뒤쪽 좁은 구역에 소나기가 내리고 기온이 급격히 낮아진다.',
+          '구름이 모두 사라지고 따뜻한 남풍이 불어 포근해진다.',
+          '전선면 기울기가 완만해지며 비가 며칠 동안 약하게 내린다.'
+        ],
+        correctIdx: 1,
+        wrongReasons: [
+          '전선 앞쪽 넓은 지역의 이슬비와 기온 상승은 온난 전선이 통과할 때의 현상입니다.',
+          '',
+          '한랭 전선이 통과하면 뒤쪽의 찬 공기 영역으로 들어가므로 기온이 내려갑니다.',
+          '전선면 기울기가 완만해 약한 비가 길게 내리는 것은 온난 전선의 특징입니다.'
+        ],
+        explanation: '한랭 전선은 전선면 경사가 급해 적운형 구름이 생기며, 전선 뒤쪽 좁은 구역에 소나기가 내리고 통과 후 기온이 하강합니다.'
+      },
+      {
+        emoji: '🔴🌦️',
+        headline: '온난 전선이 우리 학교 관측소로 접근 중!',
+        clue: '따뜻한 공기가 찬 공기 위로 완만하게 타고 오르며 옆으로 넓게 퍼진 층운형 구름이 생겼습니다.',
+        question: 'Q4. 온난 전선이 다가올 때와 통과한 뒤의 날씨로 옳은 설명은?',
+        choices: [
+          '전선 앞쪽 넓은 구역에 지속적인 비가 내리고, 통과 후 기온이 상승한다.',
+          '전선 뒤쪽 좁은 구역에 강한 소나기가 내리고, 통과 후 기온이 내려간다.',
+          '시베리아 기단이 강화되어 서해안 지역에 폭설이 내린다.',
+          '하강 기류가 강해져 구름 한 점 없이 맑고 건조하다.'
+        ],
+        correctIdx: 0,
+        wrongReasons: [
+          '',
+          '전선 뒤쪽 좁은 구역의 소나기와 기온 하강은 한랭 전선의 특징입니다.',
+          '서해안 폭설은 겨울철 차고 건조한 시베리아 기단이 서해를 지날 때 발생합니다.',
+          '온난 전선면에서는 따뜻한 공기가 상승하므로 층운형 구름과 지속적인 비가 발생합니다.'
+        ],
+        explanation: '온난 전선은 기울기가 완만하여 전선 앞쪽 넓은 지역에 층운형 구름과 지속적인 비가 내리며, 통과 후 따뜻한 공기의 영향으로 기온이 오릅니다.'
+      },
+      {
+        emoji: '🌸🌤️',
+        headline: '양쯔강 기단에서 떨어져 나온 이동성 고기압',
+        clue: '중국 내륙에서 발생한 온난하고 건조한 공기 덩어리가 우리나라 상공을 지나가고 있습니다.',
+        question: 'Q5. 봄과 가을에 주로 나타나는 이 기단의 날씨 특징과 조언은?',
+        choices: [
+          '맑고 포근하며 낮과 밤의 일교차가 크니 얇은 겉옷을 챙기세요.',
+          '북동풍이 강하게 불어 동해안 지역에 저온 현상이 나타납니다.',
+          '열대야가 이어지며 습도가 매우 높아 불쾌지수가 올라갑니다.',
+          '한파와 폭설이 이어지니 빙판길 안전에 유의해야 합니다.'
+        ],
+        correctIdx: 0,
+        wrongReasons: [
+          '',
+          '북동풍과 동해안 저온 현상은 초여름 한랭 다습한 오호츠크해 기단의 영향입니다.',
+          '열대야와 높은 습도는 한여름 고온 다습한 북태평양 기단의 특징입니다.',
+          '한파와 폭설은 겨울철 한랭 건조한 시베리아 기단의 특징입니다.'
+        ],
+        explanation: '양쯔강 기단은 온난·건조한 성질로 봄·가을철 맑고 포근한 날씨와 큰 일교차를 만들며, 봄철 황사를 동반하기도 합니다.'
+      },
+      {
+        emoji: '☔🌫️',
+        headline: '오호츠크해 기단과 북태평양 기단의 세력 충돌!',
+        clue: '북동쪽의 차갑고 습한 공기와 남동쪽의 뜨겁고 습한 공기가 한반도 부근에서 팽팽히 맞서고 있습니다.',
+        question: 'Q6. 초여름 두 기단이 만나서 만드는 기상 현상과 우산 준비 안내로 옳은 것은?',
+        choices: [
+          '정체 전선(장마전선)이 형성되어 오랫동안 비가 내리니 튼튼한 우산을 챙기세요.',
+          '대기가 매우 건조해져 비가 전혀 내리지 않으니 우산이 필요 없습니다.',
+          '한겨울 한파가 찾아와 강물이 얼어붙으니 방한용품을 챙기세요.',
+          '이동성 고기압이 빠르게 통과해 구름 없이 맑은 날씨가 계속됩니다.'
+        ],
+        correctIdx: 0,
+        wrongReasons: [
+          '',
+          '두 기단 모두 다습(습도가 높음)하므로 건조한 날씨와 거리가 멉니다.',
+          '오호츠크해 기단과 북태평양 기단의 충돌은 한겨울이 아닌 초여름 현상입니다.',
+          '두 기단의 세력이 비슷해 한자리에 오래 머무르므로 빠르게 통과하지 않습니다.'
+        ],
+        explanation: '한랭·다습한 오호츠크해 기단과 고온·다습한 북태평양 기단이 초여름에 만나 세력이 비슷해지면 정체 전선(장마전선)이 형성되어 장맛비가 내립니다.'
+      }
+    ];
+
+    let currentRound = 0;
+    let totalScore = 0;
+    let currentStreak = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let isRoundAnswered = false;
+
+    function initQuizGame() {
+      currentRound = 0;
+      totalScore = 0;
+      currentStreak = 0;
+      correctCount = 0;
+      wrongCount = 0;
+      isRoundAnswered = false;
+
+      document.getElementById('quizPlayContainer').style.display = 'block';
+      document.getElementById('quizResultContainer').style.display = 'none';
+      renderQuizRound();
+    }
+
+    function renderQuizRound() {
+      isRoundAnswered = false;
+      const item = BROADCAST_QUIZZES[currentRound];
+
+      document.getElementById('hudRound').textContent = `${currentRound + 1} / ${BROADCAST_QUIZZES.length}`;
+      document.getElementById('hudScore').textContent = `${totalScore}점`;
+      document.getElementById('hudStreak').textContent = `${currentStreak}연속`;
+
+      document.getElementById('quizChartEmoji').textContent = item.emoji;
+      document.getElementById('quizChartHeadline').textContent = item.headline;
+      document.getElementById('quizChartClue').innerHTML = `<strong>[기상청 관측 단서]</strong><br>${item.clue}`;
+      document.getElementById('quizQuestionText').textContent = item.question;
+
+      const choiceList = document.getElementById('quizChoiceList');
+      choiceList.innerHTML = '';
+
+      item.choices.forEach((text, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = `${index + 1}. ${text}`;
+        btn.onclick = () => submitQuizChoice(index);
+        choiceList.appendChild(btn);
+      });
+
+      const fbBox = document.getElementById('quizFeedbackBox');
+      fbBox.className = 'quiz-feedback';
+      fbBox.innerHTML = '';
+
+      const nextBtn = document.getElementById('nextRoundBtn');
+      nextBtn.classList.remove('show');
+    }
+
+    function submitQuizChoice(selectedIndex) {
+      if (isRoundAnswered) return;
+      isRoundAnswered = true;
+
+      const item = BROADCAST_QUIZZES[currentRound];
+      const buttons = document.querySelectorAll('.choice-btn');
+      const fbBox = document.getElementById('quizFeedbackBox');
+
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === item.correctIdx) {
+          btn.classList.add('correct');
+        } else if (idx === selectedIndex) {
+          btn.classList.add('wrong');
+        }
+      });
+
+      if (selectedIndex === item.correctIdx) {
+        playCorrectSfx();
+        showJudgeEffect(true);
+        currentStreak += 1;
+        correctCount += 1;
+        totalScore += 100;
+
+        fbBox.className = 'quiz-feedback show success';
+        fbBox.innerHTML = `<strong>⭕ 정답입니다! (+100점)</strong><br>${item.explanation}`;
+      } else {
+        playWrongSfx();
+        showJudgeEffect(false);
+        currentStreak = 0;
+        wrongCount += 1;
+        totalScore -= 10;
+        const whyWrong = (item.wrongReasons && item.wrongReasons[selectedIndex])
+          ? item.wrongReasons[selectedIndex]
+          : '선택한 보기는 현재 일기도의 기단·전선 조건과 맞지 않습니다.';
+
+        fbBox.className = 'quiz-feedback show fail';
+        fbBox.innerHTML = `<strong>❌ 오답입니다! (-10점)</strong><br><strong>왜 틀렸을까?</strong> ${whyWrong}<br><strong>💡 정답 해설:</strong> ${item.explanation}`;
+      }
+
+      document.getElementById('hudScore').textContent = `${totalScore}점`;
+      document.getElementById('hudStreak').textContent = `${currentStreak}연속`;
+
+      const nextBtn = document.getElementById('nextRoundBtn');
+      nextBtn.textContent = currentRound === BROADCAST_QUIZZES.length - 1
+        ? '최종 합산 총 점수 및 등급 확인하기 🏆'
+        : '다음 예보 진행하기 ➔';
+      nextBtn.classList.add('show');
+    }
+
+    /**
+     * ==========================================================================
+     * 6. 일기예보 방송 내 추가 콘텐츠 (긴급 기상특보 발령 + 기상청 도감)
+     * ==========================================================================
+     */
+    const ALERT_SCENARIOS = [
+      {
+        emoji: '❄️🌬️',
+        title: '긴급 속보 ① : 아침 최저 기온이 어제보다 12℃ 이상 급락!',
+        desc: '시베리아 기단이 급격히 확장하며 매서운 북서풍이 불고 있습니다. 기상청 특보관으로서 어떤 특보를 발령해야 할까요?',
+        choices: ['한파 경보 발령 🥶', '폭염 경보 발령 🥵', '호우 주의보 발령 ☔', '황사 특보 해제 🌤️'],
+        ans: 0,
+        wrongReasons: [
+          '',
+          '폭염 경보는 여름철 북태평양 기단으로 최고 기온이 35℃ 이상 지속될 때 발령합니다.',
+          '호우 주의보는 짧은 시간에 매우 많은 비가 내릴 때 발령합니다.',
+          '시베리아 기단 확장은 겨울철 추위와 관련이 있습니다.'
+        ],
+        explain: '겨울철 시베리아 기단 확장에 의해 기온이 급격히 떨어질 때는 한파 특보(주의보/경보)를 발령합니다.'
+      },
+      {
+        emoji: '⛈️⚡',
+        title: '긴급 속보 ② : 한랭 전선 통과로 1시간에 40mm 폭우 쏟아짐!',
+        desc: '적운형 구름이 급격히 발달해 좁은 지역에 강한 소나기와 돌풍이 몰아치고 있습니다. 어떤 기상특보를 발령할까요?',
+        choices: ['한파 주의보 발령 ❄️', '호우 주의보 발령 🌧️', '건조 경보 발령 🔥', '폭염 주의보 발령 ☀️'],
+        ans: 1,
+        wrongReasons: [
+          '한파 주의보는 겨울철 저온 현상 때 발령합니다.',
+          '',
+          '건조 경보는 습도가 매우 낮을 때 발령하므로 폭우 상황과 반대입니다.',
+          '폭염 주의보는 무더위가 이어질 때 발령합니다.'
+        ],
+        explain: '한랭 전선 통과 시 적운형 구름에서 단시간에 많은 소나기가 쏟아질 때는 호우 특보를 발령합니다.'
+      },
+      {
+        emoji: '🥵🌡️',
+        title: '긴급 속보 ③ : 북태평양 기단 영향으로 낮 최고 기온 36℃ 지속!',
+        desc: '고온 다습한 남동 계절풍이 불며 밤에도 열대야가 이어지고 있습니다. 어떤 특보를 발령할까요?',
+        choices: ['폭염 경보 발령 ☀️', '대설 경보 발령 ⛄', '한파 주의보 발령 🥶', '풍랑 주의보 해제 🌊'],
+        ans: 0,
+        wrongReasons: [
+          '',
+          '대설 경보는 24시간 동안 많은 눈이 쌓일 때 발령합니다.',
+          '한파 주의보는 기온이 급격히 떨어질 때 발령합니다.',
+          '폭염 상황에서는 온열질환 예방을 위한 폭염 특보가 필요합니다.'
+        ],
+        explain: '북태평양 기단의 영향으로 35℃ 이상의 무더위가 이틀 이상 지속될 때는 폭염 경보를 발령합니다.'
+      },
+      {
+        emoji: '🏜️😷',
+        title: '긴급 속보 ④ : 봄철 양쯔강 기단 이동과 함께 누런 모래먼지 유입!',
+        desc: '편서풍을 타고 중국 내륙에서 발생한 모래먼지가 한반도 상공을 덮어 미세먼지 농도가 급상승했습니다.',
+        choices: ['황사 경보 발령 😷', '폭염 경보 발령 🥵', '한파 경보 발령 ❄️', '대설 주의보 발령 🌨️'],
+        ans: 0,
+        wrongReasons: [
+          '',
+          '폭염 경보는 한여름 무더위 때 발령합니다.',
+          '한파 경보는 한겨울 급격한 기온 하강 때 발령합니다.',
+          '대설 주의보는 많은 눈이 내릴 때 발령합니다.'
+        ],
+        explain: '봄철 양쯔강 기단이 이동할 때 편서풍을 타고 모래먼지가 날아오면 황사 특보를 발령합니다.'
+      }
+    ];
+
+    let alertIdx = 0;
+    let alertScore = 0;
+    let alertCorrectCount = 0;
+    let alertWrongCount = 0;
+    let alertAnswered = false;
+
+    // 가짜 순위 없이 캐스터별 실제 누적 점수 기록만 저장하는 객체 배열
+    const STORAGE_KEY_RECORDS = 'weather_caster_cumulative_records_v1';
+    const STORAGE_KEY_NAME = 'weather_caster_current_name_v1';
+
+    let cumulativeRecords = [];
+    let currentCasterName = '';
+
+    try {
+      const savedRecords = localStorage.getItem(STORAGE_KEY_RECORDS);
+      if (savedRecords) cumulativeRecords = JSON.parse(savedRecords);
+      const savedName = localStorage.getItem(STORAGE_KEY_NAME);
+      if (savedName) currentCasterName = savedName;
+    } catch (e) {
+      // 로컬 스토리지 접근 제한 환경 예외 처리
+    }
+
+    function persistCumulativeData() {
+      try {
+        localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(cumulativeRecords));
+        localStorage.setItem(STORAGE_KEY_NAME, currentCasterName);
+      } catch (e) {}
+    }
+
+    function applyCasterName() {
+      playClickSfx();
+      const inputEl = document.getElementById('casterNameInput');
+      if (!inputEl) return;
+      const trimmed = inputEl.value.trim();
+      if (!trimmed) return;
+
+      const prevName = currentCasterName || '이름 미등록 캐스터';
+      currentCasterName = trimmed;
+
+      // 기존 '이름 미등록 캐스터' 기록이 있다면 새 이름으로 통합 누적
+      const anonIdx = cumulativeRecords.findIndex(r => r.casterName === prevName && prevName === '이름 미등록 캐스터');
+      const targetIdx = cumulativeRecords.findIndex(r => r.casterName === currentCasterName);
+
+      if (anonIdx !== -1) {
+        if (targetIdx !== -1 && targetIdx !== anonIdx) {
+          cumulativeRecords[targetIdx].totalScore += cumulativeRecords[anonIdx].totalScore;
+          cumulativeRecords[targetIdx].playCount += cumulativeRecords[anonIdx].playCount;
+          cumulativeRecords[targetIdx].missionCount += cumulativeRecords[anonIdx].missionCount;
+          cumulativeRecords[targetIdx].alertCount += cumulativeRecords[anonIdx].alertCount;
+          cumulativeRecords.splice(anonIdx, 1);
+        } else {
+          cumulativeRecords[anonIdx].casterName = currentCasterName;
+        }
+      }
+
+      persistCumulativeData();
+      renderRankingBoard();
+    }
+
+    function saveRealPlayRecord(modeType, earnedScore) {
+      const inputEl = document.getElementById('casterNameInput');
+      if (inputEl && inputEl.value.trim()) {
+        currentCasterName = inputEl.value.trim();
+      }
+      const activeName = currentCasterName || '이름 미등록 캐스터';
+
+      let existing = cumulativeRecords.find(r => r.casterName === activeName);
+      if (existing) {
+        existing.totalScore += earnedScore;
+        existing.playCount += 1;
+        if (modeType === 'mission') existing.missionCount += 1;
+        else existing.alertCount += 1;
+      } else {
+        cumulativeRecords.push({
+          casterName: activeName,
+          totalScore: earnedScore,
+          playCount: 1,
+          missionCount: modeType === 'mission' ? 1 : 0,
+          alertCount: modeType === 'alert' ? 1 : 0
+        });
+      }
+
+      persistCumulativeData();
+    }
+
+    function renderRankingBoard() {
+      const inputEl = document.getElementById('casterNameInput');
+      if (inputEl && !inputEl.value && currentCasterName) {
+        inputEl.value = currentCasterName;
+      }
+
+      const rankBadge = document.getElementById('myCurrentRankBadge');
+      const tbody = document.getElementById('rankingTableBody');
+
+      if (cumulativeRecords.length === 0) {
+        if (rankBadge) {
+          rankBadge.textContent = '아직 완료한 방송 기록이 없습니다';
+        }
+        if (tbody) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="3" style="text-align: center; color: #64748b; padding: 14px;">
+                정규 일기예보 미션 또는 긴급 기상특보 발령을 끝까지 완료하면 캐스터별 누적 점수와 순위가 기록됩니다!
+              </td>
+            </tr>
+          `;
+        }
+        return;
+      }
+
+      // 캐스터별 누적 합산 점수 높은 순으로 정렬
+      const sortedRecords = [...cumulativeRecords].sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        return b.playCount - a.playCount;
+      });
+
+      const activeName = currentCasterName || '이름 미등록 캐스터';
+      const myIndex = sortedRecords.findIndex(item => item.casterName === activeName);
+      const myRecord = myIndex !== -1 ? sortedRecords[myIndex] : null;
+
+      if (rankBadge) {
+        if (myRecord) {
+          rankBadge.textContent = `${myRecord.casterName}님 누적 순위: 전체 ${sortedRecords.length}명 중 ${myIndex + 1}위 (누적 ${myRecord.totalScore}점)`;
+        } else {
+          rankBadge.textContent = `전체 ${sortedRecords.length}명 기록됨 (방송 완료 시 누적)`;
+        }
+      }
+
+      if (tbody) {
+        tbody.innerHTML = sortedRecords.map((entry, idx) => {
+          const rankNum = idx + 1;
+          const medal = rankNum === 1 ? '🥇 1위' : rankNum === 2 ? '🥈 2위' : rankNum === 3 ? '🥉 3위' : `${rankNum}위`;
+          const isMe = entry.casterName === activeName;
+          const rowStyle = isMe
+            ? 'background: #eff6ff; font-weight: 900; color: #0284c7;'
+            : '';
+          const meTag = isMe ? ' <span style="font-size:11px; color:#2563eb;">(나)</span>' : '';
+          return `
+            <tr style="${rowStyle}">
+              <td style="text-align: center;">${medal}</td>
+              <td>🎙️ ${entry.casterName}${meTag} <span style="font-size:11.5px; color:#64748b; font-weight:700;">(총 ${entry.playCount}회 누적)</span></td>
+              <td style="text-align: right; font-weight: 800;">${entry.totalScore}점</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function toggleRankingPanel() {
+      playClickSfx();
+      const panel = document.getElementById('rankingBoardPanel');
+      if (!panel) return;
+      if (panel.style.display === 'none') {
+        renderRankingBoard();
+        panel.style.display = 'block';
+      } else {
+        panel.style.display = 'none';
+      }
+    }
+
+    function updateGuideTotalScore() {
+      const grandTotal = totalScore + alertScore;
+      const maxGrandTotal = (BROADCAST_QUIZZES.length + ALERT_SCENARIOS.length) * 100;
+      const grandEl = document.getElementById('guideGrandTotalScore');
+      const breakdownEl = document.getElementById('guideScoreBreakdown');
+      if (grandEl) {
+        grandEl.innerHTML = `${grandTotal}점 <span style="font-size: 13px; color: #64748b; font-weight: 700;">(이번 세션 합산 · 만점 ${maxGrandTotal.toLocaleString()}점)</span>`;
+      }
+      if (breakdownEl) {
+        breakdownEl.innerHTML = `🎙️ 정규 일기예보 미션: <strong>${totalScore}점</strong> &nbsp;|&nbsp; 🚨 긴급 기상특보 발령: <strong>${alertScore}점</strong>`;
+      }
+      renderRankingBoard();
+    }
+
+    function switchBroadcastSub(sub) {
+      playClickSfx();
+      document.getElementById('bTabMission').classList.remove('active');
+      document.getElementById('bTabAlert').classList.remove('active');
+      document.getElementById('bTabGuide').classList.remove('active');
+
+      document.getElementById('quizPlayContainer').style.display = 'none';
+      document.getElementById('quizResultContainer').style.display = 'none';
+      document.getElementById('alertGameContainer').style.display = 'none';
+      document.getElementById('guideBookContainer').style.display = 'none';
+
+      if (sub === 'mission') {
+        document.getElementById('bTabMission').classList.add('active');
+        initQuizGame();
+      } else if (sub === 'alert') {
+        document.getElementById('bTabAlert').classList.add('active');
+        document.getElementById('alertGameContainer').style.display = 'block';
+        document.getElementById('alertPlaySub').style.display = 'block';
+        document.getElementById('alertResultContainer').style.display = 'none';
+        alertIdx = 0;
+        alertScore = 0;
+        alertCorrectCount = 0;
+        alertWrongCount = 0;
+        renderAlertRound();
+      } else {
+        document.getElementById('bTabGuide').classList.add('active');
+        updateGuideTotalScore();
+        document.getElementById('guideBookContainer').style.display = 'block';
+      }
+    }
+
+    function renderAlertRound() {
+      alertAnswered = false;
+      const sc = ALERT_SCENARIOS[alertIdx];
+      document.getElementById('alertRoundHud').textContent = `${alertIdx + 1} / ${ALERT_SCENARIOS.length}`;
+      document.getElementById('alertScoreHud').textContent = `${alertScore}점`;
+      document.getElementById('alertEmoji').textContent = sc.emoji;
+      document.getElementById('alertTitle').textContent = sc.title;
+      document.getElementById('alertDesc').textContent = sc.desc;
+
+      const grid = document.getElementById('alertChoicesGrid');
+      grid.innerHTML = '';
+      sc.choices.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'alert-choice-card';
+        btn.innerHTML = `<strong>${idx + 1}. ${c}</strong>`;
+        btn.onclick = () => checkAlertChoice(idx);
+        grid.appendChild(btn);
+      });
+
+      const fb = document.getElementById('alertFeedbackBox');
+      fb.className = 'quiz-feedback';
+      fb.innerHTML = '';
+      document.getElementById('nextAlertBtn').classList.remove('show');
+    }
+
+    function checkAlertChoice(chosen) {
+      if (alertAnswered) return;
+      alertAnswered = true;
+      const sc = ALERT_SCENARIOS[alertIdx];
+      const cards = document.querySelectorAll('.alert-choice-card');
+      const fb = document.getElementById('alertFeedbackBox');
+
+      cards.forEach((card, i) => {
+        card.disabled = true;
+        if (i === sc.ans) card.classList.add('correct');
+        else if (i === chosen) card.classList.add('wrong');
+      });
+
+      if (chosen === sc.ans) {
+        playCorrectSfx();
+        showJudgeEffect(true);
+        alertScore += 100;
+        alertCorrectCount += 1;
+        fb.className = 'quiz-feedback show success';
+        fb.innerHTML = `<strong>⭕ 정확한 기상특보 발령입니다! (+100점)</strong><br>${sc.explain}`;
+      } else {
+        playWrongSfx();
+        showJudgeEffect(false);
+        alertScore -= 10;
+        alertWrongCount += 1;
+        const reason = sc.wrongReasons[chosen] || '해당 기상 현상과 맞지 않는 특보입니다.';
+        fb.className = 'quiz-feedback show fail';
+        fb.innerHTML = `<strong>❌ 오답입니다! (-10점)</strong><br><strong>왜 틀렸을까?</strong> ${reason}<br><strong>💡 정답 해설:</strong> ${sc.explain}`;
+      }
+
+      document.getElementById('alertScoreHud').textContent = `${alertScore}점`;
+      const nextBtn = document.getElementById('nextAlertBtn');
+      nextBtn.textContent = alertIdx === ALERT_SCENARIOS.length - 1
+        ? '긴급 기상특보 최종 합산 총 점수 보기 🏆'
+        : '다음 기상특보 상황 보기 ➔';
+      nextBtn.classList.add('show');
+    }
+
+    function nextAlertRound() {
+      playClickSfx();
+      alertIdx += 1;
+      if (alertIdx < ALERT_SCENARIOS.length) {
+        renderAlertRound();
+      } else {
+        playCorrectSfx();
+        saveRealPlayRecord('alert', alertScore);
+        document.getElementById('alertPlaySub').style.display = 'none';
+        document.getElementById('alertResultContainer').style.display = 'block';
+        const maxAlertScore = ALERT_SCENARIOS.length * 100;
+        document.getElementById('alertResultScore').textContent = `최종 합산 총 점수: ${alertScore}점 (만점 ${maxAlertScore}점)`;
+        document.getElementById('alertResultDetail').textContent = `정답 ${alertCorrectCount}개 (+${alertCorrectCount * 100}점) · 오답 ${alertWrongCount}개 (-${alertWrongCount * 10}점)`;
+        if (alertScore >= 300) {
+          document.getElementById('alertResultIcon').textContent = '🏆';
+          document.getElementById('alertResultTitle').textContent = '기상청 수석 특보관 임명!';
+        } else {
+          document.getElementById('alertResultIcon').textContent = '🚨';
+          document.getElementById('alertResultTitle').textContent = '기상청 특보 발령 임무 완료!';
+        }
+      }
+    }
+
+    function goNextRound() {
+      playClickSfx();
+      currentRound += 1;
+      if (currentRound < BROADCAST_QUIZZES.length) {
+        renderQuizRound();
+      } else {
+        showFinalResult();
+      }
+    }
+
+    function showFinalResult() {
+      playCorrectSfx();
+      saveRealPlayRecord('mission', totalScore);
+      document.getElementById('quizPlayContainer').style.display = 'none';
+      document.getElementById('quizResultContainer').style.display = 'block';
+
+      const maxScore = BROADCAST_QUIZZES.length * 100;
+      document.getElementById('resultFinalScore').innerHTML = `최종 합산 총 점수: ${totalScore}점 <span style="font-size:14px; color:#64748b;">(만점 ${maxScore}점)</span><br><span style="font-size:13.5px; color:#475569;">정답 ${correctCount}개 (+${correctCount * 100}점) · 오답 ${wrongCount}개 (-${wrongCount * 10}점)</span>`;
+
+      if (totalScore >= 500) {
+        document.getElementById('resultRankIcon').textContent = '🏆';
+        document.getElementById('resultRankTitle').textContent = '대한민국 대표 수석 기상캐스터!';
+      } else if (totalScore >= 300) {
+        document.getElementById('resultRankIcon').textContent = '🎙️';
+        document.getElementById('resultRankTitle').textContent = '믿음직한 우리 반 날씨 전문가!';
+      } else {
+        document.getElementById('resultRankIcon').textContent = '🌱';
+        document.getElementById('resultRankTitle').textContent = '성장하는 신입 기상캐스터!';
+      }
+    }
+  </script>
+</body>
+</html>
