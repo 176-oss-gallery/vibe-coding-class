@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전기 회로 연결하기 시뮬레이터 (30라운드)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: #05070a;
+      color: #f3f4f6;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 820px;
+      background-color: #0b0e14;
+      border: 2px solid #263042;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+    }
+
+    /* 상단 HUD: 라운드 & 타이머 흰색 배경 */
+    .top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .hud-white-box {
+      background-color: #ffffff;
+      color: #111827;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 2px solid #d1d5db;
+      box-shadow: 0 4px 12px rgba(255, 255, 255, 0.12);
+    }
+
+    .hud-white-box .badge {
+      font-size: 12px;
+      background-color: #1d4ed8;
+      color: #ffffff;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .timer-box.danger {
+      background-color: #fee2e2;
+      color: #991b1b;
+      border-color: #ef4444;
+      animation: pulseTimer 0.6s infinite alternate;
+    }
+
+    @keyframes pulseTimer {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+
+    .mini-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: #1d4ed8;
+    }
+
+    .btn-secondary {
+      background-color: #1f2937;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+    }
+
+    .btn-danger {
+      background-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-success {
+      background-color: #059669;
+      color: #ffffff;
+    }
+
+    /* 시작 화면 */
+    .start-screen {
+      background: radial-gradient(circle at top, #172033 0%, #090c12 75%);
+      border: 1px solid #2a364d;
+      border-radius: 14px;
+      padding: 36px 24px;
+      text-align: center;
+    }
+
+    .start-title {
+      font-size: 32px;
+      font-weight: 900;
+      margin: 0 0 10px;
+      color: #ffffff;
+    }
+
+    .start-subtitle {
+      color: #cbd5e1;
+      font-size: 15px;
+      margin: 0 auto 24px;
+      max-width: 620px;
+      line-height: 1.6;
+    }
+
+    .player-input-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .player-input-row label {
+      font-size: 14px;
+      color: #e2e8f0;
+      font-weight: 700;
+    }
+
+    .player-input-row input {
+      background-color: #111827;
+      color: #ffffff;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      width: 200px;
+    }
+
+    .science-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .science-card {
+      background-color: rgba(15, 23, 42, 0.9);
+      border: 1px solid #293548;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .science-card h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: #93c5fd;
+    }
+
+    .science-card p {
+      margin: 0;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    /* 회로판 영역 */
+    .board-container {
+      background-color: #040609;
+      border: 2px solid #273449;
+      border-radius: 14px;
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .board-container.trip-effect {
+      animation: boardShake 0.45s ease-in-out 2;
+      border-color: #ef4444;
+    }
+
+    @keyframes boardShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+
+    .mission-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #111827;
+      border: 1px solid #2b3a55;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mission-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fde047;
+    }
+
+    .mission-hint {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .circuit-canvas-wrap {
+      background-color: #070b12;
+      border: 1px dashed #334155;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 310px;
+      position: relative;
+    }
+
+    /* 전선 및 소자 표현 (CSS + 이모지) */
+    .circuit-line-h {
+      height: 6px;
+      background-color: #475569;
+      border-radius: 3px;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .circuit-line-v {
+      width: 6px;
+      background-color: #475569;
+      border-radius: 3px;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .energized {
+      background-color: #38bdf8 !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    }
+
+    .short-circuit {
+      background-color: #ef4444 !important;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.95);
+    }
+
+    .component-node {
+      background-color: #111827;
+      border: 2px solid #4b5563;
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 118px;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .component-node.battery {
+      border-color: #f59e0b;
+      background-color: #1c160b;
+    }
+
+    .component-node.bulb.lit {
+      border-color: #facc15;
+      background-color: #26220c;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+    }
+
+    .component-emoji {
+      font-size: 28px;
+      line-height: 1.1;
+      display: block;
+    }
+
+    .component-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #e5e7eb;
+      margin-top: 4px;
+    }
+
+    .component-sub {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    /* 직렬 배치 */
+    .series-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    /* 병렬 및 직병렬 분기 배치 */
+    .parallel-layout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .bus-bar {
+      width: 8px;
+      background-color: #475569;
+      border-radius: 4px;
+      align-self: stretch;
+      min-height: 170px;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .branches-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+      max-width: 540px;
+    }
+
+    .branch-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background-color: rgba(15, 23, 42, 0.65);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    /* 스위치 / 연결 선택 버튼 영역 */
+    .controls-panel {
+      margin-top: 16px;
+      background-color: #0f1623;
+      border: 1px solid #26354d;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .controls-header {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .switch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .switch-btn {
+      background-color: #1e293b;
+      color: #f1f5f9;
+      border: 2px solid #475569;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .switch-btn.active {
+      background-color: #065f46;
+      border-color: #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+    }
+
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* 결과 / 기록 / 안전 안내 카드 */
+    .result-box {
+      margin-top: 16px;
+      background-color: #111827;
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .result-box.fault {
+      border-color: #ef4444;
+      background-color: #1f1014;
+    }
+
+    .result-heading {
+      font-size: 18px;
+      font-weight: 900;
+      margin: 0 0 8px;
+    }
+
+    .safety-note {
+      background-color: rgba(239, 68, 68, 0.12);
+      border-left: 4px solid #f87171;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #fecaca;
+      margin: 10px 0 14px;
+      line-height: 1.5;
+    }
+
+    .records-panel {
+      margin-top: 18px;
+      background-color: #0d131f;
+      border: 1px solid #25334a;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .records-panel h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: #93c5fd;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #1e293b;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    th {
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 720px) {
+      .science-summary {
+        grid-template-columns: 1fr;
+      }
+      .top-hud {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 HUD: 라운드 & 타이머 흰색 배경 -->
+    <div class="top-hud">
+      <div class="hud-white-box" id="roundDisplayBox">
+        <span class="badge">ROUND</span>
+        <span id="roundText">대기 중 (총 30라운드)</span>
+      </div>
+
+      <div class="hud-white-box timer-box" id="timerDisplayBox">
+        <span>⏱️</span>
+        <span id="timerText">90.0초</span>
+      </div>
+
+      <div class="mini-controls">
+        <button type="button" class="btn btn-secondary" id="soundToggleBtn" onclick="toggleSound()">
+          🔊 소리 켜짐
+        </button>
+        <button type="button" class="btn btn-secondary" id="homeBtn" onclick="goHome()">
+          🏠 처음 화면
+        </button>
+      </div>
+    </div>
+
+    <!-- 첫 화면: 제목과 시작 버튼 -->
+    <section class="start-screen" id="startScreen">
+      <h1 class="start-title">⚡ 전기 회로 연결하기 시뮬레이터</h1>
+      <p class="start-subtitle">
+        총 <strong>30라운드</strong>(각 <strong>90초</strong>) 동안 직렬·병렬·직병렬 회로를 정확히 연결하세요!
+        <strong>5라운드마다</strong> 더 복잡한 회로가 등장합니다. 잘못 연결하거나 시간이 다 되면
+        합선·과전류 차단이 발생하며 처음 화면으로 돌아갑니다.
+      </p>
+
+      <div class="player-input-row">
+        <label for="playerNameInput">플레이어 이름:</label>
+        <input type="text" id="playerNameInput" maxlength="12" placeholder="예: 1반 민지" value="학생 1" />
+      </div>
+
+      <div class="science-summary">
+        <div class="science-card">
+          <h3>1. 직렬 회로</h3>
+          <p>전류가 흐르는 길이 <strong>한 줄</strong>입니다. 중간이 끊어지면 전체 전류가 멈춥니다.</p>
+        </div>
+        <div class="science-card">
+          <h3>2. 병렬 회로</h3>
+          <p>전류가 <strong>여러 갈래</strong>로 나뉘어 흐릅니다. 한 가지가 꺼져도 다른 가지는 작동할 수 있습니다.</p>
+        </div>
+        <div class="science-card">
+          <h3>3. 직병렬 회로 &amp; 안전</h3>
+          <p>직렬과 병렬이 섞인 회로입니다. 전지 양극·음극을 곧바로 잇는 <strong>단락(합선)</strong>은 위험합니다.</p>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" style="font-size: 18px; padding: 14px 32px;" onclick="startGame()">
+        ▶ 게임 시작하기
+      </button>
+    </section>
+
+    <!-- 게임 진행 화면 -->
+    <section id="gameScreen" class="hidden">
+      <div class="board-container" id="boardContainer">
+        <div class="mission-banner">
+          <div>
+            <div class="mission-title" id="missionTitle">회로 목표</div>
+            <div class="mission-hint" id="missionHint">스위치를 조작해 목표 회로를 완성하세요.</div>
+          </div>
+          <span class="badge" id="tierBadge" style="background-color:#7c3aed; color:#fff; padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700;">
+            기본 난이도
+          </span>
+        </div>
+
+        <!-- 회로판 중앙 -->
+        <div class="circuit-canvas-wrap" id="circuitCanvas"></div>
+      </div>
+
+      <!-- 스위치 조작 및 검증 -->
+      <div class="controls-panel" id="controlsPanel">
+        <div class="controls-header">
+          <span>🔌 스위치·연결 제어판 (클릭하여 열기/닫기)</span>
+          <span id="selectionSummary" style="font-size:12px; color:#93c5fd;">현재 선택 확인 중</span>
+        </div>
+        <div class="switch-grid" id="switchGrid"></div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-secondary" onclick="resetSwitches()">↺ 스위치 초기화</button>
+          <button type="button" class="btn btn-success" id="checkCircuitBtn" onclick="verifyCircuit()">
+            ⚡ 회로 연결 확인
+          </button>
+        </div>
+      </div>
+
+      <!-- 정답 시 소요 시간 안내 영역 -->
+      <div class="result-box hidden" id="successBox">
+        <h2 class="result-heading" style="color:#34d399;">✅ 회로 연결 성공!</h2>
+        <p id="elapsedTimeMessage" style="font-size:16px; margin:6px 0 10px; color:#f8fafc;"></p>
+        <p id="scienceExplanationText" style="font-size:13px; color:#cbd5e1; margin:0 0 14px; line-height:1.55;"></p>
+        <button type="button" class="btn btn-primary" id="nextRoundBtn" onclick="goNextRound()">
+          다음 라운드로 이동 ▶
+        </button>
+      </div>
+    </section>
+
+    <!-- 이때까지 플레이한 사람들의 기록 (현재 세션 메모리 저장) -->
+    <section class="records-panel">
+      <h3>📋 이때까지 플레이한 사람들의 기록 (이번 접속 세션)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>순서</th>
+            <th>이름</th>
+            <th>회로 유형</th>
+            <th>도달 라운드</th>
+            <th>소요 시간</th>
+            <th>결과</th>
+          </tr>
+        </thead>
+        <tbody id="recordsTableBody">
+          <tr>
+            <td colspan="6" style="color:#64748b;">아직 기록이 없습니다. 첫 번째 도전을 시작해 보세요!</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    // 상수 설정: 총 30라운드, 라운드당 90초
+    const TOTAL_ROUNDS = 30;
+    const ROUND_TIME_LIMIT = 90.0;
+
+    // 게임 상태
+    let soundEnabled = true;
+    let audioCtx = null;
+    let currentRound = 1;
+    let timeLeft = ROUND_TIME_LIMIT;
+    let timerInterval = null;
+    let roundStartTimestamp = 0;
+    let currentPuzzle = null;
+    let switchStates = {};
+    let isRoundLocked = false;
+    let sessionRecords = [];
+
+    // Web Audio API 효과음 (반드시 사용자 버튼 클릭 이후에만 호출)
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === "click") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === "success") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === "trip") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(65, now + 0.45);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.start(now);
+        osc.stop(now + 0.52);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        ensureAudioContext();
+        playTone("click");
+      }
+      document.getElementById("soundToggleBtn").textContent = soundEnabled ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+    }
+
+    function getPlayerName() {
+      const raw = document.getElementById("playerNameInput").value.trim();
+      return raw || "익명 학생";
+    }
+
+    // 5라운드마다 난이도 단계 상승 (1~5: 1단계, 6~10: 2단계 ... 26~30: 6단계)
+    function getDifficultyTier(round) {
+      return Math.floor((round - 1) / 5) + 1;
+    }
+
+    // 퍼즐 생성기: 직렬(SERIES), 병렬(PARALLEL), 직병렬(SERIES_PARALLEL)
+    function generatePuzzleForRound(round) {
+      const tier = getDifficultyTier(round);
+      const types = ["SERIES", "PARALLEL", "SERIES_PARALLEL"];
+      const circuitType = types[(round + Math.floor(Math.random() * 3)) % types.length];
+
+      if (circuitType === "SERIES") {
+        const bulbCount = tier >= 3 ? 3 : 2;
+        const switches = [];
+        for (let i = 1; i <= bulbCount; i++) {
+          switches.push({
+            id: `sw${i}`,
+            label: `직렬 스위치 S${i}`,
+            targetClosed: true,
+            isShortRisk: false
+          });
+        }
+        // 고난이도(tier >= 4)에서는 우회 합선 스위치(닫으면 전지가 직접 단락됨) 추가
+        if (tier >= 4) {
+          switches.push({
+            id: "swShort",
+            label: "전선 직결 점퍼(주의)",
+            targetClosed: false,
+            isShortRisk: true
+          });
+        }
+        return {
+          type: "SERIES",
+          typeLabel: "직렬 회로",
+          tier,
+          bulbCount,
+          switches,
+          title: `[${tier}단계] 직렬 회로: 전구 ${bulbCount}개를 모두 켜세요`,
+          hint: "직렬 회로는 전류가 흐르는 길이 하나입니다. 중간 스위치가 열리면 모든 전구가 꺼집니다.",
+          explanation: "직렬 회로에서는 같은 전류가 각 전구를 차례로 통과합니다. 스위치가 모두 닫혀야 완전한 닫힌 회로가 되어 전구에 불이 켜집니다."
+        };
+      }
+
+      if (circuitType === "PARALLEL") {
+        const branchCount = tier >= 4 ? 3 : 2;
+        // 목표: 일부 가지만 켜거나(예: 1번·2번 켜고 3번 끄기) 전체 켜기
+        const targetPattern = [];
+        for (let b = 0; b < branchCount; b++) {
+          if (tier === 1) {
+            targetPattern.push(true);
+          } else {
+            targetPattern.push(b < branchCount - 1);
+          }
+        }
+        const switches = targetPattern.map((wantClosed, idx) => ({
+          id: `swB${idx + 1}`,
+          label: `병렬 가지 ${idx + 1} 스위치`,
+          targetClosed: wantClosed,
+          isShortRisk: false
+        }));
+
+        if (tier >= 3) {
+          switches.push({
+            id: "swShortP",
+            label: "병렬 버스 단락 스위치",
+            targetClosed: false,
+            isShortRisk: true
+          });
+        }
+
+        const wantList = targetPattern
+          .map((v, i) => `가지 ${i + 1} ${v ? "켜기" : "끄기"}`)
+          .join(", ");
+
+        return {
+          type: "PARALLEL",
+          typeLabel: "병렬 회로",
+          tier,
+          branchCount,
+          targetPattern,
+          switches,
+          title: `[${tier}단계] 병렬 회로: ${wantList}`,
+          hint: "병렬 회로는 갈래마다 독립적으로 스위치를 제어할 수 있습니다. 단락 스위치는 절대 닫지 마세요!",
+          explanation: "병렬 회로에서는 각 갈래에 전압이 병렬로 걸려, 한 갈래 스위치를 열어도 다른 갈래의 전류 흐름은 유지됩니다."
+        };
+      }
+
+      // SERIES_PARALLEL (직병렬 회로)
+      const mainSwitchClosed = true;
+      const b1Closed = true;
+      const b2Closed = tier >= 2 ? false : true;
+      const b3Closed = tier >= 5 ? true : false;
+
+      const switches = [
+        {
+          id: "swMain",
+          label: "메인 직렬 스위치",
+          targetClosed: mainSwitchClosed,
+          isShortRisk: false
+        },
+        {
+          id: "swP1",
+          label: "병렬부 가지 A 스위치",
+          targetClosed: b1Closed,
+          isShortRisk: false
+        },
+        {
+          id: "swP2",
+          label: "병렬부 가지 B 스위치",
+          targetClosed: b2Closed,
+          isShortRisk: false
+        }
+      ];
+
+      if (tier >= 5) {
+        switches.push({
+          id: "swP3",
+          label: "병렬부 가지 C 스위치",
+          targetClosed: b3Closed,
+          isShortRisk: false
+        });
+      }
+
+      switches.push({
+        id: "swShortSP",
+        label: "회로 단락 브리지",
+        targetClosed: false,
+        isShortRisk: true
+      });
+
+      const conds = [`메인 켜기`, `가지 A ${b1Closed ? "켜기" : "끄기"}`, `가지 B ${b2Closed ? "켜기" : "끄기"}`];
+      if (tier >= 5) conds.push(`가지 C ${b3Closed ? "켜기" : "끄기"}`);
+
+      return {
+        type: "SERIES_PARALLEL",
+        typeLabel: "직병렬 회로",
+        tier,
+        switches,
+        title: `[${tier}단계] 직병렬 회로: ${conds.join(" · ")}`,
+        hint: "메인 직렬 스위치가 열리면 전체 전류가 차단됩니다. 각 병렬 가지와 단락 스위치를 함께 확인하세요.",
+        explanation: "직병렬 회로에서는 직렬 구간이 전체 전류를 제어하고, 병렬 구간이 분기된 전류를 제어합니다. 단락(합선) 경로가 생기면 과전류가 흐릅니다."
+      };
+    }
+
+    function renderCircuitBoard() {
+      const canvas = document.getElementById("circuitCanvas");
+      canvas.innerHTML = "";
+
+      if (currentPuzzle.type === "SERIES") {
+        const row = document.createElement("div");
+        row.className = "series-row";
+
+        // 전지
+        row.appendChild(createNode("🔋", "건전지(전원)", "양(+) → 음(-)", "battery"));
+        row.appendChild(createHLine(false));
+
+        for (let i = 0; i < currentPuzzle.bulbCount; i++) {
+          row.appendChild(createNode("💡", `전구 L${i + 1}`, "직렬 연결", "bulb", `bulb-s-${i}`));
+          row.appendChild(createHLine(false));
+        }
+
+        // 스위치 상태 표시 노드
+        const swClosedCount = currentPuzzle.switches.filter(s => !s.isShortRisk && switchStates[s.id]).length;
+        row.appendChild(
+          createNode(
+            swClosedCount === currentPuzzle.bulbCount ? "🎛️" : "🚧",
+            "직렬 스위치군",
+            `닫힘: ${swClosedCount}/${currentPuzzle.bulbCount}`,
+            "switch-status",
+            "series-sw-node"
+          )
+        );
+
+        canvas.appendChild(row);
+      } else {
+        // PARALLEL 또는 SERIES_PARALLEL
+        const wrap = document.createElement("div");
+        wrap.className = "parallel-layout";
+
+        const leftColumn = document.createElement("div");
+        leftColumn.style.display = "flex";
+        leftColumn.style.flexDirection = "column";
+        leftColumn.style.alignItems = "center";
+        leftColumn.style.gap = "8px";
+        leftColumn.appendChild(createNode("🔋", "건전지", "전원 공급", "battery"));
+        if (currentPuzzle.type === "SERIES_PARALLEL") {
+          const mainClosed = !!switchStates["swMain"];
+          leftColumn.appendChild(
+            createNode(
+              mainClosed ? "🔗" : "⏸️",
+              "메인 직렬",
+              mainClosed ? "닫힘(통전)" : "열림(차단)",
+              "switch-status",
+              "main-series-node"
+            )
+          );
+        }
+
+        const leftBus = document.createElement("div");
+        leftBus.className = "bus-bar";
+        leftBus.id = "leftBus";
+
+        const branchesCol = document.createElement("div");
+        branchesCol.className = "branches-col";
+
+        const branchSwitches = currentPuzzle.switches.filter(s => !s.isShortRisk && s.id !== "swMain");
+        branchSwitches.forEach((sw, idx) => {
+          const bRow = document.createElement("div");
+          bRow.className = "branch-line";
+          bRow.id = `branch-row-${idx}`;
+
+          const isClosed = !!switchStates[sw.id];
+          bRow.appendChild(createHLine(isClosed, 32));
+          bRow.appendChild(
+            createNode(
+              isClosed ? "💡" : "🌑",
+              `전구 B${idx + 1}`,
+              isClosed ? "스위치 닫힘" : "스위치 열림",
+              `bulb ${isClosed ? "lit" : ""}`,
+              `bulb-b-${idx}`
+            )
+          );
+          bRow.appendChild(createHLine(isClosed, 32));
+          branchesCol.appendChild(bRow);
+        });
+
+        const rightBus = document.createElement("div");
+        rightBus.className = "bus-bar";
+        rightBus.id = "rightBus";
+
+        wrap.appendChild(leftColumn);
+        wrap.appendChild(leftBus);
+        wrap.appendChild(branchesCol);
+        wrap.appendChild(rightBus);
+        canvas.appendChild(wrap);
+      }
+
+      // 단락 스위치 경고 표시
+      const shortSw = currentPuzzle.switches.find(s => s.isShortRisk);
+      if (shortSw && switchStates[shortSw.id]) {
+        const warn = document.createElement("div");
+        warn.style.marginTop = "12px";
+        warn.style.color = "#f87171";
+        warn.style.fontWeight = "800";
+        warn.style.fontSize = "13px";
+        warn.textContent = "⚠️ 경고: 단락(합선) 경로가 연결되었습니다! 전류가 저항 없이 급증할 수 있습니다.";
+        canvas.appendChild(warn);
+      }
+
+      updateVisualEnergizedState();
+    }
+
+    function createNode(emoji, title, sub, extraClass = "", id = "") {
+      const div = document.createElement("div");
+      div.className = `component-node ${extraClass}`.trim();
+      if (id) div.id = id;
+      div.innerHTML = `
+        <span class="component-emoji">${emoji}</span>
+        <div class="component-label">${title}</div>
+        <div class="component-sub">${sub}</div>
+      `;
+      return div;
+    }
+
+    function createHLine(active, width = 36) {
+      const line = document.createElement("div");
+      line.className = `circuit-line-h ${active ? "energized" : ""}`.trim();
+      line.style.width = `${width}px`;
+      return line;
+    }
+
+    function updateVisualEnergizedState() {
+      const shortSw = currentPuzzle.switches.find(s => s.isShortRisk);
+      const hasShort = !!(shortSw && switchStates[shortSw.id]);
+
+      if (currentPuzzle.type === "SERIES") {
+        const allClosed = currentPuzzle.switches
+          .filter(s => !s.isShortRisk)
+          .every(s => !!switchStates[s.id]);
+
+        document.querySelectorAll(".circuit-line-h").forEach(el => {
+          el.classList.remove("energized", "short-circuit");
+          if (hasShort) {
+            el.classList.add("short-circuit");
+          } else if (allClosed) {
+            el.classList.add("energized");
+          }
+        });
+
+        for (let i = 0; i < currentPuzzle.bulbCount; i++) {
+          const bulb = document.getElementById(`bulb-s-${i}`);
+          if (bulb) {
+            bulb.classList.toggle("lit", allClosed && !hasShort);
+            const emojiEl = bulb.querySelector(".component-emoji");
+            if (emojiEl) emojiEl.textContent = allClosed && !hasShort ? "💡" : "🌑";
+          }
+        }
+      } else {
+        const mainOk = currentPuzzle.type === "PARALLEL" || !!switchStates["swMain"];
+        const leftBus = document.getElementById("leftBus");
+        const rightBus = document.getElementById("rightBus");
+        [leftBus, rightBus].forEach(bus => {
+          if (!bus) return;
+          bus.classList.remove("energized", "short-circuit");
+          if (hasShort && mainOk) bus.classList.add("short-circuit");
+          else if (mainOk) bus.classList.add("energized");
+        });
+
+        const branchSwitches = currentPuzzle.switches.filter(s => !s.isShortRisk && s.id !== "swMain");
+        branchSwitches.forEach((sw, idx) => {
+          const closed = mainOk && !!switchStates[sw.id];
+          const row = document.getElementById(`branch-row-${idx}`);
+          if (row) {
+            row.querySelectorAll(".circuit-line-h").forEach(line => {
+              line.classList.remove("energized", "short-circuit");
+              if (hasShort && closed) line.classList.add("short-circuit");
+              else if (closed) line.classList.add("energized");
+            });
+          }
+          const bulb = document.getElementById(`bulb-b-${idx}`);
+          if (bulb) {
+            bulb.classList.toggle("lit", closed && !hasShort);
+            const emojiEl = bulb.querySelector(".component-emoji");
+            if (emojiEl) emojiEl.textContent = closed && !hasShort ? "💡" : "🌑";
+          }
+        });
+      }
+
+      const closedNames = currentPuzzle.switches
+        .filter(s => switchStates[s.id])
+        .map(s => s.label);
+      document.getElementById("selectionSummary").textContent =
+        closedNames.length > 0 ? `닫힌 스위치: ${closedNames.join(", ")}` : "모든 스위치가 열려 있습니다";
+    }
+
+    function renderSwitchControls() {
+      const grid = document.getElementById("switchGrid");
+      grid.innerHTML = "";
+
+      currentPuzzle.switches.forEach(sw => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = !!switchStates[sw.id];
+        btn.className = `switch-btn ${active ? "active" : ""}`.trim();
+        btn.textContent = `${active ? "🟢 닫힘(연결)" : "⚪ 열림(끊김)"} — ${sw.label}`;
+        btn.onclick = () => {
+          if (isRoundLocked) return;
+          playTone("click");
+          switchStates[sw.id] = !switchStates[sw.id];
+          renderSwitchControls();
+          renderCircuitBoard();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function resetSwitches() {
+      if (isRoundLocked) return;
+      playTone("click");
+      currentPuzzle.switches.forEach(sw => {
+        switchStates[sw.id] = false;
+      });
+      renderSwitchControls();
+      renderCircuitBoard();
+    }
+
+    function startGame() {
+      ensureAudioContext();
+      playTone("click");
+      currentRound = 1;
+      document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("gameScreen").classList.remove("hidden");
+      setupRound(currentRound);
+    }
+
+    function setupRound(round) {
+      isRoundLocked = false;
+      timeLeft = ROUND_TIME_LIMIT;
+      roundStartTimestamp = performance.now();
+
+      currentPuzzle = generatePuzzleForRound(round);
+      switchStates = {};
+      currentPuzzle.switches.forEach(sw => {
+        switchStates[sw.id] = false;
+      });
+
+      const tier = getDifficultyTier(round);
+      document.getElementById("roundText").textContent = `${round} / ${TOTAL_ROUNDS} 라운드`;
+      document.getElementById("missionTitle").textContent = currentPuzzle.title;
+      document.getElementById("missionHint").textContent = currentPuzzle.hint;
+      document.getElementById("tierBadge").textContent =
+        round % 5 === 1 && round > 1
+          ? `난이도 상승! ${tier}단계 (${currentPuzzle.typeLabel})`
+          : `${tier}단계 · ${currentPuzzle.typeLabel}`;
+
+      document.getElementById("successBox").classList.add("hidden");
+      document.getElementById("controlsPanel").classList.remove("hidden");
+      document.getElementById("boardContainer").classList.remove("trip-effect");
+
+      renderSwitchControls();
+      renderCircuitBoard();
+      startTimerLoop();
+    }
+
+    function startTimerLoop() {
+      clearInterval(timerInterval);
+      updateTimerUI();
+
+      timerInterval = setInterval(() => {
+        if (isRoundLocked) return;
+        timeLeft = Math.max(0, +(timeLeft - 0.1).toFixed(1));
+        updateTimerUI();
+
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          triggerCircuitFailure("시간 초과(90초 경과)로 회로 과열 및 안전 차단이 발생했습니다!");
+        }
+      }, 100);
+    }
+
+    function updateTimerUI() {
+      const box = document.getElementById("timerDisplayBox");
+      const text = document.getElementById("timerText");
+      text.textContent = `${timeLeft.toFixed(1)}초`;
+      box.classList.toggle("danger", timeLeft <= 15.0);
+    }
+
+    function verifyCircuit() {
+      if (isRoundLocked) return;
+      playTone("click");
+
+      // 단락(합선) 스위치 확인
+      const shortSw = currentPuzzle.switches.find(s => s.isShortRisk);
+      if (shortSw && switchStates[shortSw.id]) {
+        triggerCircuitFailure("단락(합선) 경로가 연결되어 과전류가 발생했습니다!");
+        return;
+      }
+
+      // 각 스위치 목표 상태 일치 여부 확인
+      const allMatched = currentPuzzle.switches.every(sw => {
+        const actual = !!switchStates[sw.id];
+        return actual === sw.targetClosed;
+      });
+
+      if (!allMatched) {
+        triggerCircuitFailure("회로 연결이 목표와 다르거나 불완전한 연결로 회로가 손상되었습니다!");
+        return;
+      }
+
+      // 정답 처리 및 걸린 시간 계산
+      isRoundLocked = true;
+      clearInterval(timerInterval);
+      playTone("success");
+
+      const elapsedSec = ((performance.now() - roundStartTimestamp) / 1000).toFixed(2);
+      const playerName = getPlayerName();
+
+      document.getElementById("controlsPanel").classList.add("hidden");
+      const successBox = document.getElementById("successBox");
+      successBox.classList.remove("hidden");
+
+      const nextLabel =
+        currentRound >= TOTAL_ROUNDS
+          ? `🎉 축하합니다! 총 ${TOTAL_ROUNDS}라운드를 모두 완료했습니다! 이번 라운드 걸린 시간: ${elapsedSec}초`
+          : `⏱️ 이번 라운드 걸린 시간: ${elapsedSec}초 (남은 시간: ${timeLeft.toFixed(1)}초)`;
+
+      document.getElementById("elapsedTimeMessage").textContent = nextLabel;
+      document.getElementById("scienceExplanationText").textContent = `🔬 과학 원리: ${currentPuzzle.explanation}`;
+
+      const nextBtn = document.getElementById("nextRoundBtn");
+      if (currentRound >= TOTAL_ROUNDS) {
+        nextBtn.textContent = "처음 화면으로 돌아가기";
+        nextBtn.onclick = () => goHome();
+      } else {
+        nextBtn.textContent = `${currentRound + 1}라운드로 이동 ▶`;
+        nextBtn.onclick = () => goNextRound();
+      }
+
+      addSessionRecord({
+        name: playerName,
+        circuitType: currentPuzzle.typeLabel,
+        round: `${currentRound}R`,
+        elapsed: `${elapsedSec}초`,
+        status: "성공"
+      });
+    }
+
+    function goNextRound() {
+      playTone("click");
+      if (currentRound < TOTAL_ROUNDS) {
+        currentRound += 1;
+        setupRound(currentRound);
+      } else {
+        goHome();
+      }
+    }
+
+    function triggerCircuitFailure(reasonText) {
+      isRoundLocked = true;
+      clearInterval(timerInterval);
+      playTone("trip");
+
+      const elapsedSec = ((performance.now() - roundStartTimestamp) / 1000).toFixed(2);
+      const board = document.getElementById("boardContainer");
+      board.classList.add("trip-effect");
+
+      // 시각적으로 차단/합선 표시
+      document.querySelectorAll(".circuit-line-h, .bus-bar").forEach(el => {
+        el.classList.remove("energized");
+        el.classList.add("short-circuit");
+      });
+
+      addSessionRecord({
+        name: getPlayerName(),
+        circuitType: currentPuzzle ? currentPuzzle.typeLabel : "회로",
+        round: `${currentRound}R`,
+        elapsed: `${elapsedSec}초`,
+        status: "차단/실패"
+      });
+
+      // 경고 안내 후 처음 화면으로 복귀
+      const canvas = document.getElementById("circuitCanvas");
+      canvas.innerHTML = `
+        <div class="result-box fault" style="max-width:560px; text-align:center;">
+          <h2 class="result-heading" style="color:#f87171;">💥 회로 과부하·차단 발생!</h2>
+          <p style="color:#fee2e2; font-size:14px; margin:6px 0;">${reasonText}</p>
+          <div class="safety-note" style="text-align:left;">
+            <strong>⚡ 전기 안전 안내:</strong> 전지 양극과 음극을 저항 없이 직접 이으면(단락·합선)
+            전류가 갑자기 커져 전선이 뜨거워지고 화재나 감전 위험이 생길 수 있습니다.
+            실험실에서는 젖은 손으로 만지지 말고, 정격 전압과 퓨즈·차단기 안전 수칙을 지키세요.
+          </div>
+          <p style="font-size:13px; color:#cbd5e1; margin:0;">잠시 후 처음 화면으로 돌아갑니다...</p>
+        </div>
+      `;
+
+      setTimeout(() => {
+        goHome();
+      }, 2400);
+    }
+
+    function goHome() {
+      clearInterval(timerInterval);
+      isRoundLocked = false;
+      timeLeft = ROUND_TIME_LIMIT;
+      updateTimerUI();
+      document.getElementById("roundText").textContent = "대기 중 (총 30라운드)";
+      document.getElementById("gameScreen").classList.add("hidden");
+      document.getElementById("startScreen").classList.remove("hidden");
+    }
+
+    function addSessionRecord(entry) {
+      sessionRecords.unshift({
+        order: sessionRecords.length + 1,
+        ...entry
+      });
+      renderRecordsTable();
+    }
+
+    function renderRecordsTable() {
+      const tbody = document.getElementById("recordsTableBody");
+      if (sessionRecords.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="color:#64748b;">아직 기록이 없습니다. 첫 번째 도전을 시작해 보세요!</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = sessionRecords
+        .map(r => {
+          const color = r.status === "성공" ? "#34d399" : "#f87171";
+          return `
+            <tr>
+              <td>${r.order}</td>
+              <td>${escapeHtml(r.name)}</td>
+              <td>${escapeHtml(r.circuitType)}</td>
+              <td>${escapeHtml(r.round)}</td>
+              <td>${escapeHtml(r.elapsed)}</td>
+              <td style="color:${color}; font-weight:700;">${escapeHtml(r.status)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>

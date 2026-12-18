@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소화기관 방탈출 탐험</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: #090d16;
+      background-image: radial-gradient(circle at 50% 20%, #1e293b 0%, #090d16 80%);
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 14px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      background-color: #111827;
+      border: 2px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7), 0 0 25px rgba(56, 189, 248, 0.15);
+      overflow: hidden;
+      transition: border-color 0.25s, box-shadow 0.25s, background-color 0.25s;
+    }
+
+    /* 정답/오답 화면 반짝임 효과 */
+    .flash-correct {
+      border-color: #22c55e !important;
+      box-shadow: 0 0 40px rgba(34, 197, 94, 0.8) !important;
+      background-color: #0b2619 !important;
+    }
+
+    .flash-wrong {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 40px rgba(239, 68, 68, 0.8) !important;
+      background-color: #2a1013 !important;
+    }
+
+    .screen {
+      display: none;
+      padding: 22px;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    /* 1. 시작 화면 */
+    .start-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: #0284c7;
+      color: #e0f2fe;
+      font-size: 0.85rem;
+      font-weight: bold;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 8px;
+    }
+
+    .start-header h1 {
+      font-size: 2.05rem;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    .start-header p {
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+
+    .how-to-play {
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    .how-to-play ul {
+      list-style: none;
+      margin-top: 6px;
+    }
+
+    .how-to-play li {
+      margin-bottom: 5px;
+    }
+
+    .difficulty-box {
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .difficulty-box label {
+      display: block;
+      font-weight: bold;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+
+    .diff-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      flex: 1;
+      max-width: 250px;
+      padding: 12px;
+      background-color: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 10px;
+      color: #cbd5e1;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .diff-btn.selected {
+      background-color: #0369a1;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .diff-btn span {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: normal;
+      margin-top: 3px;
+      color: #bae6fd;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border: none;
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 1.15rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+    }
+
+    /* 2. 게임 화면 */
+    .top-bar {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: bold;
+      font-size: 0.98rem;
+    }
+
+    .location-tag {
+      color: #38bdf8;
+    }
+
+    .score-timer-group {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .room-lock-status {
+      color: #fb923c;
+      font-size: 0.9rem;
+    }
+
+    .score-tag {
+      color: #4ade80;
+    }
+
+    .timer-tag {
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background-color: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #4ade80);
+      transition: width 0.35s ease;
+    }
+
+    /* 포인트 앤 클릭 연구실 방 영역 */
+    .room-scene {
+      position: relative;
+      background: linear-gradient(180deg, #172033 0%, #0f172a 75%, #1e293b 75%, #0b1120 100%);
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .room-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .room-name {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: #f1f5f9;
+    }
+
+    .hint-toggle-btn {
+      background-color: #334155;
+      color: #fde047;
+      border: 1px solid #64748b;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .hint-toggle-btn:hover {
+      background-color: #475569;
+    }
+
+    .section-sublabel {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+
+    /* 상단 줄: 단서 사물 3개 / 하단 줄: 잠금장치 3개 (총 6개 오브젝트) */
+    .objects-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+
+    .room-obj {
+      background-color: rgba(30, 41, 59, 0.92);
+      border: 2px solid #475569;
+      border-radius: 10px;
+      padding: 11px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s;
+      position: relative;
+    }
+
+    .room-obj:hover {
+      border-color: #38bdf8;
+      transform: translateY(-2px);
+      background-color: #263449;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+    }
+
+    /* 잠금장치(문제) 카드 스타일 */
+    .room-obj.lock-obj {
+      border-color: #f59e0b;
+      background-color: rgba(120, 53, 15, 0.3);
+    }
+
+    .room-obj.lock-obj:hover {
+      border-color: #fbbf24;
+      box-shadow: 0 4px 14px rgba(251, 191, 36, 0.35);
+    }
+
+    /* 해제 완료된 잠금장치 */
+    .room-obj.lock-obj.solved {
+      border-color: #22c55e;
+      background-color: rgba(20, 83, 45, 0.45);
+    }
+
+    .obj-emoji {
+      font-size: 1.85rem;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .obj-label {
+      font-size: 0.84rem;
+      font-weight: bold;
+      color: #e2e8f0;
+    }
+
+    .obj-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      font-size: 0.68rem;
+      padding: 2px 5px;
+      border-radius: 5px;
+      background-color: #0284c7;
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .room-obj.lock-obj .obj-badge {
+      background-color: #d97706;
+    }
+
+    .room-obj.lock-obj.solved .obj-badge {
+      background-color: #16a34a;
+    }
+
+    /* 조사 결과 대화창 & 퍼즐 패널 */
+    .dialogue-box {
+      background-color: #0b1120;
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 13px;
+      min-height: 105px;
+    }
+
+    .dialogue-title {
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: #38bdf8;
+      margin-bottom: 5px;
+    }
+
+    .dialogue-text {
+      font-size: 0.94rem;
+      line-height: 1.52;
+      color: #e2e8f0;
+    }
+
+    /* 잠금장치(객관식 열쇠 또는 비밀번호 입력) UI */
+    .lock-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #334155;
+      display: none;
+    }
+
+    .lock-panel.active {
+      display: block;
+    }
+
+    .lock-choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .lock-btn {
+      background-color: #1e293b;
+      border: 1px solid #64748b;
+      border-radius: 8px;
+      padding: 9px 10px;
+      color: #f8fafc;
+      font-size: 0.88rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .lock-btn:hover {
+      border-color: #38bdf8;
+      background-color: #263449;
+    }
+
+    .code-input-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .code-input {
+      flex: 1;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid #64748b;
+      background-color: #1e293b;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: bold;
+      text-align: center;
+      letter-spacing: 3px;
+    }
+
+    .code-submit-btn {
+      padding: 9px 16px;
+      background-color: #0284c7;
+      border: none;
+      border-radius: 8px;
+      color: #ffffff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .code-submit-btn:hover {
+      background-color: #0369a1;
+    }
+
+    /* 하단 인벤토리 */
+    .inventory-bar {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .inv-title {
+      font-size: 0.82rem;
+      font-weight: bold;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .inv-slots {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 32px;
+    }
+
+    .inv-item {
+      background-color: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .inv-item:hover {
+      background-color: #0369a1;
+    }
+
+    .inv-empty {
+      color: #64748b;
+      font-size: 0.84rem;
+      padding: 4px 0;
+    }
+
+    /* 소화 도감 힌트 카드 */
+    .hint-card {
+      display: none;
+      margin-top: 10px;
+      background-color: #0f172a;
+      border: 1px solid #eab308;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.84rem;
+      color: #fef9c3;
+    }
+
+    .hint-card.open {
+      display: block;
+    }
+
+    .hint-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+    }
+
+    .hint-table th, .hint-table td {
+      border: 1px solid #334155;
+      padding: 5px 8px;
+      text-align: left;
+    }
+
+    .hint-table th {
+      background-color: #1e293b;
+      color: #38bdf8;
+    }
+
+    /* 3. 엔딩 화면 */
+    .end-box {
+      text-align: center;
+    }
+
+    .end-icon {
+      font-size: 4rem;
+      margin-bottom: 10px;
+    }
+
+    .end-title {
+      font-size: 1.9rem;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+
+    .end-subtitle {
+      color: #cbd5e1;
+      margin-bottom: 20px;
+      font-size: 1rem;
+    }
+
+    .result-stats {
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .stat-item {
+      background-color: #0f172a;
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #4ade80;
+    }
+
+    @media (max-width: 640px) {
+      .objects-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .lock-choices, .result-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container" id="appContainer">
+
+    <!-- 1. 시작 화면 -->
+    <div class="screen active" id="startScreen">
+      <div class="start-header">
+        <span class="badge">중학교 과학 · 방당 3문제(총 12문제) 포인트 앤 클릭</span>
+        <h1>🔬 소화기관 방탈출 탐험</h1>
+        <p>각 소화기관 연구실의 단서를 조사하고 3개의 잠금장치를 모두 열어 탈출하세요!</p>
+      </div>
+
+      <div class="how-to-play">
+        <strong>🕵️ 방탈출 탐험 규칙</strong>
+        <ul>
+          <li>🔍 <strong>1단계 - 단서 사물 조사:</strong> 각 방의 위쪽 3개 사물(현미경, 일지, 장치 등)을 클릭해 과학 단서를 모으세요.</li>
+          <li>🔐 <strong>2단계 - 잠금장치 3개 해제:</strong> 각 방의 아래쪽 3개 잠금장치(문제)를 모두 풀어야 다음 방 문이 열립니다! (총 4개 방 × 3문제 = 12문제)</li>
+          <li>📖 <strong>소화 도감 & 점수 규칙:</strong> 막힐 땐 <strong>[소화 도감 힌트]</strong>를 열어보세요. 문제당 +15점, 오답 시 -5점, 탈출 시 남은 시간이 보너스 점수로 합산됩니다!</li>
+        </ul>
+      </div>
+
+      <div class="difficulty-box">
+        <label>탐험 난이도를 선택하세요</label>
+        <div class="diff-buttons">
+          <button type="button" class="diff-btn selected" id="btnEasy" onclick="selectDifficulty('easy')">
+            🟢 쉬움 (240초)
+            <span>친절한 단서 안내 · 4분 제한 시간</span>
+          </button>
+          <button type="button" class="diff-btn" id="btnHard" onclick="selectDifficulty('hard')">
+            🔴 어려움 (180초)
+            <span>심화 추리 단서 · 3분 제한 시간</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" class="primary-btn" onclick="startGame()">🚪 1번 연구실 입장 및 탐험 시작</button>
+    </div>
+
+    <!-- 2. 게임 진행 화면 -->
+    <div class="screen" id="gameScreen">
+      <!-- 상단 상태바 -->
+      <div class="top-bar">
+        <div class="status-row">
+          <span class="location-tag" id="locationText">📍 1/4 방: 입 연구실</span>
+          <div class="score-timer-group">
+            <span class="room-lock-status" id="roomLockStatus">🔓 잠금 해제: 0 / 3</span>
+            <span class="score-tag" id="scoreText">점수: 0점</span>
+            <span class="timer-tag" id="timerText">⏱️ 240초</span>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressBar"></div>
+        </div>
+      </div>
+
+      <!-- 중앙 연구실 탐색 영역 -->
+      <div class="room-scene">
+        <div class="room-banner">
+          <div class="room-name" id="roomTitle">👄 1번 방: 입 (구강) 연구실</div>
+          <button type="button" class="hint-toggle-btn" onclick="toggleHint()">📖 소화 도감 힌트</button>
+        </div>
+
+        <div class="section-sublabel">🔎 [조사 구역] 클릭하여 단서를 수집하세요</div>
+        <div class="objects-grid" id="cluesGrid"></div>
+
+        <div class="section-sublabel">🔐 [잠금장치 구역] 3개의 문제를 모두 풀어야 다음 방으로 이동합니다!</div>
+        <div class="objects-grid" id="locksGrid"></div>
+
+        <!-- 조사 결과 대화창 및 자물쇠 패널 -->
+        <div class="dialogue-box">
+          <div class="dialogue-title" id="dialogueTitle">🔎 탐색 안내</div>
+          <div class="dialogue-text" id="dialogueText">
+            위쪽 조사 구역의 물건들을 먼저 클릭해 단서를 모은 뒤, 아래쪽 3개의 잠금장치를 풀어보세요!
+          </div>
+
+          <!-- 자물쇠(객관식 열쇠 또는 비밀번호 입력) 영역 -->
+          <div class="lock-panel" id="lockPanel"></div>
+        </div>
+
+        <!-- 소화 도감 힌트 카드 -->
+        <div class="hint-card" id="hintCard">
+          <strong>🔬 핵심 소화 요소 및 기관 정리 도감</strong>
+          <table class="hint-table">
+            <thead>
+              <tr>
+                <th>기관 / 소화액</th>
+                <th>주요 소화 요소</th>
+                <th>작용 (분해 및 흡수)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>입 (침)</td>
+                <td>아밀레이스</td>
+                <td>녹말 → 엿당으로 분해 (중성 환경에서 활발)</td>
+              </tr>
+              <tr>
+                <td>식도</td>
+                <td>꿈틀운동(연동운동)</td>
+                <td>근육 운동으로 음식물을 위까지 이동시킴</td>
+              </tr>
+              <tr>
+                <td>위 (위액)</td>
+                <td>펩신 (+염산)</td>
+                <td>염산이 살균 및 펩신 활성화를 돕고, 펩신이 단백질을 분해</td>
+              </tr>
+              <tr>
+                <td>간·쓸개 (쓸개즙)</td>
+                <td>쓸개즙 (효소 없음)</td>
+                <td>지방 덩어리를 작게 유화시켜 라이페이스 작용을 도움</td>
+              </tr>
+              <tr>
+                <td>이자 (이자액)</td>
+                <td>아밀레이스, 트립신, 라이페이스</td>
+                <td>녹말(→엿당), 단백질(→중간 산물), 지방(→지방산+모노글리세리드) 분해</td>
+              </tr>
+              <tr>
+                <td>소장 (장액·융털)</td>
+                <td>탄수화물·단백질 분해 효소 / 융털</td>
+                <td>최종 산물(포도당, 아미노산 등)로 분해 후 융털에서 흡수</td>
+              </tr>
+              <tr>
+                <td>대장</td>
+                <td>소화 효소 없음</td>
+                <td>남은 찌꺼기에서 주로 물(수분)을 흡수</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 하단 인벤토리 -->
+      <div class="inventory-bar">
+        <div class="inv-title">🎒 수집한 단서 가방 (클릭하면 내용을 다시 볼 수 있습니다)</div>
+        <div class="inv-slots" id="inventorySlots">
+          <span class="inv-empty">아직 수집한 단서가 없습니다. 조사 구역의 물건을 클릭해 보세요!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 엔딩 화면 -->
+    <div class="screen" id="endScreen">
+      <div class="end-box">
+        <div class="end-icon" id="endIcon">🏆</div>
+        <h2 class="end-title" id="endTitle">소화기관 방탈출 탐험 성공!</h2>
+        <p class="end-subtitle" id="endSubtitle">4개 방의 12개 잠금장치를 모두 해독하고 무사히 탈출했습니다!</p>
+
+        <div class="result-stats">
+          <div class="stat-item">
+            <div class="stat-label">최종 점수</div>
+            <div class="stat-value" id="finalScore">0점</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">해결한 문제 수</div>
+            <div class="stat-value" id="finalSolved">0 / 12</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">남은 시간</div>
+            <div class="stat-value" id="finalTime">0초</div>
+          </div>
+        </div>
+
+        <button type="button" class="primary-btn" onclick="resetToStart()">🔄 처음 화면으로 돌아가기</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 게임 상태 변수 (저장 기능 localStorage 미사용)
+    let difficulty = 'easy';
+    let currentRoomIndex = 0;
+    let score = 0;
+    let totalSolvedCount = 0;
+    let timeLeft = 240;
+    let timerInterval = null;
+    let inventory = [];
+    let solvedLocksInRoom = new Set();
+    let isTransitioning = false;
+    let audioCtx = null;
+
+    // 버튼 클릭 시에만 작동하는 Web Audio 효과음
+    function playTone(type) {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'correct') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.1);
+          osc.frequency.setValueAtTime(783.99, now + 0.2);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        } else if (type === 'wrong') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.setValueAtTime(165, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+      } catch (e) {}
+    }
+
+    // 4개 방 × 방당 3문제(총 12문제) 데이터
+    const rooms = [
+      {
+        location: "1/4 방: 입 연구실",
+        title: "👄 1번 방: 입 (구강) 연구실",
+        intro: "입 연구실에 들어왔습니다! 단서 사물 3개를 조사하고, 아래쪽 잠금장치 3개(효소 열쇠·분해 산물·식도 통로)를 모두 해제하세요.",
+        clues: [
+          {
+            id: "r1_c1",
+            emoji: "🔬",
+            label: "침 샘플 현미경",
+            itemName: "🔬 단서1: 아밀레이스",
+            easyText: "[현미경 관찰] 침 속에는 탄수화물 중 '녹말'을 분해하는 소화 효소인 '아밀레이스'가 들어 있습니다. (코드 첫째 자리: 1)",
+            hardText: "[현미경 관찰] 침샘에서 분비되어 중성 환경에서 다당류 녹말을 분해하는 효소가 확인되었습니다. (코드 첫째 자리: 1)"
+          },
+          {
+            id: "r1_c2",
+            emoji: "🍞",
+            label: "녹말 반응 실험기",
+            itemName: "🍞 단서2: 녹말→엿당",
+            easyText: "[실험 결과] 밥을 오래 씹으면 단맛이 나는 이유는 녹말이 아밀레이스에 의해 '엿당'으로 분해되기 때문입니다. (코드 둘째 자리: 4)",
+            hardText: "[실험 결과] 아이오딘 반응(청람색)을 보이던 녹말이 효소 작용 후 베네딕트 반응(황적색)을 보이는 이당류로 변했습니다. (코드 둘째 자리: 4)"
+          },
+          {
+            id: "r1_c3",
+            emoji: "📋",
+            label: "식도 이동 설계도",
+            itemName: "📋 단서3: 꿈틀운동",
+            easyText: "[설계도 기록] 입에서 잘게 부수어진 음식물은 '식도'의 근육 수축과 이완인 '꿈틀운동(연동운동)'을 통해 위로 내려갑니다. (코드 셋째 자리: 7)",
+            hardText: "[설계도 기록] 소화 효소는 분비되지 않으나 근육의 주기적 수축·이완 운동으로 음식물을 위로 운반하는 통로입니다. (코드 셋째 자리: 7)"
+          }
+        ],
+        locks: [
+          {
+            id: "r1_l1",
+            emoji: "🧪",
+            label: "잠금 1: 녹말 분해 효소",
+            lockType: "choice",
+            prompt: "🔒 [잠금 1] 침 속에 들어 있어 녹말을 분해하는 소화 효소 열쇠를 투입하세요!",
+            choices: [
+              { text: "🧪 아밀레이스", correct: true, feedback: "⭕ 잠금 1 해제! 침 속 아밀레이스가 녹말을 분해하기 시작했습니다." },
+              { text: "🧪 펩신", correct: false, feedback: "❌ 오답! 펩신은 위액에 들어 있는 단백질 분해 효소입니다." },
+              { text: "🧪 라이페이스", correct: false, feedback: "❌ 오답! 라이페이스는 이자액에 들어 있는 지방 분해 효소입니다." },
+              { text: "💧 쓸개즙", correct: false, feedback: "❌ 오답! 쓸개즙은 간에서 만들어지며 소화 효소가 없습니다." }
+            ]
+          },
+          {
+            id: "r1_l2",
+            emoji: "🍬",
+            label: "잠금 2: 분해 산물 확인",
+            lockType: "choice",
+            prompt: "🔒 [잠금 2] 입에서 녹말이 아밀레이스에 의해 분해되어 만들어지는 단맛의 물질은 무엇인가요?",
+            choices: [
+              { text: "🍬 엿당", correct: true, feedback: "⭕ 잠금 2 해제! 녹말은 입에서 엿당으로 분해됩니다." },
+              { text: "🥩 아미노산", correct: false, feedback: "❌ 오답! 아미노산은 단백질의 최종 분해 산물입니다." },
+              { text: "🥑 지방산", correct: false, feedback: "❌ 오답! 지방산은 지방의 분해 산물입니다." },
+              { text: "🧂 염산", correct: false, feedback: "❌ 오답! 염산은 위액에 포함된 산성 물질입니다." }
+            ]
+          },
+          {
+            id: "r1_l3",
+            emoji: "🚪",
+            label: "잠금 3: 식도 게이트 코드",
+            lockType: "code",
+            prompt: "🔒 [잠금 3] 단서 1, 2, 3에서 확인한 3자리 보안 코드를 입력해 식도 게이트를 개방하세요!",
+            answer: "147",
+            placeholder: "3자리 숫자 입력",
+            successFeedback: "⭕ 잠금 3 해제(147)! 식도의 꿈틀운동을 따라 2번 방(위 연구실)으로 이동합니다!",
+            wrongFeedback: "❌ 코드가 틀렸습니다! 위쪽 단서 사물 3개를 모두 클릭해 세 자리 숫자를 확인하세요."
+          }
+        ]
+      },
+      {
+        location: "2/4 방: 위 연구실",
+        title: "⚗️ 2번 방: 위 (강산성) 연구실",
+        intro: "강산성 위액이 가득한 위 연구실입니다! 단서 3개를 조사하고, 3개의 잠금장치를 모두 해제해 소장으로 내려가세요.",
+        clues: [
+          {
+            id: "r2_c1",
+            emoji: "🧫",
+            label: "위액 산도 측정기",
+            itemName: "🧫 단서1: 염산의 역할",
+            easyText: "[측정 결과] 위액 속 '염산'은 강한 산성(pH 2 부근)을 띠어 음식물과 함께 들어온 세균을 죽이고, 펩신이 잘 작용하도록 돕습니다.",
+            hardText: "[측정 결과] 위샘에서 분비되는 염산(HCl)은 살균 작용과 더불어 비활성 상태의 소화 효소를 활성화합니다."
+          },
+          {
+            id: "r2_c2",
+            emoji: "🥩",
+            label: "단백질 분해 반응조",
+            itemName: "🥩 단서2: 펩신 작용",
+            easyText: "[반응 결과] 위액 속 소화 효소인 '펩신'은 염산의 도움을 받아 '단백질'을 중간 단계의 작은 단백질로 분해합니다.",
+            hardText: "[반응 결과] 산성 조건에서 기질 특이성을 발휘하여 펩타이드 결합 일부를 끊어내는 위액의 효소입니다."
+          },
+          {
+            id: "r2_c3",
+            emoji: "📊",
+            label: "영양소 소화 기록판",
+            itemName: "📊 단서3: 위에서 소화 안됨",
+            easyText: "[기록판] 위에서는 '단백질'만 소화되며, 탄수화물(녹말)과 지방은 위액 효소에 의해 소화되지 않고 통과합니다. (보안 숫자: 309)",
+            hardText: "[기록판] 위액에는 아밀레이스나 라이페이스가 없으므로 오직 단백질만 화학적 소화가 일어납니다. (보안 숫자: 309)"
+          }
+        ],
+        locks: [
+          {
+            id: "r2_l1",
+            emoji: "🛡️",
+            label: "잠금 1: 염산의 기능",
+            lockType: "choice",
+            prompt: "🔒 [잠금 1] 위액에 들어 있는 강한 산성 물질인 '염산'의 주된 역할로 옳은 것은 무엇인가요?",
+            choices: [
+              { text: "🛡️ 음식물 속 세균을 제거하고 펩신의 작용을 돕는다", correct: true, feedback: "⭕ 잠금 1 해제! 염산은 살균 작용을 하고 펩신을 돕습니다." },
+              { text: "🍞 녹말을 포도당으로 직접 분해한다", correct: false, feedback: "❌ 오답! 염산은 소화 효소가 아니며 녹말을 분해하지 못합니다." },
+              { text: "🥑 지방을 작은 방울로 유화시킨다", correct: false, feedback: "❌ 오답! 지방을 유화시키는 것은 쓸개즙입니다." },
+              { text: "💧 대장에서 물을 흡수하도록 돕는다", correct: false, feedback: "❌ 오답! 염산은 위액의 성분입니다." }
+            ]
+          },
+          {
+            id: "r2_l2",
+            emoji: "🧪",
+            label: "잠금 2: 위액 소화 효소",
+            lockType: "choice",
+            prompt: "🔒 [잠금 2] 염산의 도움을 받아 단백질을 분해하는 위액 속 소화 효소를 선택하세요!",
+            choices: [
+              { text: "🧪 펩신", correct: true, feedback: "⭕ 잠금 2 해제! 위액의 펩신이 단백질을 분해했습니다." },
+              { text: "🧪 트립신", correct: false, feedback: "❌ 주의! 트립신도 단백질을 분해하지만 위액이 아닌 이자액에 들어 있습니다." },
+              { text: "🧪 아밀레이스", correct: false, feedback: "❌ 오답! 아밀레이스는 녹말을 분해합니다." },
+              { text: "🧪 라이페이스", correct: false, feedback: "❌ 오답! 라이페이스는 지방을 분해합니다." }
+            ]
+          },
+          {
+            id: "r2_l3",
+            emoji: "🔐",
+            label: "잠금 3: 소장 통로 암호",
+            lockType: "code",
+            prompt: "🔒 [잠금 3] 영양소 소화 기록판(단서 3)에서 확인한 3자리 보안 숫자를 입력해 소장 통로를 여세요!",
+            answer: "309",
+            placeholder: "3자리 숫자 입력",
+            successFeedback: "⭕ 잠금 3 해제(309)! 위 연구실을 통과해 3번 방(소장 중앙 제어실)으로 진입합니다!",
+            wrongFeedback: "❌ 암호가 틀렸습니다! '영양소 소화 기록판'을 클릭해 보안 숫자를 확인하세요."
+          }
+        ]
+      },
+      {
+        location: "3/4 방: 소장 중앙 제어실",
+        title: "🌀 3번 방: 소장 중앙 제어실",
+        intro: "간·쓸개·이자의 소화액과 장액이 모이는 소장 제어실입니다! 3가지 단서를 조사하고 3개의 제어 잠금장치를 모두 해제하세요.",
+        clues: [
+          {
+            id: "r3_c1",
+            emoji: "💧",
+            label: "간·쓸개 배관 모니터",
+            itemName: "💧 단서1: 쓸개즙 유화",
+            easyText: "[배관 안내] 간에서 만들어져 쓸개에 저장되었다가 소장으로 분비되는 '쓸개즙'은 소화 효소는 없지만 지방 덩어리를 잘게 부수어(유화) 소화를 돕습니다.",
+            hardText: "[배관 안내] 소화 효소를 함유하지 않으나 지질의 표면적을 넓혀 이자액의 지방 분해 효소가 효율적으로 작용하게 돕습니다."
+          },
+          {
+            id: "r3_c2",
+            emoji: "🧬",
+            label: "이자액 성분 분석기",
+            itemName: "🧬 단서2: 이자액 3대 효소",
+            easyText: "[분석 결과] 이자액에는 3대 영양소를 모두 분해하는 효소(아밀레이스, 트립신, 라이페이스)가 들어 있으며, 특히 지방은 '라이페이스'에 의해 지방산과 모노글리세리드로 분해됩니다.",
+            hardText: "[분석 결과] 십이지장으로 분비되는 이자액은 탄수화물·단백질·지방 분해 효소를 모두 보유하고 있습니다."
+          },
+          {
+            id: "r3_c3",
+            emoji: "🌿",
+            label: "소장 내벽 스캐너",
+            itemName: "🌿 단서3: 융털 흡수",
+            easyText: "[스캔 완료] 소장 안쪽 벽에는 수많은 주름과 '융털'이 있어 영양소와 닿는 표면적이 매우 넓으며, 최종 분해된 영양소가 이곳으로 흡수됩니다.",
+            hardText: "[스캔 완료] 모세혈관과 암죽관이 분포하는 소장 내벽의 미세 돌기 구조로, 최종 소화 산물의 흡수를 담당합니다."
+          }
+        ],
+        locks: [
+          {
+            id: "r3_l1",
+            emoji: "💛",
+            label: "잠금 1: 지방 유화 밸브",
+            lockType: "choice",
+            prompt: "🔒 [잠금 1] 소화 효소는 없지만 간에서 생성되어 쓸개에 저장되었다가 지방의 소화를 돕는 물질은 무엇인가요?",
+            choices: [
+              { text: "💧 쓸개즙", correct: true, feedback: "⭕ 잠금 1 해제! 쓸개즙이 지방을 작은 방울로 유화시켰습니다." },
+              { text: "🧪 위액", correct: false, feedback: "❌ 오답! 위액에는 염산과 펩신이 들어 있습니다." },
+              { text: "🧪 침", correct: false, feedback: "❌ 오답! 침에는 아밀레이스가 들어 있습니다." },
+              { text: "🧪 라이페이스", correct: false, feedback: "❌ 주의! 라이페이스는 지방을 직접 분해하는 '소화 효소'입니다." }
+            ]
+          },
+          {
+            id: "r3_l2",
+            emoji: "🧪",
+            label: "잠금 2: 이자액 지방 효소",
+            lockType: "choice",
+            prompt: "🔒 [잠금 2] 이자액에 들어 있으며 지방을 '지방산과 모노글리세리드'로 분해하는 효소를 선택하세요!",
+            choices: [
+              { text: "🧪 라이페이스", correct: true, feedback: "⭕ 잠금 2 해제! 라이페이스가 지방을 최종 산물로 분해했습니다." },
+              { text: "🧪 트립신", correct: false, feedback: "❌ 오답! 트립신은 이자액에 있는 단백질 분해 효소입니다." },
+              { text: "🧪 아밀레이스", correct: false, feedback: "❌ 오답! 아밀레이스는 녹말을 엿당으로 분해합니다." },
+              { text: "🧪 펩신", correct: false, feedback: "❌ 오답! 펩신은 위액의 단백질 분해 효소입니다." }
+            ]
+          },
+          {
+            id: "r3_l3",
+            emoji: "🚪",
+            label: "잠금 3: 영양소 흡수 장치",
+            lockType: "choice",
+            prompt: "🔒 [잠금 3] 최종 분해된 영양소(포도당, 아미노산, 지방산과 모노글리세리드)가 흡수되는 소장 내벽의 구조는?",
+            choices: [
+              { text: "🌿 융털", correct: true, feedback: "⭕ 잠금 3 해제! 소장 융털에서 영양소를 모두 흡수하고 4번 방(대장)으로 이동합니다!" },
+              { text: "🌬️ 폐포", correct: false, feedback: "❌ 오답! 폐포는 폐에서 기체 교환이 일어나는 구조입니다." },
+              { text: "🔬 콩팥", correct: false, feedback: "❌ 오답! 콩팥은 노폐물을 걸러 오줌을 만드는 배설기관입니다." },
+              { text: "🫀 심방", correct: false, feedback: "❌ 오답! 심방은 심장의 구조입니다." }
+            ]
+          }
+        ]
+      },
+      {
+        location: "4/4 방: 대장 최종 탈출구",
+        title: "🚀 4번 방: 대장 최종 탈출구",
+        intro: "마지막 관문인 대장 연구실입니다! 단서 3개를 확인하고 마지막 3개의 탈출 해치 잠금장치를 모두 해제하세요!",
+        clues: [
+          {
+            id: "r4_c1",
+            emoji: "📡",
+            label: "소화 효소 감지기",
+            itemName: "📡 단서1: 효소 없음",
+            easyText: "[감지 결과] 대장에는 소화샘이 거의 없어 소화 효소가 분비되지 않으므로, 영양소의 화학적 소화 작용이 거의 일어나지 않습니다.",
+            hardText: "[감지 결과] 소화 효소에 의한 분해 작용이 거의 없는 소화관의 마지막 구간입니다."
+          },
+          {
+            id: "r4_c2",
+            emoji: "🌊",
+            label: "수분 흡수 제어기",
+            itemName: "🌊 단서2: 주로 물 흡수",
+            easyText: "[제어기 안내] 대장에서는 소장에서 영양소가 흡수되고 남은 찌꺼기로부터 주로 '물(수분)'을 흡수합니다.",
+            hardText: "[제어기 안내] 잔여 물질에서 다량의 수분을 회수하여 체내 수분량을 조절합니다."
+          },
+          {
+            id: "r4_c3",
+            emoji: "🧭",
+            label: "최종 탈출 비밀번호판",
+            itemName: "🧭 단서3: 최종 코드 824",
+            easyText: "[비밀번호판] 입→식도→위→소장→대장의 모든 소화 원리 검증이 완료되었습니다! 최종 탈출 해치 코드는 '824'입니다.",
+            hardText: "[비밀번호판] 소화기관 전체 경로 검증 완료. 최종 탈출 승인 코드는 '824'입니다."
+          }
+        ],
+        locks: [
+          {
+            id: "r4_l1",
+            emoji: "🔬",
+            label: "잠금 1: 대장의 효소 여부",
+            lockType: "choice",
+            prompt: "🔒 [잠금 1] 대장에서 일어나는 소화 효소 작용에 대한 설명으로 옳은 것은 무엇인가요?",
+            choices: [
+              { text: "📡 소화 효소가 거의 분비되지 않아 소화 작용이 거의 없다", correct: true, feedback: "⭕ 잠금 1 해제! 대장에서는 소화 효소 작용이 거의 일어나지 않습니다." },
+              { text: "🍞 아밀레이스가 다량 분비되어 녹말을 최종 분해한다", correct: false, feedback: "❌ 오답! 아밀레이스는 침과 이자액에 들어 있습니다." },
+              { text: "🥩 펩신이 분비되어 남은 단백질을 분해한다", correct: false, feedback: "❌ 오답! 펩신은 위액에 들어 있습니다." },
+              { text: "🥑 쓸개즙을 만들어 지방을 직접 분해한다", correct: false, feedback: "❌ 오답! 쓸개즙은 간에서 만들어집니다." }
+            ]
+          },
+          {
+            id: "r4_l2",
+            emoji: "💧",
+            label: "잠금 2: 대장의 주요 기능",
+            lockType: "choice",
+            prompt: "🔒 [잠금 2] 대장이 남은 찌꺼기에서 주로 흡수하는 물질을 선택해 수분 회수 탱크를 가동하세요!",
+            choices: [
+              { text: "🌊 물 (수분)", correct: true, feedback: "⭕ 잠금 2 해제! 대장에서 물을 흡수하여 수분 회수 탱크 가동을 완료했습니다." },
+              { text: "🍞 녹말", correct: false, feedback: "❌ 오답! 녹말은 포도당으로 분해되어 소장에서 흡수됩니다." },
+              { text: "🥩 단백질", correct: false, feedback: "❌ 오답! 단백질은 아미노산으로 분해되어 소장에서 흡수됩니다." },
+              { text: "🥑 지방", correct: false, feedback: "❌ 오답! 지방은 지방산과 모노글리세리드로 분해되어 소장에서 흡수됩니다." }
+            ]
+          },
+          {
+            id: "r4_l3",
+            emoji: "🛸",
+            label: "잠금 3: 최종 탈출 해치",
+            lockType: "code",
+            prompt: "🔒 [잠금 3] 최종 탈출 비밀번호판(단서 3)에서 확인한 3자리 코드를 입력해 연구실을 탈출하세요!",
+            answer: "824",
+            placeholder: "3자리 숫자 입력",
+            successFeedback: "⭕ 최종 탈출 성공(824)! 모든 소화기관 방탈출 탐험을 완벽하게 완주했습니다!",
+            wrongFeedback: "❌ 코드가 일치하지 않습니다! '최종 탈출 비밀번호판'을 클릭해 숫자를 확인하세요."
+          }
+        ]
+      }
+    ];
+
+    function selectDifficulty(diff) {
+      difficulty = diff;
+      document.getElementById('btnEasy').classList.toggle('selected', diff === 'easy');
+      document.getElementById('btnHard').classList.toggle('selected', diff === 'hard');
+    }
+
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    function toggleHint() {
+      document.getElementById('hintCard').classList.toggle('open');
+    }
+
+    function triggerFlash(isCorrect) {
+      const container = document.getElementById('appContainer');
+      const cls = isCorrect ? 'flash-correct' : 'flash-wrong';
+      container.classList.remove('flash-correct', 'flash-wrong');
+      void container.offsetWidth;
+      container.classList.add(cls);
+      setTimeout(() => container.classList.remove(cls), 450);
+    }
+
+    function startGame() {
+      playTone('scan');
+      currentRoomIndex = 0;
+      score = 0;
+      totalSolvedCount = 0;
+      timeLeft = difficulty === 'easy' ? 240 : 180;
+      inventory = [];
+      solvedLocksInRoom = new Set();
+      isTransitioning = false;
+
+      document.getElementById('hintCard').classList.remove('open');
+      updateStatusBar();
+      renderRoom();
+      showScreen('gameScreen');
+
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateStatusBar();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    function updateStatusBar() {
+      const totalLocks = rooms.length * 3;
+      const room = rooms[currentRoomIndex];
+      document.getElementById('locationText').textContent = room ? `📍 ${room.location}` : `📍 4/4 방 탈출 완료`;
+      document.getElementById('roomLockStatus').textContent = `🔓 현재 방 잠금: ${solvedLocksInRoom.size} / 3`;
+      document.getElementById('scoreText').textContent = `점수: ${score}점`;
+      document.getElementById('timerText').textContent = `⏱️ ${timeLeft}초`;
+      document.getElementById('progressBar').style.width = `${Math.round((totalSolvedCount / totalLocks) * 100)}%`;
+    }
+
+    function renderInventory() {
+      const slots = document.getElementById('inventorySlots');
+      if (inventory.length === 0) {
+        slots.innerHTML = `<span class="inv-empty">아직 수집한 단서가 없습니다. 조사 구역의 물건을 클릭해 보세요!</span>`;
+        return;
+      }
+      slots.innerHTML = '';
+      inventory.forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'inv-item';
+        chip.textContent = item.name;
+        chip.onclick = () => {
+          playTone('scan');
+          document.getElementById('lockPanel').classList.remove('active');
+          document.getElementById('dialogueTitle').textContent = `🎒 수집한 단서 확인: ${item.name}`;
+          document.getElementById('dialogueText').textContent = item.desc;
+        };
+        slots.appendChild(chip);
+      });
+    }
+
+    function renderRoom() {
+      const room = rooms[currentRoomIndex];
+      inventory = [];
+      solvedLocksInRoom = new Set();
+      renderInventory();
+      updateStatusBar();
+
+      document.getElementById('roomTitle').textContent = room.title;
+      document.getElementById('dialogueTitle').textContent = "🔎 연구실 탐색 안내";
+      document.getElementById('dialogueText').textContent = room.intro;
+      document.getElementById('lockPanel').classList.remove('active');
+
+      // 1. 단서 사물 3개 렌더링
+      const cluesGrid = document.getElementById('cluesGrid');
+      cluesGrid.innerHTML = '';
+      room.clues.forEach(clue => {
+        const card = document.createElement('div');
+        card.className = 'room-obj';
+        card.id = `obj_${clue.id}`;
+        card.innerHTML = `
+          <span class="obj-badge">조사</span>
+          <span class="obj-emoji">${clue.emoji}</span>
+          <div class="obj-label">${clue.label}</div>
+        `;
+        card.onclick = () => inspectClue(clue);
+        cluesGrid.appendChild(card);
+      });
+
+      // 2. 잠금장치(문제) 3개 렌더링
+      const locksGrid = document.getElementById('locksGrid');
+      locksGrid.innerHTML = '';
+      room.locks.forEach(lock => {
+        const card = document.createElement('div');
+        card.className = 'room-obj lock-obj';
+        card.id = `obj_${lock.id}`;
+        card.innerHTML = `
+          <span class="obj-badge">잠금</span>
+          <span class="obj-emoji">${lock.emoji}</span>
+          <div class="obj-label">${lock.label}</div>
+        `;
+        card.onclick = () => openLock(lock);
+        locksGrid.appendChild(card);
+      });
+    }
+
+    function inspectClue(clue) {
+      if (isTransitioning) return;
+      playTone('scan');
+      document.getElementById('lockPanel').classList.remove('active');
+
+      const desc = difficulty === 'easy' ? clue.easyText : clue.hardText;
+      document.getElementById('dialogueTitle').textContent = `🔍 조사 결과: ${clue.label}`;
+      document.getElementById('dialogueText').textContent = desc;
+
+      if (!inventory.some(i => i.id === clue.id)) {
+        inventory.push({ id: clue.id, name: clue.itemName, desc: desc });
+        renderInventory();
+        const badge = document.querySelector(`#obj_${clue.id} .obj-badge`);
+        if (badge) {
+          badge.textContent = '완료';
+          badge.style.backgroundColor = '#16a34a';
+        }
+      }
+    }
+
+    function openLock(lock) {
+      if (isTransitioning) return;
+      playTone('scan');
+
+      const lockPanel = document.getElementById('lockPanel');
+      if (solvedLocksInRoom.has(lock.id)) {
+        lockPanel.classList.remove('active');
+        document.getElementById('dialogueTitle').textContent = `✅ 해제 완료: ${lock.label}`;
+        document.getElementById('dialogueText').textContent = "이미 해제된 잠금장치입니다! 남은 잠금장치들을 풀어 다음 방으로 이동하세요.";
+        return;
+      }
+
+      document.getElementById('dialogueTitle').textContent = `🔐 ${lock.label}`;
+      document.getElementById('dialogueText').textContent = lock.prompt;
+
+      lockPanel.innerHTML = '';
+      lockPanel.classList.add('active');
+
+      if (lock.lockType === 'choice') {
+        const choiceGrid = document.createElement('div');
+        choiceGrid.className = 'lock-choices';
+        lock.choices.forEach(ch => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lock-btn';
+          btn.textContent = ch.text;
+          btn.onclick = () => checkChoiceLock(lock, ch);
+          choiceGrid.appendChild(btn);
+        });
+        lockPanel.appendChild(choiceGrid);
+      } else if (lock.lockType === 'code') {
+        const row = document.createElement('div');
+        row.className = 'code-input-row';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 4;
+        input.className = 'code-input';
+        input.placeholder = lock.placeholder;
+
+        const submit = document.createElement('button');
+        submit.type = 'button';
+        submit.className = 'code-submit-btn';
+        submit.textContent = '잠금 해제';
+        submit.onclick = () => checkCodeLock(lock, input.value.trim());
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') checkCodeLock(lock, input.value.trim());
+        });
+
+        row.appendChild(input);
+        row.appendChild(submit);
+        lockPanel.appendChild(row);
+        input.focus();
+      }
+    }
+
+    function checkChoiceLock(lock, choice) {
+      if (isTransitioning) return;
+      if (choice.correct) {
+        handleLockSolved(lock, choice.feedback);
+      } else {
+        playTone('wrong');
+        triggerFlash(false);
+        score = Math.max(0, score - 5);
+        updateStatusBar();
+        document.getElementById('dialogueText').textContent = choice.feedback;
+      }
+    }
+
+    function checkCodeLock(lock, userCode) {
+      if (isTransitioning) return;
+      if (userCode === lock.answer) {
+        handleLockSolved(lock, lock.successFeedback);
+      } else {
+        playTone('wrong');
+        triggerFlash(false);
+        score = Math.max(0, score - 5);
+        updateStatusBar();
+        document.getElementById('dialogueText').textContent = lock.wrongFeedback;
+      }
+    }
+
+    function handleLockSolved(lock, feedbackText) {
+      playTone('correct');
+      triggerFlash(true);
+
+      solvedLocksInRoom.add(lock.id);
+      totalSolvedCount++;
+      score += 15;
+      updateStatusBar();
+
+      // UI에 잠금 해제 표시
+      const lockCard = document.getElementById(`obj_${lock.id}`);
+      if (lockCard) {
+        lockCard.classList.add('solved');
+        const badge = lockCard.querySelector('.obj-badge');
+        if (badge) badge.textContent = '해제됨';
+      }
+
+      document.getElementById('lockPanel').classList.remove('active');
+
+      // 방 안의 3개 잠금장치를 모두 풀었는지 확인
+      if (solvedLocksInRoom.size >= 3) {
+        isTransitioning = true;
+        document.getElementById('dialogueTitle').textContent = "🎉 현재 방의 모든 잠금장치 해제 완료!";
+        document.getElementById('dialogueText').textContent = `${feedbackText} (잠시 후 다음 구역으로 이동합니다!)`;
+
+        currentRoomIndex++;
+        setTimeout(() => {
+          isTransitioning = false;
+          if (currentRoomIndex >= rooms.length) {
+            score += timeLeft; // 남은 시간 보너스 점수
+            endGame(true);
+          } else {
+            renderRoom();
+          }
+        }, 1400);
+      } else {
+        const remain = 3 - solvedLocksInRoom.size;
+        document.getElementById('dialogueTitle').textContent = `✅ 잠금 해제 성공! (남은 잠금장치: ${remain}개)`;
+        document.getElementById('dialogueText').textContent = feedbackText;
+      }
+    }
+
+    function endGame(isCleared) {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+
+      const totalLocks = rooms.length * 3;
+      document.getElementById('progressBar').style.width = isCleared ? '100%' : `${Math.round((totalSolvedCount / totalLocks) * 100)}%`;
+
+      document.getElementById('endIcon').textContent = isCleared ? '🏆' : '⏰';
+      document.getElementById('endTitle').textContent = isCleared ? '소화기관 방탈출 탐험 성공!' : '제한 시간 종료!';
+      document.getElementById('endSubtitle').textContent = isCleared
+        ? '4개의 소화기관 연구실과 12개의 과학 잠금장치를 모두 해제하고 무사히 탈출했습니다!'
+        : '시간이 종료되었습니다. 단서 사물과 소화 도감 힌트를 활용해 12문제 완주에 다시 도전해 보세요!';
+
+      document.getElementById('finalScore').textContent = `${score}점`;
+      document.getElementById('finalSolved').textContent = `${totalSolvedCount} / ${totalLocks}`;
+      document.getElementById('finalTime').textContent = `${timeLeft}초`;
+
+      showScreen('endScreen');
+    }
+
+    function resetToStart() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      showScreen('startScreen');
+    }
+  </script>
+</body>
+</html>
