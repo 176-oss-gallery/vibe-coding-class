@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>좀비바이러스 생존게임</title>
+    <style>
+        /* 기본 스타일 및 시스템 폰트 설정 (외부 폰트 미사용) */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        }
+
+        body {
+            background-color: #030504;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 12px;
+        }
+
+        /* 가로 800px 기준 메인 게임 컨테이너 */
+        #game-container {
+            width: 100%;
+            max-width: 800px;
+            min-height: 600px;
+            background: radial-gradient(circle at 50% 25%, #0a1410 0%, #050806 60%, #020303 100%);
+            border: 2px solid #166534;
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(34, 197, 94, 0.15), inset 0 0 50px rgba(0, 0, 0, 0.9);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 18px 22px;
+        }
+
+        /* 배경 긴장감 연출용 펄스 테두리 */
+        #danger-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            box-shadow: inset 0 0 90px rgba(220, 38, 38, 0);
+            transition: box-shadow 0.35s ease;
+            z-index: 1;
+        }
+
+        #danger-vignette.warning {
+            box-shadow: inset 0 0 90px rgba(220, 38, 38, 0.55);
+            animation: vignettePulse 1s infinite alternate;
+        }
+
+        @keyframes vignettePulse {
+            from { box-shadow: inset 0 0 50px rgba(220, 38, 38, 0.25); }
+            to { box-shadow: inset 0 0 110px rgba(220, 38, 38, 0.65); }
+        }
+
+        /* 상단 HUD: 왼쪽 위(점수·남은 시간), 오른쪽 위(하트 5개 수명) */
+        #hud {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(34, 197, 94, 0.28);
+        }
+
+        .hud-left {
+            background: rgba(6, 15, 11, 0.9);
+            border: 1px solid rgba(34, 197, 94, 0.55);
+            border-radius: 10px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 190px;
+        }
+
+        .hud-stat {
+            font-size: 0.98rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .score-text { color: #4ade80; }
+        .time-text { color: #f87171; }
+
+        .hud-right {
+            background: rgba(20, 7, 7, 0.9);
+            border: 1px solid rgba(239, 68, 68, 0.55);
+            border-radius: 10px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .hud-life-label {
+            font-size: 0.78rem;
+            color: #fca5a5;
+            font-weight: bold;
+        }
+
+        .hearts-container {
+            display: flex;
+            gap: 4px;
+            font-size: 1.3rem;
+        }
+
+        .heart {
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        .heart.lost {
+            opacity: 0.2;
+            transform: scale(0.75);
+            filter: grayscale(100%);
+        }
+
+        /* 화면 전환 공통 섹션 */
+        .screen {
+            position: relative;
+            z-index: 5;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            text-align: center;
+            padding: 16px 6px;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* 시작 화면 */
+        .bio-alert {
+            background: rgba(185, 28, 28, 0.25);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 14px;
+            letter-spacing: 0.5px;
+        }
+
+        .game-title {
+            font-size: 2.3rem;
+            font-weight: 900;
+            color: #4ade80;
+            text-shadow: 0 0 18px rgba(74, 222, 128, 0.45);
+            margin-bottom: 12px;
+        }
+
+        .game-subtitle {
+            color: #cbd5e1;
+            font-size: 0.96rem;
+            line-height: 1.6;
+            max-width: 600px;
+            margin-bottom: 18px;
+        }
+
+        .mission-preview {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        .preview-chip {
+            background: rgba(15, 28, 21, 0.95);
+            border: 1px solid #22c55e;
+            color: #86efac;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            font-weight: bold;
+        }
+
+        /* 버튼 공통 */
+        .btn {
+            background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+            color: #ffffff;
+            border: 2px solid #4ade80;
+            border-radius: 12px;
+            padding: 13px 32px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 18px rgba(34, 197, 94, 0.35);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(34, 197, 94, 0.6);
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        /* 플레이 화면 */
+        #play-screen {
+            justify-content: space-between;
+            align-items: stretch;
+            text-align: left;
+        }
+
+        .mission-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .category-badge {
+            background: #14532d;
+            color: #86efac;
+            border: 1px solid #22c55e;
+            padding: 4px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: bold;
+        }
+
+        .progress-text {
+            color: #94a3b8;
+            font-size: 0.88rem;
+            font-weight: bold;
+        }
+
+        /* 바이러스/연구 진행 상황 바 */
+        .radar-bar-box {
+            background: rgba(10, 18, 14, 0.9);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .radar-track {
+            flex: 1;
+            height: 12px;
+            background: #1e293b;
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .radar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
+            transition: width 0.35s ease;
+        }
+
+        /* 1인칭 시점 복도 및 방화문 뷰포트 */
+        .fpv-viewport {
+            position: relative;
+            width: 100%;
+            height: 290px;
+            background: #030504;
+            border: 2px solid #166534;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.95);
+            cursor: crosshair;
+        }
+
+        #fpv-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 1인칭 손전등 조작 및 이동 컨트롤 바 */
+        .walk-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .walk-btn {
+            background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+            color: #f0fdfa;
+            border: 2px solid #2dd4bf;
+            border-radius: 12px;
+            padding: 12px 28px;
+            font-size: 1.05rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(45, 212, 191, 0.3);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .walk-btn:hover:not(:disabled) {
+            box-shadow: 0 6px 22px rgba(45, 212, 191, 0.55);
+        }
+
+        .walk-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .walk-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .walk-hint {
+            font-size: 0.84rem;
+            color: #94a3b8;
+        }
+
+        /* 문에 부딪혔을 때 뜨는 1인칭 문제 패널 */
+        #mission-panel {
+            display: none;
+            background: rgba(6, 12, 9, 0.96);
+            border: 2px solid #ef4444;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            box-shadow: 0 0 24px rgba(239, 68, 68, 0.25);
+        }
+
+        #mission-panel.active {
+            display: block;
+            animation: panelPop 0.25s ease-out;
+        }
+
+        @keyframes panelPop {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .fpv-status-tag {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #334155;
+            color: #86efac;
+            font-size: 0.78rem;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 6px;
+            z-index: 5;
+        }
+
+        .fpv-distance-tag {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #22c55e;
+            color: #4ade80;
+            font-size: 0.78rem;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 6px;
+            z-index: 5;
+        }
+
+        /* 문제 카드 */
+        .question-card {
+            background: rgba(8, 15, 12, 0.95);
+            border: 1px solid #334155;
+            border-left: 4px solid #ef4444;
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+        }
+
+        .scenario-line {
+            font-size: 0.86rem;
+            color: #fca5a5;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .question-text {
+            font-size: 1.08rem;
+            font-weight: bold;
+            color: #f8fafc;
+            line-height: 1.5;
+        }
+
+        /* 선택지 버튼 */
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            margin-bottom: 12px;
+        }
+
+        .option-btn {
+            background: #111c17;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px 15px;
+            font-size: 0.96rem;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.15s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #192b23;
+            border-color: #4ade80;
+            transform: translateX(4px);
+        }
+
+        .option-btn.correct {
+            background: #14532d;
+            border-color: #4ade80;
+            color: #dcfce7;
+        }
+
+        .option-btn.wrong {
+            background: #7f1d1d;
+            border-color: #f87171;
+            color: #fee2e2;
+        }
+
+        /* 과학 해설 피드백 박스 */
+        #feedback-box {
+            display: none;
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            line-height: 1.48;
+            margin-bottom: 12px;
+        }
+
+        #feedback-box.success {
+            display: block;
+            background: rgba(20, 83, 45, 0.78);
+            border: 1px solid #4ade80;
+            color: #dcfce7;
+        }
+
+        #feedback-box.error {
+            display: block;
+            background: rgba(127, 29, 29, 0.78);
+            border: 1px solid #f87171;
+            color: #fee2e2;
+        }
+
+        /* 하단 인벤토리 및 다음 버튼 */
+        .play-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(51, 65, 85, 0.6);
+            flex-wrap: wrap;
+        }
+
+        .inventory-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 0.84rem;
+            color: #94a3b8;
+        }
+
+        .item-chip {
+            background: rgba(20, 83, 45, 0.85);
+            border: 1px solid #22c55e;
+            color: #bbf7d0;
+            padding: 3px 9px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        /* 결과 화면 */
+        .rank-badge {
+            font-size: 2.6rem;
+            font-weight: 900;
+            margin: 8px 0;
+        }
+
+        .result-card {
+            background: rgba(10, 18, 14, 0.95);
+            border: 1px solid #22c55e;
+            border-radius: 12px;
+            padding: 14px 20px;
+            width: 100%;
+            max-width: 500px;
+            margin: 14px 0 20px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.96rem;
+            border-bottom: 1px dashed #334155;
+            padding-bottom: 5px;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        /* 오답 시 화면 흔들림 애니메이션 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-8px); }
+        }
+
+        .shake {
+            animation: shake 0.35s ease;
+        }
+
+        @media (max-width: 600px) {
+            .game-title { font-size: 1.75rem; }
+            .hud-left { min-width: 155px; }
+            .hearts-container { font-size: 1.1rem; }
+        }
+
+        /* 순수 코드 복사 버튼 스타일 */
+        #copy-code-btn {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 9999;
+            background: rgba(15, 28, 21, 0.92);
+            color: #4ade80;
+            border: 1px solid #22c55e;
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        #copy-code-btn:hover {
+            background: #14532d;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <div id="danger-vignette"></div>
+
+    <!-- 상단 HUD: 왼쪽 위(점수·남은 시간), 오른쪽 위(하트 5개) -->
+    <header id="hud">
+        <div class="hud-left">
+            <div class="hud-stat score-text">
+                <span>🏆 생존 점수:</span>
+                <span id="score-display">0</span>점
+            </div>
+            <div class="hud-stat time-text">
+                <span>⏱️ 남은 시간:</span>
+                <span id="time-display">90</span>초
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="hud-life-label">면역 방어 체력</div>
+            <div class="hearts-container" id="hearts-display">
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 1. 시작 화면 -->
+    <section id="start-screen" class="screen active">
+        <div class="bio-alert">☣️ BIO-HAZARD ALERT : 좀비 바이러스 확산 경보</div>
+        <h1 class="game-title">좀비바이러스 생존게임</h1>
+        <p class="game-subtitle">
+            원인 불명의 변이 바이러스가 퍼지기 시작했습니다!<br>
+            제한 시간 <strong>90초</strong> 안에 <strong>중학교 3학년 과학 핵심 미션</strong>을 완수하여
+            백신 재료와 생존 아이템을 확보하고 인류를 지켜내세요.
+        </p>
+
+        <div class="mission-preview">
+            <div class="preview-chip">⚗️ 화학 반응의 규칙성</div>
+            <div class="preview-chip">⚡ 운동 · 역학적 에너지</div>
+            <div class="preview-chip">🧬 생식과 유전 · 자극과 반응</div>
+        </div>
+
+        <button class="btn" id="start-btn">생존 미션 시작 ▶</button>
+    </section>
+
+    <!-- 2. 게임 플레이 화면 -->
+    <section id="play-screen" class="screen">
+        <div>
+            <div class="mission-header">
+                <span class="category-badge" id="category-badge">단원명</span>
+                <span class="progress-text" id="progress-text">미션 1 / 8</span>
+            </div>
+
+            <div class="radar-bar-box">
+                <span style="font-size: 0.85rem; font-weight: bold; color: #86efac;">🧪 백신 완성도</span>
+                <div class="radar-track">
+                    <div class="radar-fill" id="vaccine-bar"></div>
+                </div>
+                <span id="vaccine-percent" style="font-size: 0.85rem; font-weight: bold; color: #4ade80; min-width: 40px; text-align: right;">0%</span>
+            </div>
+
+            <!-- 1인칭 학교 복도 손전등 캔버스 뷰포트 -->
+            <div class="fpv-viewport" id="fpv-viewport">
+                <div class="fpv-status-tag" id="door-status-tag">🔦 손전등 ON · 학교 복도 탐험 중</div>
+                <div class="fpv-distance-tag" id="distance-tag">문까지: 10m</div>
+                <canvas id="fpv-canvas"></canvas>
+            </div>
+
+            <!-- 직접 이동 컨트롤 -->
+            <div class="walk-controls">
+                <button class="walk-btn" id="walk-btn">🚶 앞으로 가기 (W / ↑)</button>
+                <span class="walk-hint" id="walk-hint">마우스로 손전등을 움직여 어두운 학교 복도를 살펴보세요!</span>
+            </div>
+
+            <!-- 문에 부딪혔을 때 열리는 과학 미션 패널 -->
+            <div id="mission-panel">
+                <div class="question-card" style="margin-bottom: 10px; padding: 12px 14px;">
+                    <div class="scenario-line" id="scenario-text">상황 설명</div>
+                    <div class="question-text" id="question-text">문제 내용</div>
+                </div>
+
+                <div class="options-list" id="options-list" style="margin-bottom: 10px;"></div>
+
+                <div id="feedback-box"></div>
+            </div>
+        </div>
+
+        <div class="play-footer">
+            <div class="inventory-bar" id="inventory-bar">
+                <span>🎒 확보한 재료:</span>
+                <span style="color: #64748b;">없음</span>
+            </div>
+            <button class="btn" id="next-btn" style="display: none; padding: 9px 20px; font-size: 0.95rem;">다음 미션 ➔</button>
+        </div>
+    </section>
+
+    <!-- 3. 결과 및 순위 화면 -->
+    <section id="result-screen" class="screen">
+        <div class="bio-alert" id="result-tag">MISSION RESULT</div>
+        <h2 id="result-title" style="font-size: 1.9rem; color: #4ade80;">백신 개발 및 생존 성공!</h2>
+        <div class="rank-badge" id="rank-display" style="color: #facc15;">S 등급</div>
+        <p id="rank-desc" style="color: #cbd5e1; max-width: 520px; line-height: 1.5; font-size: 0.95rem;">
+            정확한 과학 지식으로 바이러스 확산을 완벽하게 막아냈습니다.
+        </p>
+
+        <div class="result-card">
+            <div class="result-row">
+                <span>🏆 최종 생존 점수</span>
+                <strong id="final-score" style="color: #4ade80;">0점</strong>
+            </div>
+            <div class="result-row">
+                <span>⏱️ 잔여 시간 보너스</span>
+                <strong id="time-bonus" style="color: #38bdf8;">+0점</strong>
+            </div>
+            <div class="result-row">
+                <span>❤️ 남은 체력 보너스</span>
+                <strong id="life-bonus" style="color: #f87171;">+0점</strong>
+            </div>
+            <div class="result-row">
+                <span>💉 확보한 백신·생존 아이템</span>
+                <strong id="final-items-count" style="color: #86efac;">0 / 8개</strong>
+            </div>
+        </div>
+
+        <button class="btn" id="restart-btn">다시 도전하기 🔄</button>
+    </section>
+</div>
+<script>
+    /* =========================================================================
+       1. 과학 개념 문제 데이터 (중학교 3학년 과학 교육과정 - 과학적 검증 완료)
+       ========================================================================= */
+    const missions = [
+        {
+            category: "화학 반응의 규칙성 · 질량 보존 법칙",
+            scenario: "⚠️ [실험실 밀봉] 바이러스 소독제를 만들기 위해 밀폐 용기에서 화학 반응을 진행했습니다.",
+            question: "닫힌 용기에서 탄산 칼슘과 묽은 염산이 반응하여 이산화 탄소 기체가 발생했을 때, 반응 전과 후의 전체 질량 변화는?",
+            options: [
+                "반응 전보다 질량이 줄어든다.",
+                "기체가 빠져나가지 않으므로 반응 전과 후의 전체 질량이 같다.",
+                "새로운 기체가 만들어졌으므로 반응 전보다 질량이 늘어난다."
+            ],
+            answer: 1,
+            reward: "🧪 밀폐 반응 용기",
+            explanation: "정답입니다! 화학 반응이 일어날 때 원자는 새로 생기거나 사라지지 않고 배열만 바뀌므로, 기체가 빠져나가지 않는 닫힌 용기에서는 반응 전후의 총질량이 같습니다(질량 보존 법칙)."
+        },
+        {
+            category: "화학 반응의 규칙성 · 일정 성분비 법칙",
+            scenario: "⚠️ [약품 배합] 항바이러스 용액의 재료인 물을 합성할 때 수소와 산소의 질량비를 맞춰야 합니다.",
+            question: "물을 구성하는 수소와 산소의 질량비가 1 : 8일 때, 수소 2g과 산소 20g을 완전히 반응시키면 생성되는 물의 질량은?",
+            options: [
+                "18g (산소 4g이 남는다)",
+                "22g (모두 반응한다)",
+                "10g (수소 1g이 남는다)"
+            ],
+            answer: 0,
+            reward: "💧 정제수 합성 키트",
+            explanation: "정답입니다! 수소 : 산소 = 1 : 8로 반응하므로 수소 2g에는 산소 16g이 필요합니다. 따라서 물 18g이 생성되고 산소 4g은 반응하지 않고 남습니다(일정 성분비 법칙)."
+        },
+        {
+            category: "기권과 날씨 · 포화 수증기량과 이슬점",
+            scenario: "⚠️ [연구실 습도 제어] 바이러스 확산을 막기 위해 연구실 공기의 온도를 낮추며 상태를 점검 중입니다.",
+            question: "현재 공기 덩어리의 실제 수증기량은 일정한데 기온만 계속 낮아질 때 나타나는 현상으로 옳은 것은?",
+            options: [
+                "포화 수증기량이 증가하고 상대 습도는 낮아진다.",
+                "포화 수증기량이 감소하고 상대 습도는 높아져 이슬점에 도달하면 응결이 시작된다.",
+                "이슬점이 함께 낮아져 절대 수증기가 응결되지 않는다."
+            ],
+            answer: 1,
+            reward: "🌡️ 정밀 온습도계",
+            explanation: "정답입니다! 기온이 낮아지면 공기가 최대로 품을 수 있는 포화 수증기량이 줄어들어 상대 습도가 높아지고, 이슬점에 도달하면 수증기가 물방울로 응결합니다."
+        },
+        {
+            category: "운동과 에너지 · 과학에서의 일",
+            scenario: "⚠️ [물자 운반] 백신 상자를 들고 생존 거점으로 이동 중입니다. 과학적으로 일을 한 경우를 찾으세요.",
+            question: "다음 중 과학에서 말하는 '일(W = F × s)'을 한 경우에 해당하는 것은?",
+            options: [
+                "무거운 백신 상자를 바닥에 놓은 채 힘껏 밀었지만 움직이지 않았다.",
+                "구호 물품 가방을 들고 수평인 복도를 일정한 속력으로 걸어갔다.",
+                "바닥에 있는 백신 상자를 들어 올려 1.5m 높이의 선반 위에 올려놓았다."
+            ],
+            answer: 2,
+            reward: "📦 비상 구호 물자",
+            explanation: "정답입니다! 과학에서의 일은 물체에 힘을 주어 힘의 방향으로 이동시켰을 때만 성립합니다. 들어 올려 선반에 놓는 것은 중력에 대해 일을 한 경우입니다."
+        },
+        {
+            category: "에너지 전환과 보존 · 역학적 에너지",
+            scenario: "⚠️ [방어벽 가동] 낙하하는 추의 에너지를 이용해 차단문을 닫으려 합니다. 에너지 변화를 계산하세요.",
+            question: "공기 저항이 없을 때, 높은 곳에서 가만히 놓은 공이 아래로 떨어지는 동안의 에너지 변화로 옳은 것은?",
+            options: [
+                "위치 에너지가 운동 에너지로 전환되며, 두 에너지의 합(역학적 에너지)은 일정하게 보존된다.",
+                "운동 에너지가 위치 에너지로 전환되며, 역학적 에너지가 점점 증가한다.",
+                "위치 에너지와 운동 에너지가 모두 감소하여 사라진다."
+            ],
+            answer: 0,
+            reward: "🔋 보조 전력 배터리",
+            explanation: "정답입니다! 마찰이나 공기 저항을 무시하면 낙하하는 물체의 감소한 위치 에너지만큼 운동 에너지가 증가하여 역학적 에너지의 총합은 항상 보존됩니다."
+        },
+        {
+            category: "자극과 반응 · 신경계와 반사",
+            scenario: "⚠️ [위기 대처] 뜨거운 실험 기구에 손이 닿을 뻔한 순간, 생각하기도 전에 손을 떼어냈습니다.",
+            question: "위와 같은 '무조건 반사'가 일어날 때 흥분 전달의 중추 역할을 하는 곳은?",
+            options: [
+                "대뇌",
+                "척수",
+                "소뇌"
+            ],
+            answer: 1,
+            reward: "🧤 방열 보호 장갑",
+            explanation: "정답입니다! 뜨거운 것에 닿았을 때 무의식적으로 손을 떼는 무조건 반사는 대뇌를 거치지 않고 척수가 중추가 되어 빠르게 반응합니다."
+        },
+        {
+            category: "생식과 유전 · 감수 분열",
+            scenario: "⚠️ [유전 분석] 바이러스 변이 과정을 이해하기 위해 생식세포 분열 원리를 확인합니다.",
+            question: "체세포 분열과 비교했을 때, 감수 분열(생식세포 분열)에서만 나타나는 특징으로 옳은 것은?",
+            options: [
+                "분열 후 딸세포의 염색체 수가 모세포와 같다.",
+                "감수 1분열 전기에 상동 염색체가 결합한 2가 염색체가 형성되고, 분열 후 염색체 수가 절반으로 줄어든다.",
+                "1회 분열하여 2개의 딸세포가 만들어진다."
+            ],
+            answer: 1,
+            reward: "🔬 전자 현미경 모듈",
+            explanation: "정답입니다! 감수 분열은 연속 2회 분열하며 감수 1분열에서 2가 염색체가 형성된 뒤 상동 염색체가 분리되어 딸세포의 염색체 수가 절반으로 줄어듭니다."
+        },
+        {
+            category: "생식과 유전 · 멘델의 유전 원리",
+            scenario: "⚠️ [최종 백신 배합] 저항성 유전자를 가진 개체의 자손 비율을 예측하여 최종 백신을 완성하세요.",
+            question: "둥근 완두(RR)와 주름진 완두(rr)를 교배하여 얻은 잡종 1대(Rr)를 자가 수분했을 때, 잡종 2대에서 나타나는 표현형의 비(둥근 것 : 주름진 것)는?",
+            options: [
+                "1 : 1",
+                "3 : 1",
+                "9 : 3 : 3 : 1"
+            ],
+            answer: 1,
+            reward: "💉 최종 백신 앰플",
+            explanation: "정답입니다! 잡종 1대(Rr)를 자가 수분하면 유전자형 비가 RR : Rr : rr = 1 : 2 : 1이 되므로, 표현형 비는 우성 : 열성 = 3 : 1이 됩니다(분리의 법칙)."
+        }
+    ];
+
+    /* =========================================================================
+       2. 게임 상태 및 DOM 요소 참조
+       ========================================================================= */
+    const state = {
+        score: 0,
+        timeLeft: 90,
+        lives: 5,
+        currentIndex: 0,
+        collectedItems: [],
+        isAnswered: false,
+        isRunning: false,
+        timerId: null,
+        playerZ: 0,
+        walkBobPhase: 0,
+        flashlightX: 0.5,
+        flashlightY: 0.45,
+        doorOpenProgress: 0,
+        isDoorReached: false,
+        isDoorOpening: false,
+        isWalkingKey: false
+    };
+
+    let animFrameId = null;
+
+    const containerEl = document.getElementById('game-container');
+    const dangerVignette = document.getElementById('danger-vignette');
+    const scoreDisplay = document.getElementById('score-display');
+    const timeDisplay = document.getElementById('time-display');
+    const heartsDisplay = document.getElementById('hearts-display');
+
+    const startScreen = document.getElementById('start-screen');
+    const playScreen = document.getElementById('play-screen');
+    const resultScreen = document.getElementById('result-screen');
+
+    const categoryBadge = document.getElementById('category-badge');
+    const progressText = document.getElementById('progress-text');
+    const vaccineBar = document.getElementById('vaccine-bar');
+    const vaccinePercent = document.getElementById('vaccine-percent');
+
+    const fpvViewport = document.getElementById('fpv-viewport');
+    const fpvCanvas = document.getElementById('fpv-canvas');
+    const ctx = fpvCanvas.getContext('2d');
+    const doorStatusTag = document.getElementById('door-status-tag');
+    const distanceTag = document.getElementById('distance-tag');
+
+    const walkBtn = document.getElementById('walk-btn');
+    const walkHint = document.getElementById('walk-hint');
+    const missionPanel = document.getElementById('mission-panel');
+
+    const scenarioText = document.getElementById('scenario-text');
+    const questionText = document.getElementById('question-text');
+    const optionsList = document.getElementById('options-list');
+    const feedbackBox = document.getElementById('feedback-box');
+    const inventoryBar = document.getElementById('inventory-bar');
+    const nextBtn = document.getElementById('next-btn');
+
+    /* =========================================================================
+       3. Web Audio API 효과음 (버튼 클릭 후에만 재생, 외부 파일 없음)
+       ========================================================================= */
+    const SoundFX = (() => {
+        let audioCtx = null;
+        function ensureCtx() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+        function playTone(freq, type, duration, gainVal = 0.08) {
+            const ac = ensureCtx();
+            if (!ac) return;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, ac.currentTime);
+            gain.gain.setValueAtTime(gainVal, ac.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start();
+            osc.stop(ac.currentTime + duration);
+        }
+        return {
+            click: () => playTone(520, 'sine', 0.07, 0.06),
+            step: () => playTone(110, 'triangle', 0.08, 0.07),
+            bump: () => playTone(85, 'sawtooth', 0.16, 0.09),
+            correct: () => {
+                playTone(523.25, 'sine', 0.12, 0.08);
+                setTimeout(() => playTone(659.25, 'sine', 0.12, 0.08), 100);
+                setTimeout(() => playTone(783.99, 'sine', 0.22, 0.08), 200);
+            },
+            wrong: () => {
+                playTone(190, 'sawtooth', 0.18, 0.08);
+                setTimeout(() => playTone(140, 'sawtooth', 0.25, 0.08), 140);
+            },
+            victory: () => {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => playTone(f, 'triangle', 0.25, 0.09), i * 120);
+                });
+            }
+        };
+    })();
+
+    /* =========================================================================
+       4. 1인칭 한국 학교 복도 및 손전등 렌더링 엔진
+       ========================================================================= */
+    function resizeCanvas() {
+        const rect = fpvViewport.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            fpvCanvas.width = rect.width;
+            fpvCanvas.height = rect.height;
+        }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function renderFPV() {
+        const w = fpvCanvas.width;
+        const h = fpvCanvas.height;
+        if (w === 0 || h === 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const progress = state.playerZ / 100;
+        const bobX = state.isDoorReached ? 0 : Math.cos(state.walkBobPhase * 0.5) * 3;
+        const bobY = state.isDoorReached ? 0 : Math.abs(Math.sin(state.walkBobPhase)) * 5;
+
+        const cx = w / 2 + bobX;
+        const cy = h * 0.52 + bobY;
+
+        const doorScale = 0.24 + progress * 0.72;
+        const dw = w * 0.34 * doorScale;
+        const dh = h * 0.78 * doorScale;
+        const dl = cx - dw / 2;
+        const dr = cx + dw / 2;
+        const dt = cy - dh / 2;
+        const db = cy + dh / 2;
+
+        // 1. 천장 (어두운 학교 석고 텍스처 톤)
+        ctx.fillStyle = '#0c100f';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(w, 0);
+        ctx.lineTo(dr, dt);
+        ctx.lineTo(dl, dt);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. 바닥 (한국 학교 테라조/리놀륨 바닥 기본색)
+        const floorGrad = ctx.createLinearGradient(0, db, 0, h);
+        floorGrad.addColorStop(0, '#141917');
+        floorGrad.addColorStop(1, '#222825');
+        ctx.fillStyle = floorGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(w, h);
+        ctx.lineTo(dr, db);
+        ctx.lineTo(dl, db);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. 왼쪽 벽 (상단 아이보리 회벽)
+        ctx.fillStyle = '#242926';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(dl, dt);
+        ctx.lineTo(dl, db);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 왼쪽 벽 하단 진녹색 걸레받이 페인트 (한국 학교 특유의 투톤 벽면)
+        const leftDadoTopY = h * 0.62;
+        const leftDadoFarY = dt + dh * 0.62;
+        ctx.fillStyle = '#182b23';
+        ctx.beginPath();
+        ctx.moveTo(0, leftDadoTopY);
+        ctx.lineTo(dl, leftDadoFarY);
+        ctx.lineTo(dl, db);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 오른쪽 벽 (상단 아이보리 회벽)
+        ctx.fillStyle = '#1e2421';
+        ctx.beginPath();
+        ctx.moveTo(w, 0);
+        ctx.lineTo(dr, dt);
+        ctx.lineTo(dr, db);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 오른쪽 벽 하단 진녹색 걸레받이 페인트
+        ctx.fillStyle = '#13241d';
+        ctx.beginPath();
+        ctx.moveTo(w, leftDadoTopY);
+        ctx.lineTo(dr, leftDadoFarY);
+        ctx.lineTo(dr, db);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3-1. 원근 디테일 요소 (바닥 타일, 천장 형광등, 좌측 교실 창문·게시판, 우측 철제 사물함)
+        const numBays = 5;
+        for (let i = 0; i < numBays; i++) {
+            const t1 = ((i / numBays) + (progress * 0.9)) % 1;
+            const t2 = Math.min(1, t1 + (0.7 / numBays));
+            if (t2 <= t1) continue;
+
+            const p1 = t1 * t1;
+            const p2 = t2 * t2;
+
+            // 바닥 타일 가로선
+            const py = db + (h - db) * p1;
+            const lx1 = dl * (1 - p1);
+            const rx1 = dr + (w - dr) * p1;
+            ctx.strokeStyle = 'rgba(203, 213, 225, 0.14)';
+            ctx.lineWidth = 1 + p1;
+            ctx.beginPath();
+            ctx.moveTo(lx1, py);
+            ctx.lineTo(rx1, py);
+            ctx.stroke();
+
+            // 바닥 테라조 미세 점 무늬 (현실감)
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.06)';
+            for (let dot = 1; dot <= 4; dot++) {
+                const dx = lx1 + (rx1 - lx1) * (dot / 5);
+                ctx.fillRect(dx, py + 4 * p1, 2, 2);
+            }
+
+            // 천장 형광등 (일부 깜빡이는 공포 연출)
+            const ceilY1 = dt * (1 - p1);
+            const ceilY2 = dt * (1 - p2);
+            const lHalfW1 = dw * 0.18 * (1 + p1 * 2.2);
+            const lHalfW2 = dw * 0.18 * (1 + p2 * 2.2);
+            const isFlicker = (i === 1 && Math.sin(Date.now() * 0.018) > 0.72);
+            ctx.fillStyle = isFlicker ? 'rgba(148, 163, 184, 0.12)' : 'rgba(209, 250, 229, 0.34)';
+            ctx.beginPath();
+            ctx.moveTo(cx - lHalfW1, ceilY1 + 2);
+            ctx.lineTo(cx + lHalfW1, ceilY1 + 2);
+            ctx.lineTo(cx + lHalfW2, ceilY2 + 2);
+            ctx.lineTo(cx - lHalfW2, ceilY2 + 2);
+            ctx.closePath();
+            ctx.fill();
+
+            const lx2 = dl * (1 - p2);
+            const rx2 = dr + (w - dr) * p2;
+            const wt1 = dt * (1 - p1);
+            const wb1 = db + (h - db) * p1;
+            const wt2 = dt * (1 - p2);
+            const wb2 = db + (h - db) * p2;
+
+            // 좌측 벽: 교실 창문 (어두운 밤 유리창 + 알루미늄 창틀)
+            const winTop1 = wt1 + (wb1 - wt1) * 0.22;
+            const winBot1 = wt1 + (wb1 - wt1) * 0.56;
+            const winTop2 = wt2 + (wb2 - wt2) * 0.22;
+            const winBot2 = wt2 + (wb2 - wt2) * 0.56;
+
+            ctx.fillStyle = '#0a1216';
+            ctx.beginPath();
+            ctx.moveTo(lx1, winTop1);
+            ctx.lineTo(lx2, winTop2);
+            ctx.lineTo(lx2, winBot2);
+            ctx.lineTo(lx1, winBot1);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = Math.max(1, 2 * p2);
+            ctx.stroke();
+
+            // 우측 벽: 한국 학교 철제 사물함 열
+            if (i % 2 === 0) {
+                const lockTop1 = wt1 + (wb1 - wt1) * 0.44;
+                const lockTop2 = wt2 + (wb2 - wt2) * 0.44;
+                ctx.fillStyle = '#2d3733';
+                ctx.beginPath();
+                ctx.moveTo(rx1, lockTop1);
+                ctx.lineTo(rx2, lockTop2);
+                ctx.lineTo(rx2, wb2);
+                ctx.lineTo(rx1, wb1);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15, 23, 20, 0.85)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // 사물함 가운데 문틈선
+                const rMid = (rx1 + rx2) / 2;
+                const tMid = (lockTop1 + lockTop2) / 2;
+                const bMid = (wb1 + wb2) / 2;
+                ctx.beginPath();
+                ctx.moveTo(rMid, tMid);
+                ctx.lineTo(rMid, bMid);
+                ctx.stroke();
+            } else {
+                // 우측 벽: 빨간 소화전함
+                const hTop1 = wt1 + (wb1 - wt1) * 0.42;
+                const hBot1 = wt1 + (wb1 - wt1) * 0.68;
+                const hTop2 = wt2 + (wb2 - wt2) * 0.42;
+                const hBot2 = wt2 + (wb2 - wt2) * 0.68;
+                ctx.fillStyle = '#7f1d1d';
+                ctx.beginPath();
+                ctx.moveTo(rx1, hTop1);
+                ctx.lineTo(rx2, hTop2);
+                ctx.lineTo(rx2, hBot2);
+                ctx.lineTo(rx1, hBot1);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
+
+        // 바닥 중앙 원근선 (실제 복도 타일 이음새)
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+        ctx.lineWidth = 1;
+        for (let col = 1; col <= 3; col++) {
+            const topX = dl + dw * (col / 4);
+            const botX = w * (col / 4);
+            ctx.beginPath();
+            ctx.moveTo(topX, db);
+            ctx.lineTo(botX, h);
+            ctx.stroke();
+        }
+
+        // 4. 전방 문 너머 다음 복도 빛
+        ctx.fillStyle = state.isDoorOpening ? '#166534' : '#060a08';
+        ctx.fillRect(dl, dt, dw, dh);
+        if (state.isDoorOpening) {
+            const glow = ctx.createLinearGradient(dl, dt, dl, db);
+            glow.addColorStop(0, '#86efac');
+            glow.addColorStop(1, '#14532d');
+            ctx.fillStyle = glow;
+            ctx.fillRect(dl, dt, dw, dh);
+        }
+
+        // 5. 전방 학교 나무 미닫이문 (세로 나뭇결 + 반투명 유리창 + 은색 손잡이)
+        const slideOffset = (dw / 2) * state.doorOpenProgress;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(dl, dt, dw, dh);
+        ctx.clip();
+
+        // 왼쪽 문짝
+        const woodLeft = ctx.createLinearGradient(dl - slideOffset, dt, cx - slideOffset, dt);
+        woodLeft.addColorStop(0, '#4e3524');
+        woodLeft.addColorStop(0.5, '#62422d');
+        woodLeft.addColorStop(1, '#432d1e');
+        ctx.fillStyle = woodLeft;
+        ctx.fillRect(dl - slideOffset, dt, dw / 2, dh);
+
+        // 오른쪽 문짝
+        const woodRight = ctx.createLinearGradient(cx + slideOffset, dt, dr + slideOffset, dt);
+        woodRight.addColorStop(0, '#432d1e');
+        woodRight.addColorStop(0.5, '#5d3f2b');
+        woodRight.addColorStop(1, '#473020');
+        ctx.fillStyle = woodRight;
+        ctx.fillRect(cx + slideOffset, dt, dw / 2, dh);
+
+        // 세로 나뭇결 디테일 선
+        ctx.strokeStyle = 'rgba(28, 16, 10, 0.35)';
+        ctx.lineWidth = 1;
+        for (let g = 1; g < 6; g++) {
+            const gxL = dl - slideOffset + (dw / 2) * (g / 6);
+            const gxR = cx + slideOffset + (dw / 2) * (g / 6);
+            ctx.beginPath();
+            ctx.moveTo(gxL, dt);
+            ctx.lineTo(gxL, db);
+            ctx.moveTo(gxR, dt);
+            ctx.lineTo(gxR, db);
+            ctx.stroke();
+        }
+
+        // 문틀 테두리
+        ctx.strokeStyle = '#2b1b11';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dl - slideOffset, dt, dw / 2, dh);
+        ctx.strokeRect(cx + slideOffset, dt, dw / 2, dh);
+
+        // 왼쪽·오른쪽 문 반투명 유리창 (격자 프레임 포함)
+        const gW = dw * 0.32;
+        const gH = dh * 0.33;
+        const gY = dt + dh * 0.13;
+        ctx.fillStyle = '#233136';
+        ctx.fillRect(dl - slideOffset + dw * 0.09, gY, gW, gH);
+        ctx.fillRect(cx + slideOffset + dw * 0.09, gY, gW, gH);
+
+        ctx.strokeStyle = '#3c291c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dl - slideOffset + dw * 0.09, gY, gW, gH);
+        ctx.strokeRect(cx + slideOffset + dw * 0.09, gY, gW, gH);
+
+        // 은색 매립형 손잡이
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(cx - 6 - slideOffset, cy + 4 * doorScale, 4, 22 * doorScale);
+        ctx.fillRect(cx + 2 + slideOffset, cy + 4 * doorScale, 4, 22 * doorScale);
+
+        ctx.restore();
+
+        // 문틀
+        ctx.strokeStyle = '#272c2a';
+        ctx.lineWidth = Math.max(4, 7 * doorScale);
+        ctx.strokeRect(dl, dt, dw, dh);
+
+        // 천장 바로 아래 녹색 비상구 유도등 (EXIT)
+        const exitW = Math.max(26, 44 * doorScale);
+        const exitH = Math.max(12, 18 * doorScale);
+        const exitY = dt - exitH - Math.max(20, 32 * doorScale);
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(cx - exitW / 2, exitY, exitW, exitH);
+        ctx.strokeStyle = '#86efac';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - exitW / 2, exitY, exitW, exitH);
+        ctx.fillStyle = '#f0fdf4';
+        ctx.font = `bold ${Math.max(8, Math.round(10 * doorScale))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('EXIT', cx, exitY + exitH / 2);
+
+        // 문 위 학급 팻말
+        const signW = dw * 0.65;
+        const signH = Math.max(14, 22 * doorScale);
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(cx - signW / 2, dt - signH - 4, signW, signH);
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - signW / 2, dt - signH - 4, signW, signH);
+        ctx.fillStyle = '#bbf7d0';
+        ctx.font = `bold ${Math.max(9, Math.round(12 * doorScale))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`3-${state.currentIndex + 1}반 교실문`, cx, dt - signH / 2 - 4);
+
+        // 6. 어두운 분위기 + 실시간 손전등(후레쉬) 광원 마스크
+        const fx = state.flashlightX * w;
+        const fy = state.flashlightY * h;
+        const radius = Math.min(w, h) * 0.65;
+
+        const darkGrad = ctx.createRadialGradient(fx, fy, radius * 0.12, fx, fy, radius * 1.15);
+        darkGrad.addColorStop(0, 'rgba(255, 250, 220, 0.04)');
+        darkGrad.addColorStop(0.42, 'rgba(2, 6, 4, 0.45)');
+        darkGrad.addColorStop(1, 'rgba(1, 3, 2, 0.94)');
+
+        ctx.fillStyle = darkGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 손전등 테두리 잔빛
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fx, fy, radius * 0.36, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    function stepForward() {
+        if (!state.isRunning || state.isDoorReached) return;
+        state.playerZ = Math.min(100, state.playerZ + 12);
+        state.walkBobPhase += 1.4;
+        SoundFX.step();
+
+        const metersLeft = Math.max(0, Math.ceil((100 - state.playerZ) / 10));
+        distanceTag.textContent = `문까지: ${metersLeft}m`;
+
+        if (state.playerZ >= 100) {
+            state.isDoorReached = true;
+            SoundFX.bump();
+            walkBtn.disabled = true;
+            walkHint.textContent = "문 앞에서 멈췄습니다. 문제를 풀어 잠금을 해제하세요!";
+            doorStatusTag.textContent = "🚪 문에 부딪힘! 잠금 해제 미션 발생";
+            doorStatusTag.style.borderColor = "#ef4444";
+            doorStatusTag.style.color = "#fca5a5";
+            missionPanel.classList.add('active');
+            // 부딪히는 흔들림 연출
+            fpvViewport.classList.remove('shake');
+            void fpvViewport.offsetWidth;
+            fpvViewport.classList.add('shake');
+        }
+    }
+
+    function gameLoop() {
+        if (state.isRunning) {
+            if (state.isWalkingKey && !state.isDoorReached) {
+                state.playerZ = Math.min(100, state.playerZ + 1.4);
+                state.walkBobPhase += 0.28;
+                const metersLeft = Math.max(0, Math.ceil((100 - state.playerZ) / 10));
+                distanceTag.textContent = `문까지: ${metersLeft}m`;
+                if (state.playerZ >= 100) {
+                    state.isWalkingKey = false;
+                    stepForward();
+                }
+            }
+            if (state.isDoorOpening && state.doorOpenProgress < 1) {
+                state.doorOpenProgress = Math.min(1, state.doorOpenProgress + 0.045);
+            }
+            renderFPV();
+        }
+        animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    /* =========================================================================
+       5. 화면 업데이트 및 게임 진행 함수
+       ========================================================================= */
+    function updateHUD() {
+        scoreDisplay.textContent = state.score;
+        timeDisplay.textContent = state.timeLeft;
+
+        // 하트 5개 표시 업데이트
+        const hearts = heartsDisplay.querySelectorAll('.heart');
+        hearts.forEach((heart, idx) => {
+            if (idx < state.lives) {
+                heart.classList.remove('lost');
+            } else {
+                heart.classList.add('lost');
+            }
+        });
+
+        // 남은 시간이 20초 이하이거나 체력이 2 이하일 때 긴장감 비네팅 경고 표시
+        if (state.isRunning && (state.timeLeft <= 20 || state.lives <= 2)) {
+            dangerVignette.classList.add('warning');
+        } else {
+            dangerVignette.classList.remove('warning');
+        }
+    }
+
+    function updateInventory() {
+        if (state.collectedItems.length === 0) {
+            inventoryBar.innerHTML = '<span>🎒 확보한 재료:</span><span style="color:#64748b;">없음</span>';
+            return;
+        }
+        const chips = state.collectedItems.map(item => `<span class="item-chip">${item}</span>`).join('');
+        inventoryBar.innerHTML = `<span>🎒 확보한 재료:</span>${chips}`;
+    }
+
+    function startGame() {
+        SoundFX.click();
+
+        state.score = 0;
+        state.timeLeft = 90;
+        state.lives = 5;
+        state.currentIndex = 0;
+        state.collectedItems = [];
+        state.isAnswered = false;
+        state.isRunning = true;
+        state.playerZ = 0;
+        state.doorOpenProgress = 0;
+        state.isDoorReached = false;
+        state.isDoorOpening = false;
+        state.isWalkingKey = false;
+
+        updateHUD();
+        updateInventory();
+
+        startScreen.classList.remove('active');
+        resultScreen.classList.remove('active');
+        playScreen.classList.add('active');
+
+        resizeCanvas();
+        renderMission();
+        if (!animFrameId) gameLoop();
+
+        if (state.timerId) clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+            if (!state.isRunning) return;
+            state.timeLeft--;
+            updateHUD();
+
+            if (state.timeLeft <= 0) {
+                endGame(false, "제한 시간 90초가 초과되어 바이러스 확산 차단에 실패했습니다.");
+            }
+        }, 1000);
+    }
+
+    function renderMission() {
+        state.isAnswered = false;
+        state.playerZ = 0;
+        state.doorOpenProgress = 0;
+        state.isDoorReached = false;
+        state.isDoorOpening = false;
+        state.isWalkingKey = false;
+
+        feedbackBox.className = '';
+        feedbackBox.style.display = 'none';
+        nextBtn.style.display = 'none';
+        missionPanel.classList.remove('active');
+
+        walkBtn.disabled = false;
+        walkHint.textContent = "마우스로 손전등을 움직여 어두운 학교 복도를 살펴보세요!";
+        distanceTag.textContent = "문까지: 10m";
+        doorStatusTag.textContent = "🔦 손전등 ON · 학교 복도 탐험 중";
+        doorStatusTag.style.borderColor = "#334155";
+        doorStatusTag.style.color = "#86efac";
+
+        const mission = missions[state.currentIndex];
+        const progressPct = Math.round((state.currentIndex / missions.length) * 100);
+
+        categoryBadge.textContent = mission.category;
+        progressText.textContent = `미션 ${state.currentIndex + 1} / ${missions.length}`;
+        vaccineBar.style.width = `${progressPct}%`;
+        vaccinePercent.textContent = `${progressPct}%`;
+
+        scenarioText.textContent = mission.scenario;
+        questionText.textContent = mission.question;
+
+        optionsList.innerHTML = '';
+        const nums = ['①', '②', '③'];
+
+        mission.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerHTML = `<strong style="color:#4ade80;">${nums[idx]}</strong><span>${optText}</span>`;
+            btn.addEventListener('click', () => handleAnswer(idx, btn));
+            optionsList.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(selectedIdx, selectedBtn) {
+        if (state.isAnswered || !state.isRunning) return;
+        state.isAnswered = true;
+
+        const mission = missions[state.currentIndex];
+        const allBtns = optionsList.querySelectorAll('.option-btn');
+        allBtns.forEach(b => { b.disabled = true; });
+
+        if (selectedIdx === mission.answer) {
+            SoundFX.correct();
+            selectedBtn.classList.add('correct');
+            state.score += 150;
+            state.collectedItems.push(mission.reward);
+            updateInventory();
+
+            // 1인칭 학교 나무문이 양옆으로 열림
+            state.isDoorOpening = true;
+            doorStatusTag.textContent = '🔓 문 잠금 해제! 통과 가능';
+            doorStatusTag.style.borderColor = '#4ade80';
+            doorStatusTag.style.color = '#86efac';
+
+            const nextPct = Math.round(((state.currentIndex + 1) / missions.length) * 100);
+            vaccineBar.style.width = `${nextPct}%`;
+            vaccinePercent.textContent = `${nextPct}%`;
+
+            feedbackBox.className = 'success';
+            feedbackBox.innerHTML = `<strong>✅ 정답! 문이 열렸습니다! [${mission.reward}] 획득 (+150점)</strong><br>${mission.explanation}`;
+        } else {
+            SoundFX.wrong();
+            selectedBtn.classList.add('wrong');
+            allBtns[mission.answer].classList.add('correct');
+            state.lives--;
+
+            // 화면 흔들림 효과
+            containerEl.classList.remove('shake');
+            void containerEl.offsetWidth;
+            containerEl.classList.add('shake');
+
+            feedbackBox.className = 'error';
+            feedbackBox.innerHTML = `<strong>❌ 오답! 면역 방어 체력이 1 감소했습니다.</strong><br>${mission.explanation}`;
+        }
+
+        updateHUD();
+
+        nextBtn.textContent = state.currentIndex < missions.length - 1 ? "문 열고 다음 구역으로 ➔" : "탈출 완료! 최종 결과 확인 🏆";
+        nextBtn.style.display = 'inline-block';
+    }
+
+    function nextMission() {
+        SoundFX.click();
+        nextBtn.style.display = 'none';
+        state.currentIndex++;
+        if (state.currentIndex >= missions.length) {
+            endGame(true, "모든 교실 문을 열고 탈출 및 백신 개발에 성공했습니다!");
+        } else {
+            renderMission();
+        }
+    }
+
+    function endGame(isSuccess, reasonText) {
+        state.isRunning = false;
+        if (state.timerId) clearInterval(state.timerId);
+        dangerVignette.classList.remove('warning');
+
+        playScreen.classList.remove('active');
+        resultScreen.classList.add('active');
+
+        const timeBonus = isSuccess ? state.timeLeft * 10 : 0;
+        const lifeBonus = state.lives * 50;
+        const finalScore = state.score + timeBonus + lifeBonus;
+
+        const resultTag = document.getElementById('result-tag');
+        const resultTitle = document.getElementById('result-title');
+        const rankDisplay = document.getElementById('rank-display');
+
+        if (isSuccess) {
+            SoundFX.victory();
+            resultTag.textContent = 'SURVIVAL SUCCESS';
+            resultTitle.textContent = '백신 개발 및 생존 성공!';
+            resultTitle.style.color = '#4ade80';
+        } else {
+            resultTag.textContent = 'MISSION FAILED';
+            resultTitle.textContent = '방역 작전 실패';
+            resultTitle.style.color = '#f87171';
+        }
+
+        document.getElementById('rank-desc').textContent = reasonText;
+
+        let rank = 'C 등급';
+        let rankColor = '#94a3b8';
+        if (isSuccess && finalScore >= 1800) {
+            rank = 'S 등급 (최고 방역관)';
+            rankColor = '#facc15';
+        } else if (isSuccess && finalScore >= 1450) {
+            rank = 'A 등급 (우수 연구원)';
+            rankColor = '#4ade80';
+        } else if (isSuccess) {
+            rank = 'B 등급 (생존자)';
+            rankColor = '#38bdf8';
+        }
+
+        rankDisplay.textContent = rank;
+        rankDisplay.style.color = rankColor;
+
+        document.getElementById('final-score').textContent = `${finalScore}점`;
+        document.getElementById('time-bonus').textContent = `+${timeBonus}점`;
+        document.getElementById('life-bonus').textContent = `+${lifeBonus}점`;
+        document.getElementById('final-items-count').textContent = `${state.collectedItems.length} / ${missions.length}개`;
+    }
+
+    /* =========================================================================
+       6. 이벤트 리스너 연결
+       ========================================================================= */
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('next-btn').addEventListener('click', nextMission);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // 앞으로 가기 버튼 & 키보드(W / ↑) 이동
+    walkBtn.addEventListener('click', stepForward);
+    window.addEventListener('keydown', (e) => {
+        if (!state.isRunning || state.isDoorReached) return;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            state.isWalkingKey = true;
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+            state.isWalkingKey = false;
+        }
+    });
+
+    // 마우스 및 터치로 손전등(후레쉬) 방향 조종
+    function updateFlashlight(clientX, clientY) {
+        const rect = fpvViewport.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        state.flashlightX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        state.flashlightY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    }
+    fpvViewport.addEventListener('mousemove', (e) => updateFlashlight(e.clientX, e.clientY));
+    fpvViewport.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+            updateFlashlight(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    // 외부 주소/미리보기 스크립트 제외 순수 게임 코드 복사 기능
+    document.getElementById('copy-code-btn').addEventListener('click', function () {
+        const styleEl = document.querySelector('style');
+        const containerElCopy = document.getElementById('game-container');
+        const scriptEls = document.querySelectorAll('script');
+        const mainScript = scriptEls[scriptEls.length - 1];
+
+        const pureHtml = [
+            '<!DOCTYPE html>',
+            '<html lang="ko">',
+            '<head>',
+            '    <meta charset="UTF-8">',
+            '    <meta name="viewport" content="width=device-width, initial-scale=1.0">',
+            '    <title>좀비바이러스 생존게임</title>',
+            '    <style>' + (styleEl ? styleEl.innerHTML : '') + '</style>',
+            '</head>',
+            '<body>',
+            (containerElCopy ? containerElCopy.outerHTML : ''),
+            '<script>' + (mainScript ? mainScript.innerHTML : '') + '<\/script>',
+            '</body>',
+            '</html>'
+        ].join('\n');
+
+        const textarea = document.createElement('textarea');
+        textarea.value = pureHtml;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            const btn = this;
+            btn.textContent = '✅ 복사 완료!';
+            setTimeout(() => { btn.textContent = '📋 순수 코드 복사'; }, 2000);
+        } catch (err) {
+            this.textContent = '복사 실패 (에디터 직접 복사)';
+        }
+        document.body.removeChild(textarea);
+    });
+</script>
+</body>
+</html>
