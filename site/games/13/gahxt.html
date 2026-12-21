@@ -594,8 +594,20 @@ function olyMenu(){
  $('mbox').innerHTML='<h2>🏆 올림피아 대회장</h2><div class="sci">지금 내 몸 점수(추정): <b>'+physique().toFixed(0)+'</b> / 100 · 단계: '+TN[T]+'<br>점수는 근육 크기, 단계, 체지방(복근)으로 정해져요. 출전하면 2시간이 걸리고 하루 한 번만 나갈 수 있어요.</div><div style="display:flex;flex-direction:column;gap:6px"><button class="act" onclick="olyGo(1)">🥉 동네 대회 (누구나)</button><button class="act" '+(T>=2?'':'disabled style="opacity:.4"')+' onclick="olyGo(2)">🥈 전국 대회 (중급자 이상)</button><button class="act" '+(T>=3?'':'disabled style="opacity:.4"')+' onclick="olyGo(3)">🥇 올림피아 (상급자 이상)</button></div><div style="text-align:center;margin-top:10px"><button class="go" style="font-size:16px;padding:6px 26px" onclick="closeModal()">나가기</button></div>';
  $('modal').classList.add('on');
 }
-function olyGo(d){closeModal();S.olyDay=S.day;S.busy=true;adv(2);Object.assign(OLY,{on:1,div:d,t0:performance.now(),ph:'intro',pi:0,gr:[],sc:[],done:0,js:0,ps0:0});beep(300,.1);say('🏆 '+DIVN[d]+' 시작! 포즈마다 SPACE를 타이밍에 맞춰 눌러 무대 매너 점수를 얻어요.')}
-function olyJudge(){const q=OLY,ph=physique();q.done=1;q.gr.push(q.grade);q.sc[q.pi]=[0,1,2].map(i=>Math.max(0,Math.min(10,(ph*.75+q.grade*.25)/10+Math.sin(q.pi*7+i*3)*.4)).toFixed(1));q.ph='judge';q.js=performance.now();beep(q.grade>=70?800:300,.15)}
+function olyGo(d){closeModal();S.olyDay=S.day;S.busy=true;adv(2);Object.assign(OLY,{on:1,div:d,t0:performance.now(),ph:'intro',pi:0,gr:[],sc:[],done:0,js:0,ps0:0,pp:[]});beep(300,.1);say('🏆 '+DIVN[d]+' 시작! 포즈마다 SPACE를 타이밍에 맞춰 눌러 무대 매너 점수를 얻어요.')}
+function olyJudge(){const q=OLY,ph=physique();q.done=1;q.gr.push(q.grade);q.sc[q.pi]=[0,1,2].map(i=>Math.max(0,Math.min(10,(ph*.75+q.grade*.25)/10+Math.sin(q.pi*7+i*3)*.4)).toFixed(1));q.ph='judge';q.js=performance.now();beep(q.grade>=70?800:300,.15);
+ const avg=q.sc[q.pi].reduce((a,b)=>a+parseFloat(b),0)/3;
+ if(ph<DIVR[q.div][0]||avg<5){boo();spawnPop(['우~~~!','야유!','아직 일러요!','준비 부족!','더 키워 와요!','우~~!'],'#ff5566');say('😬 관중이 야유를 보내요... 아직 몸이 대회 수준이 아니에요. 더 키워서 다시 도전해요!')}
+ else if(avg>=8.5)spawnPop(['와아!','멋져요!','브라보!','와아아!'],'#ffd84a')}
+function spawnPop(T,c){const t=performance.now();for(let i=0;i<6;i++)OLY.pp.push({t:T[i%T.length],c,x:120+Math.random()*560,y:90+Math.random()*220,t0:t+i*140,r:(Math.random()-.5)*.5,s:.8+Math.random()*.7})}
+function boo(){
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const now=AC.currentTime;
+ for(const f of[150,190,230]){const o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(f*1.25,now);o.frequency.exponentialRampToValueAtTime(f*.8,now+1.3);
+  l.frequency.value=5.5;lg.gain.value=9;l.connect(lg);lg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.07,now+.15);g.gain.exponentialRampToValueAtTime(.0001,now+1.4);
+  o.connect(g);g.connect(AC.destination);o.start(now);l.start(now);o.stop(now+1.5);l.stop(now+1.5)}}catch(e){}
+}
 function olyPress(){
  const q=OLY;if(!q.on)return;const t=performance.now();
  if(q.ph==='sweep'&&!q.done){const d=Math.abs((t-q.ps0)/1800-.62);q.grade=d<.04?100:d<.12?70:40;q.gtxt=d<.04?'PERFECT!':d<.12?'GOOD!':'아쉬워요';olyJudge()}
@@ -604,6 +616,7 @@ function olyPress(){
 function olyResult(){
  const q=OLY,pr=q.gr.reduce((a,b)=>a+b,0)/q.gr.length;
  q.final=physique()*.75+pr*.25;q.rank=1+DIVR[q.div].filter(r=>r>q.final).length;q.ph='result';
+ if(q.rank>=5){boo();spawnPop(['우~~~!','야유!','더 키워 와요!','우~~!'],'#ff5566')}
  if(q.rank<=3)ach('oly1');if(q.div===3&&q.rank===1)ach('olyW');
  say(q.rank===1?'🥇 우승! 축하해요!':q.rank<=3?'🏅 '+q.rank+'위 입상!':'😅 '+q.rank+'위. 더 키워서 다시 도전해요!');beep(q.rank<=3?900:250,.3);
 }
@@ -639,6 +652,10 @@ function drawOly(g,t){
   L.forEach((r,i)=>{g.fillStyle=r[0]==='나'?'#ff6b78':'#fff';g.font='800 16px sans-serif';g.textAlign='left';g.fillText((i+1)+'위  '+r[0],240,112+i*30);g.textAlign='right';g.fillText(r[1].toFixed(1)+'점',560,112+i*30)});
   g.textAlign='center';g.fillStyle='#9b9ba8';g.font='13px sans-serif';g.fillText('내 몸 점수 '+physique().toFixed(0)+'점(75%) + 무대 매너(25%) · 상대 점수는 게임용 가상 값이에요',400,306);g.fillText('[SPACE / 클릭 : 마치기]',400,326);
  }
+ for(const p of q.pp){const e=(performance.now()-p.t0)/1000;if(e<0||e>2.2)continue;
+  const sc=p.s*(e<.18?e/.18*1.5:1.5-Math.min(.5,(e-.18)*2)),al=e>1.6?(2.2-e)/.6:1;
+  g.save();g.globalAlpha=al;g.translate(p.x,p.y);g.rotate(p.r);g.scale(sc,sc);g.textAlign='center';g.font='800 34px sans-serif';g.lineWidth=7;g.strokeStyle='#000';g.strokeText(p.t,0,0);g.fillStyle=p.c;g.fillText(p.t,0,0);g.restore()}
+ if(q.pp.length&&q.pp[0].c==='#ff5566'){const e=(performance.now()-q.pp[0].t0)/1000;if(e>0&&e<.5){g.fillStyle='rgba(255,40,60,'+(.25*(1-e*2))+')';g.fillRect(0,0,W,H)}}
 }
 addEventListener('keydown',e=>{if(e.code==='Space'&&OLY.on){e.preventDefault();if(!e.repeat)olyPress()}});
 function endBA(){const q=FP.ba;if(!q)return;FP.ba=null;q.cb()}
