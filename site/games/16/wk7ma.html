@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>원소 타워 (Element Tower)</title>
+  <style>
+    /* ==========================================================================
+       [디자인 시스템 및 기본 스타일]
+       외부 폰트/라이브러리 없이 시스템 고딕 및 자체 SVG/CSS로 사이버 과학 실험실 구현
+       ========================================================================== */
+    :root {
+      --bg-deep: #040b18;
+      --bg-mid: #081833;
+      --bg-light: #0e2a54;
+      --cyan-neon: #00f0ff;
+      --cyan-soft: #38bdf8;
+      --blue-electric: #2563eb;
+      --emerald-safe: #10b981;
+      --amber-gold: #fbbf24;
+      --danger-red: #f43f5e;
+      --panel-bg: rgba(9, 23, 48, 0.88);
+      --panel-border: rgba(56, 189, 248, 0.35);
+      --text-main: #f0f9ff;
+      --text-sub: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #0d2750 0%, #061226 55%, #02060f 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+    }
+
+    /* 배경 그리드 및 과학 실험실 분위기 효과 */
+    .lab-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 메인 앱 컨테이너 */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      z-index: 1;
+    }
+
+    /* ==========================================================================
+       [상단 HUD 바]
+       ========================================================================== */
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: rgba(4, 12, 26, 0.85);
+      border-bottom: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      gap: 8px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+      color: var(--cyan-neon);
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 38, 76, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .stat-pill.checkpoint-pill {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .stat-pill.timer-pill {
+      border-color: rgba(0, 240, 255, 0.5);
+      color: var(--cyan-neon);
+      font-variant-numeric: tabular-nums;
+      min-width: 96px;
+      justify-content: center;
+    }
+
+    .icon-btn {
+      background: rgba(15, 38, 76, 0.9);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      padding: 6px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(37, 99, 235, 0.45);
+      border-color: var(--cyan-neon);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* ==========================================================================
+       [게임 메인 스테이지 영역]
+       ========================================================================== */
+    .stage-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 상단 문제 카드 (게임 진행 중 표시) */
+    .question-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92%, 520px);
+      background: linear-gradient(135deg, rgba(8, 26, 56, 0.94), rgba(14, 45, 92, 0.92));
+      border: 2px solid var(--cyan-neon);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 240, 255, 0.25);
+      border-radius: 18px;
+      padding: 12px 18px;
+      text-align: center;
+      z-index: 15;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .question-banner.shake {
+      animation: bannerShake 0.4s ease;
+      border-color: var(--danger-red);
+    }
+
+    @keyframes bannerShake {
+      0%, 100% { transform: translateX(-50%); }
+      20% { transform: translateX(calc(-50% - 10px)); }
+      40% { transform: translateX(calc(-50% + 10px)); }
+      60% { transform: translateX(calc(-50% - 6px)); }
+      80% { transform: translateX(calc(-50% + 6px)); }
+    }
+
+    .q-meta {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--cyan-soft);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .q-badge {
+      background: rgba(0, 240, 255, 0.16);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+    }
+
+    .q-badge.safe-floor {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--emerald-safe);
+      color: #6ee7b7;
+    }
+
+    .q-element-name {
+      font-size: clamp(1.45rem, 4vw, 2.05rem);
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+      text-shadow: 0 2px 10px rgba(0, 240, 255, 0.35);
+    }
+
+    .q-hint-line {
+      font-size: 0.8rem;
+      color: #bae6fd;
+      margin-top: 3px;
+      opacity: 0.9;
+    }
+
+    /* 하단 발판 선택 버튼 영역 (직관적 터치/클릭 + 캔버스 발판 연동) */
+    .choice-dock {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94%, 560px);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      z-index: 16;
+    }
+
+    .pad-btn {
+      position: relative;
+      background: linear-gradient(180deg, #133972 0%, #0a2044 100%);
+      border: 2px solid #38bdf8;
+      border-bottom: 6px solid #0284c7;
+      border-radius: 16px;
+      padding: 14px 8px;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease, opacity 0.2s ease;
+    }
+
+    .pad-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      border-color: var(--cyan-neon);
+      box-shadow: 0 12px 24px rgba(0, 240, 255, 0.3);
+      background: linear-gradient(180deg, #1a4b94 0%, #0d2b59 100%);
+    }
+
+    .pad-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      border-bottom-width: 2px;
+    }
+
+    .pad-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .pad-btn.broken {
+      background: linear-gradient(180deg, #4c1122 0%, #290812 100%);
+      border-color: var(--danger-red);
+      border-bottom-color: #9f1239;
+      opacity: 0.35;
+      transform: scale(0.93) rotate(-3deg);
+    }
+
+    .pad-btn.correct-flash {
+      background: linear-gradient(180deg, #059669 0%, #064e3b 100%);
+      border-color: #34d399;
+      border-bottom-color: #047857;
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.7);
+    }
+
+    .pad-key-hint {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--cyan-soft);
+      background: rgba(4, 12, 26, 0.65);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    .pad-symbol {
+      font-size: clamp(1.5rem, 4.5vw, 2.1rem);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .pad-sub {
+      font-size: 0.72rem;
+      color: #93c5fd;
+      margin-top: 2px;
+    }
+
+    /* ==========================================================================
+       [우측 미니 타워 높이 게이지]
+       ========================================================================== */
+    .tower-gauge {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: min(64%, 400px);
+      background: rgba(6, 18, 38, 0.85);
+      border: 1px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 14;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .gauge-step {
+      width: 28px;
+      height: 11px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.15);
+      font-size: 0.6rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.45);
+      transition: all 0.25s ease;
+    }
+
+    .gauge-step.safe {
+      background: rgba(16, 185, 129, 0.28);
+      border: 1px solid rgba(16, 185, 129, 0.7);
+      color: #6ee7b7;
+    }
+
+    .gauge-step.top-goal {
+      background: rgba(251, 191, 36, 0.28);
+      border: 1px solid rgba(251, 191, 36, 0.8);
+      color: #fde68a;
+    }
+
+    .gauge-step.passed {
+      background: var(--cyan-soft);
+      color: #041024;
+    }
+
+    .gauge-step.current {
+      background: var(--cyan-neon);
+      color: #020813;
+      transform: scale(1.18);
+      box-shadow: 0 0 10px var(--cyan-neon);
+    }
+
+    /* ==========================================================================
+       [상태 알림 토스트 (체크포인트 도달 / 추락 복귀 피드백)]
+       ========================================================================== */
+    .toast-banner {
+      position: absolute;
+      top: 115px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(6, 22, 46, 0.95);
+      border: 1.5px solid var(--cyan-neon);
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 90%;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast-banner.safe {
+      border-color: var(--emerald-safe);
+      color: #6ee7b7;
+    }
+
+    .toast-banner.warn {
+      border-color: var(--danger-red);
+      color: #fecdd3;
+    }
+
+    /* ==========================================================================
+       [모달 / 오버레이 화면 (시작 화면, 클리어 화면, 원소 도감)]
+       ========================================================================== */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 9, 22, 0.84);
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, #0b1f42 0%, #061229 100%);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 24px;
+      width: min(100%, 540px);
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 24px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 30px rgba(0, 240, 255, 0.15);
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: rgba(0, 240, 255, 0.15);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      color: var(--cyan-neon);
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: clamp(1.6rem, 5vw, 2.15rem);
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 8px;
+      line-height: 1.2;
+    }
+
+    .modal-desc {
+      font-size: 0.92rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .rule-box {
+      background: rgba(4, 13, 29, 0.7);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: #e0f2fe;
+    }
+
+    .rule-box li {
+      list-style: none;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .rule-box li:last-child {
+      margin-bottom: 0;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #0284c7 0%, #00c6ff 100%);
+      color: #021024;
+      font-size: 1.08rem;
+      font-weight: 900;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 20px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 198, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 240, 255, 0.5);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      background: rgba(15, 39, 77, 0.9);
+      color: #e0f2fe;
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 14px;
+      padding: 11px 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(29, 78, 152, 0.6);
+      border-color: var(--cyan-neon);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* ==========================================================================
+       [명예의 전당 TOP 3 랭킹 보드]
+       ========================================================================== */
+    .hall-of-fame {
+      background: rgba(4, 12, 28, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .hof-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .hof-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--amber-gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hof-reset-btn {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .hof-reset-btn:hover {
+      color: #fecdd3;
+      border-color: var(--danger-red);
+    }
+
+    .hof-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .hof-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 36, 72, 0.65);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+    }
+
+    .hof-rank {
+      font-weight: 900;
+      width: 28px;
+    }
+
+    .hof-rank.r1 { color: #fbbf24; }
+    .hof-rank.r2 { color: #e2e8f0; }
+    .hof-rank.r3 { color: #d97706; }
+
+    .hof-name {
+      flex: 1;
+      font-weight: 700;
+      color: #f8fafc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding-right: 8px;
+    }
+
+    .hof-time {
+      font-weight: 800;
+      color: var(--cyan-neon);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hof-empty {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.84rem;
+      padding: 10px 0;
+    }
+
+    /* 랭킹 입력 폼 */
+    .nickname-form {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .privacy-notice {
+      font-size: 0.76rem;
+      color: #a7f3d0;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nick-input {
+      flex: 1;
+      background: rgba(4, 12, 26, 0.9);
+      border: 1.5px solid var(--cyan-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .nick-input:focus {
+      border-color: var(--cyan-neon);
+    }
+
+    .save-btn {
+      background: var(--emerald-safe);
+      color: #022c22;
+      font-weight: 900;
+      border: none;
+      border-radius: 10px;
+      padding: 0 16px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       [원소 암기 카드 도감 그리드]
+       ========================================================================== */
+    .element-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .el-card {
+      background: rgba(12, 33, 68, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+      position: relative;
+    }
+
+    .el-card.checkpoint-card {
+      border-color: rgba(16, 185, 129, 0.7);
+      background: rgba(8, 42, 46, 0.85);
+    }
+
+    .el-num {
+      font-size: 0.7rem;
+      color: var(--cyan-soft);
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .el-sym {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin: 2px 0;
+    }
+
+    .el-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #bae6fd;
+    }
+
+    .el-tip {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+
+    /* 커스텀 확인 대화상자 (alert/confirm 대체) */
+    .confirm-box {
+      background: #091a38;
+      border: 1.5px solid var(--danger-red);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .confirm-box.hidden {
+      display: none;
+    }
+
+    @media (max-width: 480px) {
+      .hud-header {
+        padding: 8px 10px;
+      }
+      .brand-title span {
+        display: none;
+      }
+      .tower-gauge {
+        width: 34px;
+        right: 6px;
+      }
+      .gauge-step {
+        width: 22px;
+        height: 9px;
+        font-size: 0.52rem;
+      }
+      .choice-dock {
+        bottom: 12px;
+        gap: 8px;
+      }
+      .pad-btn {
+        padding: 12px 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="lab-grid"></div>
+
+  <div id="app">
+    <!-- 상단 상태 표시줄 (HUD) -->
+    <header class="hud-header">
+      <div class="brand-title">
+        <!-- 자체 SVG 원자 아이콘 -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="2.5" fill="#00f0ff"/>
+          <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(30 12 12)"/>
+          <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(150 12 12)"/>
+          <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(90 12 12)"/>
+        </svg>
+        <span>원소 타워</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" id="floorStat">🏢 1 / 20층</div>
+        <div class="stat-pill checkpoint-pill" id="checkpointStat">🛡️ 안전지대: 1층</div>
+        <div class="stat-pill timer-pill" id="timerStat">⏱️ 00.0초</div>
+        <button class="icon-btn" id="openGuideBtn" title="원소 암기 카드 보기">📘 원소 도감</button>
+        <button class="icon-btn" id="soundToggleBtn" title="효과음 켜기/끄기">🔊</button>
+      </div>
+    </header>
+
+    <!-- 게임 스테이지 -->
+    <main class="stage-wrapper" id="stageWrapper">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 현재 층 원소 문제 카드 -->
+      <div class="question-banner" id="questionBanner">
+        <div class="q-meta">
+          <span class="q-badge" id="qFloorBadge">1층 · 원자번호 1번</span>
+          <span class="q-badge safe-floor hidden" id="qSafeBadge">🛡️ 안전지대(체크포인트)</span>
+        </div>
+        <div class="q-element-name" id="qElementName">수소</div>
+        <div class="q-hint-line" id="qHintLine">우주에서 가장 가볍고 많은 원소</div>
+      </div>
+
+      <!-- 상태 알림 토스트 -->
+      <div class="toast-banner" id="toastBanner"></div>
+
+      <!-- 우측 미니 타워 진행 게이지 (1층~20층) -->
+      <aside class="tower-gauge" id="towerGauge" aria-label="타워 높이 진행도"></aside>
+
+      <!-- 하단 3개 원소 기호 발판 선택 버튼 -->
+      <div class="choice-dock" id="choiceDock">
+        <button class="pad-btn" data-index="0" id="padBtn0">
+          <span class="pad-key-hint">1 / ←</span>
+          <span class="pad-symbol" id="padSym0">H</span>
+          <span class="pad-sub">발판 A</span>
+        </button>
+        <button class="pad-btn" data-index="1" id="padBtn1">
+          <span class="pad-key-hint">2 / ↑</span>
+          <span class="pad-symbol" id="padSym1">He</span>
+          <span class="pad-sub">발판 B</span>
+        </button>
+        <button class="pad-btn" data-index="2" id="padBtn2">
+          <span class="pad-key-hint">3 / →</span>
+          <span class="pad-symbol" id="padSym2">Li</span>
+          <span class="pad-sub">발판 C</span>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==========================================================================
+       [시작 화면 오버레이]
+       ========================================================================== -->
+  <section class="overlay-screen" id="startScreen">
+    <div class="modal-card">
+      <span class="hero-badge">중학교 과학 · 물질의 구성</span>
+      <h1 class="modal-title">원소 타워 (Element Tower)</h1>
+      <p class="modal-desc">
+        1번 <strong>수소(H)</strong>부터 20번 <strong>칼슘(Ca)</strong>까지! 정확한 원소 기호 발판을 밟고 20층 정상에 도전하세요.
+      </p>
+
+      <ul class="rule-box">
+        <li>🚀 <strong>점프 & 추락:</strong> 제시된 원소 이름에 맞는 원소 기호 발판(3개 중 1개)을 선택해 한 층씩 올라갑니다. 오답 발판을 밟으면 발판이 부서지며 추락합니다!</li>
+        <li>🛡️ <strong>5층 단위 안전지대:</strong> <strong>5층(B), 10층(Ne), 15층(P)</strong>에 도달하면 체크포인트가 저장되어, 추락해도 해당 안전지대에서 다시 시작합니다.</li>
+        <li>🏆 <strong>우리 반 명예의 전당:</strong> 20층 완주 시간을 측정해 실명 없는 별명/모둠명으로 TOP 3에 기록을 남길 수 있습니다.</li>
+      </ul>
+
+      <!-- 명예의 전당 TOP 3 -->
+      <div class="hall-of-fame">
+        <div class="hof-header">
+          <span class="hof-title">🏆 우리 반 명예의 전당 (TOP 3)</span>
+          <button class="hof-reset-btn" id="askResetBtn">기록 초기화</button>
+        </div>
+        <div class="hof-list" id="startHofList"></div>
+
+        <!-- 교사용/수업용 기록 초기화 확인창 -->
+        <div class="confirm-box hidden" id="resetConfirmBox">
+          <p style="font-size:0.84rem; color:#fecdd3; margin-bottom:10px;">
+            저장된 우리 반 명예의 전당 기록을 모두 지울까요?
+          </p>
+          <div class="btn-row">
+            <button class="secondary-btn" id="cancelResetBtn" style="padding:7px;">취소</button>
+            <button class="save-btn" id="confirmResetBtn" style="background:#f43f5e; color:#fff; padding:7px;">초기화 실행</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="startGameBtn">🚀 타워 등반 시작하기</button>
+      <div class="btn-row">
+        <button class="secondary-btn" id="startGuideBtn">📘 1~20번 원소 미리보기</button>
+        <button class="secondary-btn" id="modeToggleBtn">📋 모드: 1번→20번 순서</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       [20층 완주 클리어 화면 오버레이]
+       ========================================================================== -->
+  <section class="overlay-screen hidden" id="clearScreen">
+    <div class="modal-card">
+      <span class="hero-badge" style="border-color:#fbbf24; color:#fbbf24;">🎉 20층 정상 정복 완료!</span>
+      <h2 class="modal-title">원소 타워 마스터 달성!</h2>
+      <p class="modal-desc" id="clearSummaryText">
+        1번 수소부터 20번 칼슘까지 모든 원소 기호를 완벽하게 통과했습니다!
+      </p>
+
+      <!-- 기록 등록 폼 (개인정보 보호 안내 포함) -->
+      <div class="nickname-form" id="recordFormBox">
+        <p class="privacy-notice">
+          🔒 <strong>안전 규칙:</strong> 실명, 학번, 전화번호 등 개인정보는 입력하지 말고, <strong>별명이나 모둠명</strong>(최대 10자)을 적어주세요!
+        </p>
+        <div class="input-group">
+          <input
+            type="text"
+            id="nicknameInput"
+            class="nick-input"
+            maxlength="10"
+            placeholder="예: 과학천재, 3모둠, 양자냥이"
+            autocomplete="off"
+          />
+          <button class="save-btn" id="saveRecordBtn">기록 등록</button>
+        </div>
+        <p id="nickErrorMsg" style="font-size:0.76rem; color:#fda4af; margin-top:6px; display:none;"></p>
+      </div>
+
+      <!-- 클리어 화면 명예의 전당 -->
+      <div class="hall-of-fame">
+        <div class="hof-header">
+          <span class="hof-title">🏆 우리 반 명예의 전당 (TOP 3)</span>
+        </div>
+        <div class="hof-list" id="clearHofList"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="replayBtn">🔄 다시 도전하기</button>
+        <button class="secondary-btn" id="backToHomeBtn">🏠 처음 화면으로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       [원소 암기 카드 (1번~20번) 도감 모달]
+       ========================================================================== -->
+  <section class="overlay-screen hidden" id="guideScreen">
+    <div class="modal-card" style="width: min(100%, 640px);">
+      <span class="hero-badge">과학 개념 학습 노트</span>
+      <h2 class="modal-title" style="font-size:1.5rem;">1번~20번 원소 기호 암기 카드</h2>
+      <p class="modal-desc" style="margin-bottom:12px;">
+        원소 기호의 첫 글자는 <strong>대문자</strong>, 두 번째 글자는 <strong>소문자</strong>로 씁니다. 초록색 테두리는 5층 단위 안전지대 원소입니다!
+      </p>
+      <div class="element-grid" id="elementGrid"></div>
+      <button class="primary-btn" id="closeGuideBtn">닫기</button>
+    </div>
+  </section>
+
+  <script>
+    /* ==========================================================================
+       1. 정확한 과학 데이터: 원자번호 1번 수소(H) ~ 20번 칼슘(Ca)
+       각 원소마다 헷갈리기 쉬운 오답 기호 후보(distractors)와 학습 팁을 내장
+       ========================================================================== */
+    const ELEMENTS_DATA = [
+      { num: 1,  symbol: "H",  name: "수소",       tip: "우주에서 가장 가볍고 많은 원소 (Hydrogen)",       distractors: ["He", "Hg", "N"] },
+      { num: 2,  symbol: "He", name: "헬륨",       tip: "풍선을 띄우는 가볍고 안전한 기체 (Helium)",      distractors: ["H", "Li", "Ne"] },
+      { num: 3,  symbol: "Li", name: "리튬",       tip: "스마트폰 배터리에 쓰이는 가장 가벼운 금속",       distractors: ["Be", "Al", "He"] },
+      { num: 4,  symbol: "Be", name: "베릴륨",     tip: "원자번호 4번 금속 원소 (Beryllium)",             distractors: ["B", "Ba", "Br"] },
+      { num: 5,  symbol: "B",  name: "붕소",       tip: "🛡️ 5층 안전지대! 유리·세제에 쓰이는 원소 (Boron)", distractors: ["Be", "Ba", "C"] },
+      { num: 6,  symbol: "C",  name: "탄소",       tip: "다이아몬드와 흑연, 생명체의 기본 뼈대 (Carbon)",   distractors: ["Ca", "Cl", "Cu"] },
+      { num: 7,  symbol: "N",  name: "질소",       tip: "공기의 약 78%를 차지하는 기체 (Nitrogen)",        distractors: ["Na", "Ne", "Ni"] },
+      { num: 8,  symbol: "O",  name: "산소",       tip: "숨 쉴 때 꼭 필요하고 물질을 태우는 기체 (Oxygen)", distractors: ["Os", "C", "H"] },
+      { num: 9,  symbol: "F",  name: "플루오린",   tip: "충치 예방 치약 성분에 쓰이는 원소 (Fluorine)",    distractors: ["Fe", "P", "Fl"] },
+      { num: 10, symbol: "Ne", name: "네온",       tip: "🛡️ 10층 안전지대! 붉은빛 네온사인 기체 (Neon)",   distractors: ["N", "Na", "Ni"] },
+      { num: 11, symbol: "Na", name: "나트륨",     tip: "소금(염화나트륨)의 주성분 금속 (Natrium)",       distractors: ["N", "Ne", "K"] },
+      { num: 12, symbol: "Mg", name: "마그네슘",   tip: "가볍고 불꽃놀이의 밝은 흰빛을 내는 금속",         distractors: ["Mn", "Hg", "Ag"] },
+      { num: 13, symbol: "Al", name: "알루미늄",   tip: "음료수 캔과 은박지(포일)에 쓰이는 가벼운 금속",  distractors: ["Ar", "Ag", "Au"] },
+      { num: 14, symbol: "Si", name: "규소",       tip: "반도체 칩과 모래·유리의 주성분 (Silicon)",       distractors: ["S", "Sc", "Ag"] },
+      { num: 15, symbol: "P",  name: "인",         tip: "🛡️ 15층 안전지대! 성냥과 DNA에 들어있는 원소",    distractors: ["K", "F", "Pb"] },
+      { num: 16, symbol: "S",  name: "황",         tip: "노란색 고체이며 화산 지대에서 발견 (Sulfur)",     distractors: ["Si", "Na", "Zn"] },
+      { num: 17, symbol: "Cl", name: "염소",       tip: "수영장 물 소독에 쓰이는 황록색 기체 (Chlorine)",  distractors: ["C", "Ca", "Cr"] },
+      { num: 18, symbol: "Ar", name: "아르곤",     tip: "공기 중에 약 0.9% 들어있는 비활성 기체 (Argon)",  distractors: ["Al", "Ag", "Au"] },
+      { num: 19, symbol: "K",  name: "칼륨",       tip: "바나나에 풍부한 필수 영양소 원소 (Kalium)",       distractors: ["Ca", "P", "C"] },
+      { num: 20, symbol: "Ca", name: "칼슘",       tip: "🏆 20층 정상! 뼈와 치아를 튼튼하게 하는 원소",    distractors: ["C", "Cl", "K"] }
+    ];
+
+    const CHECKPOINT_FLOORS = [5, 10, 15];
+    const STORAGE_KEY = "element_tower_hall_of_fame_v1";
+
+    /* ==========================================================================
+       2. Web Audio API 자체 효과음 합성기 (외부 사운드 파일 불필요)
+       ========================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, delay = 0, vol = 0.16, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      jump() {
+        this.playTone(340, "sine", 0.16, 0, 0.18, 680);
+        this.playTone(520, "triangle", 0.12, 0.06, 0.12, 880);
+      }
+
+      checkpoint() {
+        this.playTone(523.25, "triangle", 0.14, 0, 0.2);     // C5
+        this.playTone(659.25, "triangle", 0.14, 0.09, 0.2);  // E5
+        this.playTone(783.99, "triangle", 0.14, 0.18, 0.2);  // G5
+        this.playTone(1046.5, "sine", 0.32, 0.27, 0.22);     // C6
+      }
+
+      fall() {
+        this.playTone(300, "sawtooth", 0.38, 0, 0.16, 75);
+        this.playTone(180, "square", 0.25, 0.05, 0.1, 55);
+      }
+
+      victory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.1, 0.2, 0.32, 0.48, 0.6];
+        notes.forEach((n, idx) => {
+          this.playTone(n, "triangle", idx === 5 ? 0.45 : 0.14, times[idx], 0.22);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /* ==========================================================================
+       3. 게임 상태 관리 변수
+       ========================================================================== */
+    const state = {
+      isPlaying: false,
+      isLocked: false,       // 점프/추락 애니메이션 중 중복 클릭 방지
+      randomMode: false,     // false: 1번~20번 순서, true: 1~20번 무작위 출제
+      floorSequence: [],     // 현재 게임의 층별 원소 배열 (길이 20)
+      currentFloor: 1,       // 현재 도전 중인 층 (1 ~ 20)
+      checkpointFloor: 1,    // 안전지대 복귀 층 (1, 5, 10, 15)
+      currentChoices: [],    // 현재 층의 3개 발판 옵션
+      brokenIndices: [],     // 오답으로 부서진 발판 인덱스
+      startTime: 0,
+      elapsedMs: 0,
+      timerHandle: null,
+      recordSaved: false,
+
+      // 캔버스 애니메이션용 시각 상태
+      cameraY: 0,
+      targetCameraY: 0,
+      player: {
+        xRatio: 0.5,         // 0.22 (좌), 0.5 (중), 0.78 (우)
+        targetXRatio: 0.5,
+        floorPos: 0,         // 서 있는 층 위치 (0: 출발 발판, 1~20: 해당 층)
+        jumpOffset: 0,
+        fallOffset: 0,
+        state: "idle"        // idle | jumping | falling
+      },
+      particles: [],
+      bgAtoms: []
+    };
+
+    /* ==========================================================================
+       4. DOM 요소 참조
+       ========================================================================== */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const floorStat = document.getElementById("floorStat");
+    const checkpointStat = document.getElementById("checkpointStat");
+    const timerStat = document.getElementById("timerStat");
+    const questionBanner = document.getElementById("questionBanner");
+    const qFloorBadge = document.getElementById("qFloorBadge");
+    const qSafeBadge = document.getElementById("qSafeBadge");
+    const qElementName = document.getElementById("qElementName");
+    const qHintLine = document.getElementById("qHintLine");
+    const toastBanner = document.getElementById("toastBanner");
+    const towerGauge = document.getElementById("towerGauge");
+
+    const padBtns = [
+      document.getElementById("padBtn0"),
+      document.getElementById("padBtn1"),
+      document.getElementById("padBtn2")
+    ];
+    const padSyms = [
+      document.getElementById("padSym0"),
+      document.getElementById("padSym1"),
+      document.getElementById("padSym2")
+    ];
+
+    const startScreen = document.getElementById("startScreen");
+    const clearScreen = document.getElementById("clearScreen");
+    const guideScreen = document.getElementById("guideScreen");
+
+    /* ==========================================================================
+       5. 유틸리티 및 명예의 전당(localStorage) 관리
+       ========================================================================== */
+    function formatTime(ms) {
+      return (ms / 1000).toFixed(1) + "초";
+    }
+
+    function loadHallOfFame() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.slice(0, 3) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHallOfFame(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 3)));
+      } catch (e) {
+        // 스토리지 제한 환경 예외 처리
+      }
+    }
+
+    function renderHallOfFame(containerId) {
+      const container = document.getElementById(containerId);
+      const records = loadHallOfFame();
+
+      if (records.length === 0) {
+        container.innerHTML = `<div class="hof-empty">아직 기록이 없습니다. 첫 번째 20층 정복자가 되어보세요!</div>`;
+        return;
+      }
+
+      const medals = ["🥇 1위", "🥈 2위", "🥉 3위"];
+      container.innerHTML = records.map((rec, i) => `
+        <div class="hof-item">
+          <span class="hof-rank r${i + 1}">${medals[i]}</span>
+          <span class="hof-name">${escapeHTML(rec.name)}</span>
+          <span class="hof-time">${formatTime(rec.timeMs)}</span>
+        </div>
+      `).join("");
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    // 기본적인 부적절 표현 및 개인정보(전화번호 패턴) 필터링
+    function validateNickname(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return { ok: false, msg: "별명이나 모둠명을 입력해주세요." };
+      if (trimmed.length > 10) return { ok: false, msg: "10자 이내로 입력해주세요." };
+      if (/01[0-9]-?\d{3,4}-?\d{4}/.test(trimmed)) {
+        return { ok: false, msg: "전화번호 등 개인정보는 입력할 수 없습니다." };
+      }
+      const banned = ["바보", "멍청이", "병신", "시발", "씨발", "개새", "존나", "죽어"];
+      if (banned.some(word => trimmed.includes(word))) {
+        return { ok: false, msg: "서로 배려하는 고운 별명을 사용해주세요!" };
+      }
+      return { ok: true, value: trimmed };
+    }
+
+    let toastTimeout = null;
+    function showToast(message, type = "info", duration = 2200) {
+      toastBanner.textContent = message;
+      toastBanner.className = `toast-banner show ${type}`;
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.remove("show");
+      }, duration);
+    }
+
+    /* ==========================================================================
+       6. 우측 미니 타워 게이지 및 원소 도감 초기화
+       ========================================================================== */
+    function buildTowerGauge() {
+      towerGauge.innerHTML = "";
+      for (let f = 1; f <= 20; f++) {
+        const div = document.createElement("div");
+        div.className = "gauge-step";
+        if (CHECKPOINT_FLOORS.includes(f)) div.classList.add("safe");
+        if (f === 20) div.classList.add("top-goal");
+        div.id = `gauge-${f}`;
+        div.textContent = f;
+        towerGauge.appendChild(div);
+      }
+    }
+
+    function updateTowerGauge() {
+      for (let f = 1; f <= 20; f++) {
+        const el = document.getElementById(`gauge-${f}`);
+        if (!el) continue;
+        el.classList.remove("passed", "current");
+        if (f < state.currentFloor) {
+          el.classList.add("passed");
+        } else if (f === state.currentFloor) {
+          el.classList.add("current");
+        }
+      }
+    }
+
+    function buildElementGuide() {
+      const grid = document.getElementById("elementGrid");
+      grid.innerHTML = ELEMENTS_DATA.map(el => {
+        const isSafe = CHECKPOINT_FLOORS.includes(el.num) || el.num === 20;
+        return `
+          <div class="el-card ${isSafe ? "checkpoint-card" : ""}">
+            <div class="el-num">${el.num}번 ${CHECKPOINT_FLOORS.includes(el.num) ? "🛡️" : (el.num === 20 ? "🏆" : "")}</div>
+            <div class="el-sym">${el.symbol}</div>
+            <div class="el-name">${el.name}</div>
+            <div class="el-tip">${el.tip.replace("🛡️ ", "").replace("🏆 ", "")}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* ==========================================================================
+       7. 게임 핵심 로직 (층 생성, 선택지 셔플, 정답 점프, 오답 추락, 체크포인트)
+       ========================================================================== */
+    function startNewGame() {
+      sfx.init();
+      state.isPlaying = true;
+      state.isLocked = false;
+      state.currentFloor = 1;
+      state.checkpointFloor = 1;
+      state.recordSaved = false;
+
+      // 순서 모드 vs 무작위 모드 설정
+      if (state.randomMode) {
+        const copy = [...ELEMENTS_DATA];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        state.floorSequence = copy;
+      } else {
+        state.floorSequence = [...ELEMENTS_DATA];
+      }
+
+      // 플레이어 및 카메라 초기 위치
+      state.player.xRatio = 0.5;
+      state.player.targetXRatio = 0.5;
+      state.player.floorPos = 0;
+      state.player.jumpOffset = 0;
+      state.player.fallOffset = 0;
+      state.player.state = "idle";
+      state.cameraY = 0;
+      state.targetCameraY = 0;
+      state.particles = [];
+
+      // 타이머 시작
+      state.startTime = performance.now();
+      state.elapsedMs = 0;
+      clearInterval(state.timerHandle);
+      state.timerHandle = setInterval(() => {
+        if (!state.isPlaying) return;
+        state.elapsedMs = performance.now() - state.startTime;
+        timerStat.textContent = "⏱️ " + formatTime(state.elapsedMs);
+      }, 100);
+
+      startScreen.classList.add("hidden");
+      clearScreen.classList.add("hidden");
+
+      setupFloor(state.currentFloor);
+      showToast("1층 출발! 알맞은 원소 기호 발판을 선택하세요.", "info", 2000);
+    }
+
+    function setupFloor(floorNum) {
+      const targetEl = state.floorSequence[floorNum - 1];
+      state.brokenIndices = [];
+
+      // 정답 1개 + 오답 2개 조합 생성
+      const distractorPool = [...targetEl.distractors];
+      // 혹시 모를 부족분 대비 전체 원소에서 보충
+      while (distractorPool.length < 2) {
+        const randEl = ELEMENTS_DATA[Math.floor(Math.random() * ELEMENTS_DATA.length)];
+        if (randEl.symbol !== targetEl.symbol && !distractorPool.includes(randEl.symbol)) {
+          distractorPool.push(randEl.symbol);
+        }
+      }
+
+      const choices = [
+        { symbol: targetEl.symbol, isCorrect: true },
+        { symbol: distractorPool[0], isCorrect: false },
+        { symbol: distractorPool[1], isCorrect: false }
+      ];
+
+      // 3개 발판 위치 무작위 섞기
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      state.currentChoices = choices;
+
+      // 상단 HUD 및 문제 배너 갱신
+      floorStat.textContent = `🏢 ${floorNum} / 20층`;
+      checkpointStat.textContent = `🛡️ 안전지대: ${state.checkpointFloor}층`;
+      qFloorBadge.textContent = `${floorNum}층 · 원자번호 ${targetEl.num}번`;
+      qElementName.textContent = targetEl.name;
+      qHintLine.textContent = targetEl.tip;
+
+      if (CHECKPOINT_FLOORS.includes(floorNum)) {
+        qSafeBadge.textContent = "🛡️ 돌파 시 안전지대 저장!";
+        qSafeBadge.classList.remove("hidden");
+      } else if (floorNum === 20) {
+        qSafeBadge.textContent = "🏆 마지막 20층 정상!";
+        qSafeBadge.classList.remove("hidden");
+      } else {
+        qSafeBadge.classList.add("hidden");
+      }
+
+      // 하단 버튼 갱신
+      const laneLabels = ["왼쪽 발판", "가운데 발판", "오른쪽 발판"];
+      choices.forEach((ch, idx) => {
+        padBtns[idx].disabled = false;
+        padBtns[idx].classList.remove("broken", "correct-flash");
+        padSyms[idx].textContent = ch.symbol;
+        padBtns[idx].querySelector(".pad-sub").textContent = laneLabels[idx];
+      });
+
+      updateTowerGauge();
+      state.targetCameraY = (floorNum - 1) * 115;
+    }
+
+    function handleChoice(index) {
+      if (!state.isPlaying || state.isLocked) return;
+      if (state.brokenIndices.includes(index)) return;
+
+      const selected = state.currentChoices[index];
+      const laneX = [0.22, 0.5, 0.78][index];
+
+      state.isLocked = true;
+      padBtns.forEach(btn => btn.disabled = true);
+
+      if (selected.isCorrect) {
+        // [정답 처리] 점프 애니메이션 & 다음 층 이동
+        padBtns[index].classList.add("correct-flash");
+        state.player.targetXRatio = laneX;
+        state.player.state = "jumping";
+        spawnParticles(laneX * canvas.width, canvas.height * 0.52, "#00f0ff", 18);
+
+        const clearedFloor = state.currentFloor;
+
+        // 체크포인트(5층, 10층, 15층) 도달 여부 확인
+        if (CHECKPOINT_FLOORS.includes(clearedFloor)) {
+          sfx.checkpoint();
+          state.checkpointFloor = clearedFloor;
+          checkpointStat.textContent = `🛡️ 안전지대: ${state.checkpointFloor}층`;
+          showToast(`🛡️ ${clearedFloor}층 안전지대(체크포인트) 도달! 진행 상황이 저장되었습니다.`, "safe", 2500);
+          spawnParticles(laneX * canvas.width, canvas.height * 0.45, "#10b981", 28);
+        } else {
+          sfx.jump();
+        }
+
+        setTimeout(() => {
+          state.player.floorPos = clearedFloor;
+          state.player.state = "idle";
+
+          if (clearedFloor >= 20) {
+            // 20층 완주!
+            completeTower();
+          } else {
+            state.currentFloor = clearedFloor + 1;
+            state.isLocked = false;
+            setupFloor(state.currentFloor);
+          }
+        }, 380);
+
+      } else {
+        // [오답 처리] 발판 붕괴 + 추락 + 마지막 안전지대로 복귀
+        sfx.fall();
+        state.brokenIndices.push(index);
+        padBtns[index].classList.add("broken");
+        questionBanner.classList.remove("shake");
+        void questionBanner.offsetWidth; // 리플로우 트리거
+        questionBanner.classList.add("shake");
+
+        const currentEl = state.floorSequence[state.currentFloor - 1];
+        const wrongElInfo = ELEMENTS_DATA.find(e => e.symbol === selected.symbol);
+        const wrongDesc = wrongElInfo ? `(${selected.symbol}은 '${wrongElInfo.name}')` : "";
+
+        state.player.targetXRatio = laneX;
+        state.player.state = "falling";
+        spawnParticles(laneX * canvas.width, canvas.height * 0.48, "#f43f5e", 24);
+
+        const returnFloor = state.checkpointFloor;
+        showToast(
+          `💥 오답 추락! '${currentEl.name}'의 기호는 '${currentEl.symbol}'입니다 ${wrongDesc} → ${returnFloor}층 안전지대로 복귀!`,
+          "warn",
+          3200
+        );
+
+        setTimeout(() => {
+          state.currentFloor = returnFloor;
+          state.player.floorPos = returnFloor - 1;
+          state.player.xRatio = 0.5;
+          state.player.targetXRatio = 0.5;
+          state.player.fallOffset = 0;
+          state.player.state = "idle";
+          state.isLocked = false;
+          setupFloor(state.currentFloor);
+        }, 850);
+      }
+    }
+
+    function completeTower() {
+      state.isPlaying = false;
+      clearInterval(state.timerHandle);
+      state.elapsedMs = performance.now() - state.startTime;
+      sfx.victory();
+
+      const finalTimeStr = formatTime(state.elapsedMs);
+      timerStat.textContent = "⏱️ " + finalTimeStr;
+      document.getElementById("clearSummaryText").innerHTML =
+        `1번 수소부터 20번 칼슘까지 완주 기록: <strong style="color:#00f0ff; font-size:1.15rem;">${finalTimeStr}</strong>`;
+
+      // 입력 폼 초기화
+      const nickInput = document.getElementById("nicknameInput");
+      const saveBtn = document.getElementById("saveRecordBtn");
+      const errMsg = document.getElementById("nickErrorMsg");
+      nickInput.value = "";
+      nickInput.disabled = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = "기록 등록";
+      errMsg.style.display = "none";
+
+      renderHallOfFame("clearHofList");
+      clearScreen.classList.remove("hidden");
+    }
+
+    /* ==========================================================================
+       8. 캔버스 그래픽 렌더링 (타워 층, 안전지대 보호막, 원소 발판, 로봇 탐험가)
+       ========================================================================== */
+    function resizeCanvas() {
+      const wrapper = document.getElementById("stageWrapper");
+      canvas.width = wrapper.clientWidth;
+      canvas.height = wrapper.clientHeight;
+    }
+
+    function initBgAtoms() {
+      state.bgAtoms = [];
+      for (let i = 0; i < 18; i++) {
+        state.bgAtoms.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 12 + Math.random() * 22,
+          speed: 0.00015 + Math.random() * 0.00025,
+          angle: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 4.5;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          life: 1,
+          decay: 0.025 + Math.random() * 0.025,
+          size: 3 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function renderLoop() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1) 배경 부유 원자 궤도 파티클
+      ctx.save();
+      state.bgAtoms.forEach(atom => {
+        atom.y -= atom.speed;
+        atom.angle += 0.012;
+        if (atom.y < -0.1) atom.y = 1.1;
+
+        const ax = atom.x * w;
+        const ay = atom.y * h;
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(ax, ay, atom.r, atom.r * 0.42, atom.angle, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.beginPath();
+        ctx.arc(ax, ay, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // 2) 타워 외벽 기둥 (깊이감 연출)
+      const towerWidth = Math.min(w * 0.88, 560);
+      const towerLeft = (w - towerWidth) / 2;
+      const towerRight = towerLeft + towerWidth;
+
+      const towerGrad = ctx.createLinearGradient(towerLeft, 0, towerRight, 0);
+      towerGrad.addColorStop(0, "rgba(0, 240, 255, 0.18)");
+      towerGrad.addColorStop(0.15, "rgba(10, 30, 66, 0.35)");
+      towerGrad.addColorStop(0.85, "rgba(10, 30, 66, 0.35)");
+      towerGrad.addColorStop(1, "rgba(0, 240, 255, 0.18)");
+      ctx.fillStyle = towerGrad;
+      ctx.fillRect(towerLeft, 0, towerWidth, h);
+
+      // 좌우 레이저 레일
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(towerLeft, 0);
+      ctx.lineTo(towerLeft, h);
+      ctx.moveTo(towerRight, 0);
+      ctx.lineTo(towerRight, h);
+      ctx.stroke();
+
+      // 3) 카메라 부드러운 이동 보간
+      state.cameraY += (state.targetCameraY - state.cameraY) * 0.14;
+
+      const floorSpacing = 115;
+      const baseScreenY = h * 0.66; // 현재 캐릭터가 서 있는 발판 기준 높이
+
+      // 4) 층별 발판 그리기 (0층 베이스 ~ 20층 정상)
+      for (let f = 0; f <= 20; f++) {
+        const worldY = f * floorSpacing;
+        const screenY = baseScreenY - (worldY - (state.currentFloor - 1) * floorSpacing);
+
+        if (screenY < -120 || screenY > h + 150) continue;
+
+        const isCheckpoint = CHECKPOINT_FLOORS.includes(f);
+        const isGoal = f === 20;
+
+        // 층 구분선 및 층 번호 표시
+        ctx.save();
+        ctx.strokeStyle = isCheckpoint
+          ? "rgba(16, 185, 129, 0.45)"
+          : (isGoal ? "rgba(251, 191, 36, 0.55)" : "rgba(56, 189, 248, 0.14)");
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(towerLeft + 8, screenY);
+        ctx.lineTo(towerRight - 8, screenY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 좌측 층 표지판
+        ctx.fillStyle = isCheckpoint ? "#6ee7b7" : (isGoal ? "#fde68a" : "rgba(148, 163, 184, 0.65)");
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "left";
+        const label = f === 0 ? "BASE" : (isCheckpoint ? `${f}F 🛡️` : (isGoal ? "20F 🏆" : `${f}F`));
+        ctx.fillText(label, towerLeft + 12, screenY - 6);
+        ctx.restore();
+
+        // 현재 도전 중인 층(state.currentFloor)에는 3개의 원소 기호 발판을 그림
+        if (f === state.currentFloor && state.currentChoices.length === 3) {
+          const laneRatios = [0.22, 0.5, 0.78];
+          const padW = Math.min(towerWidth * 0.25, 118);
+          const padH = 38;
+
+          state.currentChoices.forEach((choice, idx) => {
+            const isBroken = state.brokenIndices.includes(idx);
+            const cx = towerLeft + towerWidth * laneRatios[idx];
+            const cy = screenY - padH / 2;
+
+            ctx.save();
+            if (isBroken) {
+              ctx.translate(cx, cy + 16);
+              ctx.rotate(0.18);
+              ctx.globalAlpha = 0.28;
+            } else {
+              ctx.translate(cx, cy);
+            }
+
+            // 발판 본체
+            const grad = ctx.createLinearGradient(0, -padH / 2, 0, padH / 2);
+            if (isBroken) {
+              grad.addColorStop(0, "#7f1d1d");
+              grad.addColorStop(1, "#450a0a");
+            } else if (isCheckpoint) {
+              grad.addColorStop(0, "#059669");
+              grad.addColorStop(1, "#064e3b");
+            } else if (isGoal) {
+              grad.addColorStop(0, "#d97706");
+              grad.addColorStop(1, "#78350f");
+            } else {
+              grad.addColorStop(0, "#0284c7");
+              grad.addColorStop(1, "#0c2d5e");
+            }
+
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = isBroken ? "#f43f5e" : (isCheckpoint ? "#34d399" : (isGoal ? "#fbbf24" : "#00f0ff"));
+            ctx.lineWidth = 2;
+
+            roundRect(ctx, -padW / 2, -padH / 2, padW, padH, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            // 발판 위 원소 기호 텍스트
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 18px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(isBroken ? "✕" : choice.symbol, 0, 1);
+            ctx.restore();
+          });
+
+        } else if (f < state.currentFloor) {
+          // 이미 통과한 층은 중앙에 안정화된 발판 표시
+          const cx = w / 2;
+          const padW = Math.min(towerWidth * 0.34, 140);
+          ctx.save();
+          ctx.fillStyle = isCheckpoint ? "rgba(16, 185, 129, 0.35)" : "rgba(14, 116, 144, 0.35)";
+          ctx.strokeStyle = isCheckpoint ? "#10b981" : "#38bdf8";
+          ctx.lineWidth = 1.5;
+          roundRect(ctx, cx - padW / 2, screenY - 16, padW, 16, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 5) 플레이어(과학 탐험 로봇 캐릭터) 위치 업데이트 및 렌더링
+      state.player.xRatio += (state.player.targetXRatio - state.player.xRatio) * 0.2;
+
+      if (state.player.state === "jumping") {
+        state.player.jumpOffset = Math.min(state.player.jumpOffset + 9, floorSpacing);
+      } else if (state.player.state === "falling") {
+        state.player.fallOffset += 12;
+      } else {
+        state.player.jumpOffset = 0;
+        state.player.fallOffset = 0;
+      }
+
+      const px = towerLeft + towerWidth * state.player.xRatio;
+      const py = baseScreenY - 16 - state.player.jumpOffset + state.player.fallOffset;
+
+      drawScientistRobot(ctx, px, py, state.player.state);
+
+      // 6) 파티클 업데이트 및 그리기
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawScientistRobot(ctx, x, y, pState) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // 추진 불꽃 효과 (점프 시)
+      if (pState === "jumping") {
+        ctx.fillStyle = "#00f0ff";
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(10, 0);
+        ctx.lineTo(0, 22 + Math.random() * 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 몸체
+      ctx.fillStyle = "#e0f2fe";
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2;
+      roundRect(ctx, -14, -28, 28, 24, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // 가슴 코어
+      ctx.fillStyle = "#00f0ff";
+      ctx.beginPath();
+      ctx.arc(0, -16, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 헬멧/머리
+      ctx.fillStyle = "#ffffff";
+      roundRect(ctx, -16, -50, 32, 22, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 고글 바이저
+      ctx.fillStyle = "#06152d";
+      roundRect(ctx, -12, -45, 24, 12, 5);
+      ctx.fill();
+
+      // 눈 표정 (추락 시 X 눈, 평상시 반짝이는 시안 눈)
+      ctx.fillStyle = pState === "falling" ? "#f43f5e" : "#00f0ff";
+      if (pState === "falling") {
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("X   X", 0, -36);
+      } else {
+        ctx.beginPath();
+        ctx.arc(-5, -39, 2.5, 0, Math.PI * 2);
+        ctx.arc(5, -39, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 안테나
+      ctx.strokeStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(0, -50);
+      ctx.lineTo(0, -58);
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -60, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /* ==========================================================================
+       9. 이벤트 리스너 연결 (마우스/터치/키보드/모달 제어)
+       ========================================================================== */
+    padBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", () => handleChoice(idx));
+    });
+
+    // 키보드 조작 지원 (1, 2, 3 또는 좌/상/우 방향키)
+    window.addEventListener("keydown", (e) => {
+      if (!state.isPlaying || state.isLocked) return;
+      if (!guideScreen.classList.contains("hidden")) return;
+
+      if (e.key === "1" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        handleChoice(0);
+      } else if (e.key === "2" || e.key === "ArrowUp" || e.key === " ") {
+        e.preventDefault();
+        handleChoice(1);
+      } else if (e.key === "3" || e.key === "ArrowRight") {
+        e.preventDefault();
+        handleChoice(2);
+      }
+    });
+
+    // 게임 시작 및 재시작 버튼
+    document.getElementById("startGameBtn").addEventListener("click", startNewGame);
+    document.getElementById("replayBtn").addEventListener("click", startNewGame);
+    document.getElementById("backToHomeBtn").addEventListener("click", () => {
+      clearScreen.classList.add("hidden");
+      renderHallOfFame("startHofList");
+      startScreen.classList.remove("hidden");
+    });
+
+    // 순서 / 랜덤 출제 모드 토글
+    const modeToggleBtn = document.getElementById("modeToggleBtn");
+    modeToggleBtn.addEventListener("click", () => {
+      state.randomMode = !state.randomMode;
+      modeToggleBtn.textContent = state.randomMode
+        ? "🎲 모드: 1~20번 무작위"
+        : "📋 모드: 1번→20번 순서";
+    });
+
+    // 원소 암기 카드(도감) 열기/닫기
+    document.getElementById("openGuideBtn").addEventListener("click", () => {
+      guideScreen.classList.remove("hidden");
+    });
+    document.getElementById("startGuideBtn").addEventListener("click", () => {
+      guideScreen.classList.remove("hidden");
+    });
+    document.getElementById("closeGuideBtn").addEventListener("click", () => {
+      guideScreen.classList.add("hidden");
+    });
+
+    // 효과음 토글
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    soundToggleBtn.addEventListener("click", () => {
+      sfx.muted = !sfx.muted;
+      soundToggleBtn.textContent = sfx.muted ? "🔇" : "🔊";
+    });
+
+    // 명예의 전당 기록 저장
+    document.getElementById("saveRecordBtn").addEventListener("click", () => {
+      if (state.recordSaved) return;
+      const input = document.getElementById("nicknameInput");
+      const errMsg = document.getElementById("nickErrorMsg");
+      const check = validateNickname(input.value);
+
+      if (!check.ok) {
+        errMsg.textContent = check.msg;
+        errMsg.style.display = "block";
+        return;
+      }
+
+      errMsg.style.display = "none";
+      const list = loadHallOfFame();
+      list.push({
+        name: check.value,
+        timeMs: Math.round(state.elapsedMs)
+      });
+      list.sort((a, b) => a.timeMs - b.timeMs);
+      saveHallOfFame(list);
+
+      state.recordSaved = true;
+      input.disabled = true;
+      const saveBtn = document.getElementById("saveRecordBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "등록 완료!";
+
+      renderHallOfFame("clearHofList");
+      renderHallOfFame("startHofList");
+    });
+
+    // 명예의 전당 기록 초기화 (커스텀 확인 UI)
+    const resetConfirmBox = document.getElementById("resetConfirmBox");
+    document.getElementById("askResetBtn").addEventListener("click", () => {
+      resetConfirmBox.classList.remove("hidden");
+    });
+    document.getElementById("cancelResetBtn").addEventListener("click", () => {
+      resetConfirmBox.classList.add("hidden");
+    });
+    document.getElementById("confirmResetBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHallOfFame("startHofList");
+      resetConfirmBox.classList.add("hidden");
+    });
+
+    // 초기화 실행
+    window.addEventListener("resize", resizeCanvas);
+    window.onload = () => {
+      resizeCanvas();
+      initBgAtoms();
+      buildTowerGauge();
+      buildElementGuide();
+      renderHallOfFame("startHofList");
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>

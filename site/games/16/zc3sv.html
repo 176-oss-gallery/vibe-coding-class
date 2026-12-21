@@ -1,0 +1,3117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뱃속에 소화 요정 키우기</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 리셋 및 전체 레이아웃 (가로 800px 기준, 외부 폰트/이미지 없음)
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      background: linear-gradient(135deg, #ffe6eb 0%, #fff4e4 50%, #e6f7ff 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      color: #2d3436;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 800px;
+      background: #ffffff;
+      border-radius: 28px;
+      box-shadow: 0 18px 40px rgba(214, 108, 132, 0.2), 0 4px 12px rgba(0, 0, 0, 0.06);
+      border: 4px solid #ffd1dc;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 660px;
+    }
+
+    /* ==========================================================================
+       2. 화면 전환 공통 및 시작 화면
+       ========================================================================== */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .start-screen {
+      background: radial-gradient(circle at top, #fff5f7 0%, #ffeef2 60%, #ffe3ea 100%);
+      padding: 28px 24px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 18px;
+    }
+
+    .badge-hard {
+      background: linear-gradient(135deg, #ff4757, #ff6b81);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.88rem;
+      padding: 6px 16px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 10px rgba(255, 71, 87, 0.3);
+    }
+
+    .game-title {
+      font-size: clamp(1.9rem, 4.5vw, 2.55rem);
+      font-weight: 900;
+      color: #d63063;
+      text-shadow: 2px 3px 0px #ffd6e0;
+      line-height: 1.25;
+    }
+
+    .hero-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      animation: floatSlow 2.8s ease-in-out infinite;
+    }
+
+    /* ==========================================================================
+       주댕치 스타일 귀염뽀짝 소화 요정 캐릭터 전용 CSS
+       ========================================================================== */
+    .judaeng-character {
+      position: relative;
+      width: 150px;
+      height: 155px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .judaeng-character:hover {
+      transform: scale(1.06);
+    }
+
+    .judaeng-character:active {
+      transform: scale(0.95);
+    }
+
+    /* 몽글몽글 찹쌀떡/만두 실루엣 바디 */
+    .judaeng-body {
+      position: relative;
+      width: 118px;
+      height: 104px;
+      border-radius: 52% 52% 48% 48% / 58% 58% 42% 42%;
+      background: linear-gradient(180deg, #fffdf9 0%, #fff0f3 65%, #ffd6e0 100%);
+      border: 4px solid #5c3a42;
+      box-shadow: 0 10px 0 rgba(92, 58, 66, 0.14), inset 0 -8px 12px rgba(255, 143, 163, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: mochiSquish 2.3s ease-in-out infinite;
+      z-index: 3;
+    }
+
+    /* 단계/코스튬별 바디 컬러 포인트 */
+    .fairy-wrapper.lv2 .judaeng-body {
+      background: linear-gradient(180deg, #ffffff 0%, #edf7ff 65%, #d0ebff 100%);
+      border-color: #3b5bdb;
+    }
+
+    .fairy-wrapper.lv3 .judaeng-body {
+      background: linear-gradient(180deg, #fffdf7 0%, #f8f0fc 65%, #eebefa 100%);
+      border-color: #6741d9;
+      box-shadow: 0 0 18px rgba(132, 94, 247, 0.4), inset 0 -8px 12px rgba(204, 93, 232, 0.3);
+    }
+
+    .fairy-wrapper.lv4 .judaeng-body {
+      background: linear-gradient(180deg, #fffdf0 0%, #fff3bf 55%, #ffd8a8 100%);
+      border-color: #d9480f;
+      box-shadow: 0 0 26px rgba(252, 196, 25, 0.85), inset 0 -8px 14px rgba(255, 146, 43, 0.4);
+    }
+
+    /* 쫑긋 귀여운 귀/더듬이 장식 */
+    .judaeng-ears {
+      position: absolute;
+      top: -10px;
+      width: 94px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 2;
+    }
+
+    .judaeng-ear {
+      width: 24px;
+      height: 26px;
+      background: #ffe3ec;
+      border: 3.5px solid #5c3a42;
+      border-radius: 50% 50% 30% 30%;
+      transform: rotate(-18deg);
+    }
+
+    .judaeng-ear.right {
+      transform: rotate(18deg);
+    }
+
+    /* 초롱초롱 왕눈이 + 하이라이트 */
+    .judaeng-eyes {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      margin-top: 6px;
+    }
+
+    .judaeng-eye {
+      width: 17px;
+      height: 20px;
+      background: #3d252b;
+      border-radius: 50%;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .judaeng-eye::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 6px;
+      height: 6px;
+      background: #ffffff;
+      border-radius: 50%;
+    }
+
+    .judaeng-eye::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      right: 3px;
+      width: 3px;
+      height: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+    }
+
+    /* 표정 변화 (정답 시 반달 웃음, 오답 시 띠용 눈) */
+    .judaeng-character.happy .judaeng-eye {
+      height: 10px;
+      background: transparent;
+      border-top: 4px solid #3d252b;
+      border-radius: 50% 50% 0 0;
+    }
+    .judaeng-character.happy .judaeng-eye::before,
+    .judaeng-character.happy .judaeng-eye::after {
+      display: none;
+    }
+
+    .judaeng-character.sad .judaeng-eye {
+      height: 4px;
+      border-radius: 4px;
+      transform: rotate(12deg);
+    }
+    .judaeng-character.sad .judaeng-eye:last-child {
+      transform: rotate(-12deg);
+    }
+    .judaeng-character.sad .judaeng-eye::before,
+    .judaeng-character.sad .judaeng-eye::after {
+      display: none;
+    }
+
+    /* 주댕치 핵심 매력 포인트: 통통한 핑크 볼터치 & 오므린 주둥이(ω / 오리부리) */
+    .judaeng-mid-face {
+      position: relative;
+      width: 92px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 1px;
+    }
+
+    .judaeng-blush {
+      width: 21px;
+      height: 12px;
+      background: radial-gradient(circle, #ff758f 20%, rgba(255, 117, 143, 0.35) 100%);
+      border-radius: 50%;
+    }
+
+    /* 주댕치 오므린 입술 / 부리 포인트 */
+    .judaeng-mouth-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .judaeng-beak {
+      width: auto;
+      height: auto;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .judaeng-beak::after {
+      content: "ω";
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: #5c3a42;
+      line-height: 1;
+      margin-top: -2px;
+    }
+
+    /* 커스텀 표정 스타일 (초롱눈 / 반달눈웃음 / 윙크 / 반짝별눈) */
+    .judaeng-character.expr-smile .judaeng-eye {
+      height: 10px;
+      background: transparent;
+      border-top: 4px solid #3d252b;
+      border-radius: 50% 50% 0 0;
+    }
+    .judaeng-character.expr-smile .judaeng-eye::before,
+    .judaeng-character.expr-smile .judaeng-eye::after {
+      display: none;
+    }
+
+    .judaeng-character.expr-wink .judaeng-eye:last-child {
+      height: 10px;
+      background: transparent;
+      border-top: 4px solid #3d252b;
+      border-radius: 50% 50% 0 0;
+    }
+    .judaeng-character.expr-wink .judaeng-eye:last-child::before,
+    .judaeng-character.expr-wink .judaeng-eye:last-child::after {
+      display: none;
+    }
+
+    .judaeng-character.expr-star .judaeng-eye {
+      background: #f59f00;
+      box-shadow: 0 0 6px #fcc419;
+    }
+
+    /* 커스텀 바디 색상 테마 */
+    .fairy-wrapper.color-pink .judaeng-body {
+      background: linear-gradient(180deg, #fffdf9 0%, #fff0f3 65%, #ffd6e0 100%) !important;
+      border-color: #5c3a42 !important;
+    }
+    .fairy-wrapper.color-sky .judaeng-body {
+      background: linear-gradient(180deg, #ffffff 0%, #edf7ff 65%, #d0ebff 100%) !important;
+      border-color: #3b5bdb !important;
+    }
+    .fairy-wrapper.color-lavender .judaeng-body {
+      background: linear-gradient(180deg, #fffdf7 0%, #f8f0fc 65%, #eebefa 100%) !important;
+      border-color: #6741d9 !important;
+    }
+    .fairy-wrapper.color-gold .judaeng-body {
+      background: linear-gradient(180deg, #fffdf0 0%, #fff3bf 55%, #ffd8a8 100%) !important;
+      border-color: #d9480f !important;
+    }
+
+    /* 옷 갈아입히기 버튼 & 커스텀 옷장 모달 */
+    .btn-wardrobe {
+      background: linear-gradient(135deg, #fff0f6 0%, #ffe3ec 100%);
+      color: #c2255c;
+      border: 2.5px solid #ff8fa3;
+      border-radius: 999px;
+      padding: 12px 26px;
+      font-size: 1.02rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(214, 48, 99, 0.16);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-wardrobe:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(135deg, #ffe3ec 0%, #ffc2d1 100%);
+    }
+
+    .wardrobe-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(45, 52, 54, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .wardrobe-overlay.active {
+      display: flex;
+    }
+
+    .wardrobe-modal {
+      background: #ffffff;
+      border: 4px solid #ffb3c6;
+      border-radius: 26px;
+      padding: 20px 24px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 20px 42px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .wardrobe-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px dashed #ffd6e0;
+      padding-bottom: 10px;
+    }
+    .wardrobe-header h3 {
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: #c2255c;
+    }
+
+    .wardrobe-body {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .wardrobe-preview-box {
+      background: radial-gradient(circle, #fff5f8 0%, #ffe3ec 100%);
+      border: 2.5px solid #ffc2d1;
+      border-radius: 20px;
+      padding: 18px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 175px;
+    }
+
+    .wardrobe-controls {
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .custom-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+    .custom-group-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #862e9c;
+    }
+    .custom-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .custom-opt-btn {
+      background: #fff8fa;
+      border: 1.5px solid #ffc2d1;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #495057;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .custom-opt-btn:hover {
+      background: #ffe3ec;
+    }
+    .custom-opt-btn.selected {
+      background: linear-gradient(135deg, #ff5e8e, #f03e3e);
+      color: #ffffff;
+      border-color: #c92a2a;
+    }
+
+    /* 아장아장 쪼꼬미 팔과 발 */
+    .judaeng-arms {
+      position: absolute;
+      width: 138px;
+      top: 52px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .judaeng-arm {
+      width: 20px;
+      height: 16px;
+      background: #fff0f3;
+      border: 3.5px solid #5c3a42;
+      border-radius: 50%;
+      animation: armWiggle 1.4s ease-in-out infinite alternate;
+    }
+
+    .judaeng-arm.right {
+      animation-delay: 0.7s;
+    }
+
+    .judaeng-feet {
+      position: absolute;
+      bottom: -8px;
+      width: 66px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 2;
+    }
+
+    .judaeng-foot {
+      width: 24px;
+      height: 14px;
+      background: #ffd43b;
+      border: 3px solid #5c3a42;
+      border-radius: 50%;
+    }
+
+    /* 머리 위 코스튬 장식 (새싹 / 꽃리본 / 마법모자 / 황금왕관) */
+    .judaeng-headgear {
+      position: absolute;
+      top: -30px;
+      font-size: 1.95rem;
+      z-index: 5;
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.14));
+      animation: headgearBob 2.3s ease-in-out infinite;
+    }
+
+    /* 코스튬 선택 옷장 미니 바 */
+    .costume-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 6px;
+      z-index: 6;
+      flex-wrap: wrap;
+    }
+
+    .costume-chip {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid #ffb3c6;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #c2255c;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .costume-chip:hover {
+      background: #fff0f4;
+      transform: translateY(-1px);
+    }
+
+    .costume-chip.active {
+      background: linear-gradient(135deg, #ff6b8b, #f03e3e);
+      color: #ffffff;
+      border-color: #c92a2a;
+      box-shadow: 0 2px 6px rgba(240, 62, 62, 0.3);
+    }
+
+    .science-guide-box {
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #ffc2d1;
+      border-radius: 20px;
+      padding: 16px 20px;
+      max-width: 680px;
+      width: 100%;
+      text-align: left;
+      box-shadow: 0 6px 16px rgba(214, 48, 99, 0.08);
+    }
+
+    .science-guide-box h2 {
+      font-size: 1.02rem;
+      color: #c2255c;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .guide-item {
+      background: #fff8fa;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid #ffe0e9;
+    }
+
+    .guide-item strong {
+      color: #b5179e;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .evolution-roadmap {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #ffc2d1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #495057;
+    }
+
+    .roadmap-step {
+      background: #f8f0fc;
+      border: 1px solid #e5dbff;
+      color: #5f3dc4;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff5e8e 0%, #ff2e63 100%);
+      color: white;
+      border: none;
+      border-radius: 999px;
+      padding: 15px 44px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(255, 46, 99, 0.35), inset 0 2px 2px rgba(255, 255, 255, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 12px 24px rgba(255, 46, 99, 0.42);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* ==========================================================================
+       3. 상단 UI (왼쪽: 요정 단계 & 경험치 바 / 오른쪽: 남은 기회 & 일시정지 버튼)
+       ========================================================================== */
+    .top-hud {
+      background: linear-gradient(180deg, #fff5f8 0%, #ffe8ef 100%);
+      padding: 14px 20px 12px;
+      border-bottom: 2px solid #ffd1dc;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+    }
+
+    .hud-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* 왼쪽 상단 영역: 레벨 배지 + 경험치 바 */
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .level-badge {
+      background: linear-gradient(135deg, #845ef7, #5f3dc4);
+      color: #fff;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 14px;
+      font-size: 0.94rem;
+      box-shadow: 0 3px 8px rgba(95, 61, 196, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .exp-panel {
+      background: #ffffff;
+      border: 1.5px solid #ffc2d1;
+      border-radius: 14px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(214, 48, 99, 0.06);
+    }
+
+    .exp-label {
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: #d6336c;
+    }
+
+    .exp-bar-wrap {
+      width: 125px;
+      height: 13px;
+      background: #f1f3f5;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #dee2e6;
+      position: relative;
+    }
+
+    .exp-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #fcc419 0%, #ff922b 60%, #ff6b6b 100%);
+      border-radius: 999px;
+      transition: width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .exp-value-text {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #495057;
+      min-width: 72px;
+      text-align: right;
+    }
+
+    /* 오른쪽 상단 영역: 남은 기회(하트 5개) + 점수 + 소리 + 일시정지 버튼 */
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chance-panel {
+      background: #ffffff;
+      border: 1.5px solid #ffc2d1;
+      border-radius: 14px;
+      padding: 6px 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #c2255c;
+    }
+
+    .hp-hearts {
+      letter-spacing: 1px;
+      font-size: 0.98rem;
+    }
+
+    .score-pill {
+      background: #fff9db;
+      border: 1.5px solid #fcc419;
+      border-radius: 14px;
+      padding: 6px 11px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #d9480f;
+    }
+
+    .hud-icon-btn {
+      background: #ffffff;
+      border: 1.5px solid #ffc2d1;
+      border-radius: 12px;
+      padding: 6px 11px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #495057;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .hud-icon-btn:hover {
+      background: #fff0f4;
+      border-color: #ff8fa3;
+      transform: translateY(-1px);
+    }
+
+    .pause-btn {
+      background: #fff0f6;
+      border-color: #f783ac;
+      color: #a61e4d;
+    }
+
+    /* 제한 시간 타이머 바 (12초) */
+    .timer-container {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #c2255c;
+      white-space: nowrap;
+      min-width: 118px;
+    }
+
+    .timer-track {
+      flex: 1;
+      height: 11px;
+      background: #ffe0e9;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #ffb3c6;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #51cf66, #fcc419, #ff6b6b);
+      transition: width 0.1s linear;
+    }
+
+    .deck-counter {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #868e96;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       4. 중앙 무대 (뱃속 배경, 4단계 소화 요정 캐릭터, 음식 미션 말풍선)
+       ========================================================================== */
+    .stage-area {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(ellipse at center, #fff0f3 0%, #ffd6e0 65%, #ffb3c6 100%);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      min-height: 280px;
+    }
+
+    .stomach-wave {
+      position: absolute;
+      border-radius: 45%;
+      background: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+      animation: waveSpin 14s linear infinite;
+    }
+
+    .wave-1 {
+      width: 520px;
+      height: 520px;
+      top: -260px;
+      left: -120px;
+    }
+
+    .wave-2 {
+      width: 480px;
+      height: 480px;
+      bottom: -260px;
+      right: -100px;
+      animation-duration: 18s;
+      animation-direction: reverse;
+    }
+
+    .stage-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      flex-wrap: wrap;
+      margin: auto 0;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* 일시정지 중 문제 가리기(꼼수 방지) */
+    .game-container.is-paused .stage-content,
+    .game-container.is-paused .bottom-controls {
+      filter: blur(12px);
+      opacity: 0.25;
+      pointer-events: none;
+    }
+
+    /* 소화 요정 캐릭터 디자인 (4단계 진화 표현) */
+    .fairy-wrapper {
+      position: relative;
+      width: 170px;
+      height: 182px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+    }
+
+    .fairy-aura {
+      position: absolute;
+      width: 145px;
+      height: 145px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 243, 191, 0.85) 0%, rgba(255, 184, 208, 0) 72%);
+      opacity: 0;
+      transition: opacity 0.4s;
+      pointer-events: none;
+    }
+
+    .fairy-wrapper.lv2 .fairy-aura {
+      opacity: 0.6;
+      background: radial-gradient(circle, rgba(165, 216, 255, 0.85) 0%, rgba(255, 255, 255, 0) 72%);
+    }
+
+    .fairy-wrapper.lv3 .fairy-aura {
+      opacity: 0.88;
+      width: 165px;
+      height: 165px;
+      background: radial-gradient(circle, rgba(229, 219, 255, 0.95) 0%, rgba(255, 216, 168, 0.4) 55%, rgba(255, 255, 255, 0) 75%);
+    }
+
+    .fairy-wrapper.lv4 .fairy-aura {
+      opacity: 1;
+      width: 190px;
+      height: 190px;
+      background: radial-gradient(circle, rgba(255, 224, 102, 0.98) 0%, rgba(247, 131, 172, 0.5) 50%, rgba(132, 94, 247, 0) 78%);
+      animation: pulseAura 1.8s ease-in-out infinite;
+    }
+
+    .fairy-body {
+      position: relative;
+      width: 104px;
+      height: 104px;
+      border-radius: 50% 50% 46% 46%;
+      background: linear-gradient(145deg, #ffffff 0%, #ffe3ec 100%);
+      border: 4px solid #ff8fa3;
+      box-shadow: 0 10px 20px rgba(214, 48, 99, 0.2), inset 0 -6px 12px rgba(255, 143, 163, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: fairyBounce 2.2s ease-in-out infinite;
+      z-index: 2;
+    }
+
+    /* Lv.2 날개 요정 스타일 */
+    .fairy-wrapper.lv2 .fairy-body {
+      border-color: #4dabf7;
+      background: linear-gradient(145deg, #ffffff 0%, #e7f5ff 100%);
+    }
+
+    /* Lv.3 지혜의 마법 요정 스타일 */
+    /* 소화 요정 캐릭터 디자인 (4단계 진화 + 주댕치 스타일) */
+    .fairy-wrapper {
+      position: relative;
+      width: 185px;
+      min-height: 196px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+    }
+
+    .fairy-aura {
+      position: absolute;
+      width: 155px;
+      height: 155px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 243, 191, 0.85) 0%, rgba(255, 184, 208, 0) 72%);
+      opacity: 0;
+      transition: opacity 0.4s;
+      pointer-events: none;
+    }
+
+    .fairy-wrapper.lv2 .fairy-aura {
+      opacity: 0.65;
+      background: radial-gradient(circle, rgba(165, 216, 255, 0.9) 0%, rgba(255, 255, 255, 0) 72%);
+    }
+
+    .fairy-wrapper.lv3 .fairy-aura {
+      opacity: 0.9;
+      width: 175px;
+      height: 175px;
+      background: radial-gradient(circle, rgba(229, 219, 255, 0.95) 0%, rgba(255, 216, 168, 0.45) 55%, rgba(255, 255, 255, 0) 75%);
+    }
+
+    .fairy-wrapper.lv4 .fairy-aura {
+      opacity: 1;
+      width: 200px;
+      height: 200px;
+      background: radial-gradient(circle, rgba(255, 224, 102, 0.98) 0%, rgba(247, 131, 172, 0.55) 50%, rgba(132, 94, 247, 0) 78%);
+      animation: pulseAura 1.8s ease-in-out infinite;
+    }
+
+    .fairy-wings {
+      position: absolute;
+      width: 174px;
+      display: flex;
+      justify-content: space-between;
+      top: 38px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .wing {
+      width: 44px;
+      height: 56px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(208, 235, 255, 0.88));
+      border: 2.5px solid #4dabf7;
+      border-radius: 50% 50% 25% 50%;
+      transform-origin: right center;
+      animation: flapLeft 0.75s ease-in-out infinite alternate;
+    }
+
+    .wing.right {
+      border-radius: 50% 50% 50% 25%;
+      transform-origin: left center;
+      animation: flapRight 0.75s ease-in-out infinite alternate;
+    }
+
+    /* Lv.4 대현자 무지개 황금 날개 */
+    .fairy-wrapper.lv4 .wing,
+    .fairy-wrapper.wing-gold .wing {
+      width: 50px;
+      height: 64px;
+      background: linear-gradient(135deg, rgba(255, 249, 219, 0.96), rgba(255, 212, 59, 0.85), rgba(238, 190, 250, 0.9));
+      border-color: #f59f00;
+      box-shadow: 0 0 10px rgba(252, 196, 25, 0.5);
+    }
+
+    /* 커스텀 날개 스타일: 나비 날개 */
+    .fairy-wrapper.wing-butterfly .wing {
+      width: 52px;
+      height: 64px;
+      background: linear-gradient(135deg, #ffdeeb 0%, #f783ac 55%, #b197fc 100%);
+      border: 2.5px solid #a61e4d;
+      border-radius: 65% 45% 60% 30%;
+    }
+    .fairy-wrapper.wing-butterfly .wing.right {
+      border-radius: 45% 65% 30% 60%;
+    }
+
+    /* 커스텀 날개 스타일: 꼬마 박쥐/악마 날개 */
+    .fairy-wrapper.wing-bat .wing {
+      width: 50px;
+      height: 52px;
+      background: linear-gradient(135deg, #5f3dc4 0%, #343a40 100%);
+      border: 2.5px solid #212529;
+      border-radius: 70% 20% 10% 60%;
+    }
+    .fairy-wrapper.wing-bat .wing.right {
+      border-radius: 20% 70% 60% 10%;
+    }
+
+    /* 커스텀 날개 스타일: 기본 천사 날개 강제 */
+    .fairy-wrapper.wing-angel .wing {
+      width: 44px;
+      height: 56px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(208, 235, 255, 0.88));
+      border: 2.5px solid #4dabf7;
+      border-radius: 50% 50% 25% 50%;
+    }
+    .fairy-wrapper.wing-angel .wing.right {
+      border-radius: 50% 50% 50% 25%;
+    }
+
+    .fairy-wand {
+      position: absolute;
+      right: -14px;
+      bottom: 24px;
+      font-size: 1.75rem;
+      z-index: 6;
+      transform: rotate(15deg);
+      animation: wandSpark 1.6s ease-in-out infinite alternate;
+    }
+
+    .fairy-book {
+      position: absolute;
+      left: -14px;
+      bottom: 24px;
+      font-size: 1.65rem;
+      z-index: 6;
+      transform: rotate(-12deg);
+    }
+
+    .fairy-name-tag {
+      margin-top: 4px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid #ffb3c6;
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 0.77rem;
+      font-weight: 800;
+      color: #c2255c;
+      z-index: 5;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      white-space: nowrap;
+    }
+
+    /* 음식 및 미션 말풍선 */
+    .mission-bubble {
+      background: #ffffff;
+      border: 3px solid #ff8fa3;
+      border-radius: 24px;
+      padding: 16px 20px;
+      max-width: 475px;
+      width: 100%;
+      position: relative;
+      box-shadow: 0 10px 24px rgba(214, 48, 99, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mission-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .food-icon-box {
+      width: 66px;
+      height: 66px;
+      border-radius: 18px;
+      background: #fff5f7;
+      border: 2px solid #ffc2d1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.6rem;
+      flex-shrink: 0;
+    }
+
+    .food-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .food-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .food-name {
+      font-size: 1.22rem;
+      font-weight: 900;
+      color: #212529;
+    }
+
+    .nutrient-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #e7f5ff;
+      color: #1971c2;
+      border: 1px solid #a5d8ff;
+    }
+
+    .stage-badge {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #e64980;
+    }
+
+    .mission-question {
+      background: #fff8fa;
+      border-left: 4px solid #ff4d6d;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #343a40;
+      line-height: 1.45;
+    }
+
+    /* 반짝이 파티클 & 진화 축하 배너 */
+    .sparkle-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .sparkle-particle {
+      position: absolute;
+      font-size: 1.45rem;
+      animation: sparkleBurst 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .evolution-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      background: linear-gradient(135deg, #fcc419, #ff922b);
+      color: #fff;
+      font-weight: 900;
+      font-size: 1rem;
+      padding: 8px 22px;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(255, 146, 43, 0.45);
+      border: 2px solid #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .evolution-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* ==========================================================================
+       5. 일시정지 오버레이 (꼼수 방지용 문제 가림막 포함)
+       ========================================================================== */
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(45, 52, 54, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .pause-overlay.active {
+      display: flex;
+    }
+
+    .pause-card {
+      background: #ffffff;
+      border: 4px solid #ffb3c6;
+      border-radius: 26px;
+      padding: 28px 32px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pause-card h3 {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: #c2255c;
+    }
+
+    .pause-card p {
+      font-size: 0.92rem;
+      color: #495057;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn-secondary {
+      background: #f1f3f5;
+      color: #495057;
+      border: 2px solid #dee2e6;
+      border-radius: 999px;
+      padding: 13px 28px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #e9ecef;
+    }
+
+    /* ==========================================================================
+       6. 하단 컨트롤 (선생님 해설 + 다음 음식 버튼 + 4개 선택 버튼)
+       ========================================================================== */
+    .bottom-controls {
+      background: #ffffff;
+      padding: 14px 20px 20px;
+      border-top: 2px solid #ffd1dc;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    .feedback-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .feedback-bar {
+      flex: 1;
+      min-height: 48px;
+      border-radius: 14px;
+      padding: 9px 14px;
+      font-size: 0.89rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8f9fa;
+      color: #495057;
+      border: 1.5px solid #e9ecef;
+      line-height: 1.4;
+      transition: all 0.2s ease;
+    }
+
+    .feedback-bar.correct {
+      background: #ebfbee;
+      border-color: #69db7c;
+      color: #2b8a3e;
+    }
+
+    .feedback-bar.wrong {
+      background: #fff5f5;
+      border-color: #ff8787;
+      color: #c92a2a;
+    }
+
+    .next-btn {
+      background: linear-gradient(135deg, #4dabf7, #228be6);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(34, 139, 230, 0.28);
+      display: none;
+      animation: pulseNext 1.2s infinite;
+    }
+
+    .next-btn.show {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+    }
+
+    .option-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #fff5f8 100%);
+      border: 2.5px solid #ffb3c6;
+      border-radius: 16px;
+      padding: 12px 14px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      box-shadow: 0 4px 0 #ffc2d1;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fff0f4 0%, #ffe3ec 100%);
+      border-color: #ff758f;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #ff8fa3;
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #ff8fa3;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.82;
+    }
+
+    .option-btn.btn-correct {
+      background: #d3f9d8 !important;
+      border-color: #37b24d !important;
+      box-shadow: 0 4px 0 #2f9e44 !important;
+    }
+
+    .option-btn.btn-wrong {
+      background: #ffe3e3 !important;
+      border-color: #f03e3e !important;
+      box-shadow: 0 4px 0 #e03131 !important;
+    }
+
+    .opt-icon {
+      font-size: 1.6rem;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1.5px solid #ffd6e0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .opt-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .opt-organ {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #212529;
+    }
+
+    .opt-enzyme {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #c2255c;
+    }
+
+    /* ==========================================================================
+       7. 결과 화면 (Lv.4 엔딩 클리어 축하 / 계속 플레이 지원)
+       ========================================================================== */
+    .result-screen {
+      background: radial-gradient(circle at top, #fff9db 0%, #fff0f3 65%, #ffe3ec 100%);
+      padding: 28px 24px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .result-title {
+      font-size: 1.95rem;
+      font-weight: 900;
+      color: #c2255c;
+    }
+
+    .result-card {
+      background: #fff;
+      border: 2.5px solid #ffc2d1;
+      border-radius: 22px;
+      padding: 18px 26px;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 6px 0;
+      border-bottom: 1px dashed #ffe0e9;
+    }
+
+    .result-row:last-child {
+      border-bottom: none;
+    }
+
+    .result-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       8. 애니메이션 키프레임
+       ========================================================================== */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    @keyframes fairyBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-7px) scale(1.03); }
+    }
+
+    @keyframes mochiSquish {
+      0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+      50% { transform: translateY(-6px) scaleX(1.04) scaleY(0.96); }
+    }
+
+    @keyframes headgearBob {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-6px) rotate(4deg); }
+    }
+
+    @keyframes armWiggle {
+      0% { transform: rotate(-12deg); }
+      100% { transform: rotate(16deg); }
+    }
+
+    @keyframes wandSpark {
+      0% { transform: rotate(10deg) scale(1); }
+      100% { transform: rotate(24deg) scale(1.1); }
+    }
+
+    @keyframes flapLeft {
+      0% { transform: rotate(12deg) scaleX(1); }
+      100% { transform: rotate(-22deg) scaleX(0.85); }
+    }
+
+    @keyframes flapRight {
+      0% { transform: rotate(-12deg) scaleX(1); }
+      100% { transform: rotate(22deg) scaleX(0.85); }
+    }
+
+    @keyframes waveSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes pulseAura {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.12); opacity: 0.72; }
+    }
+
+    @keyframes pulseNext {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    @keyframes sparkleBurst {
+      0% {
+        transform: translate(0, 0) scale(0.4) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty)) scale(1.35) rotate(180deg);
+        opacity: 0;
+      }
+    }
+
+    .shake-anim {
+      animation: stomachShake 0.45s ease-in-out;
+    }
+
+    @keyframes stomachShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px) rotate(-3deg); }
+      40% { transform: translateX(10px) rotate(3deg); }
+      60% { transform: translateX(-7px) rotate(-2deg); }
+      80% { transform: translateX(7px) rotate(2deg); }
+    }
+
+    @media (max-width: 640px) {
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+      .feedback-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .next-btn {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container" id="gameContainer">
+    <!-- =====================================================================
+         [화면 1] 시작 화면
+         ===================================================================== -->
+    <section class="screen start-screen active" id="startScreen">
+      <div class="badge-hard">🔥 난이도: 어려움 · 18종 셔플 덱 소화 미션</div>
+      <h1 class="game-title">🧚‍♀️ 뱃속에 소화 요정 키우기</h1>
+
+      <!-- 시작 화면 주댕치 소화 요정 마스코트 미리보기 -->
+      <div class="hero-preview">
+        <div class="fairy-wrapper lv1" id="startPreviewWrapper" style="min-height: 145px;">
+          <div class="fairy-wings" id="startPreviewWings" style="display: none;">
+            <div class="wing left"></div>
+            <div class="wing right"></div>
+          </div>
+          <div class="judaeng-character" id="startMascot">
+            <div class="judaeng-headgear" id="startHeadgear">🌱</div>
+            <div class="judaeng-ears">
+              <div class="judaeng-ear left"></div>
+              <div class="judaeng-ear right"></div>
+            </div>
+            <div class="judaeng-arms">
+              <div class="judaeng-arm left"></div>
+              <div class="judaeng-arm right"></div>
+            </div>
+            <div class="judaeng-body">
+              <div class="judaeng-eyes">
+                <div class="judaeng-eye"></div>
+                <div class="judaeng-eye"></div>
+              </div>
+              <div class="judaeng-mid-face">
+                <span class="judaeng-blush"></span>
+                <div class="judaeng-mouth-wrap">
+                  <div class="judaeng-beak"></div>
+                </div>
+                <span class="judaeng-blush"></span>
+              </div>
+            </div>
+            <div class="judaeng-feet">
+              <div class="judaeng-foot"></div>
+              <div class="judaeng-foot"></div>
+            </div>
+            <div class="fairy-book" id="startPreviewBook" style="display: none;">📖</div>
+            <div class="fairy-wand" id="startPreviewWand" style="display: none;">🪄</div>
+          </div>
+        </div>
+        <div style="font-size: 0.84rem; font-weight: 800; color: #c2255c;">
+          ✨ 통통 볼살 귀여운 소화 요정을 4단계 전설의 대현자로 키워주세요! ✨
+        </div>
+      </div>
+
+      <div class="science-guide-box">
+        <h2>🔬 오늘의 과학 탐구 목표</h2>
+        <div class="guide-grid">
+          <div class="guide-item">
+            <strong>🍚 탄수화물 (녹말 → 엿당 → 포도당)</strong>
+            입의 <b>침(아밀레이스)</b>과 이자액의 <b>아밀레이스</b>가 분해해요.
+          </div>
+          <div class="guide-item">
+            <strong>🥩 단백질 (폴리펩타이드 → 아미노산)</strong>
+            위의 <b>위액(펩신)</b>과 이자액의 <b>트립신</b>이 단계별로 분해해요.
+          </div>
+          <div class="guide-item">
+            <strong>🧈 지방 (지방산 + 모노글리세리드)</strong>
+            <b>쓸개즙</b>(효소 없음·유화)이 돕고 이자액의 <b>라이페이스</b>가 분해해요.
+          </div>
+        </div>
+        <div class="evolution-roadmap">
+          <span class="roadmap-step">🌱 Lv.1 새싹 (0~29)</span>
+          <span class="roadmap-step">🧚‍♀️ Lv.2 날개 (30~69)</span>
+          <span class="roadmap-step">🪄 Lv.3 지혜 마법 (70~119)</span>
+          <span class="roadmap-step">👑 Lv.4 전설의 대현자 (120+)</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;">
+        <button type="button" class="btn-wardrobe" id="openWardrobeStartBtn">👗 요정 옷 갈아입히기</button>
+        <button type="button" class="btn-primary" id="startBtn">게임 시작하기 ▶</button>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         [화면 2] 메인 게임 화면
+         ===================================================================== -->
+    <section class="screen" id="playScreen">
+      <!-- 상단 UI: 왼쪽(요정 단계 + 경험치 바) / 오른쪽(남은 기회 하트 + 점수 + 소리 + 일시정지) -->
+      <header class="top-hud">
+        <div class="hud-main-row">
+          <!-- 왼쪽 상단 -->
+          <div class="hud-left">
+            <div class="level-badge" id="levelBadge">🌱 Lv.1 새싹 소화 요정</div>
+            <div class="exp-panel" title="요정 진화 경험치 바">
+              <span class="exp-label">EXP</span>
+              <div class="exp-bar-wrap">
+                <div class="exp-bar-fill" id="expBarFill"></div>
+              </div>
+              <span class="exp-value-text" id="expText">0 / 30</span>
+            </div>
+          </div>
+
+          <!-- 오른쪽 상단 -->
+          <div class="hud-right">
+            <div class="chance-panel" title="남은 기회 수">
+              <span>남은 기회</span>
+              <span class="hp-hearts" id="hpHearts">❤️❤️❤️❤️❤️</span>
+            </div>
+            <div class="score-pill" id="scoreText">⭐ 0점</div>
+            <button type="button" class="hud-icon-btn" id="soundToggleBtn" aria-label="소리 켜기/끄기">🔊 ON</button>
+            <button type="button" class="hud-icon-btn pause-btn" id="pauseBtn" aria-label="게임 일시정지">⏸️ 일시정지</button>
+          </div>
+        </div>
+
+        <!-- 제한 시간 12초 게이지 + 셔플 덱 진행도 -->
+        <div class="timer-container">
+          <span class="timer-label" id="timerLabel">⏱️ 남은 시간: 12.0초</span>
+          <div class="timer-track">
+            <div class="timer-fill" id="timerFill"></div>
+          </div>
+          <span class="deck-counter" id="deckCounter">📚 덱 1/18</span>
+        </div>
+      </header>
+
+      <!-- 중앙 무대: 뱃속 배경 + 4단계 소화 요정 + 음식 미션 말풍선 -->
+      <main class="stage-area" id="stageArea">
+        <div class="stomach-wave wave-1"></div>
+        <div class="stomach-wave wave-2"></div>
+        <div class="sparkle-layer" id="sparkleLayer"></div>
+        <div class="evolution-banner" id="evolutionBanner">✨ 축하합니다! 소화 요정이 진화했습니다! ✨</div>
+
+        <div class="stage-content" id="stageContent">
+          <!-- 4단계 진화 주댕치 소화 요정 캐릭터 -->
+          <div class="fairy-wrapper lv1" id="fairyWrapper">
+            <div class="fairy-aura"></div>
+            <div class="fairy-wings" id="fairyWings" style="display: none;">
+              <div class="wing left"></div>
+              <div class="wing right"></div>
+            </div>
+
+            <div class="judaeng-character" id="judaengCharacter" title="요정을 클릭해 보세요!">
+              <div class="judaeng-headgear" id="fairyCrown">🌱</div>
+              <div class="judaeng-ears">
+                <div class="judaeng-ear left"></div>
+                <div class="judaeng-ear right"></div>
+              </div>
+              <div class="judaeng-arms">
+                <div class="judaeng-arm left"></div>
+                <div class="judaeng-arm right"></div>
+              </div>
+              <div class="judaeng-body">
+                <div class="judaeng-eyes">
+                  <div class="judaeng-eye"></div>
+                  <div class="judaeng-eye"></div>
+                </div>
+                <div class="judaeng-mid-face">
+                  <span class="judaeng-blush"></span>
+                  <div class="judaeng-mouth-wrap">
+                    <div class="judaeng-beak"></div>
+                  </div>
+                  <span class="judaeng-blush"></span>
+                </div>
+              </div>
+              <div class="judaeng-feet">
+                <div class="judaeng-foot"></div>
+                <div class="judaeng-foot"></div>
+              </div>
+              <div class="fairy-book" id="fairyBook" style="display: none;">📖</div>
+              <div class="fairy-wand" id="fairyWand" style="display: none;">🪄</div>
+            </div>
+
+            <div class="fairy-name-tag" id="fairyStageTitle">Lv.1 · 새싹 소화 요정</div>
+
+            <!-- 실시간 코스튬 갈아입기 옷장 버튼 -->
+            <div class="costume-bar" id="costumeBar" aria-label="코스튬 선택">
+              <button type="button" class="costume-chip active" data-costume="auto">✨진화순</button>
+              <button type="button" class="costume-chip" data-costume="1">🌱새싹</button>
+              <button type="button" class="costume-chip" data-costume="2">🪽날개</button>
+              <button type="button" class="costume-chip" data-costume="3">🎀리본</button>
+              <button type="button" class="costume-chip" data-costume="4">👑왕관</button>
+            </div>
+          </div>
+
+          <!-- 음식 및 소화 단계 미션 말풍선 -->
+          <div class="mission-bubble" id="missionBubble">
+            <div class="mission-top">
+              <div class="food-icon-box" id="foodEmoji">🍚</div>
+              <div class="food-meta">
+                <div class="food-title-row">
+                  <span class="food-name" id="foodName">따끈한 흰쌀밥</span>
+                  <span class="nutrient-tag" id="nutrientTag">주영양소: 탄수화물 (녹말)</span>
+                </div>
+                <span class="stage-badge" id="missionStageLabel">📍 미션 단계: 입에서의 1차 소화</span>
+              </div>
+            </div>
+            <div class="mission-question" id="missionPrompt">
+              입으로 들어온 밥 속 녹말을 엿당으로 처음 분해하려면 어떤 소화 기관과 소화액이 필요할까요?
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- 하단 컨트롤: 과학 해설 배너 + 다음 음식 받기 버튼 + 4개 선택 버튼 -->
+      <footer class="bottom-controls" id="bottomControls">
+        <div class="feedback-row">
+          <div class="feedback-bar" id="feedbackBar">
+            <span>👩‍🏫</span>
+            <span id="feedbackText">음식의 영양소와 소화 단계를 잘 읽고 알맞은 기관·소화액·효소 버튼을 눌러주세요!</span>
+          </div>
+          <button type="button" class="next-btn" id="nextTurnBtn">다음 음식 받기 ▶</button>
+        </div>
+
+        <div class="options-grid" id="optionsGrid">
+          <!-- JavaScript로 4개의 선택지 버튼 동적 생성 -->
+        </div>
+      </footer>
+
+      <!-- 일시정지 오버레이 창 (꼼수 방지: 문제와 선택지가 블러 처리되어 가려짐) -->
+      <div class="pause-overlay" id="pauseOverlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="pause-card">
+          <div style="font-size: 3rem;">⏸️🧚‍♀️</div>
+          <h3 id="pauseTitle">게임 일시정지</h3>
+          <p>
+            타이머가 멈췄습니다!<br />
+            공정한 과학 퀴즈를 위해 문제와 선택지는 잠시 가려집니다.
+          </p>
+          <div class="pause-actions">
+            <button type="button" class="btn-primary" id="resumeBtn">계속하기 ▶</button>
+            <button type="button" class="btn-secondary" id="pauseRestartBtn">처음부터 다시하기 🔄</button>
+            <button type="button" class="btn-secondary" id="pauseHomeBtn">🏠 처음 화면으로</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         [화면 3] 결과 / Lv.4 전설의 대현자 달성 축하 화면
+         ===================================================================== -->
+    <section class="screen result-screen" id="resultScreen">
+      <div class="hero-preview" id="resultPreviewContainer">
+        <div class="fairy-wrapper lv4" id="resultPreviewWrapper" style="min-height: 150px;">
+          <div class="fairy-aura"></div>
+          <div class="fairy-wings" id="resultPreviewWings" style="display: flex;">
+            <div class="wing left"></div>
+            <div class="wing right"></div>
+          </div>
+          <div class="judaeng-character expr-smile" id="resultMascot">
+            <div class="judaeng-headgear" id="resultHeadgear">👑</div>
+            <div class="judaeng-ears">
+              <div class="judaeng-ear left"></div>
+              <div class="judaeng-ear right"></div>
+            </div>
+            <div class="judaeng-arms">
+              <div class="judaeng-arm left"></div>
+              <div class="judaeng-arm right"></div>
+            </div>
+            <div class="judaeng-body">
+              <div class="judaeng-eyes">
+                <div class="judaeng-eye"></div>
+                <div class="judaeng-eye"></div>
+              </div>
+              <div class="judaeng-mid-face">
+                <span class="judaeng-blush"></span>
+                <div class="judaeng-mouth-wrap">
+                  <div class="judaeng-beak"></div>
+                </div>
+                <span class="judaeng-blush"></span>
+              </div>
+            </div>
+            <div class="judaeng-feet">
+              <div class="judaeng-foot"></div>
+              <div class="judaeng-foot"></div>
+            </div>
+            <div class="fairy-book" id="resultPreviewBook" style="display: block;">📖</div>
+            <div class="fairy-wand" id="resultPreviewWand" style="display: block;">🪄</div>
+          </div>
+        </div>
+      </div>
+      <h2 class="result-title" id="resultTitle">전설의 대현자 소화 요정 탄생!</h2>
+      <p id="resultSubtitle" style="color: #495057; font-weight: 700; max-width: 520px; line-height: 1.5;">
+        120 EXP를 달성해 최고 단계인 Lv.4 전설의 대현자 소화 요정으로 진화했어요!
+      </p>
+
+      <div class="result-card">
+        <div class="result-row">
+          <span>달성한 요정 단계</span>
+          <span id="resStage" style="color: #845ef7;">Lv.4 전설의 대현자 소화 요정</span>
+        </div>
+        <div class="result-row">
+          <span>누적 경험치 (EXP)</span>
+          <span id="resExp" style="color: #e64980;">120 EXP</span>
+        </div>
+        <div class="result-row">
+          <span>최종 점수</span>
+          <span id="resScore" style="color: #f59f00;">0점</span>
+        </div>
+        <div class="result-row">
+          <span>정답 성공 횟수</span>
+          <span id="resCorrectCount" style="color: #2b8a3e;">0회</span>
+        </div>
+      </div>
+
+      <div class="result-btn-group">
+        <button type="button" class="btn-wardrobe" id="openWardrobeResultBtn">👗 요정 옷 갈아입히기</button>
+        <button type="button" class="btn-primary" id="continueEndlessBtn" style="display: none;">계속 플레이하기 ✨</button>
+        <button type="button" class="btn-secondary" id="restartBtn">처음부터 다시 키우기 🔄</button>
+        <button type="button" class="btn-secondary" id="resultHomeBtn">🏠 처음 화면으로</button>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         [공통 모달] 소화 요정 커스텀 옷장 (의상 · 날개 · 색상 · 표정 개별 선택)
+         ===================================================================== -->
+    <div class="wardrobe-overlay" id="wardrobeOverlay" role="dialog" aria-modal="true" aria-labelledby="wardrobeTitle">
+      <div class="wardrobe-modal">
+        <div class="wardrobe-header">
+          <h3 id="wardrobeTitle">👗 소화 요정 커스텀 옷장</h3>
+          <button type="button" class="hud-icon-btn" id="resetCustomBtn">초기화 🔄</button>
+        </div>
+
+        <div class="wardrobe-body">
+          <!-- 실시간 미리보기 캐릭터 -->
+          <div class="wardrobe-preview-box">
+            <div class="fairy-wrapper lv1" id="modalPreviewWrapper" style="min-height: 155px;">
+              <div class="fairy-aura"></div>
+              <div class="fairy-wings" id="modalPreviewWings" style="display: none;">
+                <div class="wing left"></div>
+                <div class="wing right"></div>
+              </div>
+              <div class="judaeng-character" id="modalMascot">
+                <div class="judaeng-headgear" id="modalHeadgear">🌱</div>
+                <div class="judaeng-ears">
+                  <div class="judaeng-ear left"></div>
+                  <div class="judaeng-ear right"></div>
+                </div>
+                <div class="judaeng-arms">
+                  <div class="judaeng-arm left"></div>
+                  <div class="judaeng-arm right"></div>
+                </div>
+                <div class="judaeng-body">
+                  <div class="judaeng-eyes">
+                    <div class="judaeng-eye"></div>
+                    <div class="judaeng-eye"></div>
+                  </div>
+                  <div class="judaeng-mid-face">
+                    <span class="judaeng-blush"></span>
+                    <div class="judaeng-mouth-wrap">
+                      <div class="judaeng-beak"></div>
+                    </div>
+                    <span class="judaeng-blush"></span>
+                  </div>
+                </div>
+                <div class="judaeng-feet">
+                  <div class="judaeng-foot"></div>
+                  <div class="judaeng-foot"></div>
+                </div>
+                <div class="fairy-book" id="modalPreviewBook" style="display: none;">📖</div>
+                <div class="fairy-wand" id="modalPreviewWand" style="display: none;">🪄</div>
+              </div>
+            </div>
+            <span style="font-size: 0.78rem; font-weight: 800; color: #c2255c;">원하는 대로 조합해 보세요!</span>
+          </div>
+
+          <!-- 의상/표정 개별 커스텀 버튼 그룹 -->
+          <div class="wardrobe-controls">
+            <div class="custom-group">
+              <span class="custom-group-title">🎀 머리 장식</span>
+              <div class="custom-options" id="optHeadgear">
+                <button type="button" class="custom-opt-btn selected" data-val="auto">✨진화자동</button>
+                <button type="button" class="custom-opt-btn" data-val="🌱">🌱새싹</button>
+                <button type="button" class="custom-opt-btn" data-val="🎀">🎀핑크리본</button>
+                <button type="button" class="custom-opt-btn" data-val="🎩">🎩마술모자</button>
+                <button type="button" class="custom-opt-btn" data-val="👑">👑황금왕관</button>
+                <button type="button" class="custom-opt-btn" data-val="🌸">🌸벚꽃핀</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <span class="custom-group-title">😊 요정 표정</span>
+              <div class="custom-options" id="optExpression">
+                <button type="button" class="custom-opt-btn selected" data-val="default">👀초롱눈</button>
+                <button type="button" class="custom-opt-btn" data-val="smile">😊반달웃음</button>
+                <button type="button" class="custom-opt-btn" data-val="wink">😉깜찍윙크</button>
+                <button type="button" class="custom-opt-btn" data-val="star">🤩반짝별눈</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <span class="custom-group-title">🎨 바디 컬러</span>
+              <div class="custom-options" id="optColor">
+                <button type="button" class="custom-opt-btn selected" data-val="auto">✨진화자동</button>
+                <button type="button" class="custom-opt-btn" data-val="pink">🍓딸기우유</button>
+                <button type="button" class="custom-opt-btn" data-val="sky">☁️구름소다</button>
+                <button type="button" class="custom-opt-btn" data-val="lavender">🍇연보라빛</button>
+                <button type="button" class="custom-opt-btn" data-val="gold">🍯황금꿀떡</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <span class="custom-group-title">🪽 날개 종류</span>
+              <div class="custom-options" id="optWingType">
+                <button type="button" class="custom-opt-btn selected" data-val="auto">✨진화자동</button>
+                <button type="button" class="custom-opt-btn" data-val="none">없음</button>
+                <button type="button" class="custom-opt-btn" data-val="angel">🪽천사날개</button>
+                <button type="button" class="custom-opt-btn" data-val="butterfly">🦋나비날개</button>
+                <button type="button" class="custom-opt-btn" data-val="bat">🦇꼬마박쥐</button>
+                <button type="button" class="custom-opt-btn" data-val="gold">🌟황금별빛</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <span class="custom-group-title">🪄 마법 아이템</span>
+              <div class="custom-options" id="optGear">
+                <button type="button" class="custom-opt-btn selected" data-val="auto">✨진화자동</button>
+                <button type="button" class="custom-opt-btn" data-val="none">없음</button>
+                <button type="button" class="custom-opt-btn" data-val="book">📖마법책</button>
+                <button type="button" class="custom-opt-btn" data-val="wand">🪄별지팡이</button>
+                <button type="button" class="custom-opt-btn" data-val="full">✨책+지팡이</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" id="closeWardrobeBtn" style="width: 100%; padding: 12px;">
+          코디 완료하고 적용하기 ✨
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. Web Audio API 효과음 시스템 (사용자 버튼 클릭 이후에만 활성화)
+       ========================================================================== */
+    const SoundManager = {
+      ctx: null,
+      enabled: true,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+
+      toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+      },
+
+      playTone(freq, type, duration, startTimeOffset = 0, gainVal = 0.14) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + startTimeOffset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+
+      playClick() {
+        this.playTone(540, "sine", 0.08, 0, 0.1);
+      },
+
+      playCorrect() {
+        this.playTone(523.25, "triangle", 0.14, 0, 0.16);
+        this.playTone(659.25, "triangle", 0.14, 0.09, 0.16);
+        this.playTone(783.99, "triangle", 0.26, 0.18, 0.18);
+      },
+
+      playWrong() {
+        this.playTone(230, "sawtooth", 0.2, 0, 0.14);
+        this.playTone(175, "sawtooth", 0.3, 0.15, 0.14);
+      },
+
+      playEvolution() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+        notes.forEach((n, idx) => {
+          this.playTone(n, "sine", 0.28, idx * 0.075, 0.18);
+        });
+      }
+    };
+
+    /* ==========================================================================
+       2. 과학 교육 데이터베이스 (정답 선택지 + 과학적 함정 선택지 + 18종 문제)
+       ========================================================================== */
+    const CHOICE_CATALOG = {
+      // === 과학적으로 정확한 정답 보기 ===
+      MOUTH_AMYLASE: {
+        id: "MOUTH_AMYLASE",
+        icon: "👄",
+        organ: "입 · 침샘",
+        enzyme: "침 (아밀레이스)"
+      },
+      STOMACH_PEPSIN: {
+        id: "STOMACH_PEPSIN",
+        icon: "🫃",
+        organ: "위 · 위샘",
+        enzyme: "위액 (펩신)"
+      },
+      PANCREAS_AMYLASE: {
+        id: "PANCREAS_AMYLASE",
+        icon: "🧪",
+        organ: "이자 · 소장",
+        enzyme: "이자액 (아밀레이스)"
+      },
+      PANCREAS_TRYPSIN: {
+        id: "PANCREAS_TRYPSIN",
+        icon: "🧬",
+        organ: "이자 · 소장",
+        enzyme: "이자액 (트립신)"
+      },
+      PANCREAS_LIPASE: {
+        id: "PANCREAS_LIPASE",
+        icon: "💧",
+        organ: "이자 · 소장",
+        enzyme: "이자액 (라이페이스)"
+      },
+      LIVER_BILE: {
+        id: "LIVER_BILE",
+        icon: "🍀",
+        organ: "간·쓸개 · 소장",
+        enzyme: "쓸개즙 (효소 없음·유화)"
+      },
+      INTESTINE_CARB: {
+        id: "INTESTINE_CARB",
+        icon: "🔬",
+        organ: "소장 상피세포",
+        enzyme: "장액 (탄수화물 분해 효소)"
+      },
+      INTESTINE_PROTEIN: {
+        id: "INTESTINE_PROTEIN",
+        icon: "🧫",
+        organ: "소장 상피세포",
+        enzyme: "장액 (단백질 분해 효소)"
+      },
+
+      // === 난이도 '어려움'을 위한 과학적 오답 함정 보기 ===
+      TRAP_STOMACH_AMYLASE: {
+        id: "TRAP_STOMACH_AMYLASE",
+        icon: "⚠️",
+        organ: "위 · 위샘",
+        enzyme: "위액 (아밀레이스)"
+      },
+      TRAP_MOUTH_PEPSIN: {
+        id: "TRAP_MOUTH_PEPSIN",
+        icon: "⚠️",
+        organ: "입 · 침샘",
+        enzyme: "침 (펩신)"
+      },
+      TRAP_BILE_LIPASE: {
+        id: "TRAP_BILE_LIPASE",
+        icon: "⚠️",
+        organ: "간·쓸개 · 소장",
+        enzyme: "쓸개즙 (라이페이스)"
+      },
+      TRAP_STOMACH_LIPASE: {
+        id: "TRAP_STOMACH_LIPASE",
+        icon: "⚠️",
+        organ: "위 · 위샘",
+        enzyme: "위액 (라이페이스)"
+      },
+      TRAP_MOUTH_TRYPSIN: {
+        id: "TRAP_MOUTH_TRYPSIN",
+        icon: "⚠️",
+        organ: "입 · 침샘",
+        enzyme: "침 (트립신)"
+      }
+    };
+
+    // 18종의 다채로운 음식·영양소·소화 과정 문제 풀 (셔플 덱으로 한 바퀴 순환 전 중복 0%)
+    const FOOD_QUESTIONS = [
+      // 1. 밥 (탄수화물 - 입 1차)
+      {
+        emoji: "🍚",
+        name: "따끈한 흰쌀밥",
+        nutrient: "탄수화물 (녹말)",
+        stageLabel: "1단계: 입에서의 1차 화학적 소화",
+        prompt: "밥을 오래 씹으면 단맛이 느껴져요! 입에서 녹말을 엿당으로 처음 분해하는 소화액은?",
+        correctId: "MOUTH_AMYLASE",
+        traps: ["TRAP_MOUTH_PEPSIN", "STOMACH_PEPSIN", "PANCREAS_LIPASE"],
+        explanation: "정답! 입의 침샘에서 분비되는 침 속 '아밀레이스'가 녹말을 엿당으로 1차 분해합니다."
+      },
+      // 2. 식빵 (탄수화물 - 입 1차)
+      {
+        emoji: "🍞",
+        name: "고소한 식빵",
+        nutrient: "탄수화물 (녹말)",
+        stageLabel: "1단계: 입에서의 녹말 분해 시작",
+        prompt: "식빵 속 녹말을 입안에서 가장 먼저 엿당으로 끊어주는 소화 기관과 소화 효소는?",
+        correctId: "MOUTH_AMYLASE",
+        traps: ["TRAP_STOMACH_AMYLASE", "LIVER_BILE", "PANCREAS_TRYPSIN"],
+        explanation: "정답! 입안에서는 침 속의 소화 효소 '아밀레이스'가 녹말을 엿당으로 분해합니다."
+      },
+      // 3. 감자 (탄수화물 - 이자/소장 2차)
+      {
+        emoji: "🥔",
+        name: "포슬포슬 찐 감자",
+        nutrient: "탄수화물 (녹말)",
+        stageLabel: "2단계: 소장에서의 추가 녹말 분해",
+        prompt: "입에서 미처 분해되지 않고 소장으로 내려온 감자의 녹말을 엿당으로 분해하는 이자액 속 효소는?",
+        correctId: "PANCREAS_AMYLASE",
+        traps: ["TRAP_STOMACH_AMYLASE", "PANCREAS_TRYPSIN", "LIVER_BILE"],
+        explanation: "정답! 이자에서 만들어져 소장으로 분비되는 '이자액'에도 녹말을 분해하는 아밀레이스가 있습니다."
+      },
+      // 4. 국수 (탄수화물 - 이자/소장 2차)
+      {
+        emoji: "🍜",
+        name: "쫄깃한 국수 면발",
+        nutrient: "탄수화물 (녹말)",
+        stageLabel: "2단계: 소장에서의 탄수화물 소화",
+        prompt: "위에서는 탄수화물이 소화되지 않아요! 소장에서 국수의 녹말을 다시 엿당으로 분해하는 소화액은?",
+        correctId: "PANCREAS_AMYLASE",
+        traps: ["STOMACH_PEPSIN", "PANCREAS_LIPASE", "TRAP_MOUTH_PEPSIN"],
+        explanation: "정답! 위액에는 탄수화물 소화 효소가 없으며, 소장에서 이자액 속 아밀레이스가 녹말을 분해합니다."
+      },
+      // 5. 옥수수 (탄수화물 - 엿당 -> 포도당 최종 단계)
+      {
+        emoji: "🌽",
+        name: "달콤한 찰옥수수",
+        nutrient: "탄수화물 (엿당 → 포도당)",
+        stageLabel: "3단계: 소장 융털 흡수 직전 최종 분해",
+        prompt: "아밀레이스에 의해 만들어진 '엿당'을 소장에서 흡수될 수 있는 최종 산물인 '포도당'으로 분해하는 곳은?",
+        correctId: "INTESTINE_CARB",
+        traps: ["MOUTH_AMYLASE", "STOMACH_PEPSIN", "LIVER_BILE"],
+        explanation: "정답! 소장 상피세포의 탄수화물 분해 효소(장액)가 엿당을 최종적으로 포도당으로 분해합니다."
+      },
+      // 6. 소고기 (단백질 - 위 1차)
+      {
+        emoji: "🥩",
+        name: "두툼한 소고기 스테이크",
+        nutrient: "단백질",
+        stageLabel: "1단계: 위에서의 1차 단백질 분해",
+        prompt: "입에서는 분해되지 않고 위로 내려온 고기의 단백질을 염산의 도움으로 처음 분해하는 소화액은?",
+        correctId: "STOMACH_PEPSIN",
+        traps: ["TRAP_STOMACH_AMYLASE", "MOUTH_AMYLASE", "LIVER_BILE"],
+        explanation: "정답! 위의 위샘에서 나오는 위액 속 '펩신'은 염산의 도움을 받아 단백질을 1차 분해합니다."
+      },
+      // 7. 달걀 흰자 (단백질 - 위 1차)
+      {
+        emoji: "🥚",
+        name: "삶은 달걀 흰자",
+        nutrient: "단백질",
+        stageLabel: "1단계: 위에서의 화학적 소화",
+        prompt: "달걀 흰자의 주성분인 단백질을 위에서 처음으로 작게 끊어주는 소화 기관과 효소는?",
+        correctId: "STOMACH_PEPSIN",
+        traps: ["TRAP_MOUTH_PEPSIN", "PANCREAS_LIPASE", "MOUTH_AMYLASE"],
+        explanation: "정답! 단백질은 입에서 소화되지 않고 위에서 위액의 '펩신'에 의해 처음 분해됩니다."
+      },
+      // 8. 두부 (단백질 - 이자/소장 2차)
+      {
+        emoji: "🫘",
+        name: "고단백 두부와 콩",
+        nutrient: "단백질",
+        stageLabel: "2단계: 소장에서의 단백질 분해",
+        prompt: "위에서 1차 분해된 후 소장으로 이동한 단백질을 더 작게 분해하기 위해 이자에서 분비되는 효소는?",
+        correctId: "PANCREAS_TRYPSIN",
+        traps: ["TRAP_STOMACH_AMYLASE", "PANCREAS_LIPASE", "LIVER_BILE"],
+        explanation: "정답! 이자액에는 단백질을 분해하는 '트립신'이 들어 있어 소장에서 단백질을 더욱 작게 분해합니다."
+      },
+      // 9. 닭가슴살 (단백질 - 이자/소장 2차)
+      {
+        emoji: "🍗",
+        name: "담백한 닭가슴살",
+        nutrient: "단백질",
+        stageLabel: "2단계: 소장에서의 후속 단백질 소화",
+        prompt: "소장으로 내려온 닭가슴살 단백질을 분해하기 위해 이자액 속에 포함되어 분비되는 소화 효소는?",
+        correctId: "PANCREAS_TRYPSIN",
+        traps: ["TRAP_MOUTH_TRYPSIN", "TRAP_BILE_LIPASE", "TRAP_STOMACH_LIPASE"],
+        explanation: "정답! 위에서는 펩신, 소장에서는 이자액의 '트립신'이 단백질을 단계적으로 분해합니다."
+      },
+      // 10. 생선 구이 (단백질 - 폴리펩타이드 -> 아미노산 최종 단계)
+      {
+        emoji: "🐟",
+        name: "노릇노릇 고등어 구이",
+        nutrient: "단백질 (폴리펩타이드 → 아미노산)",
+        stageLabel: "3단계: 소장 융털 흡수 직전 최종 분해",
+        prompt: "펩신과 트립신을 거친 중간 산물(폴리펩타이드)을 소장에서 최종 산물인 '아미노산'으로 분해하는 곳은?",
+        correctId: "INTESTINE_PROTEIN",
+        traps: ["STOMACH_PEPSIN", "PANCREAS_AMYLASE", "LIVER_BILE"],
+        explanation: "정답! 소장 상피세포의 단백질 분해 효소(장액)가 중간 산물을 최종적으로 아미노산으로 분해합니다."
+      },
+      // 11. 버터 (지방 - 간/쓸개 유화 작용)
+      {
+        emoji: "🧈",
+        name: "노란 버터 조각",
+        nutrient: "지방",
+        stageLabel: "1단계: 지방의 유화 작용 (물리적 도움)",
+        prompt: "소화 효소는 없지만! 큰 지방 덩어리를 작은 방울로 잘게 부수어 라이페이스가 일하기 쉽게 돕는 액체는?",
+        correctId: "LIVER_BILE",
+        traps: ["TRAP_BILE_LIPASE", "STOMACH_PEPSIN", "MOUTH_AMYLASE"],
+        explanation: "정답! 간에서 만들어져 쓸개에 저장되었다가 소장으로 분비되는 '쓸개즙'은 효소는 없지만 지방을 유화시킵니다."
+      },
+      // 12. 올리브유 (지방 - 간/쓸개 유화 작용)
+      {
+        emoji: "🫒",
+        name: "고소한 올리브유",
+        nutrient: "지방",
+        stageLabel: "1단계: 지방 분해 전 유화 돕기",
+        prompt: "물에 잘 섞이지 않는 기름 성분을 소장에서 작은 알갱이로 유화시켜 지방 소화를 돕는 기관과 액체는?",
+        correctId: "LIVER_BILE",
+        traps: ["TRAP_BILE_LIPASE", "TRAP_STOMACH_LIPASE", "PANCREAS_AMYLASE"],
+        explanation: "정답! '쓸개즙'에는 소화 효소가 전혀 없지만 지방을 잘게 쪼개어 라이페이스의 작용을 돕습니다."
+      },
+      // 13. 삼겹살 비계 (지방 - 이자/소장 라이페이스)
+      {
+        emoji: "🥓",
+        name: "지글지글 삼겹살 지방",
+        nutrient: "지방",
+        stageLabel: "2단계: 지방의 최종 화학적 분해",
+        prompt: "쓸개즙으로 유화된 삼겹살의 지방을 '지방산과 모노글리세리드'로 최종 분해하는 이자액 속 효소는?",
+        correctId: "PANCREAS_LIPASE",
+        traps: ["TRAP_BILE_LIPASE", "TRAP_STOMACH_LIPASE", "PANCREAS_TRYPSIN"],
+        explanation: "정답! 지방은 소장에서 이자액 속 소화 효소인 '라이페이스'에 의해 지방산과 모노글리세리드로 분해됩니다."
+      },
+      // 14. 체다 치즈 (지방 - 이자/소장 라이페이스)
+      {
+        emoji: "🧀",
+        name: "진한 체다 치즈",
+        nutrient: "지방",
+        stageLabel: "2단계: 소장에서의 지방 효소 분해",
+        prompt: "입과 위에서는 거의 분해되지 않다가 소장에서 이자액의 어떤 소화 효소를 만나 지방산으로 분해될까요?",
+        correctId: "PANCREAS_LIPASE",
+        traps: ["LIVER_BILE", "STOMACH_PEPSIN", "PANCREAS_AMYLASE"],
+        explanation: "정답! 쓸개즙은 유화만 돕고, 실제 지방을 화학적으로 분해하는 효소는 이자액의 '라이페이스'입니다."
+      },
+      // 15. 견과류 (지방 - 유화된 지방 방울 단계)
+      {
+        emoji: "🥜",
+        name: "고소한 호두와 아몬드",
+        nutrient: "지방 (유화된 지방 방울)",
+        stageLabel: "2단계: 유화된 지방 방울의 화학적 소화",
+        prompt: "쓸개즙 덕분에 표면적이 넓어진 견과류의 지방 방울을 직접 분해하는 이자액의 소화 효소는?",
+        correctId: "PANCREAS_LIPASE",
+        traps: ["TRAP_BILE_LIPASE", "MOUTH_AMYLASE", "INTESTINE_CARB"],
+        explanation: "정답! 쓸개즙이 지방 방울을 작게 유화시킨 뒤, 이자액의 '라이페이스'가 화학적으로 분해합니다."
+      },
+      // 16. 우유 (혼합 영양소 - 단백질 지목)
+      {
+        emoji: "🥛",
+        name: "신선한 흰 우유 (단백질 성분)",
+        nutrient: "혼합 영양소 → [단백질] 집중 공략",
+        stageLabel: "혼합 식품 미션: 위에서의 단백질 소화",
+        prompt: "우유에는 3대 영양소가 모두 들어 있어요! 그중 '단백질(카세인)'이 위에서 처음 만나는 소화액은?",
+        correctId: "STOMACH_PEPSIN",
+        traps: ["MOUTH_AMYLASE", "LIVER_BILE", "PANCREAS_LIPASE"],
+        explanation: "정답! 우유 속 단백질 성분은 위에서 위액 속 '펩신'에 의해 1차 분해됩니다."
+      },
+      // 17. 고기만두 (혼합 영양소 - 탄수화물 지목)
+      {
+        emoji: "🥟",
+        name: "따끈한 고기만두 (만두피 녹말)",
+        nutrient: "혼합 영양소 → [탄수화물] 집중 공략",
+        stageLabel: "혼합 식품 미션: 입에서의 만두피 소화",
+        prompt: "만두피(탄수화물)와 만두소(단백질·지방)가 함께 있는 만두! 입에서 가장 먼저 분해되는 만두피를 돕는 효소는?",
+        correctId: "MOUTH_AMYLASE",
+        traps: ["TRAP_MOUTH_PEPSIN", "STOMACH_PEPSIN", "PANCREAS_TRYPSIN"],
+        explanation: "정답! 입에서는 만두소의 단백질이나 지방은 소화되지 않고, 만두피 속 녹말만 침의 '아밀레이스'에 의해 분해됩니다."
+      },
+      // 18. 아보카도 샐러드 (혼합 영양소 - 지방 유화 지목)
+      {
+        emoji: "🥑",
+        name: "부드러운 아보카도 (식물성 지방)",
+        nutrient: "혼합 영양소 → [지방] 집중 공략",
+        stageLabel: "혼합 식품 미션: 소장에서의 지방 유화",
+        prompt: "아보카도에 풍부한 불포화 지방이 소장에 도착했을 때, 효소는 없지만 지방을 잘게 유화시켜 주는 소화액은?",
+        correctId: "LIVER_BILE",
+        traps: ["TRAP_BILE_LIPASE", "PANCREAS_TRYPSIN", "STOMACH_PEPSIN"],
+        explanation: "정답! 간에서 생성되고 쓸개에서 분비되는 '쓸개즙'은 소화 효소는 없지만 지방의 유화 작용을 담당합니다."
+      }
+    ];
+
+    /* ==========================================================================
+       3. 게임 상태 및 4단계 진화 기준 정의
+       ========================================================================== */
+    const EVOLUTION_LEVELS = [
+      { level: 1, minExp: 0,   nextExp: 30,  badge: "🌱 Lv.1 새싹 소화 요정",        tag: "Lv.1 · 새싹 소화 요정",        crown: "🌱", wings: false, book: false, wand: false },
+      { level: 2, minExp: 30,  nextExp: 70,  badge: "🪽 Lv.2 구름날개 소화 요정",     tag: "Lv.2 · 구름날개 소화 요정",     crown: "🌸", wings: true,  book: false, wand: false },
+      { level: 3, minExp: 70,  nextExp: 120, badge: "🎀 Lv.3 리본마법 소화 요정",     tag: "Lv.3 · 리본마법 소화 요정",     crown: "🎀", wings: true,  book: true,  wand: true  },
+      { level: 4, minExp: 120, nextExp: 120, badge: "👑 Lv.4 전설의 대현자 요정",     tag: "Lv.4 · 전설의 대현자 요정",     crown: "👑", wings: true,  book: true,  wand: true  }
+    ];
+
+    const state = {
+      level: 1,
+      costumeOverride: "auto", // "auto" 또는 1~4 코스튬 직접 착용
+      customLook: {
+        headgear: "auto",      // "auto" 또는 이모지
+        expression: "default", // "default" | "smile" | "wink" | "star"
+        color: "auto",         // "auto" | "pink" | "sky" | "lavender" | "gold"
+        wingType: "auto",      // "auto" | "none" | "angel" | "butterfly" | "bat" | "gold"
+        gear: "auto"           // "auto" | "none" | "book" | "wand" | "full"
+      },
+      exp: 0,
+      hp: 5,
+      maxHp: 5,
+      score: 0,
+      correctCount: 0,
+      hasReachedMaxLevel: false, // Lv.4 달성 축하 화면을 한 번 띄웠는지 여부
+
+      // 무작위 셔플 덱 (중복 방지 큐)
+      questionDeck: [],
+      deckCursor: 0,
+      lastShownName: "",
+      currentQuestion: null,
+
+      // 진행 및 타이머 상태
+      isAnswering: false,
+      isPaused: false,
+      timerId: null,
+      timeLeft: 12.0,
+      maxTime: 12.0
+    };
+
+    // DOM 요소 참조
+    const el = {
+      gameContainer: document.getElementById("gameContainer"),
+      startScreen: document.getElementById("startScreen"),
+      playScreen: document.getElementById("playScreen"),
+      resultScreen: document.getElementById("resultScreen"),
+
+      startBtn: document.getElementById("startBtn"),
+      restartBtn: document.getElementById("restartBtn"),
+      continueEndlessBtn: document.getElementById("continueEndlessBtn"),
+      soundToggleBtn: document.getElementById("soundToggleBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      pauseOverlay: document.getElementById("pauseOverlay"),
+      resumeBtn: document.getElementById("resumeBtn"),
+      pauseRestartBtn: document.getElementById("pauseRestartBtn"),
+      pauseHomeBtn: document.getElementById("pauseHomeBtn"),
+      resultHomeBtn: document.getElementById("resultHomeBtn"),
+
+      // 상단 HUD
+      levelBadge: document.getElementById("levelBadge"),
+      expBarFill: document.getElementById("expBarFill"),
+      expText: document.getElementById("expText"),
+      hpHearts: document.getElementById("hpHearts"),
+      scoreText: document.getElementById("scoreText"),
+      timerLabel: document.getElementById("timerLabel"),
+      timerFill: document.getElementById("timerFill"),
+      deckCounter: document.getElementById("deckCounter"),
+
+      // 요정 & 무대
+      stageArea: document.getElementById("stageArea"),
+      sparkleLayer: document.getElementById("sparkleLayer"),
+      evolutionBanner: document.getElementById("evolutionBanner"),
+      fairyWrapper: document.getElementById("fairyWrapper"),
+      judaengCharacter: document.getElementById("judaengCharacter"),
+      costumeBar: document.getElementById("costumeBar"),
+      fairyCrown: document.getElementById("fairyCrown"),
+      fairyWings: document.getElementById("fairyWings"),
+      fairyBook: document.getElementById("fairyBook"),
+      fairyWand: document.getElementById("fairyWand"),
+      fairyStageTitle: document.getElementById("fairyStageTitle"),
+
+      // 미션 말풍선 & 하단
+      foodEmoji: document.getElementById("foodEmoji"),
+      foodName: document.getElementById("foodName"),
+      nutrientTag: document.getElementById("nutrientTag"),
+      missionStageLabel: document.getElementById("missionStageLabel"),
+      missionPrompt: document.getElementById("missionPrompt"),
+      feedbackBar: document.getElementById("feedbackBar"),
+      feedbackText: document.getElementById("feedbackText"),
+      nextTurnBtn: document.getElementById("nextTurnBtn"),
+      optionsGrid: document.getElementById("optionsGrid"),
+
+      // 결과 화면
+      resultPreviewWrapper: document.getElementById("resultPreviewWrapper"),
+      resultPreviewWings: document.getElementById("resultPreviewWings"),
+      resultMascot: document.getElementById("resultMascot"),
+      resultHeadgear: document.getElementById("resultHeadgear"),
+      resultPreviewBook: document.getElementById("resultPreviewBook"),
+      resultPreviewWand: document.getElementById("resultPreviewWand"),
+      resultTitle: document.getElementById("resultTitle"),
+      resultSubtitle: document.getElementById("resultSubtitle"),
+      resStage: document.getElementById("resStage"),
+      resExp: document.getElementById("resExp"),
+      resScore: document.getElementById("resScore"),
+      resCorrectCount: document.getElementById("resCorrectCount"),
+
+      // 커스텀 옷장 요소
+      openWardrobeStartBtn: document.getElementById("openWardrobeStartBtn"),
+      openWardrobeResultBtn: document.getElementById("openWardrobeResultBtn"),
+      wardrobeOverlay: document.getElementById("wardrobeOverlay"),
+      closeWardrobeBtn: document.getElementById("closeWardrobeBtn"),
+      resetCustomBtn: document.getElementById("resetCustomBtn"),
+      startPreviewWrapper: document.getElementById("startPreviewWrapper"),
+      startPreviewWings: document.getElementById("startPreviewWings"),
+      startMascot: document.getElementById("startMascot"),
+      startHeadgear: document.getElementById("startHeadgear"),
+      startPreviewBook: document.getElementById("startPreviewBook"),
+      startPreviewWand: document.getElementById("startPreviewWand"),
+      modalPreviewWrapper: document.getElementById("modalPreviewWrapper"),
+      modalPreviewWings: document.getElementById("modalPreviewWings"),
+      modalMascot: document.getElementById("modalMascot"),
+      modalHeadgear: document.getElementById("modalHeadgear"),
+      modalPreviewBook: document.getElementById("modalPreviewBook"),
+      modalPreviewWand: document.getElementById("modalPreviewWand")
+    };
+
+    /* ==========================================================================
+       4. 무작위 셔플 덱 (Shuffle Deck) 알고리즘 - 중복 문제 완벽 차단
+       ========================================================================== */
+    function buildShuffledDeck() {
+      const indices = FOOD_QUESTIONS.map((_, idx) => idx);
+      // Fisher-Yates 셔플
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      // 새 덱의 첫 문제가 직전 덱의 마지막 문제와 겹치면 위치 교환
+      if (state.lastShownName && FOOD_QUESTIONS[indices[0]].name === state.lastShownName && indices.length > 1) {
+        [indices[0], indices[indices.length - 1]] = [indices[indices.length - 1], indices[0]];
+      }
+      state.questionDeck = indices;
+      state.deckCursor = 0;
+    }
+
+    function drawNextQuestionFromDeck() {
+      if (state.deckCursor >= state.questionDeck.length) {
+        buildShuffledDeck();
+      }
+      const qIndex = state.questionDeck[state.deckCursor];
+      state.deckCursor += 1;
+      const question = FOOD_QUESTIONS[qIndex];
+      state.lastShownName = question.name;
+      el.deckCounter.textContent = `📚 덱 ${state.deckCursor}/${state.questionDeck.length}`;
+      return question;
+    }
+
+    /* ==========================================================================
+       5. 게임 시작, 일시정지/재개, 턴 진행 로직
+       ========================================================================== */
+    function switchScreen(targetScreen) {
+      [el.startScreen, el.playScreen, el.resultScreen].forEach((scr) => {
+        scr.classList.remove("active");
+      });
+      targetScreen.classList.add("active");
+    }
+
+    function startGame() {
+      SoundManager.playClick();
+      stopTimer();
+      setPausedState(false);
+
+      state.level = 1;
+      state.exp = 0;
+      state.hp = 5;
+      state.score = 0;
+      state.correctCount = 0;
+      state.hasReachedMaxLevel = false;
+      state.lastShownName = "";
+      state.isAnswering = false;
+
+      buildShuffledDeck();
+      updateFairyAppearance();
+      updateHUD();
+      setFeedback("neutral", "음식의 영양소와 소화 단계를 잘 읽고 알맞은 기관·소화액·효소 버튼을 눌러주세요!");
+      el.nextTurnBtn.classList.remove("show");
+
+      switchScreen(el.playScreen);
+      nextTurn();
+    }
+
+    function setPausedState(paused) {
+      state.isPaused = paused;
+      if (paused) {
+        stopTimer();
+        el.gameContainer.classList.add("is-paused");
+        el.pauseOverlay.classList.add("active");
+      } else {
+        el.gameContainer.classList.remove("is-paused");
+        el.pauseOverlay.classList.remove("active");
+        // 문제 풀이 중이었다면 남은 시간부터 타이머 재개
+        if (!state.isAnswering && el.playScreen.classList.contains("active")) {
+          startTimer();
+        }
+      }
+    }
+
+    function nextTurn() {
+      if (state.hp <= 0) {
+        endGame(false);
+        return;
+      }
+
+      state.isAnswering = false;
+      el.nextTurnBtn.classList.remove("show");
+      el.judaengCharacter.classList.remove("happy", "sad");
+      setFeedback("neutral", "제한 시간 12초 안에 정확한 소화 기관·소화액·효소 짝꿍을 선택하세요!");
+
+      const q = drawNextQuestionFromDeck();
+      state.currentQuestion = q;
+
+      // 말풍선 UI 갱신
+      el.foodEmoji.textContent = q.emoji;
+      el.foodName.textContent = q.name;
+      el.nutrientTag.textContent = `주영양소: ${q.nutrient}`;
+      el.missionStageLabel.textContent = `📍 ${q.stageLabel}`;
+      el.missionPrompt.textContent = q.prompt;
+
+      // 4개 선택지(정답 1개 + 과학 함정 3개) 셔플 후 렌더링
+      const optionIds = [q.correctId, ...q.traps];
+      shuffleArray(optionIds);
+      renderOptionButtons(optionIds);
+
+      // 난이도 '어려움' 제한 시간 12초 설정
+      state.maxTime = 12.0;
+      state.timeLeft = state.maxTime;
+      startTimer();
+    }
+
+    function renderOptionButtons(optionIds) {
+      el.optionsGrid.innerHTML = "";
+      optionIds.forEach((optId) => {
+        const item = CHOICE_CATALOG[optId];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.dataset.id = item.id;
+
+        btn.innerHTML = `
+          <div class="opt-icon">${item.icon}</div>
+          <div class="opt-text">
+            <span class="opt-organ">${item.organ}</span>
+            <span class="opt-enzyme">${item.enzyme}</span>
+          </div>
+        `;
+
+        btn.addEventListener("click", () => handleAnswer(item.id, btn));
+        el.optionsGrid.appendChild(btn);
+      });
+    }
+
+    function startTimer() {
+      stopTimer();
+      updateTimerUI();
+
+      state.timerId = setInterval(() => {
+        if (state.isPaused || state.isAnswering) return;
+
+        state.timeLeft = Math.max(0, +(state.timeLeft - 0.1).toFixed(1));
+        updateTimerUI();
+
+        if (state.timeLeft <= 0) {
+          stopTimer();
+          handleTimeout();
+        }
+      }, 100);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function updateTimerUI() {
+      el.timerLabel.textContent = `⏱️ 남은 시간: ${state.timeLeft.toFixed(1)}초`;
+      const pct = (state.timeLeft / state.maxTime) * 100;
+      el.timerFill.style.width = `${pct}%`;
+    }
+
+    /* ==========================================================================
+       6. 정답 / 오답 / 시간 초과 판정 & 4단계 진화 파티클 이펙트
+       ========================================================================== */
+    function handleAnswer(selectedId, clickedBtn) {
+      if (state.isAnswering || state.isPaused) return;
+      state.isAnswering = true;
+      stopTimer();
+
+      const q = state.currentQuestion;
+      const allBtns = el.optionsGrid.querySelectorAll(".option-btn");
+      allBtns.forEach((b) => (b.disabled = true));
+
+      if (selectedId === q.correctId) {
+        clickedBtn.classList.add("btn-correct");
+        SoundManager.playCorrect();
+        el.judaengCharacter.classList.remove("sad");
+        el.judaengCharacter.classList.add("happy");
+
+        const timeBonus = Math.round(state.timeLeft * 10);
+        state.score += 100 + timeBonus;
+        state.correctCount += 1;
+
+        // 정답당 +15 EXP 획득 (총 8문제 정답 시 120 EXP 달성 -> Lv.4 전설의 대현자 진화!)
+        const evolvedToLv4 = gainExperience(15);
+        setFeedback("correct", q.explanation);
+        spawnSparkles(14);
+
+        updateHUD();
+
+        if (evolvedToLv4) {
+          // Lv.4 최종 진화 달성 시 화려한 반짝이 감상 후 엔딩 축하 화면으로 이동
+          setTimeout(() => {
+            endGame(true);
+          }, 1900);
+          return;
+        }
+      } else {
+        clickedBtn.classList.add("btn-wrong");
+        allBtns.forEach((b) => {
+          if (b.dataset.id === q.correctId) {
+            b.classList.add("btn-correct");
+          }
+        });
+
+        SoundManager.playWrong();
+        el.judaengCharacter.classList.remove("happy");
+        el.judaengCharacter.classList.add("sad");
+        triggerStomachShake();
+
+        state.hp = Math.max(0, state.hp - 1);
+        const correctInfo = CHOICE_CATALOG[q.correctId];
+        setFeedback(
+          "wrong",
+          `아쉬워요! '${q.name}'의 해당 단계는 [${correctInfo.organ} - ${correctInfo.enzyme}]가 필요합니다.`
+        );
+        updateHUD();
+      }
+
+      // 해설을 충분히 읽은 뒤 '다음 음식 받기' 버튼 클릭으로 다음 문제 진행
+      if (state.hp <= 0) {
+        setTimeout(() => endGame(false), 1800);
+      } else {
+        el.nextTurnBtn.classList.add("show");
+      }
+    }
+
+    function handleTimeout() {
+      if (state.isAnswering || state.isPaused) return;
+      state.isAnswering = true;
+
+      const q = state.currentQuestion;
+      const allBtns = el.optionsGrid.querySelectorAll(".option-btn");
+      allBtns.forEach((b) => {
+        b.disabled = true;
+        if (b.dataset.id === q.correctId) {
+          b.classList.add("btn-correct");
+        }
+      });
+
+      SoundManager.playWrong();
+      el.judaengCharacter.classList.remove("happy");
+      el.judaengCharacter.classList.add("sad");
+      triggerStomachShake();
+
+      state.hp = Math.max(0, state.hp - 1);
+      const correctInfo = CHOICE_CATALOG[q.correctId];
+      setFeedback(
+        "wrong",
+        `시간 초과! 정답은 [${correctInfo.organ} - ${correctInfo.enzyme}]입니다. 해설을 확인한 뒤 다음 버튼을 누르세요.`
+      );
+      updateHUD();
+
+      if (state.hp <= 0) {
+        setTimeout(() => endGame(false), 1800);
+      } else {
+        el.nextTurnBtn.classList.add("show");
+      }
+    }
+
+    function gainExperience(amount) {
+      const prevLevel = state.level;
+      state.exp += amount;
+
+      // 경험치 구간에 따른 4단계 레벨 산출
+      let newLevel = 1;
+      if (state.exp >= 120) newLevel = 4;
+      else if (state.exp >= 70) newLevel = 3;
+      else if (state.exp >= 30) newLevel = 2;
+      else newLevel = 1;
+
+      if (newLevel > prevLevel) {
+        state.level = newLevel;
+        triggerEvolution(newLevel);
+      }
+
+      if (newLevel === 4 && !state.hasReachedMaxLevel) {
+        state.hasReachedMaxLevel = true;
+        return true; // 최초로 Lv.4 전설의 대현자 달성
+      }
+      return false;
+    }
+
+    function triggerEvolution(newLevel) {
+      SoundManager.playEvolution();
+      updateFairyAppearance();
+      spawnSparkles(36); // 진화 시 다채로운 반짝이 파티클 팡팡!
+
+      const stageNames = {
+        2: "Lv.2 날개 소화 요정",
+        3: "Lv.3 지혜의 마법 요정",
+        4: "Lv.4 전설의 대현자 소화 요정"
+      };
+      el.evolutionBanner.textContent = `✨ 진화 성공! [${stageNames[newLevel]}]으로 성장했어요! ✨`;
+      el.evolutionBanner.classList.add("show");
+
+      setTimeout(() => {
+        el.evolutionBanner.classList.remove("show");
+      }, 2400);
+    }
+
+    function updateFairyAppearance() {
+      const levelCfg = EVOLUTION_LEVELS[state.level - 1];
+      const visualLevel = state.costumeOverride === "auto" ? state.level : Number(state.costumeOverride);
+
+      el.levelBadge.textContent = levelCfg.badge;
+      el.fairyStageTitle.textContent = levelCfg.tag;
+
+      // 시작 화면, 게임 화면, 엔딩 화면, 옷장 미리보기 4곳 모두 동일한 커스텀 코디 적용
+      applyLookToTarget({
+        wrapper: el.fairyWrapper,
+        character: el.judaengCharacter,
+        headgearEl: el.fairyCrown,
+        wingsEl: el.fairyWings,
+        bookEl: el.fairyBook,
+        wandEl: el.fairyWand,
+        baseLevel: visualLevel
+      });
+
+      applyLookToTarget({
+        wrapper: el.startPreviewWrapper,
+        character: el.startMascot,
+        headgearEl: el.startHeadgear,
+        wingsEl: el.startPreviewWings,
+        bookEl: el.startPreviewBook,
+        wandEl: el.startPreviewWand,
+        baseLevel: visualLevel
+      });
+
+      applyLookToTarget({
+        wrapper: el.resultPreviewWrapper,
+        character: el.resultMascot,
+        headgearEl: el.resultHeadgear,
+        wingsEl: el.resultPreviewWings,
+        bookEl: el.resultPreviewBook,
+        wandEl: el.resultPreviewWand,
+        baseLevel: state.level
+      });
+
+      applyLookToTarget({
+        wrapper: el.modalPreviewWrapper,
+        character: el.modalMascot,
+        headgearEl: el.modalHeadgear,
+        wingsEl: el.modalPreviewWings,
+        bookEl: el.modalPreviewBook,
+        wandEl: el.modalPreviewWand,
+        baseLevel: visualLevel
+      });
+    }
+
+    function applyLookToTarget({ wrapper, character, headgearEl, wingsEl, bookEl, wandEl, baseLevel }) {
+      const cfg = EVOLUTION_LEVELS[baseLevel - 1];
+      const look = state.customLook;
+
+      wrapper.classList.remove(
+        "lv1", "lv2", "lv3", "lv4",
+        "color-pink", "color-sky", "color-lavender", "color-gold",
+        "wing-angel", "wing-butterfly", "wing-bat", "wing-gold"
+      );
+      wrapper.classList.add(`lv${baseLevel}`);
+      if (look.color !== "auto") {
+        wrapper.classList.add(`color-${look.color}`);
+      }
+
+      // 표정 적용
+      character.classList.remove("expr-smile", "expr-wink", "expr-star");
+      if (look.expression !== "default") {
+        character.classList.add(`expr-${look.expression}`);
+      }
+
+      // 머리 장식 적용
+      headgearEl.textContent = look.headgear === "auto" ? cfg.crown : look.headgear;
+
+      // 날개 종류 및 표시 여부 적용
+      let showWings = cfg.wings;
+      if (look.wingType === "none") {
+        showWings = false;
+      } else if (look.wingType !== "auto") {
+        showWings = true;
+        wrapper.classList.add(`wing-${look.wingType}`);
+      }
+
+      // 마법 아이템 적용
+      let showBook = cfg.book;
+      let showWand = cfg.wand;
+      if (look.gear === "none") {
+        showBook = false; showWand = false;
+      } else if (look.gear === "book") {
+        showBook = true; showWand = false;
+      } else if (look.gear === "wand") {
+        showBook = false; showWand = true;
+      } else if (look.gear === "full") {
+        showBook = true; showWand = true;
+      }
+
+      wingsEl.style.display = showWings ? "flex" : "none";
+      bookEl.style.display = showBook ? "block" : "none";
+      wandEl.style.display = showWand ? "block" : "none";
+    }
+
+    function spawnSparkles(count) {
+      const icons = ["✨", "🌟", "💫", "⭐", "💖"];
+      const rect = el.fairyWrapper.getBoundingClientRect();
+      const stageRect = el.stageArea.getBoundingClientRect();
+
+      const originX = rect.left - stageRect.left + rect.width / 2;
+      const originY = rect.top - stageRect.top + rect.height / 2;
+
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement("span");
+        span.className = "sparkle-particle";
+        span.textContent = icons[Math.floor(Math.random() * icons.length)];
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const dist = 65 + Math.random() * 130;
+        const tx = Math.cos(angle) * dist;
+        const ty = Math.sin(angle) * dist;
+
+        span.style.left = `${originX}px`;
+        span.style.top = `${originY}px`;
+        span.style.setProperty("--tx", `${tx}px`);
+        span.style.setProperty("--ty", `${ty}px`);
+
+        el.sparkleLayer.appendChild(span);
+        setTimeout(() => span.remove(), 1250);
+      }
+    }
+
+    function triggerStomachShake() {
+      el.gameContainer.classList.remove("shake-anim");
+      void el.gameContainer.offsetWidth;
+      el.gameContainer.classList.add("shake-anim");
+    }
+
+    function updateHUD() {
+      const cfg = EVOLUTION_LEVELS[state.level - 1];
+
+      // 현재 단계 내 경험치 바 비율 및 수치 표시
+      if (state.level < 4) {
+        const currentSpan = state.exp - cfg.minExp;
+        const totalSpan = cfg.nextExp - cfg.minExp;
+        const pct = Math.min(100, Math.max(0, (currentSpan / totalSpan) * 100));
+        el.expBarFill.style.width = `${pct}%`;
+        el.expText.textContent = `${state.exp} / ${cfg.nextExp}`;
+      } else {
+        el.expBarFill.style.width = "100%";
+        el.expText.textContent = `${state.exp} (MAX)`;
+      }
+
+      // 남은 기회 하트 5개 표시
+      const fullHearts = "❤️".repeat(state.hp);
+      const emptyHearts = "🤍".repeat(state.maxHp - state.hp);
+      el.hpHearts.textContent = fullHearts + emptyHearts;
+
+      el.scoreText.textContent = `⭐ ${state.score}점`;
+    }
+
+    function setFeedback(type, message) {
+      el.feedbackBar.classList.remove("correct", "wrong");
+      if (type === "correct") {
+        el.feedbackBar.classList.add("correct");
+        el.feedbackBar.firstElementChild.textContent = "🎉";
+      } else if (type === "wrong") {
+        el.feedbackBar.classList.add("wrong");
+        el.feedbackBar.firstElementChild.textContent = "💥";
+      } else {
+        el.feedbackBar.firstElementChild.textContent = "👩‍🏫";
+      }
+      el.feedbackText.textContent = message;
+    }
+
+    function endGame(isVictory) {
+      stopTimer();
+      setPausedState(false);
+
+      const cfg = EVOLUTION_LEVELS[state.level - 1];
+      el.resStage.textContent = cfg.badge;
+      el.resExp.textContent = `${state.exp} EXP`;
+      el.resScore.textContent = `${state.score}점`;
+      el.resCorrectCount.textContent = `${state.correctCount}회`;
+
+      if (isVictory) {
+        SoundManager.playEvolution();
+        updateFairyAppearance();
+        el.resultTitle.textContent = "Lv.4 전설의 대현자 소화 요정 탄생!";
+        el.resultSubtitle.textContent =
+          "120 EXP를 달성하여 최고 단계 소화 요정으로 진화했어요! 남은 셔플 덱 문제를 계속 풀어볼 수도 있습니다.";
+        el.continueEndlessBtn.style.display = "inline-block";
+      } else {
+        updateFairyAppearance();
+        el.resultTitle.textContent = "남은 기회를 모두 사용했어요!";
+        el.resultSubtitle.textContent =
+          "소화 기관·소화액·효소의 짝꿍을 다시 복습하고 전설의 대현자 요정에 재도전해 보세요!";
+        el.continueEndlessBtn.style.display = "none";
+      }
+
+      switchScreen(el.resultScreen);
+    }
+
+    function resumeEndlessPlay() {
+      SoundManager.playClick();
+      switchScreen(el.playScreen);
+      nextTurn();
+    }
+
+    function goToStartScreen() {
+      SoundManager.playClick();
+      stopTimer();
+      setPausedState(false);
+      updateFairyAppearance();
+      switchScreen(el.startScreen);
+    }
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /* ==========================================================================
+       7. 이벤트 바인딩
+       ========================================================================== */
+    el.startBtn.addEventListener("click", startGame);
+    el.restartBtn.addEventListener("click", startGame);
+    el.continueEndlessBtn.addEventListener("click", resumeEndlessPlay);
+
+    el.nextTurnBtn.addEventListener("click", () => {
+      SoundManager.playClick();
+      nextTurn();
+    });
+
+    el.pauseBtn.addEventListener("click", () => {
+      SoundManager.playClick();
+      setPausedState(true);
+    });
+
+    el.resumeBtn.addEventListener("click", () => {
+      SoundManager.playClick();
+      setPausedState(false);
+    });
+
+    el.pauseRestartBtn.addEventListener("click", startGame);
+    el.pauseHomeBtn.addEventListener("click", goToStartScreen);
+    el.resultHomeBtn.addEventListener("click", goToStartScreen);
+
+    el.soundToggleBtn.addEventListener("click", () => {
+      const isOn = SoundManager.toggle();
+      el.soundToggleBtn.textContent = isOn ? "🔊 ON" : "🔇 OFF";
+      if (isOn) SoundManager.playClick();
+    });
+
+    // 주댕치 요정 클릭 시 반짝이 & 애교 반응
+    el.judaengCharacter.addEventListener("click", () => {
+      SoundManager.playClick();
+      el.judaengCharacter.classList.add("happy");
+      spawnSparkles(8);
+      setTimeout(() => {
+        if (!state.isAnswering) {
+          el.judaengCharacter.classList.remove("happy");
+        }
+      }, 650);
+    });
+
+    // 실시간 코스튬 갈아입기 버튼 이벤트
+    el.costumeBar.querySelectorAll(".costume-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        SoundManager.playClick();
+        el.costumeBar.querySelectorAll(".costume-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.costumeOverride = chip.dataset.costume;
+        updateFairyAppearance();
+        spawnSparkles(10);
+      });
+    });
+
+    // 스타트 화면 & 엔딩 화면 '요정 옷 갈아입히기' 커스텀 옷장 열기/닫기
+    function openWardrobeModal() {
+      SoundManager.playClick();
+      updateFairyAppearance();
+      el.wardrobeOverlay.classList.add("active");
+    }
+
+    el.openWardrobeStartBtn.addEventListener("click", openWardrobeModal);
+    el.openWardrobeResultBtn.addEventListener("click", openWardrobeModal);
+
+    el.closeWardrobeBtn.addEventListener("click", () => {
+      SoundManager.playCorrect();
+      el.wardrobeOverlay.classList.remove("active");
+      updateFairyAppearance();
+    });
+
+    function bindCustomOptionGroup(groupId, propName) {
+      const container = document.getElementById(groupId);
+      container.querySelectorAll(".custom-opt-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundManager.playClick();
+          container.querySelectorAll(".custom-opt-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          state.customLook[propName] = btn.dataset.val;
+          updateFairyAppearance();
+        });
+      });
+    }
+
+    bindCustomOptionGroup("optHeadgear", "headgear");
+    bindCustomOptionGroup("optExpression", "expression");
+    bindCustomOptionGroup("optColor", "color");
+    bindCustomOptionGroup("optWingType", "wingType");
+    bindCustomOptionGroup("optGear", "gear");
+
+    el.resetCustomBtn.addEventListener("click", () => {
+      SoundManager.playClick();
+      state.customLook = { headgear: "auto", expression: "default", color: "auto", wingType: "auto", gear: "auto" };
+      ["optHeadgear", "optExpression", "optColor", "optWingType", "optGear"].forEach((gid) => {
+        const btns = document.getElementById(gid).querySelectorAll(".custom-opt-btn");
+        btns.forEach((b, idx) => b.classList.toggle("selected", idx === 0));
+      });
+      updateFairyAppearance();
+    });
+  </script>
+</body>
+</html>

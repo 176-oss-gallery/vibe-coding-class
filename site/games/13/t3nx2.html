@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소화기관 키즈게임</title>
+  <style>
+    /* 기본 설정 및 깔끔한 과학 교과서 스타일 */
+    :root {
+      --bg-main: #f0f6fc;
+      --card-bg: #ffffff;
+      --text-dark: #1e293b;
+      --text-muted: #475569;
+      --border-light: #e2e8f0;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      
+      /* 기관별 대표 색상 */
+      --mouth-main: #ff8fab;
+      --mouth-bg: #fff0f3;
+      --stomach-main: #ffb703;
+      --stomach-bg: #fff8e6;
+      --small-main: #e9c46a;
+      --small-bg: #fefae0;
+      --large-main: #8ac926;
+      --large-bg: #f2f9e8;
+
+      /* 정답 / 오답 색상 */
+      --correct-color: #16a34a;
+      --correct-bg: #dcfce7;
+      --wrong-color: #dc2626;
+      --wrong-bg: #fee2e2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-dark);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 16px;
+    }
+
+    /* 가로 800px 중앙 정렬 컨테이너 */
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    /* 상단 헤더 & 진행 바 영역 */
+    .top-bar {
+      background: var(--card-bg);
+      border-radius: 18px;
+      padding: 14px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .top-bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text-dark);
+    }
+
+    .badge-score {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .btn-sound {
+      border: 1px solid var(--border-light);
+      background: #f8fafc;
+      color: var(--text-dark);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-sound:hover {
+      background: #e2e8f0;
+    }
+
+    /* 4단계 소화기관 진행 바 */
+    .stage-progress {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .stage-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 2px solid transparent;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #64748b;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .stage-step .step-icon {
+      font-size: 1.25rem;
+      margin-bottom: 2px;
+    }
+
+    .stage-step.active {
+      color: var(--text-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .stage-step.active[data-organ="mouth"] {
+      background: var(--mouth-bg);
+      border-color: var(--mouth-main);
+    }
+    .stage-step.active[data-organ="stomach"] {
+      background: var(--stomach-bg);
+      border-color: var(--stomach-main);
+    }
+    .stage-step.active[data-organ="small"] {
+      background: var(--small-bg);
+      border-color: var(--small-main);
+    }
+    .stage-step.active[data-organ="large"] {
+      background: var(--large-bg);
+      border-color: var(--large-main);
+    }
+
+    .stage-step.done {
+      opacity: 0.85;
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .stage-step.done::after {
+      content: "✅";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 0.72rem;
+    }
+
+    /* 공통 카드 스타일 */
+    .card {
+      background: var(--card-bg);
+      border-radius: 24px;
+      padding: 32px 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      border: 1px solid var(--border-light);
+      animation: fadeIn 0.35s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 첫 화면 (시작 화면) */
+    .start-screen {
+      text-align: center;
+      padding: 40px 28px;
+    }
+
+    .hero-emoji {
+      font-size: 3.4rem;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .game-subtitle {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 18px;
+    }
+
+    .game-desc {
+      font-size: 1.02rem;
+      color: var(--text-muted);
+      max-width: 580px;
+      margin: 0 auto 28px;
+      background: #f8fafc;
+      padding: 16px 20px;
+      border-radius: 16px;
+      border: 1px dashed #cbd5e1;
+    }
+
+    .organ-preview-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 30px;
+    }
+
+    .organ-chip {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      border: 2px solid transparent;
+    }
+
+    /* 버튼 공통 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 1.08rem;
+      font-weight: 700;
+      padding: 14px 28px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text-dark);
+      border: 1px solid #cbd5e1;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-hint {
+      background: #fef9c3;
+      color: #854d0e;
+      border: 1px solid #fde047;
+      font-size: 0.95rem;
+      padding: 10px 16px;
+      border-radius: 12px;
+    }
+
+    .btn-hint:hover {
+      background: #fef08a;
+    }
+
+    /* 기관 핵심 요약 카드 */
+    .summary-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #f1f5f9;
+    }
+
+    .summary-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      flex-shrink: 0;
+    }
+
+    .summary-tag {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .summary-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+    }
+
+    .summary-box {
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 24px;
+      border-left: 6px solid transparent;
+    }
+
+    .summary-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .summary-list li {
+      font-size: 1.02rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .summary-list li strong {
+      color: #0f172a;
+    }
+
+    .center-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* 퀴즈 문제 카드 */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .organ-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .retry-pill {
+      background: #fee2e2;
+      color: #b91c1c;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .question-text {
+      font-size: 1.32rem;
+      font-weight: 800;
+      line-height: 1.45;
+      color: #0f172a;
+      margin-bottom: 16px;
+    }
+
+    .hint-area {
+      margin-bottom: 18px;
+    }
+
+    .hint-box {
+      margin-top: 10px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+
+    /* 보기 버튼 목록 */
+    .options-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 15px 18px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-dark);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.18s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #eff6ff;
+      border-color: var(--primary);
+      transform: translateX(4px);
+    }
+
+    .option-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct {
+      background: var(--correct-bg);
+      border-color: var(--correct-color);
+      color: #14532d;
+    }
+
+    .option-btn.correct .option-num {
+      background: var(--correct-color);
+      color: #ffffff;
+    }
+
+    .option-btn.wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong-color);
+      color: #7f1d1d;
+    }
+
+    .option-btn.wrong .option-num {
+      background: var(--wrong-color);
+      color: #ffffff;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.92;
+    }
+
+    /* 해설 박스 */
+    .feedback-box {
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      border: 2px solid transparent;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .feedback-box.is-correct {
+      background: var(--correct-bg);
+      border-color: #86efac;
+      color: #14532d;
+    }
+
+    .feedback-box.is-wrong {
+      background: var(--wrong-bg);
+      border-color: #fca5a5;
+      color: #7f1d1d;
+    }
+
+    .feedback-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .feedback-desc {
+      font-size: 0.98rem;
+      line-height: 1.5;
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* 결과 카드 */
+    .result-screen {
+      text-align: center;
+    }
+
+    .result-badge {
+      font-size: 3.6rem;
+      margin-bottom: 8px;
+    }
+
+    .result-title {
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .result-subtitle {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .score-board {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      max-width: 460px;
+      margin: 0 auto 24px;
+    }
+
+    .score-item {
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: 18px;
+      padding: 18px 14px;
+    }
+
+    .score-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .score-value {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .weak-organs-box {
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 26px;
+      text-align: left;
+    }
+
+    .weak-organs-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: #0f172a;
+    }
+
+    .weak-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .perfect-banner {
+      background: #dcfce7;
+      color: #166534;
+      border: 2px solid #86efac;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      text-align: center;
+    }
+
+    /* 모바일 반응형 */
+    @media (max-width: 600px) {
+      .card {
+        padding: 24px 18px;
+      }
+      .game-title {
+        font-size: 1.6rem;
+      }
+      .question-text {
+        font-size: 1.15rem;
+      }
+      .stage-progress {
+        gap: 4px;
+      }
+      .stage-step {
+        font-size: 0.78rem;
+        padding: 6px 2px;
+      }
+      .score-board {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 상단 진행 바 (게임 진행 중 표시) -->
+    <header id="topBar" class="top-bar hidden">
+      <div class="top-bar-header">
+        <div class="status-badges">
+          <span id="questionCounter" class="badge">문제 1 / 10</span>
+          <span id="scoreDisplay" class="badge badge-score">점수: 0점</span>
+        </div>
+        <button id="soundToggleBtn" class="btn-sound" type="button" aria-label="소리 켜기 또는 끄기">
+          🔊 소리 켜짐
+        </button>
+      </div>
+      <nav class="stage-progress" aria-label="소화기관 진행 단계">
+        <div class="stage-step" data-organ="mouth">
+          <span class="step-icon">👅</span>
+          <span>1. 입</span>
+        </div>
+        <div class="stage-step" data-organ="stomach">
+          <span class="step-icon">🫃</span>
+          <span>2. 위</span>
+        </div>
+        <div class="stage-step" data-organ="small">
+          <span class="step-icon">🌀</span>
+          <span>3. 소장</span>
+        </div>
+        <div class="stage-step" data-organ="large">
+          <span class="step-icon">🌿</span>
+          <span>4. 대장</span>
+        </div>
+      </nav>
+    </header>
+
+    <!-- 1. 첫 화면 -->
+    <section id="startScreen" class="card start-screen">
+      <div class="hero-emoji">
+        <span>🍎</span><span>🍚</span><span>🧪</span>
+      </div>
+      <h1 class="game-title">소화기관 키즈게임</h1>
+      <p class="game-subtitle">우리 몸 속 음식 여행</p>
+      <p class="game-desc">
+        우리가 먹은 밥과 사과는 몸속을 여행하며 어떻게 변할까요?<br>
+        <strong>입 → 위 → 소장 → 대장</strong> 순서로 핵심 요약을 보고, 재미있는 과학 퀴즈 10문제에 도전해 보세요!
+      </p>
+      <div class="organ-preview-row">
+        <span class="organ-chip" style="background: var(--mouth-bg); border-color: var(--mouth-main);">👅 1. 입</span>
+        <span class="organ-chip" style="background: var(--stomach-bg); border-color: var(--stomach-main);">🫃 2. 위</span>
+        <span class="organ-chip" style="background: var(--small-bg); border-color: var(--small-main);">🌀 3. 소장</span>
+        <span class="organ-chip" style="background: var(--large-bg); border-color: var(--large-main);">🌿 4. 대장</span>
+      </div>
+      <div class="center-actions">
+        <button id="startBtn" class="btn btn-primary" type="button">🚀 게임 시작하기</button>
+      </div>
+    </section>
+
+    <!-- 2. 기관별 핵심 요약 카드 화면 -->
+    <section id="summaryScreen" class="card hidden">
+      <div class="summary-header">
+        <div id="summaryIcon" class="summary-icon">👅</div>
+        <div>
+          <span id="summaryTag" class="summary-tag">1단계</span>
+          <h2 id="summaryTitle" class="summary-title">입</h2>
+        </div>
+      </div>
+      <div id="summaryBox" class="summary-box">
+        <ul id="summaryList" class="summary-list"></ul>
+      </div>
+      <div class="center-actions">
+        <button id="goQuizBtn" class="btn btn-primary" type="button">✏️ 문제 풀러 가기</button>
+      </div>
+    </section>
+
+    <!-- 3. 퀴즈 문제 화면 -->
+    <section id="quizScreen" class="card hidden">
+      <div class="quiz-meta">
+        <span id="quizOrganPill" class="organ-pill">👅 입</span>
+        <span id="retryBadge" class="retry-pill hidden">🔄 오답 다시 풀기</span>
+      </div>
+      <h2 id="questionText" class="question-text">문제가 여기에 표시됩니다.</h2>
+
+      <div class="hint-area">
+        <button id="hintBtn" class="btn btn-hint" type="button">💡 힌트 보기</button>
+        <div id="hintBox" class="hint-box hidden"></div>
+      </div>
+
+      <div id="optionsContainer" class="options-grid"></div>
+
+      <div id="feedbackBox" class="feedback-box hidden">
+        <div id="feedbackTitle" class="feedback-title"></div>
+        <div id="feedbackDesc" class="feedback-desc"></div>
+      </div>
+
+      <div class="quiz-footer">
+        <button id="nextBtn" class="btn btn-primary hidden" type="button">다음으로 ➡️</button>
+      </div>
+    </section>
+
+    <!-- 4. 결과 카드 화면 -->
+    <section id="resultScreen" class="card result-screen hidden">
+      <div id="resultBadge" class="result-badge">🎉</div>
+      <h2 id="resultTitle" class="result-title">여행 완료!</h2>
+      <p id="resultSubtitle" class="result-subtitle">우리 몸 속 소화기관 여행을 끝까지 마쳤어요.</p>
+
+      <div class="score-board">
+        <div class="score-item">
+          <div class="score-label">총점</div>
+          <div id="finalScore" class="score-value">0점</div>
+        </div>
+        <div class="score-item">
+          <div class="score-label">맞힌 개수</div>
+          <div id="finalCount" class="score-value">0 / 10</div>
+        </div>
+      </div>
+
+      <div id="weakOrgansBox" class="weak-organs-box">
+        <div id="weakOrgansTitle" class="weak-organs-title">🧐 내가 헷갈렸던 기관</div>
+        <div id="weakChips" class="weak-chips"></div>
+      </div>
+
+      <div class="center-actions">
+        <button id="retryWrongBtn" class="btn btn-primary hidden" type="button">🔄 오답 다시 풀기</button>
+        <button id="restartBtn" class="btn btn-secondary" type="button">🏠 처음부터 다시 시작</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 소화기관 요약 정보 및 퀴즈 데이터 (중학교 과학 수준)
+    // ==========================================
+    const ORGAN_INFO = {
+      mouth: {
+        id: 'mouth',
+        step: '1단계',
+        name: '입',
+        emoji: '👅',
+        mainColor: '#ff8fab',
+        bgColor: '#fff0f3',
+        textColor: '#9f1239',
+        points: [
+          '🦷 <strong>기계적 소화:</strong> 이로 음식물을 잘게 부수고, 혀로 침과 골고루 섞어요.',
+          '🧪 <strong>화학적 소화:</strong> 침 속에 들어 있는 <strong>아밀레이스</strong>가 <strong>녹말을 엿당</strong>으로 분해해요.'
+        ]
+      },
+      stomach: {
+        id: 'stomach',
+        step: '2단계',
+        name: '위',
+        emoji: '🫃',
+        mainColor: '#ffb703',
+        bgColor: '#fff8e6',
+        textColor: '#92400e',
+        points: [
+          '🧪 <strong>소화 효소(펩신):</strong> 위액 속 <strong>펩신</strong>이 <strong>단백질</strong>을 분해해요.',
+          '🛡️ <strong>염산의 역할:</strong> 펩신의 작용을 돕고, 음식물 속 세균을 죽이며 음식물이 썩는 것을 막아요.'
+        ]
+      },
+      small: {
+        id: 'small',
+        step: '3단계',
+        name: '소장',
+        emoji: '🌀',
+        mainColor: '#e9c46a',
+        bgColor: '#fefae0',
+        textColor: '#854d0e',
+        points: [
+          '✨ <strong>최종 소화와 흡수:</strong> 탄수화물·단백질·지방이 최종 분해되어 <strong>융털</strong>로 흡수돼요.',
+          '🫙 <strong>쓸개즙:</strong> 간에서 만들어져 쓸개에 저장되며, 소화 효소는 없지만 <strong>지방의 소화를 도와요.</strong>',
+          '🧪 <strong>이자액의 라이페이스:</strong> 지방을 지방산과 모노글리세리드로 분해해요.',
+          '🩸 <strong>모세혈관 흡수:</strong> 포도당, 아미노산, 무기염류, 수용성 바이타민 같은 수용성 영양소가 흡수돼요.'
+        ]
+      },
+      large: {
+        id: 'large',
+        step: '4단계',
+        name: '대장',
+        emoji: '🌿',
+        mainColor: '#8ac926',
+        bgColor: '#f2f9e8',
+        textColor: '#3f6212',
+        points: [
+          '💧 <strong>물의 흡수:</strong> 소화 효소가 분비되지 않으며, 주로 남은 찌꺼기에서 <strong>물을 흡수</strong>해요.',
+          '🚽 <strong>배변:</strong> 물이 흡수된 뒤 남은 찌꺼기가 몸 밖으로 배출되는 과정을 <strong>배변</strong>이라고 해요.'
+        ]
+      }
+    };
+
+    const STAGE_ORDER = ['mouth', 'stomach', 'small', 'large'];
+
+    const QUESTIONS = [
+      // 입 (2문제)
+      {
+        id: 1,
+        organ: 'mouth',
+        question: '녹말을 엿당으로 분해하는 침 속 소화 효소는?',
+        options: ['아밀레이스', '펩신', '라이페이스', '트립신'],
+        answerIndex: 0,
+        hint: '밥을 오래 씹으면 단맛이 나게 만들어 주는 침 속 효소예요.',
+        explanation: '침 속의 아밀레이스는 녹말을 엿당으로 분해합니다. 펩신은 위액, 라이페이스와 트립신은 이자액에 들어 있어요.'
+      },
+      {
+        id: 2,
+        organ: 'mouth',
+        question: '입에서 일어나는 소화 작용에 대한 설명으로 옳은 것은?',
+        options: [
+          '이로 음식물을 잘게 부수는 기계적 소화와 침에 의한 화학적 소화가 모두 일어난다.',
+          '단백질을 아미노산으로 최종 분해한다.',
+          '음식물에서 주로 물을 흡수한다.',
+          '지방을 지방산과 모노글리세리드로 분해한다.'
+        ],
+        answerIndex: 0,
+        hint: '이빨(저작)로 부수는 것과 침(효소)으로 분해하는 것이 함께 일어나요.',
+        explanation: '입에서는 이로 음식물을 잘게 부수고 혀로 섞는 기계적 소화와, 침 속 아밀레이스에 의한 화학적 소화가 모두 일어납니다.'
+      },
+      // 위 (2문제)
+      {
+        id: 3,
+        organ: 'stomach',
+        question: '위액 속에 들어 있으며, 단백질을 분해하는 소화 효소는?',
+        options: ['아밀레이스', '펩신', '말테이스', '라이페이스'],
+        answerIndex: 1,
+        hint: '위액에서 염산의 도움을 받아 활동하는 효소예요.',
+        explanation: '위액 속의 펩신은 강한 산성(염산) 환경에서 단백질을 분해하는 소화 효소입니다.'
+      },
+      {
+        id: 4,
+        organ: 'stomach',
+        question: "위액 속 '염산'의 역할로 옳지 않은 것은?",
+        options: [
+          '펩신의 작용을 돕는다.',
+          '음식물 속 세균을 죽인다.',
+          '음식물이 썩는 것을 막는다.',
+          '지방을 직접 분해한다.'
+        ],
+        answerIndex: 3,
+        hint: '염산은 살균 작용과 펩신을 돕는 역할을 해요. 지방 분해는 소장에서 일어나요!',
+        explanation: '염산은 펩신의 작용을 돕고 살균·부패 방지 역할을 합니다. 지방은 소장에서 쓸개즙의 도움을 받아 라이페이스로 분해돼요.'
+      },
+      // 소장 (4문제)
+      {
+        id: 5,
+        organ: 'small',
+        question: '영양소가 최종 분해되어 융털로 흡수되는 곳은?',
+        options: ['입', '식도', '소장', '대장'],
+        answerIndex: 2,
+        hint: '표면적을 넓혀 주는 수많은 융털이 있는 긴 소화기관이에요.',
+        explanation: '소장에서는 탄수화물·단백질·지방이 최종 분해되어 소장 안쪽 벽의 융털을 통해 흡수됩니다.'
+      },
+      {
+        id: 6,
+        organ: 'small',
+        question: '간에서 만들어져 쓸개에 저장되었다가 소장으로 분비되며, 지방의 소화를 돕는 물질은?',
+        options: ['침', '위액', '쓸개즙', '혈액'],
+        answerIndex: 2,
+        hint: '소화 효소는 없지만 지방을 작은 알갱이로 쪼개 소화를 도와요.',
+        explanation: '쓸개즙은 간에서 만들어져 쓸개에 저장되었다가 소장으로 분비되어 지방의 소화를 돕습니다.'
+      },
+      {
+        id: 7,
+        organ: 'small',
+        question: "이자액에 포함된 소화 효소 중 '지방'을 지방산과 모노글리세리드로 분해하는 효소는?",
+        options: ['아밀레이스', '펩신', '트립신', '라이페이스'],
+        answerIndex: 3,
+        hint: '영어 단어 Lipid(지질/지방)와 비슷한 이름의 효소예요.',
+        explanation: '이자액의 라이페이스는 지방을 지방산과 모노글리세리드로 분해합니다.'
+      },
+      {
+        id: 8,
+        organ: 'small',
+        question: "소장 융털의 '모세혈관'으로 흡수되는 수용성 영양소끼리 바르게 짝지어진 것은?",
+        options: [
+          '포도당, 아미노산, 무기염류, 수용성 바이타민',
+          '지방산, 모노글리세리드, 지용성 바이타민',
+          '녹말, 단백질, 지방',
+          '포도당, 지방산, 무기염류'
+        ],
+        answerIndex: 0,
+        hint: '물에 잘 녹는(수용성) 영양소들이 모세혈관으로 흡수돼요.',
+        explanation: '포도당, 아미노산, 무기염류, 수용성 바이타민은 융털의 모세혈관으로 흡수됩니다. 지방산·모노글리세리드·지용성 바이타민은 암죽관으로 흡수돼요.'
+      },
+      // 대장 (2문제)
+      {
+        id: 9,
+        organ: 'large',
+        question: '대장에서 주로 일어나는 작용은 무엇인가?',
+        options: [
+          '주로 물을 흡수한다.',
+          '단백질을 아미노산으로 분해한다.',
+          '녹말을 엿당으로 분해한다.',
+          '지방의 소화를 돕는 쓸개즙을 만든다.'
+        ],
+        answerIndex: 0,
+        hint: '대장에는 소화 효소가 없으며, 찌꺼기를 단단하게 만들어요.',
+        explanation: '대장에서는 소화 효소가 분비되지 않으며, 주로 남은 찌꺼기에서 물을 흡수합니다.'
+      },
+      {
+        id: 10,
+        organ: 'large',
+        question: '소장에서 소화·흡수되고 남은 찌꺼기가 대장을 지나며 물이 흡수된 뒤 몸 밖으로 배출되는 과정을 무엇이라 하는가?',
+        options: ['소화', '흡수', '배변', '호흡'],
+        answerIndex: 2,
+        hint: '대변을 몸 밖으로 내보내는 과정이에요.',
+        explanation: '음식물 찌꺼기가 대장을 지나 물이 흡수된 뒤 대변으로 몸 밖으로 나가는 과정을 배변이라고 합니다.'
+      }
+    ];
+
+    // ==========================================
+    // 2. Web Audio API 효과음 (버튼 클릭 후에만 동작)
+    // ==========================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'sine', delay = 0) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playClickSound() {
+      playTone(520, 0.08, 'sine');
+    }
+
+    function playCorrectSound() {
+      playTone(659.25, 0.14, 'sine', 0);      // 미 (E5)
+      playTone(880.00, 0.28, 'sine', 0.12);   // 라 (A5)
+    }
+
+    function playWrongSound() {
+      playTone(300, 0.18, 'triangle', 0);
+      playTone(220, 0.30, 'sawtooth', 0.14);
+    }
+
+    // ==========================================
+    // 3. 게임 상태 관리
+    // ==========================================
+    let currentQuizList = [];   // 현재 진행 중인 문제 목록 (전체 또는 오답)
+    let currentIndex = 0;       // 현재 문제 인덱스
+    let score = 0;              // 총점 (문제당 10점)
+    let correctCount = 0;       // 맞힌 개수
+    let wrongQuestions = [];    // 오답 문제 객체 저장
+    let shownSummaries = new Set(); // 요약 카드를 이미 본 기관 기록
+    let isRetryMode = false;    // 오답 다시 풀기 모드 여부
+    let answeredCurrent = false;
+
+    // DOM 요소 참조
+    const topBar = document.getElementById('topBar');
+    const questionCounter = document.getElementById('questionCounter');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const stageSteps = document.querySelectorAll('.stage-step');
+
+    const startScreen = document.getElementById('startScreen');
+    const summaryScreen = document.getElementById('summaryScreen');
+    const quizScreen = document.getElementById('quizScreen');
+    const resultScreen = document.getElementById('resultScreen');
+
+    const startBtn = document.getElementById('startBtn');
+    const goQuizBtn = document.getElementById('goQuizBtn');
+    const hintBtn = document.getElementById('hintBtn');
+    const hintBox = document.getElementById('hintBox');
+    const optionsContainer = document.getElementById('optionsContainer');
+    const feedbackBox = document.getElementById('feedbackBox');
+    const feedbackTitle = document.getElementById('feedbackTitle');
+    const feedbackDesc = document.getElementById('feedbackDesc');
+    const nextBtn = document.getElementById('nextBtn');
+    const retryWrongBtn = document.getElementById('retryWrongBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    // 화면 전환 유틸리티
+    function showScreen(screenEl) {
+      [startScreen, summaryScreen, quizScreen, resultScreen].forEach(el => {
+        el.classList.add('hidden');
+      });
+      screenEl.classList.remove('hidden');
+    }
+
+    // 상단 진행 바 업데이트
+    function updateTopBar(activeOrgan) {
+      const total = currentQuizList.length;
+      const displayIdx = Math.min(currentIndex + 1, total);
+      questionCounter.textContent = isRetryMode
+        ? `오답 복습 ${displayIdx} / ${total}`
+        : `문제 ${displayIdx} / ${total}`;
+      scoreDisplay.textContent = `점수: ${score}점`;
+
+      const activeStageIdx = STAGE_ORDER.indexOf(activeOrgan);
+      stageSteps.forEach(stepEl => {
+        const organ = stepEl.dataset.organ;
+        const stepIdx = STAGE_ORDER.indexOf(organ);
+        stepEl.classList.remove('active', 'done');
+        if (!isRetryMode) {
+          if (stepIdx < activeStageIdx) {
+            stepEl.classList.add('done');
+          } else if (stepIdx === activeStageIdx) {
+            stepEl.classList.add('active');
+          }
+        } else {
+          if (organ === activeOrgan) {
+            stepEl.classList.add('active');
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 4. 게임 흐름 함수
+    // ==========================================
+    function startGame(retry = false) {
+      isRetryMode = retry;
+      if (retry) {
+        currentQuizList = [...wrongQuestions];
+      } else {
+        currentQuizList = [...QUESTIONS];
+      }
+      currentIndex = 0;
+      score = 0;
+      correctCount = 0;
+      wrongQuestions = [];
+      shownSummaries.clear();
+
+      topBar.classList.remove('hidden');
+      prepareCurrentStep();
+    }
+
+    function prepareCurrentStep() {
+      if (currentIndex >= currentQuizList.length) {
+        showResult();
+        return;
+      }
+
+      const q = currentQuizList[currentIndex];
+      updateTopBar(q.organ);
+
+      // 일반 모드에서 해당 기관에 처음 진입하면 요약 카드 먼저 표시
+      if (!isRetryMode && !shownSummaries.has(q.organ)) {
+        shownSummaries.add(q.organ);
+        showSummaryCard(q.organ);
+      } else {
+        showQuestion();
+      }
+    }
+
+    function showSummaryCard(organKey) {
+      const info = ORGAN_INFO[organKey];
+      document.getElementById('summaryIcon').textContent = info.emoji;
+      document.getElementById('summaryIcon').style.backgroundColor = info.bgColor;
+      document.getElementById('summaryIcon').style.border = `2px solid ${info.mainColor}`;
+
+      const tagEl = document.getElementById('summaryTag');
+      tagEl.textContent = info.step;
+      tagEl.style.backgroundColor = info.bgColor;
+      tagEl.style.color = info.textColor;
+
+      document.getElementById('summaryTitle').textContent = `${info.name} 핵심 요약`;
+
+      const boxEl = document.getElementById('summaryBox');
+      boxEl.style.backgroundColor = info.bgColor;
+      boxEl.style.borderLeftColor = info.mainColor;
+
+      const listEl = document.getElementById('summaryList');
+      listEl.innerHTML = '';
+      info.points.forEach(point => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>•</span><span>${point}</span>`;
+        listEl.appendChild(li);
+      });
+
+      showScreen(summaryScreen);
+    }
+
+    function showQuestion() {
+      answeredCurrent = false;
+      const q = currentQuizList[currentIndex];
+      const info = ORGAN_INFO[q.organ];
+
+      const pill = document.getElementById('quizOrganPill');
+      pill.textContent = `${info.emoji} ${info.name}`;
+      pill.style.backgroundColor = info.bgColor;
+      pill.style.color = info.textColor;
+      pill.style.border = `2px solid ${info.mainColor}`;
+
+      const retryBadge = document.getElementById('retryBadge');
+      if (isRetryMode) {
+        retryBadge.classList.remove('hidden');
+      } else {
+        retryBadge.classList.add('hidden');
+      }
+
+      document.getElementById('questionText').textContent = `Q${currentIndex + 1}. ${q.question}`;
+
+      // 힌트 초기화
+      hintBox.textContent = `💡 힌트: ${q.hint}`;
+      hintBox.classList.add('hidden');
+      hintBtn.disabled = false;
+
+      // 해설 및 다음 버튼 초기화
+      feedbackBox.classList.add('hidden');
+      feedbackBox.classList.remove('is-correct', 'is-wrong');
+      nextBtn.classList.add('hidden');
+
+      // 보기 버튼 생성
+      optionsContainer.innerHTML = '';
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="option-num">${idx + 1}</span><span>${optText}</span>`;
+        btn.addEventListener('click', () => handleAnswer(idx, btn));
+        optionsContainer.appendChild(btn);
+      });
+
+      showScreen(quizScreen);
+    }
+
+    function handleAnswer(selectedIndex, selectedBtn) {
+      if (answeredCurrent) return;
+      answeredCurrent = true;
+
+      const q = currentQuizList[currentIndex];
+      const allBtns = optionsContainer.querySelectorAll('.option-btn');
+      allBtns.forEach(b => (b.disabled = true));
+      hintBtn.disabled = true;
+
+      const isCorrect = selectedIndex === q.answerIndex;
+
+      if (isCorrect) {
+        selectedBtn.classList.add('correct');
+        score += 10;
+        correctCount += 1;
+        feedbackBox.classList.add('is-correct');
+        feedbackTitle.textContent = '✅ 정답이에요! 잘했어요!';
+        playCorrectSound();
+      } else {
+        selectedBtn.classList.add('wrong');
+        allBtns[q.answerIndex].classList.add('correct');
+        wrongQuestions.push(q);
+        feedbackBox.classList.add('is-wrong');
+        feedbackTitle.textContent = `❌ 아쉬워요! 정답은 '${q.options[q.answerIndex]}'이에요.`;
+        playWrongSound();
+      }
+
+      feedbackDesc.textContent = `해설: ${q.explanation}`;
+      feedbackBox.classList.remove('hidden');
+
+      // 상단 점수 즉시 갱신
+      scoreDisplay.textContent = `점수: ${score}점`;
+
+      nextBtn.textContent =
+        currentIndex + 1 < currentQuizList.length ? '다음으로 ➡️' : '결과 보기 🏆';
+      nextBtn.classList.remove('hidden');
+    }
+
+    function showResult() {
+      // 모든 단계 완료 표시
+      stageSteps.forEach(stepEl => {
+        stepEl.classList.remove('active');
+        if (!isRetryMode) stepEl.classList.add('done');
+      });
+
+      const total = currentQuizList.length;
+      const isPerfect = wrongQuestions.length === 0;
+
+      document.getElementById('finalScore').textContent = `${score}점`;
+      document.getElementById('finalCount').textContent = `${correctCount} / ${total}`;
+
+      const resultBadge = document.getElementById('resultBadge');
+      const resultTitle = document.getElementById('resultTitle');
+      const resultSubtitle = document.getElementById('resultSubtitle');
+      const weakChips = document.getElementById('weakChips');
+      const weakTitle = document.getElementById('weakOrgansTitle');
+
+      weakChips.innerHTML = '';
+
+      if (isPerfect) {
+        resultBadge.textContent = '🏆';
+        resultTitle.textContent = '완벽 마스터!';
+        resultSubtitle.textContent = '모든 문제를 맞혔어요! 소화기관 박사님이네요! 👏';
+        weakTitle.textContent = '🎉 완벽한 결과';
+        const banner = document.createElement('div');
+        banner.className = 'perfect-banner';
+        banner.textContent = '🌟 소화기관 완벽 마스터 배지 획득! 🌟';
+        weakChips.appendChild(banner);
+        retryWrongBtn.classList.add('hidden');
+      } else {
+        resultBadge.textContent = '😊';
+        resultTitle.textContent = '여행 완료! 수고했어요!';
+        resultSubtitle.textContent = '헷갈렸던 기관을 다시 확인하고 오답에 도전해 보세요.';
+        weakTitle.textContent = '🧐 내가 헷갈렸던 기관';
+
+        // 틀린 기관 중복 제거 후 표시
+        const weakOrganSet = new Set(wrongQuestions.map(q => q.organ));
+        STAGE_ORDER.forEach(organKey => {
+          if (weakOrganSet.has(organKey)) {
+            const info = ORGAN_INFO[organKey];
+            const chip = document.createElement('span');
+            chip.className = 'organ-chip';
+            chip.style.backgroundColor = info.bgColor;
+            chip.style.borderColor = info.mainColor;
+            chip.style.color = info.textColor;
+            chip.textContent = `${info.emoji} ${info.name}`;
+            weakChips.appendChild(chip);
+          }
+        });
+
+        retryWrongBtn.classList.remove('hidden');
+      }
+
+      showScreen(resultScreen);
+    }
+
+    // ==========================================
+    // 5. 이벤트 리스너 연결
+    // ==========================================
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+      if (soundEnabled) playClickSound();
+    });
+
+    startBtn.addEventListener('click', () => {
+      playClickSound();
+      startGame(false);
+    });
+
+    goQuizBtn.addEventListener('click', () => {
+      playClickSound();
+      showQuestion();
+    });
+
+    hintBtn.addEventListener('click', () => {
+      playClickSound();
+      hintBox.classList.toggle('hidden');
+    });
+
+    nextBtn.addEventListener('click', () => {
+      playClickSound();
+      currentIndex += 1;
+      prepareCurrentStep();
+    });
+
+    retryWrongBtn.addEventListener('click', () => {
+      playClickSound();
+      startGame(true);
+    });
+
+    restartBtn.addEventListener('click', () => {
+      playClickSound();
+      topBar.classList.add('hidden');
+      showScreen(startScreen);
+    });
+  </script>
+</body>
+</html>

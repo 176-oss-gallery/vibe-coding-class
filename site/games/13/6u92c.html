@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소화기관 침투 작전</title>
+  <style>
+    /* 기본 설정 및 네온 컬러 변수 */
+    :root {
+      --bg-dark: #050b14;
+      --bg-panel: #0a192f;
+      --neon-blue: #00d2ff;
+      --neon-red: #ff2a5f;
+      --neon-green: #00ff9d;
+      --neon-gold: #ffd166;
+      --text-light: #e6f1ff;
+      --border-glow-blue: 0 0 10px rgba(0, 210, 255, 0.6), inset 0 0 10px rgba(0, 210, 255, 0.2);
+      --border-glow-red: 0 0 12px rgba(255, 42, 95, 0.7), inset 0 0 10px rgba(255, 42, 95, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #02050a;
+      color: var(--text-light);
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding: 10px;
+    }
+
+    /* 가로 800px 최적화 메인 게임 컨테이너 */
+    #game-container {
+      width: 100%;
+      max-width: 800px;
+      height: 640px;
+      background: radial-gradient(circle at center, #0d213d 0%, var(--bg-dark) 100%);
+      border: 2px solid var(--neon-blue);
+      box-shadow: 0 0 25px rgba(0, 210, 255, 0.35);
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    /* 피버 모드 (3연속 정답 시) */
+    #game-container.fever-mode {
+      border-color: var(--neon-green);
+      box-shadow: 0 0 35px rgba(0, 255, 157, 0.7), inset 0 0 20px rgba(0, 255, 157, 0.25);
+    }
+
+    /* 화면 흔들림 (Screen Shake) */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 4px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -3px); }
+      80% { transform: translate(4px, 3px); }
+    }
+    .shake {
+      animation: screenShake 0.28s ease-in-out;
+    }
+
+    /* 미래적인 스캔라인 효과 */
+    #game-container::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 210, 255, 0.03) 0px,
+        rgba(0, 210, 255, 0.03) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* 공통 화면 전환 */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      padding: 20px;
+      z-index: 10;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ================= 시작 화면 ================= */
+    #start-screen {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: radial-gradient(circle at 50% 40%, rgba(255, 42, 95, 0.15), rgba(5, 11, 20, 0.95) 70%);
+    }
+
+    .badge {
+      font-size: 0.85rem;
+      color: var(--neon-blue);
+      border: 1px solid var(--neon-blue);
+      padding: 4px 14px;
+      border-radius: 20px;
+      letter-spacing: 2px;
+      margin-bottom: 14px;
+      box-shadow: var(--border-glow-blue);
+    }
+
+    h1.game-title {
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, var(--neon-blue), #ffffff, var(--neon-red));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 20px rgba(0, 210, 255, 0.4);
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      font-size: 1.05rem;
+      color: #a8c7e5;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .guide-box {
+      background: rgba(10, 25, 47, 0.85);
+      border: 1px solid rgba(0, 210, 255, 0.4);
+      border-radius: 10px;
+      padding: 16px 24px;
+      max-width: 640px;
+      text-align: left;
+      margin-bottom: 26px;
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+    .guide-box strong {
+      color: var(--neon-blue);
+    }
+    .guide-box .highlight-red {
+      color: var(--neon-red);
+      font-weight: bold;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--neon-red), #b51742);
+      color: #fff;
+      border: 2px solid #ff6b8f;
+      padding: 14px 44px;
+      font-size: 1.25rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 2px;
+      box-shadow: 0 0 20px rgba(255, 42, 95, 0.6);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 30px rgba(255, 42, 95, 0.9);
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    /* ================= 게임 화면 ================= */
+    #play-screen {
+      padding: 10px 14px;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* 상단 HUD */
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(10, 25, 47, 0.9);
+      border: 1px solid var(--neon-blue);
+      box-shadow: var(--border-glow-blue);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.95rem;
+      font-weight: bold;
+    }
+    .hud-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hud-label {
+      color: #7ea3cc;
+      font-size: 0.85rem;
+    }
+    .hud-value {
+      color: var(--neon-blue);
+      font-size: 1.15rem;
+      font-family: 'Courier New', monospace;
+    }
+    .hud-value.timer {
+      color: var(--neon-red);
+    }
+
+    /* 콤보 배지 */
+    #combo-badge {
+      position: absolute;
+      top: 56px;
+      right: 18px;
+      background: linear-gradient(135deg, #ff9f1c, #ff2a5f);
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.9rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      box-shadow: 0 0 14px rgba(255, 159, 28, 0.8);
+      z-index: 15;
+      display: none;
+      animation: popBadge 0.3s ease-out;
+    }
+    #combo-badge.show {
+      display: block;
+    }
+    @keyframes popBadge {
+      0% { transform: scale(0.5); }
+      70% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+
+    /* 소화기관 진행 경로 바 */
+    .progress-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(5, 11, 20, 0.8);
+      border: 1px solid rgba(0, 210, 255, 0.3);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+    }
+    .step-node {
+      color: #536b88;
+      padding: 2px 8px;
+      border-radius: 4px;
+      transition: all 0.25s;
+    }
+    .step-node.done {
+      color: var(--neon-green);
+    }
+    .step-node.current {
+      color: #fff;
+      background: rgba(255, 42, 95, 0.35);
+      border: 1px solid var(--neon-red);
+      box-shadow: 0 0 8px rgba(255, 42, 95, 0.6);
+      font-weight: bold;
+    }
+    .step-arrow {
+      color: #314b68;
+      font-size: 0.75rem;
+    }
+
+    /* 중앙 FPS 탐험 영역 */
+    #viewport {
+      position: relative;
+      flex: 1;
+      background: radial-gradient(circle at 50% 45%, #16335b 0%, #09172b 55%, #030912 100%);
+      border: 2px solid var(--neon-blue);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: crosshair;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+      perspective: 600px;
+    }
+
+    /* 1인칭 3D 터널 배경 */
+    .fps-world {
+      position: absolute;
+      inset: -12%;
+      transform-style: preserve-3d;
+      transition: transform 0.08s ease-out;
+      pointer-events: none;
+    }
+    .tunnel-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      border: 2px solid rgba(0, 210, 255, 0.18);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 18px rgba(0, 210, 255, 0.08);
+    }
+    .tunnel-ring.r1 { width: 120px; height: 120px; border-color: rgba(255, 42, 95, 0.35); }
+    .tunnel-ring.r2 { width: 240px; height: 240px; }
+    .tunnel-ring.r3 { width: 390px; height: 390px; border-style: dashed; }
+    .tunnel-ring.r4 { width: 560px; height: 560px; border-color: rgba(0, 210, 255, 0.12); }
+    .tunnel-ring.r5 { width: 760px; height: 760px; border-color: rgba(255, 42, 95, 0.12); }
+
+    /* FPS 시점 코너 브래킷 */
+    .visor-corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border: 2px solid rgba(0, 210, 255, 0.55);
+      pointer-events: none;
+      z-index: 6;
+    }
+    .visor-corner.tl { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+    .visor-corner.tr { top: 8px; right: 8px; border-left: none; border-bottom: none; }
+    .visor-corner.bl { bottom: 8px; left: 8px; border-right: none; border-top: none; }
+    .visor-corner.br { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+
+    /* 1인칭 나노 스캐너 뷰모델 */
+    #fps-scanner-gun {
+      position: absolute;
+      right: 26px;
+      bottom: -8px;
+      width: 150px;
+      height: 110px;
+      pointer-events: none;
+      z-index: 7;
+      transform-origin: bottom center;
+      transition: transform 0.08s ease-out;
+    }
+    #fps-scanner-gun.recoil {
+      transform: translateY(14px) rotate(4deg) scale(0.96) !important;
+    }
+    .scanner-body {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 120px;
+      height: 68px;
+      background: linear-gradient(135deg, #1b3b64 0%, #09182e 100%);
+      border: 2px solid var(--neon-blue);
+      border-radius: 14px 6px 0 0;
+      box-shadow: 0 0 18px rgba(0, 210, 255, 0.45), inset 0 0 12px rgba(0, 210, 255, 0.25);
+      transform: skewX(-18deg);
+    }
+    .scanner-barrel {
+      position: absolute;
+      left: 6px;
+      top: 16px;
+      width: 64px;
+      height: 22px;
+      background: linear-gradient(90deg, var(--neon-red), #1c3d68);
+      border: 1px solid #ff7a9c;
+      border-radius: 6px;
+      box-shadow: 0 0 12px rgba(255, 42, 95, 0.7);
+      transform: rotate(-18deg);
+    }
+    .scanner-lens {
+      position: absolute;
+      left: -4px;
+      top: 2px;
+      width: 14px;
+      height: 16px;
+      background: var(--neon-blue);
+      border-radius: 50%;
+      box-shadow: 0 0 14px var(--neon-blue), 0 0 24px #fff;
+    }
+    .scanner-screen {
+      position: absolute;
+      right: 18px;
+      top: 16px;
+      width: 44px;
+      height: 22px;
+      background: rgba(0, 255, 157, 0.15);
+      border: 1px solid var(--neon-green);
+      border-radius: 3px;
+      color: var(--neon-green);
+      font-size: 0.62rem;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+
+    /* 데이터 빔 발사 이펙트 */
+    .beam-line {
+      position: absolute;
+      height: 4px;
+      background: linear-gradient(90deg, var(--neon-blue), var(--neon-red), #fff);
+      box-shadow: 0 0 12px var(--neon-blue), 0 0 20px var(--neon-red);
+      transform-origin: 0 50%;
+      pointer-events: none;
+      z-index: 6;
+      animation: beamFade 0.25s ease-out forwards;
+    }
+    @keyframes beamFade {
+      0% { opacity: 1; height: 6px; }
+      100% { opacity: 0; height: 1px; }
+    }
+
+    /* 네온 파티클 폭발 */
+    .particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 20;
+      animation: particleBlast 0.6s ease-out forwards;
+    }
+    @keyframes particleBlast {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+    }
+
+    /* 플로팅 점수 텍스트 */
+    .floating-text {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: var(--neon-green);
+      text-shadow: 0 0 10px rgba(0, 255, 157, 0.9), 0 2px 4px #000;
+      pointer-events: none;
+      z-index: 30;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.9s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+      30% { transform: translate(-50%, -80%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1); }
+    }
+
+    /* 미션 안내 배너 */
+    #mission-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(5, 11, 20, 0.85);
+      border: 1px solid var(--neon-red);
+      color: #fff;
+      padding: 5px 16px;
+      border-radius: 20px;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      z-index: 5;
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(255, 42, 95, 0.4);
+    }
+    #mission-banner span {
+      color: var(--neon-blue);
+      font-weight: bold;
+    }
+
+    /* 타겟 소화기관 노드 */
+    .organ-target {
+      position: absolute;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      z-index: 3;
+    }
+    .organ-target .organ-emoji {
+      font-size: 2.3rem;
+      margin-bottom: 2px;
+      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.4));
+    }
+    .organ-target .organ-name {
+      font-size: 0.82rem;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 1px 4px #000;
+    }
+    .organ-target.locked {
+      background: radial-gradient(circle, rgba(20, 45, 75, 0.85), rgba(5, 12, 24, 0.9));
+      border: 2px solid rgba(0, 210, 255, 0.35);
+      opacity: 0.6;
+    }
+    .organ-target.completed {
+      background: radial-gradient(circle, rgba(0, 255, 157, 0.25), rgba(5, 25, 20, 0.9));
+      border: 2px solid var(--neon-green);
+      box-shadow: 0 0 15px rgba(0, 255, 157, 0.45);
+    }
+    .organ-target.active-target {
+      background: radial-gradient(circle, rgba(255, 42, 95, 0.45), rgba(15, 20, 40, 0.95));
+      border: 2px solid var(--neon-red);
+      box-shadow: 0 0 22px rgba(255, 42, 95, 0.85);
+      animation: pulseTarget 1.4s infinite ease-in-out;
+    }
+    @keyframes pulseTarget {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    /* FPS 조준경 (크로스헤어) */
+    #crosshair {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 8;
+      transition: left 0.04s linear, top 0.04s linear;
+    }
+    #crosshair.locked-on .ch-ring {
+      border-color: var(--neon-red);
+      box-shadow: 0 0 14px var(--neon-red);
+      transform: scale(0.88);
+    }
+    .ch-ring {
+      position: absolute;
+      inset: 0;
+      border: 2px solid var(--neon-blue);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--neon-blue);
+      transition: all 0.12s;
+    }
+    .ch-dot {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: var(--neon-red);
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .ch-line {
+      position: absolute;
+      background: var(--neon-blue);
+    }
+    .ch-line.top { width: 2px; height: 12px; top: -6px; left: 50%; transform: translateX(-50%); }
+    .ch-line.bottom { width: 2px; height: 12px; bottom: -6px; left: 50%; transform: translateX(-50%); }
+    .ch-line.left { height: 2px; width: 12px; left: -6px; top: 50%; transform: translateY(-50%); }
+    .ch-line.right { height: 2px; width: 12px; right: -6px; top: 50%; transform: translateY(-50%); }
+
+    /* 스캔 파동 이펙트 */
+    .scan-wave {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 3px solid var(--neon-blue);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 7;
+      animation: waveExpand 0.45s ease-out forwards;
+    }
+    @keyframes waveExpand {
+      0% { width: 16px; height: 16px; opacity: 1; }
+      100% { width: 120px; height: 120px; opacity: 0; border-color: var(--neon-red); }
+    }
+
+    /* 알림 토스트 */
+    #hud-toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 42, 95, 0.92);
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: bold;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 9;
+    }
+    #hud-toast.show {
+      opacity: 1;
+    }
+
+    /* ================= 퀴즈 모달 ================= */
+    #quiz-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 8, 18, 0.88);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 25;
+    }
+    #quiz-overlay.active {
+      display: flex;
+    }
+    .quiz-card {
+      width: 100%;
+      max-width: 640px;
+      background: linear-gradient(160deg, #0d2240, #071222);
+      border: 2px solid var(--neon-blue);
+      box-shadow: 0 0 28px rgba(0, 210, 255, 0.45);
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(0, 210, 255, 0.35);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .quiz-organ-title {
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: var(--neon-blue);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .quiz-info-box {
+      background: rgba(0, 210, 255, 0.08);
+      border-left: 4px solid var(--neon-blue);
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #cfe6ff;
+      margin-bottom: 12px;
+      border-radius: 0 6px 6px 0;
+    }
+    .quiz-question {
+      font-size: 1.05rem;
+      font-weight: bold;
+      margin-bottom: 12px;
+      color: #fff;
+      line-height: 1.45;
+    }
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .opt-btn {
+      background: rgba(15, 35, 65, 0.9);
+      border: 1px solid rgba(0, 210, 255, 0.5);
+      color: var(--text-light);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .opt-btn:hover:not(:disabled) {
+      background: rgba(0, 210, 255, 0.2);
+      border-color: var(--neon-blue);
+    }
+    .opt-btn.correct {
+      background: rgba(0, 255, 157, 0.25);
+      border-color: var(--neon-green);
+      color: var(--neon-green);
+      font-weight: bold;
+    }
+    .opt-btn.wrong {
+      background: rgba(255, 42, 95, 0.25);
+      border-color: var(--neon-red);
+      color: #ff9cb5;
+    }
+    .quiz-feedback {
+      min-height: 44px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .quiz-feedback.show {
+      display: block;
+    }
+    .quiz-feedback.ok {
+      background: rgba(0, 255, 157, 0.12);
+      border: 1px solid var(--neon-green);
+      color: #b7ffdf;
+    }
+    .quiz-feedback.no {
+      background: rgba(255, 42, 95, 0.12);
+      border: 1px solid var(--neon-red);
+      color: #ffc2d1;
+    }
+    .quiz-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .btn-next {
+      background: linear-gradient(135deg, var(--neon-blue), #0077b6);
+      color: #02101e;
+      font-weight: bold;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 6px;
+      font-size: 0.96rem;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-next.show {
+      display: inline-block;
+    }
+
+    /* ================= 하단 조작 패널 ================= */
+    .controls-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(10, 25, 47, 0.92);
+      border: 1px solid rgba(0, 210, 255, 0.5);
+      border-radius: 8px;
+      padding: 8px 16px;
+      gap: 8px;
+    }
+    .dpad {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .ctrl-btn {
+      background: #0d2545;
+      color: var(--neon-blue);
+      border: 1px solid var(--neon-blue);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.1s;
+    }
+    .ctrl-btn:hover {
+      background: rgba(0, 210, 255, 0.25);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.94);
+    }
+    .btn-fire {
+      background: linear-gradient(135deg, var(--neon-red), #9e1237);
+      color: #fff;
+      border: 1px solid #ff7a9c;
+      padding: 10px 22px;
+      font-size: 0.98rem;
+      letter-spacing: 1px;
+      box-shadow: 0 0 12px rgba(255, 42, 95, 0.5);
+    }
+    .btn-sound {
+      background: #0c1f38;
+      color: #a8c7e5;
+      border: 1px solid #486b91;
+      font-size: 0.85rem;
+      padding: 8px 12px;
+    }
+
+    /* ================= 종료 화면 ================= */
+    #end-screen {
+      justify-content: space-between;
+      align-items: center;
+      background: radial-gradient(circle at top, rgba(0, 210, 255, 0.18), rgba(5, 11, 20, 0.97) 75%);
+      overflow-y: auto;
+    }
+    .end-header {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .end-title {
+      font-size: 1.9rem;
+      color: var(--neon-blue);
+      margin-bottom: 4px;
+    }
+    .end-stats {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      background: rgba(10, 25, 47, 0.9);
+      border: 1px solid var(--neon-red);
+      border-radius: 8px;
+      padding: 10px 28px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      text-align: center;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: #8fb2d9;
+    }
+    .stat-val {
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: var(--neon-green);
+    }
+    .summary-list {
+      width: 100%;
+      background: rgba(10, 25, 47, 0.85);
+      border: 1px solid rgba(0, 210, 255, 0.4);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .summary-list h3 {
+      font-size: 0.95rem;
+      color: var(--neon-blue);
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(0, 210, 255, 0.3);
+      padding-bottom: 4px;
+    }
+    .summary-item {
+      font-size: 0.84rem;
+      line-height: 1.45;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+    }
+    .summary-item:last-child {
+      border-bottom: none;
+    }
+    .summary-item strong {
+      color: #ff8aa8;
+    }
+    .summary-item .ans {
+      color: var(--neon-green);
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 1. 시작 화면 -->
+    <section id="start-screen" class="screen active">
+      <div class="badge">SCIENCE FPS MISSION</div>
+      <h1 class="game-title">소화기관 침투 작전</h1>
+      <p class="subtitle">
+        나노 탐사선 스캐너를 조종하여 인체 소화기관을 순서대로 탐험하고,<br>
+        총 12개의 과학 퀴즈를 연속 정답 콤보로 해결해 임무를 완수하세요!
+      </p>
+      <div class="guide-box">
+        <strong>📌 작전 수행 방법</strong><br>
+        1. <strong>이동 순서:</strong> 입 → 식도 → 위 → 소장 → 대장 → 항문(배출)<br>
+        2. <strong>조준 및 스캔:</strong> <span class="highlight-red">방향키 / 마우스</span>로 조준경을 움직여 빛나는 다음 소화기관을 겨냥하고 <strong>스페이스바 / 클릭 / 데이터 빔 버튼</strong>으로 진입하세요.<br>
+        3. <strong>콤보 & 피버 모드:</strong> 각 기관마다 <strong>2문제씩(총 12문제)</strong> 출제됩니다. 연속 정답 시 <strong>보너스 점수</strong>와 함께 3연속부터 <strong>FEVER 모드</strong>가 발동됩니다!
+      </div>
+      <button id="btn-start" class="btn-primary">작전 시작</button>
+    </section>
+
+    <!-- 2. 게임 화면 -->
+    <section id="play-screen" class="screen">
+      <!-- 상단 HUD -->
+      <div class="hud-top">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">MISSION</span>
+          <span id="hud-progress" class="hud-value">1 / 6</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value timer">180s</span>
+        </div>
+      </div>
+
+      <!-- 콤보 배지 -->
+      <div id="combo-badge">🔥 2 COMBO!</div>
+
+      <!-- 이동 순서 표시 바 -->
+      <div class="progress-bar" id="progress-bar"></div>
+
+      <!-- 중앙 FPS 탐험 영역 -->
+      <div id="viewport">
+        <div class="fps-world" id="fps-world">
+          <div class="tunnel-ring r5"></div>
+          <div class="tunnel-ring r4"></div>
+          <div class="tunnel-ring r3"></div>
+          <div class="tunnel-ring r2"></div>
+          <div class="tunnel-ring r1"></div>
+        </div>
+
+        <div class="visor-corner tl"></div>
+        <div class="visor-corner tr"></div>
+        <div class="visor-corner bl"></div>
+        <div class="visor-corner br"></div>
+
+        <div id="mission-banner">다음 목표 구역: <span id="target-name-banner">입</span></div>
+
+        <div id="targets-layer"></div>
+
+        <!-- 1인칭 나노 스캐너 뷰모델 -->
+        <div id="fps-scanner-gun">
+          <div class="scanner-barrel">
+            <div class="scanner-lens"></div>
+          </div>
+          <div class="scanner-body">
+            <div class="scanner-screen">SCAN</div>
+          </div>
+        </div>
+
+        <!-- FPS 조준경 -->
+        <div id="crosshair">
+          <div class="ch-ring"></div>
+          <div class="ch-dot"></div>
+          <div class="ch-line top"></div>
+          <div class="ch-line bottom"></div>
+          <div class="ch-line left"></div>
+          <div class="ch-line right"></div>
+        </div>
+
+        <div id="hud-toast"></div>
+      </div>
+
+      <!-- 하단 조작 버튼 -->
+      <div class="controls-bottom">
+        <div class="dpad">
+          <button class="ctrl-btn" id="btn-left" title="왼쪽">◀</button>
+          <button class="ctrl-btn" id="btn-up" title="위">▲</button>
+          <button class="ctrl-btn" id="btn-down" title="아래">▼</button>
+          <button class="ctrl-btn" id="btn-right" title="오른쪽">▶</button>
+        </div>
+        <button class="ctrl-btn btn-fire" id="btn-scan">데이터 빔 스캔 (Space)</button>
+        <button class="ctrl-btn btn-sound" id="btn-sound">🔊 소리 켜짐</button>
+      </div>
+
+      <!-- 구역 진입 퀴즈 오버레이 -->
+      <div id="quiz-overlay">
+        <div class="quiz-card">
+          <div class="quiz-header">
+            <div class="quiz-organ-title" id="quiz-organ-title"></div>
+            <span class="badge" id="quiz-step-badge" style="margin:0; font-size:0.75rem;">QUIZ 1 / 2</span>
+          </div>
+          <div class="quiz-info-box" id="quiz-info-box"></div>
+          <div class="quiz-question" id="quiz-question"></div>
+          <div class="quiz-options" id="quiz-options"></div>
+          <div class="quiz-feedback" id="quiz-feedback"></div>
+          <div class="quiz-actions">
+            <button id="btn-next-zone" class="btn-next">다음 문제 ▶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 종료 화면 -->
+    <section id="end-screen" class="screen">
+      <div class="end-header">
+        <h2 class="end-title" id="end-title">작전 완료!</h2>
+        <p id="end-subtitle" style="color:#a8c7e5; font-size:0.92rem;"></p>
+      </div>
+      <div class="end-stats">
+        <div class="stat-box">
+          <div class="stat-label">최종 점수</div>
+          <div class="stat-val" id="final-score">0점</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">획득 등급</div>
+          <div class="stat-val" id="final-grade" style="color:var(--neon-blue);">A</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">최대 콤보</div>
+          <div class="stat-val" id="final-combo" style="color:var(--neon-gold);">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">남은 시간</div>
+          <div class="stat-val" id="final-time" style="color:var(--neon-red);">0s</div>
+        </div>
+      </div>
+      <div class="summary-list">
+        <h3>📋 소화기관 12문제 정답 총정리 (입 → 식도 → 위 → 소장 → 대장 → 항문)</h3>
+        <div id="summary-content"></div>
+      </div>
+      <button id="btn-restart" class="btn-primary">다시 시작</button>
+    </section>
+  </div>
+
+  <script>
+    // ================= 소화기관 데이터 (기관당 2문제, 총 12문제) =================
+    const ORGANS = [
+      {
+        id: 'mouth',
+        name: '입',
+        emoji: '👄',
+        x: 15,
+        y: 30,
+        info: '음식물이 처음 들어오는 곳입니다. 치아의 저작 운동으로 음식물을 잘게 부수고, 침 속의 소화효소인 아밀레이스가 녹말을 엿당으로 1차 소화합니다.',
+        quizzes: [
+          {
+            question: '입에서 분비되는 침(아밀레이스)이 처음으로 소화하는 영양소는 무엇인가요?',
+            options: ['녹말(탄수화물)', '단백질', '지방', '무기염류'],
+            answerIndex: 0,
+            explain: '침 속의 아밀레이스는 녹말을 엿당으로 분해하는 1차 소화를 담당합니다.'
+          },
+          {
+            question: '입에서 치아로 음식물을 잘게 부수고 침과 골고루 섞는 운동을 무엇이라 하나요?',
+            options: ['꿈틀운동', '저작 운동', '확산 운동', '삼투 운동'],
+            answerIndex: 1,
+            explain: '치아로 씹어 음식물을 잘게 부수는 과정을 저작 운동이라고 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'esophagus',
+        name: '식도',
+        emoji: '🧬',
+        x: 36,
+        y: 26,
+        info: '입과 위를 연결하는 긴 관입니다. 식도 근육의 꿈틀운동(연동운동)을 통해 음식물을 아래쪽의 위로 이동시킵니다.',
+        quizzes: [
+          {
+            question: '식도가 음식물을 위로 내려보내기 위해 하는 운동의 이름은 무엇인가요?',
+            options: ['확산 운동', '꿈틀운동(연동운동)', '삼투 운동', '호흡 운동'],
+            answerIndex: 1,
+            explain: '식도는 근육이 수축과 이완을 반복하는 꿈틀운동(연동운동)으로 음식물을 위로 이동시킵니다.'
+          },
+          {
+            question: '식도의 주된 역할로 가장 알맞은 것은 무엇인가요?',
+            options: ['영양소를 최종 흡수한다', '입에서 삼킨 음식물을 위로 이동시킨다', '염산을 분비해 살균한다', '수분을 흡수해 대변을 만든다'],
+            answerIndex: 1,
+            explain: '식도는 소화효소를 분비하지 않고, 음식물을 위로 운반하는 통로 역할을 합니다.'
+          }
+        ]
+      },
+      {
+        id: 'stomach',
+        name: '위',
+        emoji: '🫃',
+        x: 56,
+        y: 42,
+        info: '주머니 모양의 기관으로 강한 산성 환경입니다. 위액 속 염산이 음식물의 세균을 살균하고, 펩신이 단백질을 소화합니다.',
+        quizzes: [
+          {
+            question: '위에서 분비되는 위액(염산, 펩신)의 역할로 알맞은 것은 무엇인가요?',
+            options: ['녹말을 최종 분해한다', '지방을 유화시킨다', '단백질 소화 및 살균 작용을 한다', '수분을 모두 흡수한다'],
+            answerIndex: 2,
+            explain: '염산은 강한 산성으로 세균을 없애고 펩신의 작용을 도우며, 펩신은 단백질을 분해합니다.'
+          },
+          {
+            question: '위 속의 염산이 소화 과정에서 돕는 중요한 기능은 무엇인가요?',
+            options: ['펩신의 작용을 돕고 세균을 제거한다', '아밀레이스를 활성화한다', '수분을 빠르게 흡수한다', '대변을 밖으로 배출한다'],
+            answerIndex: 0,
+            explain: '염산은 위 내부를 강한 산성으로 유지해 펩신이 잘 작용하게 하고 해로운 세균을 살균합니다.'
+          }
+        ]
+      },
+      {
+        id: 'small-intestine',
+        name: '소장',
+        emoji: '🌀',
+        x: 74,
+        y: 65,
+        info: '가장 긴 소화기관입니다. 이자액, 쓸개즙, 소화효소로 탄수화물·단백질·지방의 최종 소화가 일어나며, 안쪽 벽의 융털을 통해 영양소를 흡수합니다.',
+        quizzes: [
+          {
+            question: '소장 안쪽 벽에 수많은 주름으로 되어 있어 영양소를 효율적으로 흡수하는 구조는?',
+            options: ['폐포', '융털', '네프론', '시냅스'],
+            answerIndex: 1,
+            explain: '소장의 융털은 표면적을 넓혀 분해된 영양소(포도당, 아미노산, 지방산 등)를 빠르게 흡수합니다.'
+          },
+          {
+            question: '소장에서 일어나는 소화와 흡수에 대한 설명으로 옳은 것은?',
+            options: ['단백질만 소화된다', '탄수화물·단백질·지방의 최종 소화가 일어난다', '소화효소가 전혀 없다', '찌꺼기만 배출한다'],
+            answerIndex: 1,
+            explain: '소장에서는 3대 영양소의 최종 소화가 모두 일어나고 융털을 통해 흡수됩니다.'
+          }
+        ]
+      },
+      {
+        id: 'large-intestine',
+        name: '대장',
+        emoji: '🔄',
+        x: 42,
+        y: 74,
+        info: '소장에서 영양소가 흡수된 뒤 남은 물질이 지나가는 곳입니다. 주로 수분을 흡수하여 찌꺼기를 대변 형태로 만듭니다.',
+        quizzes: [
+          {
+            question: '대장에서 주로 일어나는 작용으로 가장 정확한 것은 무엇인가요?',
+            options: ['단백질의 1차 소화', '쓸개즙 생성', '수분 흡수 및 대변 형성', '탄수화물 최종 분해'],
+            answerIndex: 2,
+            explain: '대장에서는 소화효소가 거의 분비되지 않으며, 주로 수분을 흡수하여 대변을 형성합니다.'
+          },
+          {
+            question: '소장을 지나온 찌꺼기에서 대장이 수분을 충분히 흡수하지 못하면 어떤 현상이 생기기 쉬울까요?',
+            options: ['음식물이 위로 역류한다', '변이 묽어지는 설사가 생긴다', '침이 많이 나온다', '지방이 분해된다'],
+            answerIndex: 1,
+            explain: '대장에서 수분 흡수가 부족하면 대변에 수분이 많이 남아 묽어질 수 있습니다.'
+          }
+        ]
+      },
+      {
+        id: 'anus',
+        name: '항문',
+        emoji: '🚪',
+        x: 18,
+        y: 70,
+        info: '소화기관의 마지막 관문입니다. 소화되지 않고 남은 찌꺼기(대변)를 몸 밖으로 배출합니다.',
+        quizzes: [
+          {
+            question: '소화되지 않은 음식물 찌꺼기를 몸 밖으로 배출하는 마지막 기관은?',
+            options: ['식도', '소장', '위', '항문'],
+            answerIndex: 3,
+            explain: '항문은 대장에서 만들어진 대변을 몸 밖으로 배출하며 소화 과정을 마무리합니다.'
+          },
+          {
+            question: '음식물이 우리 몸을 통과하는 올바른 이동 순서는 무엇인가요?',
+            options: ['입→위→식도→소장→대장→항문', '입→식도→위→대장→소장→항문', '입→식도→위→소장→대장→항문', '입→소장→위→식도→대장→항문'],
+            answerIndex: 2,
+            explain: '음식물은 입 → 식도 → 위 → 소장 → 대장 → 항문 순서로 이동합니다.'
+          }
+        ]
+      }
+    ];
+
+    // ================= 게임 상태 변수 =================
+    let score = 0;
+    let timeLeft = 180;
+    let currentIndex = 0;
+    let currentSubQuizIndex = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let timerId = null;
+    let isQuizOpen = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    let aimX = 50;
+    let aimY = 50;
+    const keysPressed = {};
+
+    // DOM 요소
+    const gameContainer = document.getElementById('game-container');
+    const startScreen = document.getElementById('start-screen');
+    const playScreen = document.getElementById('play-screen');
+    const endScreen = document.getElementById('end-screen');
+    const hudScore = document.getElementById('hud-score');
+    const hudProgress = document.getElementById('hud-progress');
+    const hudTimer = document.getElementById('hud-timer');
+    const comboBadge = document.getElementById('combo-badge');
+    const progressBar = document.getElementById('progress-bar');
+    const viewport = document.getElementById('viewport');
+    const fpsWorld = document.getElementById('fps-world');
+    const fpsScannerGun = document.getElementById('fps-scanner-gun');
+    const targetsLayer = document.getElementById('targets-layer');
+    const crosshair = document.getElementById('crosshair');
+    const targetNameBanner = document.getElementById('target-name-banner');
+    const hudToast = document.getElementById('hud-toast');
+
+    const quizOverlay = document.getElementById('quiz-overlay');
+    const quizOrganTitle = document.getElementById('quiz-organ-title');
+    const quizStepBadge = document.getElementById('quiz-step-badge');
+    const quizInfoBox = document.getElementById('quiz-info-box');
+    const quizQuestion = document.getElementById('quiz-question');
+    const quizOptions = document.getElementById('quiz-options');
+    const quizFeedback = document.getElementById('quiz-feedback');
+    const btnNextZone = document.getElementById('btn-next-zone');
+
+    // ================= Web Audio API 효과음 =================
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, duration, vol = 0.12) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function sfxScan() {
+      playTone(620, 'sine', 0.12, 0.1);
+      setTimeout(() => playTone(900, 'triangle', 0.1, 0.08), 50);
+    }
+    function sfxCorrect(currentCombo) {
+      const boost = Math.min(currentCombo * 40, 240);
+      playTone(523.25 + boost, 'sine', 0.12, 0.12);
+      setTimeout(() => playTone(659.25 + boost, 'sine', 0.12, 0.12), 90);
+      setTimeout(() => playTone(783.99 + boost, 'sine', 0.25, 0.14), 180);
+    }
+    function sfxWrong() {
+      playTone(220, 'sawtooth', 0.22, 0.1);
+      setTimeout(() => playTone(165, 'sawtooth', 0.28, 0.1), 140);
+    }
+
+    // ================= 도파민 이펙트 함수들 =================
+    function triggerShake() {
+      gameContainer.classList.remove('shake');
+      void gameContainer.offsetWidth;
+      gameContainer.classList.add('shake');
+    }
+
+    function spawnParticles(xPercent, yPercent, color = '#00ff9d', count = 16) {
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = `${xPercent}%`;
+        p.style.top = `${yPercent}%`;
+        p.style.background = i % 2 === 0 ? color : '#00d2ff';
+        p.style.boxShadow = `0 0 8px ${color}`;
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const dist = 35 + Math.random() * 75;
+        p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        viewport.appendChild(p);
+        setTimeout(() => p.remove(), 620);
+      }
+    }
+
+    function spawnFloatingText(xPercent, yPercent, text, color = '#00ff9d') {
+      const ft = document.createElement('div');
+      ft.className = 'floating-text';
+      ft.style.left = `${xPercent}%`;
+      ft.style.top = `${yPercent}%`;
+      ft.style.color = color;
+      ft.textContent = text;
+      viewport.appendChild(ft);
+      setTimeout(() => ft.remove(), 920);
+    }
+
+    function updateComboUI() {
+      if (combo >= 2) {
+        comboBadge.textContent = combo >= 3 ? `⚡ ${combo} COMBO FEVER!` : `🔥 ${combo} COMBO!`;
+        comboBadge.classList.add('show');
+      } else {
+        comboBadge.classList.remove('show');
+      }
+      if (combo >= 3) {
+        gameContainer.classList.add('fever-mode');
+      } else {
+        gameContainer.classList.remove('fever-mode');
+      }
+    }
+
+    // ================= 화면 전환 및 초기화 =================
+    function showScreen(screenEl) {
+      [startScreen, playScreen, endScreen].forEach(el => el.classList.remove('active'));
+      screenEl.classList.add('active');
+    }
+
+    function showToast(msg) {
+      hudToast.textContent = msg;
+      hudToast.classList.add('show');
+      setTimeout(() => hudToast.classList.remove('show'), 1400);
+    }
+
+    function startGame() {
+      initAudio();
+      sfxScan();
+      score = 0;
+      timeLeft = 180;
+      currentIndex = 0;
+      currentSubQuizIndex = 0;
+      combo = 0;
+      maxCombo = 0;
+      isQuizOpen = false;
+      aimX = 50;
+      aimY = 50;
+      quizOverlay.classList.remove('active');
+      updateComboUI();
+
+      updateHUD();
+      renderProgressBar();
+      renderTargets();
+      updateCrosshair();
+      showScreen(playScreen);
+
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (!playScreen.classList.contains('active')) return;
+        timeLeft--;
+        updateHUD();
+        if (timeLeft <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    function updateHUD() {
+      hudScore.textContent = score;
+      hudProgress.textContent = `${Math.min(currentIndex + 1, ORGANS.length)} / ${ORGANS.length}`;
+      hudTimer.textContent = `${timeLeft}s`;
+      if (ORGANS[currentIndex]) {
+        targetNameBanner.textContent = `${ORGANS[currentIndex].name} (${ORGANS[currentIndex].emoji})`;
+      }
+    }
+
+    function renderProgressBar() {
+      progressBar.innerHTML = '';
+      ORGANS.forEach((organ, idx) => {
+        const node = document.createElement('span');
+        node.className = 'step-node';
+        if (idx < currentIndex) node.classList.add('done');
+        else if (idx === currentIndex) node.classList.add('current');
+        node.textContent = organ.name;
+        progressBar.appendChild(node);
+
+        if (idx < ORGANS.length - 1) {
+          const arrow = document.createElement('span');
+          arrow.className = 'step-arrow';
+          arrow.textContent = '▶';
+          progressBar.appendChild(arrow);
+        }
+      });
+    }
+
+    function renderTargets() {
+      targetsLayer.innerHTML = '';
+      ORGANS.forEach((organ, idx) => {
+        const el = document.createElement('div');
+        el.className = 'organ-target';
+        el.style.left = `calc(${organ.x}% - 48px)`;
+        el.style.top = `calc(${organ.y}% - 48px)`;
+
+        if (idx < currentIndex) el.classList.add('completed');
+        else if (idx === currentIndex) el.classList.add('active-target');
+        else el.classList.add('locked');
+
+        el.innerHTML = `
+          <div class="organ-emoji">${organ.emoji}</div>
+          <div class="organ-name">${idx + 1}. ${organ.name}</div>
+        `;
+
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isQuizOpen) return;
+          aimX = organ.x;
+          aimY = organ.y;
+          updateCrosshair();
+          triggerScan();
+        });
+
+        targetsLayer.appendChild(el);
+      });
+    }
+
+    function updateCrosshair() {
+      aimX = Math.max(4, Math.min(96, aimX));
+      aimY = Math.max(8, Math.min(92, aimY));
+      crosshair.style.left = `${aimX}%`;
+      crosshair.style.top = `${aimY}%`;
+
+      const offsetX = (50 - aimX) * 0.25;
+      const offsetY = (50 - aimY) * 0.2;
+      fpsWorld.style.transform = `translate(${offsetX}%, ${offsetY}%) scale(1.06)`;
+
+      const gunShiftX = (aimX - 50) * 0.35;
+      const gunShiftY = (aimY - 50) * 0.15;
+      fpsScannerGun.style.transform = `translate(${gunShiftX}px, ${gunShiftY}px) rotate(${gunShiftX * 0.18}deg)`;
+
+      const target = ORGANS[currentIndex];
+      if (target) {
+        const dist = Math.hypot(aimX - target.x, aimY - target.y);
+        if (dist <= 13) crosshair.classList.add('locked-on');
+        else crosshair.classList.remove('locked-on');
+      }
+    }
+
+    function fireBeamEffect(targetXPercent, targetYPercent) {
+      const rect = viewport.getBoundingClientRect();
+      const startX = rect.width - 110;
+      const startY = rect.height - 68;
+      const endX = (targetXPercent / 100) * rect.width;
+      const endY = (targetYPercent / 100) * rect.height;
+
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const length = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+      const beam = document.createElement('div');
+      beam.className = 'beam-line';
+      beam.style.left = `${startX}px`;
+      beam.style.top = `${startY}px`;
+      beam.style.width = `${length}px`;
+      beam.style.transform = `rotate(${angle}deg)`;
+      viewport.appendChild(beam);
+      setTimeout(() => beam.remove(), 260);
+
+      fpsScannerGun.classList.add('recoil');
+      setTimeout(() => fpsScannerGun.classList.remove('recoil'), 110);
+    }
+
+    function createWaveEffect(xPercent, yPercent) {
+      const wave = document.createElement('div');
+      wave.className = 'scan-wave';
+      wave.style.left = `${xPercent}%`;
+      wave.style.top = `${yPercent}%`;
+      viewport.appendChild(wave);
+      setTimeout(() => wave.remove(), 460);
+    }
+
+    function triggerScan() {
+      if (isQuizOpen || !playScreen.classList.contains('active')) return;
+      initAudio();
+      sfxScan();
+      fireBeamEffect(aimX, aimY);
+      createWaveEffect(aimX, aimY);
+
+      const target = ORGANS[currentIndex];
+      if (!target) return;
+      const dist = Math.hypot(aimX - target.x, aimY - target.y);
+
+      if (dist <= 14) {
+        triggerShake();
+        spawnParticles(target.x, target.y, '#ff2a5f', 14);
+        spawnFloatingText(target.x, target.y - 6, 'LOCK ON! 🎯', '#ff2a5f');
+        currentSubQuizIndex = 0;
+        setTimeout(() => openQuiz(target, 0), 220);
+      } else {
+        showToast(`조준경으로 빛나는 '${target.name}' 구역을 정확히 겨냥하세요!`);
+      }
+    }
+
+    // ================= 퀴즈 모달 (기관당 2문제) =================
+    function openQuiz(organ, subIdx) {
+      isQuizOpen = true;
+      const qData = organ.quizzes[subIdx];
+      quizOrganTitle.innerHTML = `${organ.emoji} ${organ.name} 구역 진입`;
+      quizStepBadge.textContent = `QUIZ ${subIdx + 1} / ${organ.quizzes.length}`;
+      quizInfoBox.textContent = organ.info;
+      quizQuestion.textContent = `Q${subIdx + 1}. ${qData.question}`;
+      quizOptions.innerHTML = '';
+      quizFeedback.className = 'quiz-feedback';
+      quizFeedback.textContent = '';
+      btnNextZone.classList.remove('show');
+
+      let answered = false;
+
+      qData.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.textContent = `${idx + 1}. ${optText}`;
+        btn.addEventListener('click', () => {
+          if (answered) return;
+          answered = true;
+          initAudio();
+
+          const allBtns = quizOptions.querySelectorAll('.opt-btn');
+          allBtns.forEach(b => (b.disabled = true));
+
+          if (idx === qData.answerIndex) {
+            btn.classList.add('correct');
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            const bonus = combo >= 2 ? (combo - 1) * 50 : 0;
+            const gained = 100 + bonus;
+            score += gained;
+            updateHUD();
+            updateComboUI();
+            sfxCorrect(combo);
+            triggerShake();
+            spawnParticles(organ.x, organ.y, '#00ff9d', 18);
+            const comboMsg = combo >= 2 ? ` (${combo} COMBO 🔥)` : '';
+            spawnFloatingText(organ.x, organ.y, `+${gained}점!${comboMsg}`, '#00ff9d');
+
+            quizFeedback.className = 'quiz-feedback show ok';
+            quizFeedback.textContent = `정답입니다! (+${gained}점${bonus > 0 ? `, 콤보 보너스 +${bonus}` : ''}) ${qData.explain}`;
+          } else {
+            btn.classList.add('wrong');
+            allBtns[qData.answerIndex].classList.add('correct');
+            combo = 0;
+            updateComboUI();
+            sfxWrong();
+            triggerShake();
+            quizFeedback.className = 'quiz-feedback show no';
+            quizFeedback.textContent = `아쉽네요! 정답은 '${qData.options[qData.answerIndex]}'입니다. ${qData.explain}`;
+          }
+
+          if (subIdx < organ.quizzes.length - 1) {
+            btnNextZone.textContent = '같은 구역 다음 문제 ▶';
+          } else if (currentIndex === ORGANS.length - 1) {
+            btnNextZone.textContent = '작전 결과 확인하기 ▶';
+          } else {
+            btnNextZone.textContent = '다음 소화기관으로 이동 ▶';
+          }
+          btnNextZone.classList.add('show');
+        });
+        quizOptions.appendChild(btn);
+      });
+
+      quizOverlay.classList.add('active');
+    }
+
+    function nextZone() {
+      initAudio();
+      sfxScan();
+      const organ = ORGANS[currentIndex];
+
+      if (currentSubQuizIndex < organ.quizzes.length - 1) {
+        currentSubQuizIndex++;
+        openQuiz(organ, currentSubQuizIndex);
+        return;
+      }
+
+      quizOverlay.classList.remove('active');
+      isQuizOpen = false;
+      currentIndex++;
+      currentSubQuizIndex = 0;
+
+      if (currentIndex >= ORGANS.length) {
+        endGame(true);
+      } else {
+        updateHUD();
+        renderProgressBar();
+        renderTargets();
+        updateCrosshair();
+      }
+    }
+
+    // ================= 종료 화면 =================
+    function endGame(completed) {
+      clearInterval(timerId);
+      const endTitle = document.getElementById('end-title');
+      const endSubtitle = document.getElementById('end-subtitle');
+      const finalScore = document.getElementById('final-score');
+      const finalGrade = document.getElementById('final-grade');
+      const finalCombo = document.getElementById('final-combo');
+      const finalTime = document.getElementById('final-time');
+      const summaryContent = document.getElementById('summary-content');
+
+      if (completed) {
+        endTitle.textContent = '작전 성공! 소화기관 탐험 완료';
+        endSubtitle.textContent = '12개의 소화기관 데이터 스캔과 과학 퀴즈를 모두 마쳤습니다.';
+      } else {
+        endTitle.textContent = '시간 초과! 작전 종료';
+        endSubtitle.textContent = '제한 시간이 끝났습니다. 아래 핵심 개념을 복습하고 다시 도전하세요!';
+      }
+
+      finalScore.textContent = `${score}점`;
+      finalCombo.textContent = `${maxCombo}회`;
+      finalTime.textContent = `${Math.max(0, timeLeft)}s`;
+
+      let grade = 'C';
+      if (score >= 1200) grade = 'S';
+      else if (score >= 1000) grade = 'A';
+      else if (score >= 700) grade = 'B';
+      finalGrade.textContent = grade;
+
+      summaryContent.innerHTML = ORGANS.map((o, i) => `
+        <div class="summary-item">
+          <strong>${i + 1}. ${o.emoji} ${o.name}</strong> — ${o.info}<br>
+          ${o.quizzes.map((q, qi) => `<span>Q${qi + 1} 정답: <span class="ans">${q.options[q.answerIndex]}</span></span>`).join(' / ')}
+        </div>
+      `).join('');
+
+      showScreen(endScreen);
+    }
+
+    // ================= 입력 이벤트 연결 =================
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-next-zone').addEventListener('click', nextZone);
+    document.getElementById('btn-scan').addEventListener('click', triggerScan);
+
+    const btnSound = document.getElementById('btn-sound');
+    btnSound.addEventListener('click', () => {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+    });
+
+    viewport.addEventListener('mousemove', (e) => {
+      if (isQuizOpen || !playScreen.classList.contains('active')) return;
+      const rect = viewport.getBoundingClientRect();
+      aimX = ((e.clientX - rect.left) / rect.width) * 100;
+      aimY = ((e.clientY - rect.top) / rect.height) * 100;
+      updateCrosshair();
+    });
+
+    viewport.addEventListener('click', () => {
+      if (!isQuizOpen && playScreen.classList.contains('active')) {
+        triggerScan();
+      }
+    });
+
+    function moveAim(dx, dy) {
+      if (isQuizOpen || !playScreen.classList.contains('active')) return;
+      aimX += dx;
+      aimY += dy;
+      updateCrosshair();
+    }
+    document.getElementById('btn-left').addEventListener('click', () => moveAim(-6, 0));
+    document.getElementById('btn-right').addEventListener('click', () => moveAim(6, 0));
+    document.getElementById('btn-up').addEventListener('click', () => moveAim(0, -6));
+    document.getElementById('btn-down').addEventListener('click', () => moveAim(0, 6));
+
+    window.addEventListener('keydown', (e) => {
+      if (!playScreen.classList.contains('active')) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      keysPressed[e.key] = true;
+      if (e.key === ' ' && !isQuizOpen) {
+        triggerScan();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysPressed[e.key] = false;
+    });
+
+    function controlLoop() {
+      if (playScreen.classList.contains('active') && !isQuizOpen) {
+        const speed = 1.6;
+        if (keysPressed['ArrowLeft']) aimX -= speed;
+        if (keysPressed['ArrowRight']) aimX += speed;
+        if (keysPressed['ArrowUp']) aimY -= speed;
+        if (keysPressed['ArrowDown']) aimY += speed;
+        if (
+          keysPressed['ArrowLeft'] ||
+          keysPressed['ArrowRight'] ||
+          keysPressed['ArrowUp'] ||
+          keysPressed['ArrowDown']
+        ) {
+          updateCrosshair();
+        }
+      }
+      requestAnimationFrame(controlLoop);
+    }
+    controlLoop();
+  </script>
+</body>
+</html>

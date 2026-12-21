@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>세포분열 턴제 배틀 (간단판)</title>
+  <style>
+    body {
+      font-family: "Malgun Gothic", sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      max-width: 640px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+    .box {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: bold;
+    }
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button, input {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #4b5563;
+      background: #374151;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #4b5563; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input { width: 70px; background: #111827; cursor: text; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #hint { color: #fde68a; margin-top: 8px; display: none; }
+    #log { margin-top: 10px; font-size: 14px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <!-- 상단 상태바 -->
+  <div class="box top-bar">
+    <div>내 HP: <span id="pHp">100</span></div>
+    <div>연속정답: <span id="streak">0</span>/3</div>
+    <div>적 HP: <span id="eHp">100</span></div>
+  </div>
+
+  <!-- 중앙 전투/문제 영역 -->
+  <div class="box">
+    <div>🦠 <strong>폭주 세포</strong>: "<span id="dialogue">세포분열 문제를 맞혀봐!</span>"</div>
+    <hr style="margin: 10px 0; border-color: #374151;" />
+    <div id="question" style="font-weight: bold;"></div>
+    <div class="choices">
+      <button class="c-btn" onclick="answer(1)">1. <span id="c1"></span></button>
+      <button class="c-btn" onclick="answer(2)">2. <span id="c2"></span></button>
+      <button class="c-btn" onclick="answer(3)">3. <span id="c3"></span></button>
+      <button class="c-btn" onclick="answer(4)">4. <span id="c4"></span></button>
+    </div>
+  </div>
+
+  <!-- 하단 입력/힌트 영역 -->
+  <div class="box">
+    <div class="row">
+      <input id="numInput" type="number" min="1" max="4" placeholder="1~4" onkeydown="if(event.key==='Enter') submitNum()" />
+      <button onclick="submitNum()">입력</button>
+      <button onclick="showHint()">힌트</button>
+      <button id="ultBtn" onclick="ultimate()" disabled>필살기(3연속)</button>
+      <button id="resetBtn" onclick="resetGame()" style="display:none;">다시하기</button>
+    </div>
+    <div id="hint"></div>
+    <div id="log">직전 턴 결과: 1~4번을 선택해 공격하세요.</div>
+  </div>
+
+  <script>
+    const qs = [
+      { q: "염색체가 세포 중앙에 배열되는 시기는?", c: ["전기", "중기", "후기", "말기"], a: 2, h: "가운데 줄을 맞추는 시기예요." },
+      { q: "DNA가 복제되어 2배가 되는 간기 단계는?", c: ["G1기", "S기", "G2기", "말기"], a: 2, h: "합성(Synthesis)을 뜻하는 글자예요." },
+      { q: "염색분체가 갈라져 양극으로 끌려가는 시기는?", c: ["전기", "중기", "후기", "말기"], a: 3, h: "분리되어 이동하는 단계예요." },
+      { q: "감수분열로 만들어진 생식세포의 염색체 수는?", c: ["2배", "같음", "절반", "4배"], a: 3, h: "수정 시 원래 수로 돌아오려면 절반이어야 해요." }
+    ];
+
+    let pHp = 100, eHp = 100, streak = 0, idx = 0, over = false;
+
+    function render() {
+      pHp = Math.max(0, pHp);
+      eHp = Math.max(0, eHp);
+      document.getElementById("pHp").textContent = pHp;
+      document.getElementById("eHp").textContent = eHp;
+      document.getElementById("streak").textContent = streak;
+      document.getElementById("ultBtn").disabled = over || streak < 3;
+
+      const cur = qs[idx % qs.length];
+      document.getElementById("question").textContent = cur.q;
+      cur.c.forEach((txt, i) => (document.getElementById("c" + (i + 1)).textContent = txt));
+      document.getElementById("hint").style.display = "none";
+
+      document.querySelectorAll(".c-btn").forEach(b => (b.disabled = over));
+      document.getElementById("resetBtn").style.display = over ? "inline-block" : "none";
+    }
+
+    function answer(n) {
+      if (over) return;
+      const cur = qs[idx % qs.length];
+      const log = document.getElementById("log");
+
+      if (n === cur.a) {
+        eHp -= 25;
+        streak = Math.min(3, streak + 1);
+        document.getElementById("dialogue").textContent = "으악! 공격을 맞았어!";
+        log.textContent = `직전 턴 결과: 정답(${n}번)! 적에게 25 피해 (연속 ${streak}/3)`;
+      } else {
+        pHp -= 20;
+        streak = 0;
+        document.getElementById("dialogue").textContent = `오답! 정답은 ${cur.a}번이야. 반격!`;
+        log.textContent = `직전 턴 결과: 오답! (정답 ${cur.a}번) 내 HP -20, 연속정답 초기화`;
+      }
+
+      if (eHp <= 0 || pHp <= 0) {
+        over = true;
+        log.textContent += eHp <= 0 ? " → 승리!" : " → 패배...";
+      } else {
+        idx++;
+      }
+      render();
+    }
+
+    function ultimate() {
+      if (over || streak < 3) return;
+      eHp -= 45;
+      streak = 0;
+      document.getElementById("dialogue").textContent = "크윽! 필살기라니!";
+      document.getElementById("log").textContent = "직전 턴 결과: 필살기 발동! 적에게 45 피해!";
+      if (eHp <= 0) {
+        over = true;
+        document.getElementById("log").textContent += " → 승리!";
+      } else {
+        idx++;
+      }
+      render();
+    }
+
+    function submitNum() {
+      const input = document.getElementById("numInput");
+      const v = Number(input.value);
+      if ([1, 2, 3, 4].includes(v)) {
+        input.value = "";
+        answer(v);
+      }
+    }
+
+    function showHint() {
+      if (over) return;
+      const h = document.getElementById("hint");
+      h.textContent = "힌트: " + qs[idx % qs.length].h;
+      h.style.display = "block";
+    }
+
+    function resetGame() {
+      pHp = 100; eHp = 100; streak = 0; idx = 0; over = false;
+      document.getElementById("dialogue").textContent = "세포분열 문제를 맞혀봐!";
+      document.getElementById("log").textContent = "직전 턴 결과: 새 게임 시작!";
+      render();
+    }
+
+    window.addEventListener("keydown", e => {
+      if (document.activeElement.id === "numInput") return;
+      if (["1", "2", "3", "4"].includes(e.key)) answer(Number(e.key));
+    });
+
+    render();
+  </script>
+</body>
+</html>

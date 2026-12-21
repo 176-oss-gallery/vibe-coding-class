@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중력의속도</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 800px;
+      background: #0b1120;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      position: relative;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 2px solid #334155;
+      font-size: 12px;
+    }
+
+    .hud-box {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 6px 8px;
+      border: 1px solid #475569;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hud-label {
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .hud-val {
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 490px;
+      background: #38bdf8;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 오버레이 화면 (메뉴 / 클리어 / 종료) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 36, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      text-align: center;
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .title {
+      font-size: 38px;
+      font-weight: 900;
+      margin: 0 0 6px;
+      background: linear-gradient(90deg, #38bdf8, #fde047, #f472b6);
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0 0 14px;
+      max-width: 640px;
+      line-height: 1.5;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde047;
+      margin: 8px 0 6px;
+    }
+
+    .char-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .char-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 8px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 88px;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+
+    .char-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .char-btn.active {
+      border-color: #fde047;
+      background: #334155;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.35);
+    }
+
+    .obs-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .obs-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 34px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45);
+      transition: transform 0.12s;
+    }
+
+    .btn-primary:hover {
+      transform: scale(1.04);
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #64748b;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 하단 인벤토리 & 조작 바 */
+    .bottom-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #0f172a;
+      border-top: 2px solid #334155;
+    }
+
+    .science-bar {
+      font-size: 11px;
+      color: #bae6fd;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .inv-panel {
+      display: flex;
+      gap: 6px;
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 5px;
+    }
+
+    .inv-slot {
+      width: 56px;
+      height: 52px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 2px solid #475569;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: 18px;
+      padding: 2px;
+    }
+
+    .inv-slot:hover {
+      border-color: #fde047;
+    }
+
+    .inv-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 9px;
+      color: #fde047;
+      font-weight: 900;
+    }
+
+    .inv-count {
+      font-size: 10px;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .result-card {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin: 10px 0;
+      font-size: 13px;
+      line-height: 1.6;
+      max-width: 560px;
+      width: 100%;
+    }
+
+    .safe-note {
+      font-size: 11px;
+      color: #fde68a;
+      background: rgba(120, 53, 15, 0.35);
+      border: 1px solid #f59e0b;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-top: 8px;
+      max-width: 580px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 상단 HUD -->
+    <div class="hud-top">
+      <div class="hud-box">
+        <span class="hud-label">스테이지 / 시간</span>
+        <span class="hud-val" id="hudStage">1 / 10 (30.0s)</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">점수 (목표 10,000)</span>
+        <span class="hud-val" id="hudScore">0</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">생명 (하트)</span>
+        <span class="hud-val" id="hudHearts">❤️❤️❤️</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">높이 / 속도 / 사운드</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+          <span class="hud-val" id="hudSpeed">0 m/s</span>
+          <button class="btn-secondary" id="soundBtn" type="button" style="padding:2px 7px;font-size:11px;">🔊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 피버 게이지 & 콤보 바 -->
+    <div style="background:#0f172a;padding:4px 12px;border-bottom:2px solid #334155;display:flex;align-items:center;gap:10px;font-size:12px;">
+      <span id="feverLabel" style="font-weight:900;color:#fde047;min-width:110px;">🔥 FEVER 0%</span>
+      <div style="flex:1;height:10px;background:#1e293b;border-radius:999px;overflow:hidden;border:1px solid #475569;">
+        <div id="feverBar" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#ec4899,#38bdf8);transition:width 0.1s;"></div>
+      </div>
+      <span id="comboLabel" style="font-weight:900;color:#38bdf8;min-width:95px;text-align:right;">콤보 0</span>
+    </div>
+
+    <!-- 게임 캔버스 영역 -->
+    <div class="stage-wrap">
+      <canvas id="gameCanvas" width="800" height="490"></canvas>
+
+      <!-- 시작 메뉴 -->
+      <div class="overlay" id="menuOverlay">
+        <h1 class="title">중력의속도</h1>
+        <p class="subtitle">
+          중력가속도 연구원 미션! 무한의 계단 스타일 도시 하늘을 떨어지며
+          <strong>위치 에너지(E<sub>p</sub>=mgh)</strong>가 <strong>운동 에너지(E<sub>k</sub>=½mv²)</strong>로 바뀌는 원리를 체험해 보세요.<br/>
+          한 판당 30초! 10,000점을 모으면 다음 스테이지로 이동하며, 총 10스테이지입니다.
+        </p>
+
+        <div class="section-title">캐릭터 선택 (별빛 탐험대 5인방)</div>
+        <div class="char-grid" id="charGrid"></div>
+
+        <div class="section-title">장애물 선택 (2배 크기 불투명 버전)</div>
+        <div class="obs-grid">
+          <label class="obs-toggle"><input type="checkbox" id="obsRock" checked /> 🪨 바위 (-2❤️)</label>
+          <label class="obs-toggle"><input type="checkbox" id="obsSaw" checked /> ⚙️ 회전 톱날 (-1❤️)</label>
+          <label class="obs-toggle"><input type="checkbox" id="obsFist" checked /> 🥊 튀어나오는 주먹 (밀려남)</label>
+          <label class="obs-toggle"><input type="checkbox" id="obsSlow" checked /> 🧊 슬로우 발판 (-1❤️)</label>
+        </div>
+
+        <button class="btn-primary" id="startBtn" type="button">게임 시작 🚀</button>
+        <p style="font-size:11px;color:#94a3b8;margin-top:10px;">
+          조작: ← / → 방향키 또는 마우스/터치 드래그 · 아이템 사용: 숫자키 <strong>1, 2, 3, 4</strong> 또는 우측 하단 버튼 클릭
+        </p>
+      </div>
+
+      <!-- 스테이지 클리어 화면 -->
+      <div class="overlay hidden" id="clearOverlay">
+        <h2 class="title" style="font-size:32px;">스테이지 클리어! 🎉</h2>
+        <div class="result-card" id="clearStats"></div>
+        <button class="btn-primary" id="nextStageBtn" type="button">다음 스테이지 출발 →</button>
+      </div>
+
+      <!-- 게임 종료 / 최종 완료 화면 -->
+      <div class="overlay hidden" id="endOverlay">
+        <h2 class="title" id="endTitle" style="font-size:32px;">탐험 종료</h2>
+        <div class="result-card" id="endStats"></div>
+        <div class="safe-note">
+          <strong>🛡️ 과학 &amp; 안전 수칙:</strong>
+          공기저항이 없는 진공에서는 질량과 상관없이 모든 물체가 같은 가속도(g≈9.8m/s²)로 떨어지지만,
+          공기가 있는 현실에서는 질량이 클수록 공기저항을 더 잘 이겨 종단속도가 커질 수 있습니다.
+          현실에서는 낙석 구역과 회전 기계에 절대 가까이 가지 말고 안전모를 착용하세요!
+        </div>
+        <button class="btn-primary" id="retryBtn" type="button" style="margin-top:12px;">다시 도전하기</button>
+      </div>
+    </div>
+
+    <!-- 하단 과학 정보 + 인벤토리 -->
+    <div class="bottom-bar">
+      <div class="science-bar">
+        <span>질량 m: <strong id="sciMass">50kg</strong></span>
+        <span>높이 h: <strong id="sciHeight">10000m</strong></span>
+        <span>위치E(E<sub>p</sub>): <strong id="sciEp">4.9MJ</strong></span>
+        <span>운동E(E<sub>k</sub>): <strong id="sciEk">0.0MJ</strong></span>
+      </div>
+
+      <div class="inv-panel" title="숫자 1~4 키 또는 클릭으로 아이템 사용">
+        <button class="inv-slot" id="slot1" type="button">
+          <span class="inv-key">1</span><span>🍔</span><span class="inv-count" id="cnt1">1</span>
+        </button>
+        <button class="inv-slot" id="slot2" type="button">
+          <span class="inv-key">2</span><span>🧪</span><span class="inv-count" id="cnt2">1</span>
+        </button>
+        <button class="inv-slot" id="slot3" type="button">
+          <span class="inv-key">3</span><span>🛡️</span><span class="inv-count" id="cnt3">1</span>
+        </button>
+        <button class="inv-slot" id="slot4" type="button">
+          <span class="inv-key">4</span><span>⚡</span><span class="inv-count" id="cnt4">1</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const G = 9.8; // 중력가속도 (m/s^2)
+      const STAGE_DURATION = 30.0; // 한 판당 30초
+      const STAGE_TARGET_SCORE = 10000;
+      const MAX_STAGE = 10;
+
+      // 캐릭터 5인방
+      const CHARACTERS = [
+        { id: "haerin", name: "해린", emoji: "🐱", mass: 48, color: "#38bdf8" },
+        { id: "hyein", name: "혜인", emoji: "🐰", mass: 50, color: "#f472b6" },
+        { id: "minji", name: "민지", emoji: "🐻", mass: 54, color: "#34d399" },
+        { id: "hani", name: "하니", emoji: "🐼", mass: 52, color: "#a78bfa" },
+        { id: "daniel", name: "다니엘", emoji: "🐶", mass: 49, color: "#fbbf24" }
+      ];
+
+      // Web Audio API (버튼 클릭 후에만 활성화)
+      let audioCtx = null;
+      let isMuted = false;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function playSfx(type) {
+        if (isMuted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "item") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } else if (type === "hit") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(170, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.22);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "fist") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.12);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === "buff") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(987, now + 0.2);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "nearmiss") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (type === "fever") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.exponentialRampToValueAtTime(1046, now + 0.3);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        } else if (type === "smash") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.14);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } else if (type === "golden") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(659.25, now);
+          osc.frequency.setValueAtTime(880, now + 0.08);
+          osc.frequency.setValueAtTime(1318.5, now + 0.16);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.42);
+        }
+      }
+
+      // Y2K 신스팝 스타일 창작 BGM (속도에 따라 BPM 가속)
+      let bgmStep = 0;
+      let bgmTimer = 0;
+      const BGM_MELODY = [523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25, 440.0, 0, 523.25, 659.25, 587.33, 0, 493.88, 392.0];
+      const BGM_BASS = [130.81, 130.81, 164.81, 164.81, 146.83, 146.83, 110.0, 110.0];
+
+      function playBgmStep() {
+        if (isMuted || !audioCtx || state.angelTimer > 0) return;
+        const now = audioCtx.currentTime;
+        const mel = BGM_MELODY[bgmStep % BGM_MELODY.length];
+        if (mel > 0) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = state.feverTimer > 0 ? "square" : "triangle";
+          osc.frequency.setValueAtTime(state.feverTimer > 0 ? mel * 1.122 : mel, now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        }
+        if (bgmStep % 2 === 0) {
+          const bass = BGM_BASS[(bgmStep / 2) % BGM_BASS.length];
+          const oscB = audioCtx.createOscillator();
+          const gainB = audioCtx.createGain();
+          oscB.type = "sine";
+          oscB.frequency.setValueAtTime(bass, now);
+          gainB.gain.setValueAtTime(0.055, now);
+          gainB.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          oscB.connect(gainB);
+          gainB.connect(audioCtx.destination);
+          oscB.start(now);
+          oscB.stop(now + 0.15);
+        }
+        bgmStep++;
+      }
+
+      // 2초 동안 울려 퍼지는 웅장한 천사 화음
+      function playAngelFanfare() {
+        if (isMuted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+        chord.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = idx < 3 ? "sawtooth" : "triangle";
+          const start = now + idx * 0.08;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(idx < 3 ? 0.045 : 0.06, start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(now + 2.05);
+        });
+      }
+
+      // 게임 상태
+      const sessionRankings = [];
+      const state = {
+        mode: "menu",
+        selectedChar: CHARACTERS[0],
+        enabledObstacles: { rock: true, saw: true, fist: true, slow: true },
+        stage: 1,
+        totalScore: 0,
+        stageScore: 0,
+        timeLeft: STAGE_DURATION,
+        hearts: 3,
+        maxHearts: 3,
+        mass: 48,
+        startHeight: 10000,
+        height: 10000,
+        speed: 0,
+        boostTimer: 0,
+        slowTimer: 0,
+        invulnTimer: 0,
+        hasShield: false,
+        maxSpeedEver: 0,
+        maxEkEver: 0,
+        inventory: { 1: 1, 2: 1, 3: 1, 4: 1 },
+        player: { x: canvas.width / 2, y: 155, r: 22, vx: 0 },
+        obstacles: [],
+        items: [],
+        particles: [],
+        confetti: [],
+        spawnTimer: 0.7,
+        itemTimer: 2.0,
+        bgOffset: 0,
+        lastLane: -1,
+        specialHeartSpawned: false,
+        specialHeartSpawnTime: 18,
+        angelTimer: 0,
+        // 도파민 요소 상태
+        combo: 0,
+        comboTimer: 0,
+        feverGauge: 0,
+        feverTimer: 0,
+        shakeTimer: 0,
+        shakeIntensity: 0,
+        trail: [],
+        goldenSpawned: false,
+        goldenSpawnTime: 11
+      };
+
+      const keys = { left: false, right: false };
+
+      // UI 요소
+      const menuOverlay = document.getElementById("menuOverlay");
+      const clearOverlay = document.getElementById("clearOverlay");
+      const endOverlay = document.getElementById("endOverlay");
+      const charGrid = document.getElementById("charGrid");
+      const hudStage = document.getElementById("hudStage");
+      const hudScore = document.getElementById("hudScore");
+      const hudHearts = document.getElementById("hudHearts");
+      const hudSpeed = document.getElementById("hudSpeed");
+      const sciMass = document.getElementById("sciMass");
+      const sciHeight = document.getElementById("sciHeight");
+      const sciEp = document.getElementById("sciEp");
+      const sciEk = document.getElementById("sciEk");
+      const soundBtn = document.getElementById("soundBtn");
+      const feverBar = document.getElementById("feverBar");
+      const feverLabel = document.getElementById("feverLabel");
+      const comboLabel = document.getElementById("comboLabel");
+
+      // 캐릭터 버튼 생성
+      CHARACTERS.forEach((ch, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "char-btn" + (idx === 0 ? " active" : "");
+        btn.innerHTML = `<span style="font-size:26px">${ch.emoji}</span><strong>${ch.name}</strong><span style="font-size:10px;color:#94a3b8">${ch.mass}kg</span>`;
+        btn.addEventListener("click", () => {
+          state.selectedChar = ch;
+          document.querySelectorAll(".char-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+        charGrid.appendChild(btn);
+      });
+
+      soundBtn.addEventListener("click", () => {
+        ensureAudio();
+        isMuted = !isMuted;
+        soundBtn.textContent = isMuted ? "🔇" : "🔊";
+      });
+
+      function updateInventoryUI() {
+        for (let i = 1; i <= 4; i++) {
+          document.getElementById("cnt" + i).textContent = state.inventory[i];
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color) {
+        state.particles.push({ x, y, vy: -55, text, color, life: 1.0 });
+      }
+
+      function spawnAngelConfetti() {
+        state.confetti = [];
+        const icons = ["✨", "⭐", "💖", "🌟", "🪽"];
+        for (let i = 0; i < 36; i++) {
+          const angle = (Math.PI * 2 * i) / 36 + Math.random() * 0.2;
+          const spd = 120 + Math.random() * 240;
+          state.confetti.push({
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 60,
+            icon: icons[i % icons.length],
+            size: 16 + Math.random() * 16,
+            life: 2.0
+          });
+        }
+      }
+
+      function spawnBurst(x, y, icons, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 80 + Math.random() * 180;
+          state.confetti.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            icon: icons[i % icons.length],
+            size: 14 + Math.random() * 12,
+            life: 0.9
+          });
+        }
+      }
+
+      function triggerShake(intensity, duration) {
+        state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+        state.shakeTimer = Math.max(state.shakeTimer, duration);
+      }
+
+      function addFever(amount) {
+        if (state.feverTimer > 0) return;
+        state.feverGauge = Math.min(100, state.feverGauge + amount);
+        if (state.feverGauge >= 100) {
+          state.feverGauge = 0;
+          state.feverTimer = 5.0;
+          state.invulnTimer = Math.max(state.invulnTimer, 5.0);
+          playSfx("fever");
+          triggerShake(10, 0.3);
+          spawnBurst(state.player.x, state.player.y, ["🔥", "🌈", "⚡", "✨"], 20);
+          spawnFloatingText(canvas.width / 2, 110, "🔥 FEVER TIME! 5초 무적 질주! 🔥", "#fde047");
+        }
+      }
+
+      function useInventoryItem(slot) {
+        if (state.mode !== "playing") return;
+        if (state.inventory[slot] <= 0) return;
+        state.inventory[slot]--;
+        playSfx("buff");
+
+        if (slot === 1) {
+          state.mass += 6;
+          spawnFloatingText(state.player.x, state.player.y - 26, "🍔 질량 +6kg!", "#fde047");
+        } else if (slot === 2) {
+          state.boostTimer = Math.max(state.boostTimer, 4.0);
+          spawnFloatingText(state.player.x, state.player.y - 26, "🧪 가속 포션 4초!", "#38bdf8");
+        } else if (slot === 3) {
+          state.hasShield = true;
+          spawnFloatingText(state.player.x, state.player.y - 26, "🛡️ 보호막 ON!", "#34d399");
+        } else if (slot === 4) {
+          state.boostTimer = Math.max(state.boostTimer, 3.0);
+          state.slowTimer = 0;
+          state.stageScore += 800;
+          state.totalScore += 800;
+          spawnFloatingText(state.player.x, state.player.y - 26, "⚡ 부스터 +800점!", "#f472b6");
+        }
+        updateInventoryUI();
+      }
+
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById("slot" + i).addEventListener("click", () => {
+          ensureAudio();
+          useInventoryItem(i);
+        });
+      }
+
+      // 키보드 / 마우스 / 터치 입력
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+        if (["1", "2", "3", "4"].includes(e.key)) useInventoryItem(Number(e.key));
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      });
+
+      let dragging = false;
+      function movePlayerToClientX(clientX) {
+        if (state.mode !== "playing") return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const targetX = (clientX - rect.left) * scaleX;
+        state.player.x = Math.max(52, Math.min(canvas.width - 52, targetX));
+      }
+      canvas.addEventListener("mousedown", (e) => { dragging = true; movePlayerToClientX(e.clientX); });
+      window.addEventListener("mousemove", (e) => { if (dragging) movePlayerToClientX(e.clientX); });
+      window.addEventListener("mouseup", () => { dragging = false; });
+      canvas.addEventListener("touchstart", (e) => { dragging = true; movePlayerToClientX(e.touches[0].clientX); }, { passive: true });
+      canvas.addEventListener("touchmove", (e) => { if (dragging) movePlayerToClientX(e.touches[0].clientX); }, { passive: true });
+      canvas.addEventListener("touchend", () => { dragging = false; });
+
+      function startStage(stageNum, resetAll) {
+        state.stage = stageNum;
+        if (resetAll) {
+          state.totalScore = 0;
+          state.hearts = 3;
+          state.mass = state.selectedChar.mass;
+          state.inventory = { 1: 1, 2: 1, 3: 1, 4: 1 };
+          state.maxSpeedEver = 0;
+          state.maxEkEver = 0;
+        }
+        state.enabledObstacles = {
+          rock: document.getElementById("obsRock").checked,
+          saw: document.getElementById("obsSaw").checked,
+          fist: document.getElementById("obsFist").checked,
+          slow: document.getElementById("obsSlow").checked
+        };
+        state.stageScore = 0;
+        state.timeLeft = STAGE_DURATION;
+        state.startHeight = 9000 + stageNum * 1000;
+        state.height = state.startHeight;
+        state.speed = 120;
+        state.boostTimer = 0;
+        state.slowTimer = 0;
+        state.invulnTimer = 0;
+        state.obstacles = [];
+        state.items = [];
+        state.particles = [];
+        state.confetti = [];
+        state.spawnTimer = 0.7;
+        state.itemTimer = 1.8;
+        state.specialHeartSpawned = false;
+        state.specialHeartSpawnTime = 14 + Math.random() * 8;
+        state.angelTimer = 0;
+        state.combo = 0;
+        state.comboTimer = 0;
+        state.feverGauge = 0;
+        state.feverTimer = 0;
+        state.shakeTimer = 0;
+        state.trail = [];
+        state.goldenSpawned = false;
+        state.goldenSpawnTime = 10 + Math.random() * 10;
+        state.player.x = canvas.width / 2;
+        state.player.vx = 0;
+        state.mode = "playing";
+
+        menuOverlay.classList.add("hidden");
+        clearOverlay.classList.add("hidden");
+        endOverlay.classList.add("hidden");
+        updateInventoryUI();
+      }
+
+      document.getElementById("startBtn").addEventListener("click", () => {
+        ensureAudio();
+        startStage(1, true);
+      });
+      document.getElementById("nextStageBtn").addEventListener("click", () => {
+        ensureAudio();
+        startStage(state.stage + 1, false);
+      });
+      document.getElementById("retryBtn").addEventListener("click", () => {
+        ensureAudio();
+        startStage(1, true);
+      });
+
+      function spawnObstacle() {
+        const types = Object.keys(state.enabledObstacles).filter((k) => state.enabledObstacles[k]);
+        if (types.length === 0) return;
+        const type = types[Math.floor(Math.random() * types.length)];
+
+        // 장애물이 한쪽으로 쏠리지 않도록 5개 레인에 골고루 배치
+        let lane = Math.floor(Math.random() * 5);
+        if (lane === state.lastLane) lane = (lane + 2) % 5;
+        state.lastLane = lane;
+        const laneX = 110 + lane * 145;
+
+        if (type === "rock") {
+          state.obstacles.push({
+            type: "rock",
+            x: laneX,
+            y: canvas.height + 90,
+            w: 112,
+            h: 92,
+            rot: (Math.random() - 0.5) * 0.4,
+            hit: false
+          });
+        } else if (type === "saw") {
+          state.obstacles.push({
+            type: "saw",
+            x: laneX,
+            y: canvas.height + 85,
+            r: 50,
+            vx: (Math.random() < 0.5 ? -1 : 1) * (135 + state.stage * 14),
+            angle: 0,
+            hit: false
+          });
+        } else if (type === "fist") {
+          const fromLeft = Math.random() < 0.5;
+          state.obstacles.push({
+            type: "fist",
+            fromLeft,
+            x: fromLeft ? 0 : canvas.width,
+            y: canvas.height + 80,
+            w: 118,
+            h: 82,
+            extend: 0,
+            targetExtend: 220 + Math.random() * 90,
+            hit: false
+          });
+        } else if (type === "slow") {
+          state.obstacles.push({
+            type: "slow",
+            x: laneX,
+            y: canvas.height + 70,
+            w: 210,
+            h: 42,
+            hit: false
+          });
+        }
+      }
+
+      function spawnItem() {
+        const slot = 1 + Math.floor(Math.random() * 4);
+        const defs = {
+          1: { icon: "🍔", color: "#f59e0b" },
+          2: { icon: "🧪", color: "#38bdf8" },
+          3: { icon: "🛡️", color: "#10b981" },
+          4: { icon: "⚡", color: "#ec4899" }
+        };
+        const x = 90 + Math.random() * (canvas.width - 180);
+        state.items.push({
+          slot,
+          specialHeart: false,
+          icon: defs[slot].icon,
+          color: defs[slot].color,
+          x,
+          y: canvas.height + 40,
+          r: 22,
+          collected: false
+        });
+      }
+
+      function spawnSpecialHeart() {
+        const x = 110 + Math.random() * (canvas.width - 220);
+        state.items.push({
+          slot: 0,
+          specialHeart: true,
+          golden: false,
+          icon: "💖",
+          color: "#ec4899",
+          x,
+          y: canvas.height + 50,
+          r: 28,
+          collected: false
+        });
+      }
+
+      function spawnGoldenItem() {
+        const x = 110 + Math.random() * (canvas.width - 220);
+        state.items.push({
+          slot: 0,
+          specialHeart: false,
+          golden: true,
+          icon: "👑",
+          color: "#facc15",
+          x,
+          y: canvas.height + 50,
+          r: 28,
+          collected: false
+        });
+      }
+
+      function checkCollision(pl, o) {
+        if (o.type === "rock") {
+          return Math.abs(pl.x - o.x) < pl.r + o.w * 0.42 && Math.abs(pl.y - o.y) < pl.r + o.h * 0.42;
+        }
+        if (o.type === "saw") {
+          return Math.hypot(pl.x - o.x, pl.y - o.y) < pl.r + o.r - 6;
+        }
+        if (o.type === "slow") {
+          return Math.abs(pl.x - o.x) < pl.r + o.w * 0.48 && Math.abs(pl.y - o.y) < pl.r + o.h * 0.55;
+        }
+        if (o.type === "fist") {
+          const fistX = o.fromLeft ? o.extend : canvas.width - o.extend;
+          return Math.abs(pl.x - fistX) < pl.r + 48 && Math.abs(pl.y - o.y) < pl.r + 36;
+        }
+        return false;
+      }
+
+      function endGame(victory) {
+        state.mode = "end";
+        sessionRankings.push(Math.floor(state.totalScore));
+        sessionRankings.sort((a, b) => b - a);
+        const rank = sessionRankings.indexOf(Math.floor(state.totalScore)) + 1;
+
+        document.getElementById("endTitle").textContent = victory ? "🏆 10스테이지 완전 정복!" : "탐험 종료";
+        document.getElementById("endStats").innerHTML = `
+          <div>최종 점수: <strong>${Math.floor(state.totalScore).toLocaleString()}점</strong> (현재 세션 ${rank}위)</div>
+          <div>도달 스테이지: <strong>${state.stage} / ${MAX_STAGE}</strong></div>
+          <div>최고 낙하 속도: <strong>${state.maxSpeedEver.toFixed(1)} m/s</strong></div>
+          <div>최대 운동 에너지(E<sub>k</sub>=½mv²): <strong>${(state.maxEkEver / 1e6).toFixed(2)} MJ</strong></div>
+        `;
+        endOverlay.classList.remove("hidden");
+      }
+
+      function update(dt) {
+        if (state.mode !== "playing") return;
+
+        state.timeLeft -= dt;
+        if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+        if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
+        if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+        if (state.angelTimer > 0) state.angelTimer = Math.max(0, state.angelTimer - dt);
+        if (state.feverTimer > 0) state.feverTimer = Math.max(0, state.feverTimer - dt);
+        if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        if (state.comboTimer > 0) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) state.combo = 0;
+        }
+
+        // BGM 템포 (속도 및 피버에 따라 가속)
+        const bpmInterval = Math.max(0.095, (state.feverTimer > 0 ? 0.11 : 0.18) - Math.min(0.06, state.speed * 0.0001));
+        bgmTimer -= dt;
+        if (bgmTimer <= 0) {
+          playBgmStep();
+          bgmTimer = bpmInterval;
+        }
+
+        // 플레이어 좌우 이동
+        const moveSpeed = 380;
+        if (keys.left) state.player.x -= moveSpeed * dt;
+        if (keys.right) state.player.x += moveSpeed * dt;
+        state.player.x = Math.max(52, Math.min(canvas.width - 52, state.player.x));
+
+        // 물리 계산: 질량이 클수록 종단속도가 커지고 가속이 빨라짐
+        let targetSpeed = 240 + (state.mass - 45) * 8 + state.stage * 18;
+        if (state.boostTimer > 0) targetSpeed *= 1.45;
+        if (state.feverTimer > 0) targetSpeed *= 1.6;
+        if (state.slowTimer > 0) targetSpeed *= 0.35;
+        state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 3.0);
+
+        // 무지개 잔상 기록 (피버 또는 부스트 시)
+        if (state.feverTimer > 0 || state.boostTimer > 0) {
+          state.trail.push({ x: state.player.x, y: state.player.y, life: 0.35, color: `hsl(${(performance.now() * 0.5) % 360}, 95%, 60%)` });
+        }
+        for (let i = state.trail.length - 1; i >= 0; i--) {
+          state.trail[i].y -= state.speed * 0.45 * dt;
+          state.trail[i].life -= dt;
+          if (state.trail[i].life <= 0) state.trail.splice(i, 1);
+        }
+
+        state.height = Math.max(0, state.height - state.speed * dt);
+        const ek = 0.5 * state.mass * state.speed * state.speed;
+        state.maxSpeedEver = Math.max(state.maxSpeedEver, state.speed);
+        state.maxEkEver = Math.max(state.maxEkEver, ek);
+
+        // 점수 획득
+        const gained = state.speed * dt * 1.4;
+        state.stageScore += gained;
+        state.totalScore += gained;
+
+        // 스테이지 클리어 조건
+        if (state.stageScore >= STAGE_TARGET_SCORE) {
+          if (state.stage >= MAX_STAGE) {
+            endGame(true);
+            return;
+          }
+          // 클리어 보상으로 아이템 지급
+          state.inventory[1]++;
+          state.inventory[2]++;
+          state.mode = "clear";
+          document.getElementById("clearStats").innerHTML = `
+            <div>스테이지 ${state.stage} 목표(10,000점) 달성!</div>
+            <div>보상: <strong>🍔 음식 +1, 🧪 포션 +1</strong></div>
+            <div>현재 총점: <strong>${Math.floor(state.totalScore).toLocaleString()}점</strong></div>
+          `;
+          clearOverlay.classList.remove("hidden");
+          return;
+        }
+
+        if (state.timeLeft <= 0) {
+          endGame(false);
+          return;
+        }
+
+        // 스폰 타이머
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          spawnObstacle();
+          state.spawnTimer = Math.max(0.55, 1.35 - state.stage * 0.08);
+        }
+
+        state.itemTimer -= dt;
+        if (state.itemTimer <= 0) {
+          spawnItem();
+          state.itemTimer = 2.6 + Math.random() * 1.4;
+        }
+
+        // 한 판에 딱 1번 나오는 특별 회복 하트
+        if (!state.specialHeartSpawned && state.timeLeft <= state.specialHeartSpawnTime) {
+          state.specialHeartSpawned = true;
+          spawnSpecialHeart();
+        }
+
+        // 깜짝 황금 왕관 아이템 (한 판에 1번)
+        if (!state.goldenSpawned && state.timeLeft <= state.goldenSpawnTime) {
+          state.goldenSpawned = true;
+          spawnGoldenItem();
+        }
+
+        const scrollSpeed = 160 + state.speed * 0.72;
+        state.bgOffset += scrollSpeed * dt;
+
+        // 장애물 이동 및 충돌 / 아슬아슬 회피(Near Miss)
+        for (let i = state.obstacles.length - 1; i >= 0; i--) {
+          const o = state.obstacles[i];
+          o.y -= scrollSpeed * dt;
+
+          if (o.type === "saw") {
+            o.angle += dt * 7;
+            o.x += o.vx * dt;
+            if (o.x < 75 || o.x > canvas.width - 75) o.vx *= -1;
+          } else if (o.type === "fist") {
+            const distFromBottom = canvas.height - o.y;
+            if (distFromBottom > 60 && distFromBottom < 360) {
+              o.extend += (o.targetExtend - o.extend) * Math.min(1, dt * 8);
+            }
+          }
+
+          if (!o.hit && checkCollision(state.player, o)) {
+            o.hit = true;
+            if (state.feverTimer > 0) {
+              // 피버 타임에는 장애물을 부수고 점수 폭발!
+              playSfx("smash");
+              triggerShake(9, 0.16);
+              state.stageScore += 500;
+              state.totalScore += 500;
+              spawnBurst(o.x || state.player.x, o.y, ["💥", "🔥", "⭐"], 10);
+              spawnFloatingText(state.player.x, state.player.y - 34, "💥 파괴! +500점!", "#fde047");
+              state.obstacles.splice(i, 1);
+              continue;
+            }
+            if (o.type === "fist") {
+              playSfx("fist");
+              triggerShake(12, 0.24);
+              state.player.x = o.fromLeft ? canvas.width - 75 : 75;
+              spawnFloatingText(state.player.x, state.player.y - 30, "🥊 쾅! 반대편으로!", "#fde047");
+            } else if (state.hasShield) {
+              state.hasShield = false;
+              playSfx("buff");
+              triggerShake(6, 0.12);
+              spawnFloatingText(state.player.x, state.player.y - 30, "🛡️ 보호막 방어!", "#34d399");
+            } else if (state.invulnTimer <= 0) {
+              playSfx("hit");
+              triggerShake(14, 0.28);
+              state.invulnTimer = 1.0;
+              state.combo = 0;
+              if (o.type === "rock") {
+                state.hearts = Math.max(0, state.hearts - 2);
+                spawnFloatingText(state.player.x, state.player.y - 30, "🪨 바위 충돌! -2❤️", "#f87171");
+              } else if (o.type === "saw") {
+                state.hearts = Math.max(0, state.hearts - 1);
+                spawnFloatingText(state.player.x, state.player.y - 30, "⚙️ 톱날! -1❤️", "#f87171");
+              } else if (o.type === "slow") {
+                state.hearts = Math.max(0, state.hearts - 1);
+                state.slowTimer = 3.0;
+                spawnFloatingText(state.player.x, state.player.y - 30, "🧊 슬로우! -1❤️", "#7dd3fc");
+              }
+              if (state.hearts <= 0) {
+                endGame(false);
+                return;
+              }
+            }
+          } else if (!o.hit && !o.nearMissed && o.y < state.player.y - 10) {
+            // 아슬아슬 회피(Near Miss) 판정
+            const ox = o.type === "fist" ? (o.fromLeft ? o.extend : canvas.width - o.extend) : o.x;
+            if (Math.abs(state.player.x - ox) < 120) {
+              o.nearMissed = true;
+              state.combo++;
+              state.comboTimer = 3.2;
+              const mult = state.combo >= 10 ? 3 : (state.combo >= 5 ? 2 : 1);
+              const bonus = 300 * mult;
+              state.stageScore += bonus;
+              state.totalScore += bonus;
+              addFever(22);
+              playSfx("nearmiss");
+              spawnFloatingText(state.player.x, state.player.y - 36, `⚡ 아슬아슬! +${bonus} (${state.combo}콤보)`, "#38bdf8");
+            }
+          }
+
+          if (o.y < -140) state.obstacles.splice(i, 1);
+        }
+
+        // 아이템 이동 및 획득
+        for (let i = state.items.length - 1; i >= 0; i--) {
+          const it = state.items[i];
+          it.y -= scrollSpeed * 0.88 * dt;
+          if (!it.collected && Math.hypot(state.player.x - it.x, state.player.y - it.y) < state.player.r + it.r + 8) {
+            it.collected = true;
+            if (it.specialHeart) {
+              state.hearts = Math.min(state.maxHearts, state.hearts + 1);
+              state.angelTimer = 2.0;
+              state.invulnTimer = Math.max(state.invulnTimer, 2.0);
+              playAngelFanfare();
+              spawnAngelConfetti();
+              spawnFloatingText(state.player.x, state.player.y - 34, "😇 천사 강림! 하트 +1!", "#fde047");
+            } else if (it.golden) {
+              state.stageScore += 2000;
+              state.totalScore += 2000;
+              addFever(35);
+              playSfx("golden");
+              triggerShake(7, 0.2);
+              spawnBurst(it.x, it.y, ["👑", "✨", "🪙", "🎉"], 18);
+              spawnFloatingText(it.x, it.y - 10, "👑 황금 보너스! +2,000점!", "#fde047");
+            } else {
+              state.inventory[it.slot]++;
+              addFever(15);
+              playSfx("item");
+              spawnFloatingText(it.x, it.y, `${it.icon} 획득! (${it.slot}번)`, "#fde047");
+              updateInventoryUI();
+            }
+            state.items.splice(i, 1);
+            continue;
+          }
+          if (it.y < -70) state.items.splice(i, 1);
+        }
+
+        // 플로팅 텍스트
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.y += p.vy * dt;
+          p.life -= dt * 1.1;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // 꽃가루 파티클
+        for (let i = state.confetti.length - 1; i >= 0; i--) {
+          const c = state.confetti[i];
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.vy += 180 * dt;
+          c.life -= dt;
+          if (c.life <= 0) state.confetti.splice(i, 1);
+        }
+
+        // HUD 업데이트
+        hudStage.textContent = `${state.stage} / ${MAX_STAGE} (${Math.max(0, state.timeLeft).toFixed(1)}s)`;
+        hudScore.textContent = Math.floor(state.stageScore).toLocaleString();
+        hudHearts.textContent = "❤️".repeat(state.hearts) + "🖤".repeat(state.maxHearts - state.hearts);
+        hudSpeed.textContent = `${state.speed.toFixed(0)} m/s`;
+        sciMass.textContent = `${state.mass}kg`;
+        sciHeight.textContent = `${Math.floor(state.height)}m`;
+        sciEp.textContent = `${((state.mass * G * state.height) / 1e6).toFixed(2)}MJ`;
+        sciEk.textContent = `${(ek / 1e6).toFixed(2)}MJ`;
+        if (state.feverTimer > 0) {
+          feverBar.style.width = `${(state.feverTimer / 5.0) * 100}%`;
+          feverLabel.textContent = `🔥 FEVER ${state.feverTimer.toFixed(1)}s`;
+        } else {
+          feverBar.style.width = `${state.feverGauge}%`;
+          feverLabel.textContent = `🔥 FEVER ${Math.floor(state.feverGauge)}%`;
+        }
+        comboLabel.textContent = `콤보 ${state.combo}${state.combo >= 5 ? " x" + (state.combo >= 10 ? 3 : 2) : ""}`;
+      }
+
+      // 무한의 계단 스타일 도시 배경
+      function drawBackground() {
+        const progress = Math.min(1, 1 - state.height / Math.max(1, state.startHeight));
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+
+        if (progress < 0.35) {
+          grad.addColorStop(0, "#38bdf8");
+          grad.addColorStop(0.55, "#7dd3fc");
+          grad.addColorStop(1, "#e0f2fe");
+        } else if (progress < 0.7) {
+          grad.addColorStop(0, "#4c1d95");
+          grad.addColorStop(0.5, "#db2777");
+          grad.addColorStop(1, "#fb923c");
+        } else {
+          grad.addColorStop(0, "#090d24");
+          grad.addColorStop(0.6, "#1e1b4b");
+          grad.addColorStop(1, "#312e81");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 구름 또는 별
+        const cloudOffset = (state.bgOffset * 0.12) % 240;
+        if (progress < 0.7) {
+          ctx.fillStyle = progress < 0.35 ? "rgba(255,255,255,0.75)" : "rgba(255,228,196,0.45)";
+          for (let i = 0; i < 5; i++) {
+            const cx = (i * 185 + 40) % (canvas.width + 60);
+            const cy = canvas.height - (((i * 130) + cloudOffset) % (canvas.height + 100));
+            ctx.beginPath();
+            ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+            ctx.arc(cx + 22, cy - 6, 30, 0, Math.PI * 2);
+            ctx.arc(cx + 46, cy + 2, 22, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          for (let i = 0; i < 24; i++) {
+            const sx = (i * 97 + 23) % canvas.width;
+            const sy = (i * 61 + 19) % canvas.height;
+            ctx.fillRect(sx, sy, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2);
+          }
+        }
+
+        // 원경 고층 빌딩 실루엣
+        const farScroll = (state.bgOffset * 0.18) % 260;
+        const farBuildings = [
+          { x: 30, w: 92, h: 320 },
+          { x: 135, w: 78, h: 250 },
+          { x: 225, w: 110, h: 360 },
+          { x: 350, w: 88, h: 280 },
+          { x: 455, w: 118, h: 380 },
+          { x: 590, w: 84, h: 290 },
+          { x: 685, w: 80, h: 330 }
+        ];
+        farBuildings.forEach((b, idx) => {
+          const yBase = canvas.height - b.h + 120 - farScroll * 0.2;
+          ctx.fillStyle = progress < 0.35 ? "#64748b" : (progress < 0.7 ? "#4c1d57" : "#172554");
+          ctx.fillRect(b.x, yBase, b.w, canvas.height);
+          if (idx % 2 === 0) ctx.fillRect(b.x + b.w / 2 - 2, yBase - 26, 4, 26);
+        });
+
+        // 근경 빌딩 & 창문 불빛
+        const nearScroll = (state.bgOffset * 0.38) % 200;
+        const nearBuildings = [
+          { x: 18, w: 108, h: 230 },
+          { x: 160, w: 95, h: 190 },
+          { x: 305, w: 120, h: 250 },
+          { x: 470, w: 100, h: 210 },
+          { x: 615, w: 130, h: 245 }
+        ];
+        nearBuildings.forEach((b, idx) => {
+          const yBase = canvas.height - b.h + 70 - nearScroll * 0.25;
+          ctx.fillStyle = progress < 0.35 ? "#334155" : (progress < 0.7 ? "#2e1065" : "#0f172a");
+          ctx.fillRect(b.x, yBase, b.w, canvas.height);
+
+          const winColor = progress < 0.35 ? "#bae6fd" : "#fde047";
+          for (let wy = yBase + 16; wy < canvas.height - 10; wy += 24) {
+            for (let wx = b.x + 12; wx < b.x + b.w - 14; wx += 20) {
+              if (((wx + wy + idx * 7) % 3) !== 0) {
+                ctx.fillStyle = winColor;
+                ctx.fillRect(wx, wy, 10, 12);
+              }
+            }
+          }
+        });
+
+        // 좌우 계단 벽면 기둥
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.fillRect(0, 0, 26, canvas.height);
+        ctx.fillRect(canvas.width - 26, 0, 26, canvas.height);
+        const step = 64;
+        const offset = state.bgOffset % step;
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.lineWidth = 3;
+        for (let y = -offset; y < canvas.height; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(26, y);
+          ctx.moveTo(canvas.width - 26, y);
+          ctx.lineTo(canvas.width, y);
+          ctx.stroke();
+        }
+      }
+
+      function drawObstacle(o) {
+        ctx.save();
+        if (o.type === "rock") {
+          ctx.translate(o.x, o.y);
+          ctx.rotate(o.rot);
+          ctx.fillStyle = "#57534e";
+          ctx.strokeStyle = "#1c1917";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(-50, -24);
+          ctx.lineTo(-20, -46);
+          ctx.lineTo(32, -42);
+          ctx.lineTo(56, -8);
+          ctx.lineTo(42, 34);
+          ctx.lineTo(-8, 46);
+          ctx.lineTo(-52, 26);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#78716c";
+          ctx.beginPath();
+          ctx.moveTo(-26, -26);
+          ctx.lineTo(20, -26);
+          ctx.lineTo(8, 4);
+          ctx.lineTo(-30, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#fef2f2";
+          ctx.font = "bold 20px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("-2❤️", 0, 20);
+        } else if (o.type === "saw") {
+          ctx.translate(o.x, o.y);
+          ctx.rotate(o.angle);
+          const teeth = 14;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let i = 0; i < teeth * 2; i++) {
+            const rad = i % 2 === 0 ? o.r + 10 : o.r - 10;
+            const a = (i * Math.PI) / teeth;
+            const px = Math.cos(a) * rad;
+            const py = Math.sin(a) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (o.type === "fist") {
+          const baseX = o.fromLeft ? 0 : canvas.width;
+          const fistX = o.fromLeft ? o.extend : canvas.width - o.extend;
+          ctx.strokeStyle = "#f1f5f9";
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          for (let i = 0; i <= 9; i++) {
+            const px = baseX + ((fistX - baseX) * i) / 9;
+            const py = o.y + (i % 2 === 0 ? -16 : 16);
+            if (i === 0) ctx.moveTo(px, o.y);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.fillStyle = "#ef4444";
+          ctx.strokeStyle = "#450a0a";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.roundRect(fistX - 48, o.y - 36, 96, 72, 22);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "46px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🥊", fistX, o.y + 2);
+        } else if (o.type === "slow") {
+          ctx.fillStyle = "#0284c7";
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.roundRect(o.x - o.w / 2, o.y - o.h / 2, o.w, o.h, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#f0f9ff";
+          ctx.font = "bold 20px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🧊 SLOW -1❤️", o.x, o.y + 1);
+        }
+        ctx.restore();
+      }
+
+      function drawItem(it) {
+        ctx.save();
+        ctx.translate(it.x, it.y);
+        if (it.specialHeart) {
+          const pulse = 1 + Math.sin(performance.now() * 0.012) * 0.16;
+          ctx.fillStyle = "rgba(253, 224, 71, 0.38)";
+          ctx.beginPath();
+          ctx.arc(0, 0, it.r * 1.45 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ec4899";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "32px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("💖", 0, 2);
+        } else if (it.golden) {
+          const pulse = 1 + Math.sin(performance.now() * 0.016) * 0.2;
+          ctx.fillStyle = "rgba(250, 204, 21, 0.42)";
+          ctx.beginPath();
+          ctx.arc(0, 0, it.r * 1.5 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#eab308";
+          ctx.strokeStyle = "#fef9c3";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "32px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("👑", 0, 2);
+        } else {
+          ctx.fillStyle = it.color;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "22px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(it.icon, 0, 1);
+        }
+        ctx.restore();
+      }
+
+      function drawAngelEffect() {
+        if (state.angelTimer <= 0) return;
+        const t = state.angelTimer;
+        const alpha = Math.min(1, t * 1.4);
+
+        ctx.save();
+        const radGrad = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 20, canvas.width / 2, canvas.height / 2, 420);
+        radGrad.addColorStop(0, `rgba(254, 240, 138, ${0.58 * alpha})`);
+        radGrad.addColorStop(0.5, `rgba(244, 114, 182, ${0.32 * alpha})`);
+        radGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = radGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const ringR = ((2.0 - t) * 280) % 360;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.8 * alpha})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const bob = Math.sin(performance.now() * 0.015) * 10;
+        ctx.globalAlpha = alpha;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "92px sans-serif";
+        ctx.fillText("🪽😇🪽", canvas.width / 2, canvas.height / 2 - 20 + bob);
+
+        ctx.font = "900 30px sans-serif";
+        ctx.strokeStyle = "#831843";
+        ctx.lineWidth = 6;
+        ctx.strokeText("✨ ANGEL HEART +1 ❤️ ✨", canvas.width / 2, canvas.height / 2 + 65 + bob * 0.5);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("✨ ANGEL HEART +1 ❤️ ✨", canvas.width / 2, canvas.height / 2 + 65 + bob * 0.5);
+
+        state.confetti.forEach((c) => {
+          ctx.globalAlpha = Math.max(0, c.life / 2.0);
+          ctx.font = `${c.size}px sans-serif`;
+          ctx.fillText(c.icon, c.x, c.y);
+        });
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.save();
+        if (state.shakeTimer > 0) {
+          const dx = (Math.random() - 0.5) * state.shakeIntensity * 2;
+          const dy = (Math.random() - 0.5) * state.shakeIntensity * 2;
+          ctx.translate(dx, dy);
+        }
+
+        drawBackground();
+
+        // 피버 타임 스피드 선(집중선)
+        if (state.feverTimer > 0) {
+          ctx.strokeStyle = "rgba(255,255,255,0.4)";
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 12; i++) {
+            const lx = (i * 73 + (performance.now() * 0.2)) % canvas.width;
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx, canvas.height);
+            ctx.stroke();
+          }
+        }
+
+        state.items.forEach(drawItem);
+        state.obstacles.forEach(drawObstacle);
+
+        // 무지개 잔상
+        state.trail.forEach((tr) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, tr.life * 2);
+          ctx.fillStyle = tr.color;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, state.player.r * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 플레이어 캐릭터
+        if (state.mode !== "menu") {
+          ctx.save();
+          ctx.translate(state.player.x, state.player.y);
+          if (state.invulnTimer > 0 && Math.floor(state.invulnTimer * 12) % 2 === 0) {
+            ctx.globalAlpha = 0.55;
+          }
+          if (state.hasShield) {
+            ctx.strokeStyle = "#34d399";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(0, 0, state.player.r + 10, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = state.selectedChar.color;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, state.player.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = "28px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(state.selectedChar.emoji, 0, 2);
+          ctx.restore();
+        }
+
+        // 플로팅 텍스트
+        state.particles.forEach((p) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.font = "bold 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 3;
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+          ctx.restore();
+        });
+
+        drawAngelEffect();
+        ctx.restore();
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

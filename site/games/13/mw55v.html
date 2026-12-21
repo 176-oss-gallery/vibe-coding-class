@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>에너몽 - 에너지 절약 키우기</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #1f2421;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", monospace;
+      color: #111;
+      overflow: hidden;
+    }
+
+    /* 800px 가로 최적화 + 저화질 레트로 도트 감성 프레임 */
+    #game-shell {
+      width: 100%;
+      max-width: 800px;
+      height: 580px;
+      background-color: #d7e0c5;
+      border: 8px solid #0d0f0e;
+      box-shadow: 0 0 0 4px #6b755c, 12px 12px 0 #080a09;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+
+    /* 구형 모니터 CRT 주사선 느낌 (플레이 시인성 방해 없는 옅은 농도) */
+    #game-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(15, 25, 15, 0.08) 3px,
+        rgba(15, 25, 15, 0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* 픽셀 보더 공통 */
+    .retro-box {
+      background: #eef3e2;
+      border: 4px solid #141814;
+      box-shadow: 4px 4px 0 #141814;
+    }
+
+    .retro-btn {
+      background: #f5f7ec;
+      border: 4px solid #141814;
+      box-shadow: 3px 3px 0 #141814;
+      font-weight: 900;
+      font-size: 16px;
+      color: #141814;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: transform 0.05s;
+    }
+
+    .retro-btn:hover {
+      background: #fff2a6;
+    }
+
+    .retro-btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: 0 0 0 #141814;
+    }
+
+    .retro-btn.accent {
+      background: #ffd15c;
+    }
+
+    .retro-btn.green {
+      background: #9be37d;
+    }
+
+    /* 타이틀 화면 */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      background: #c5d3ae;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 20px;
+    }
+
+    .title-badge {
+      background: #141814;
+      color: #eef3e2;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .title-logo {
+      font-size: 56px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #141814;
+      text-shadow: 4px 4px 0 #8ea371;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+      line-height: 1.5;
+      background: #eef3e2;
+      border: 3px solid #141814;
+      padding: 10px 18px;
+    }
+
+    /* 상단 상태바 (배고픔 / 심심함 / 코인 / 레벨) */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #b8c79e;
+      border-bottom: 4px solid #141814;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 155px;
+    }
+
+    .gauge-label {
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .gauge-track {
+      height: 16px;
+      background: #3a4235;
+      border: 3px solid #141814;
+      padding: 1px;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 60%;
+      transition: width 0.2s;
+    }
+
+    #hunger-bar { background: #ff8c42; }
+    #fun-bar { background: #5cc8ff; }
+
+    .info-pill {
+      background: #eef3e2;
+      border: 3px solid #141814;
+      padding: 5px 10px;
+      font-size: 14px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    /* 중앙 메인 무대 */
+    #main-stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        linear-gradient(to bottom, #d7e0c5 0%, #d7e0c5 72%, #a8b88e 72%, #a8b88e 100%);
+    }
+
+    /* 말풍선 / 과학 메시지 */
+    #speech-bubble {
+      position: absolute;
+      top: 14px;
+      max-width: 92%;
+      background: #eef3e2;
+      border: 3px solid #141814;
+      box-shadow: 3px 3px 0 #141814;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* 캐릭터 영역 */
+    #pet-wrapper {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 22px;
+    }
+
+    #pet-canvas {
+      width: 110px;
+      height: 110px;
+      image-rendering: pixelated;
+      transform: scale(2);
+      transform-origin: center;
+    }
+
+    #pet-stage-tag {
+      position: absolute;
+      bottom: -8px;
+      background: #141814;
+      color: #eef3e2;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 10px;
+    }
+
+    /* 인벤토리 음식 바구니 (드래그해서 먹이기) */
+    #food-tray {
+      position: absolute;
+      bottom: 10px;
+      left: 16px;
+      right: 16px;
+      height: 68px;
+      background: rgba(238, 243, 226, 0.92);
+      border: 3px solid #141814;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 10px;
+    }
+
+    .tray-title {
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.25;
+      border-right: 3px solid #141814;
+      padding-right: 10px;
+      white-space: nowrap;
+    }
+
+    #inventory-list {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      overflow-x: auto;
+    }
+
+    .food-slot {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      border: 3px solid #141814;
+      padding: 4px 9px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: grab;
+      white-space: nowrap;
+      touch-action: none;
+    }
+
+    .food-slot:active {
+      cursor: grabbing;
+    }
+
+    .food-icon {
+      font-size: 20px;
+    }
+
+    /* 드래그 중인 음식 플로팅 요소 */
+    #drag-food-ghost {
+      position: fixed;
+      pointer-events: none;
+      font-size: 36px;
+      z-index: 2000;
+      display: none;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(3px 3px 0 #141814);
+    }
+
+    /* 하단 버튼 바 (3개 버튼만 균형 있게 배치) */
+    #bottom-bar {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 10px 14px;
+      background: #b8c79e;
+      border-top: 4px solid #141814;
+      gap: 12px;
+    }
+
+    #bottom-bar .retro-btn {
+      flex: 1;
+    }
+
+    /* 모달 오버레이 (매점 / 에너지 절약 미션 / 도감) */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 20, 15, 0.72);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-window {
+      width: 100%;
+      max-width: 720px;
+      max-height: 520px;
+      background: #eef3e2;
+      border: 5px solid #141814;
+      box-shadow: 8px 8px 0 #0a0c0a;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      background: #141814;
+      color: #eef3e2;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .modal-close {
+      background: #ff6b6b;
+      color: #141814;
+      border: 2px solid #eef3e2;
+      font-weight: 900;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 매점 아이템 카드 */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .shop-item {
+      background: #fff;
+      border: 3px solid #141814;
+      padding: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shop-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .shop-item-title {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .shop-item-sub {
+      font-size: 12px;
+      color: #333;
+      font-weight: bold;
+    }
+
+    /* 미션 선택 & 퀴즈 & 현장 미니게임 */
+    .mission-card {
+      background: #fff;
+      border: 3px solid #141814;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .quiz-option {
+      background: #fff;
+      border: 3px solid #141814;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .quiz-option:hover {
+      background: #fff2a6;
+    }
+
+    #minigame-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #minigame-canvas {
+      width: 100%;
+      max-width: 560px;
+      height: 280px;
+      background: #232b24;
+      border: 4px solid #141814;
+      image-rendering: pixelated;
+    }
+
+    .mg-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    @media (max-width: 640px) {
+      .shop-grid { grid-template-columns: 1fr; }
+      #bottom-bar .retro-btn { font-size: 13px; padding: 8px 6px; }
+      .gauge-box { width: 125px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- 첫 화면 -->
+    <div id="title-screen">
+      <div class="title-badge">SCIENCE ENERGY GAME</div>
+      <div class="title-logo">에너몽</div>
+      <canvas id="title-pet-canvas" width="90" height="90" style="width:160px;height:160px;image-rendering:pixelated;"></canvas>
+      <div class="title-desc">
+        에너지 절약 미션을 해결해 코인을 모으고,<br />
+        매점에서 간식을 사서 드래그로 에너몽을 키워주세요!
+      </div>
+      <button id="start-btn" class="retro-btn accent" style="font-size:22px;padding:12px 34px;">▶ START</button>
+    </div>
+
+    <!-- 상단 상태바 -->
+    <div id="top-bar">
+      <div class="stat-group">
+        <div class="gauge-box">
+          <div class="gauge-label">
+            <span>배고픔(포만감)</span>
+            <span id="hunger-text">60%</span>
+          </div>
+          <div class="gauge-track">
+            <div id="hunger-bar" class="gauge-fill"></div>
+          </div>
+        </div>
+        <div class="gauge-box">
+          <div class="gauge-label">
+            <span>심심함(즐거움)</span>
+            <span id="fun-text">60%</span>
+          </div>
+          <div class="gauge-track">
+            <div id="fun-bar" class="gauge-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="stat-group">
+        <div class="info-pill">Lv.<span id="level-text">1</span> (<span id="exp-text">0</span>/<span id="exp-max-text">100</span>)</div>
+        <div class="info-pill" style="background:#fff2a6;">💰 <span id="coin-text">200</span>원</div>
+      </div>
+    </div>
+
+    <!-- 중앙 무대 -->
+    <div id="main-stage">
+      <div id="speech-bubble">안녕! 나는 에너몽이야. 미션으로 코인을 벌어 매점에서 간식을 사줘!</div>
+
+      <div id="pet-wrapper" title="음식을 여기로 드래그해서 먹여주세요!">
+        <canvas id="pet-canvas" width="110" height="110"></canvas>
+        <div id="pet-stage-tag">1단계 · 아기 세모 에너몽</div>
+      </div>
+
+      <!-- 보유 음식 바구니 -->
+      <div id="food-tray">
+        <div class="tray-title">보유 간식<br />(드래그 먹이기)</div>
+        <div id="inventory-list"></div>
+      </div>
+    </div>
+
+    <!-- 하단 버튼 바 -->
+    <div id="bottom-bar">
+      <button id="btn-mission" class="retro-btn green">⚡ 에너지 절약 미션</button>
+      <button id="btn-shop" class="retro-btn accent">🏪 학교 매점</button>
+      <button id="btn-science" class="retro-btn">📘 에너지 노트</button>
+    </div>
+
+    <!-- 드래그 중인 음식 표시 -->
+    <div id="drag-food-ghost"></div>
+
+    <!-- 매점 모달 -->
+    <div id="shop-modal" class="modal-overlay">
+      <div class="modal-window">
+        <div class="modal-header">
+          <span>🏪 학교 매점 (보유 코인: <span id="shop-coin">200</span>원)</span>
+          <button class="modal-close" data-close="shop-modal">X</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:13px;font-weight:800;background:#fff2a6;border:2px solid #141814;padding:6px 10px;">
+            💡 과학 원리: 음식 속 영양소의 <b>화학 에너지</b>는 에너몽 몸속에서 <b>생체(운동·열) 에너지</b>로 전환됩니다!
+          </div>
+          <div id="shop-items-container" class="shop-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 에너지 절약 미션 모달 (1단계 퀴즈 -> 2단계 현장 출동 미니게임) -->
+    <div id="mission-modal" class="modal-overlay">
+      <div class="modal-window">
+        <div class="modal-header">
+          <span id="mission-modal-title">⚡ 에너지 절약 미션</span>
+          <button class="modal-close" data-close="mission-modal">X</button>
+        </div>
+        <div id="mission-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 에너지 노트 모달 -->
+    <div id="science-modal" class="modal-overlay">
+      <div class="modal-window">
+        <div class="modal-header">
+          <span>📘 에너몽 과학 노트</span>
+          <button class="modal-close" data-close="science-modal">X</button>
+        </div>
+        <div class="modal-body" style="font-size:14px;line-height:1.6;">
+          <div class="retro-box" style="padding:10px;">
+            <b>1. 에너지 전환과 보존 법칙</b><br />
+            에너지는 새로 생기거나 사라지지 않고 형태만 바뀝니다(총량은 일정). 우리가 먹은 음식의 <b>화학 에너지</b>는 체온을 유지하는 <b>열에너지</b>와 움직이는 <b>운동 에너지</b>로 전환됩니다.
+          </div>
+          <div class="retro-box" style="padding:10px;">
+            <b>2. 대기전력(뱀파이어 전력) 차단</b><br />
+            전자제품의 전원을 꺼도 플러그가 꽂혀 있으면 전기가 소모됩니다. 멀티탭 스위치를 끄면 불필요한 전기 에너지 낭비를 막을 수 있습니다.
+          </div>
+          <div class="retro-box" style="padding:10px;">
+            <b>3. 적정 실내 온도 유지</b><br />
+            냉난방기는 전력 소비가 매우 큽니다. 여름철 26~28℃, 겨울철 18~20℃를 유지하면 열에너지 손실을 줄여 큰 절약 효과를 얻습니다.
+          </div>
+          <div class="retro-box" style="padding:10px;">
+            <b>4. 에너몽 성장 단계</b><br />
+            • Lv.1 아기 세모 에너몽 (기본)<br />
+            • Lv.2 새싹 세모 에너몽 (머리 위 에너지 새싹)<br />
+            • Lv.3 번개 세모 에너몽 (머리 위 번개 안테나)<br />
+            • Lv.4 태양왕관 에너몽 (완전 진화)
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 사운드 시스템 (버튼 클릭 이후 Web Audio API 합성음)
+    // =========================================================
+    let audioCtx = null;
+    function playTone(freq, type = "square", duration = 0.08, vol = 0.08) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sfx = {
+      click: () => playTone(520, "square", 0.06, 0.07),
+      buy: () => { playTone(660, "square", 0.07); setTimeout(() => playTone(880, "square", 0.1), 70); },
+      eat: () => { playTone(360, "triangle", 0.08); setTimeout(() => playTone(480, "triangle", 0.1), 80); },
+      clear: () => {
+        playTone(523, "square", 0.08);
+        setTimeout(() => playTone(659, "square", 0.08), 80);
+        setTimeout(() => playTone(784, "square", 0.14), 160);
+      },
+      wrong: () => playTone(190, "sawtooth", 0.18, 0.09),
+      action: () => playTone(740, "square", 0.05, 0.06)
+    };
+
+    // =========================================================
+    // 2. 게임 데이터 (매점 음식 / 간결하고 중복 없는 문제 은행)
+    // =========================================================
+    const SHOP_FOODS = [
+      { id: "ramen", name: "라면", icon: "🍜", price: 100, hunger: 22, fun: 8, exp: 25, desc: "면발의 탄수화물이 빠른 운동 에너지로 전환!" },
+      { id: "malatang", name: "마라탕", icon: "🍲", price: 200, hunger: 35, fun: 15, exp: 40, desc: "채소·고기·당면의 풍부한 화학 에너지 보충!" },
+      { id: "yeopdduk", name: "엽떡", icon: "🌶️", price: 250, hunger: 38, fun: 22, exp: 45, desc: "매콤한 열기로 체온·열에너지 활활 충전!" },
+      { id: "dujjonku", name: "두쫀쿠", icon: "🍪", price: 300, hunger: 30, fun: 35, exp: 55, desc: "피스타치오·카다이프의 고밀도 달콤 에너지!" },
+      { id: "hanjeongseon", name: "한정선", icon: "🍓", price: 400, hunger: 45, fun: 45, exp: 75, desc: "과일 찹쌀떡의 신선한 비타민+당분 풀충전!" }
+    ];
+
+    const MISSIONS = [
+      {
+        id: "standby",
+        title: "미션 1. 거실 멀티탭 대기전력 차단",
+        reward: 150,
+        funGain: 15,
+        expGain: 30,
+        sceneType: "plug",
+        sceneGuide: "에너몽(← →)으로 켜진 멀티탭 4개 앞에서 [스페이스바]를 눌러 끄세요!",
+        questions: [
+          {
+            q: "전원을 꺼도 플러그가 꽂혀 있을 때 소모되는 전력은?",
+            options: ["① 대기전력", "② 유도전력", "③ 정전기"],
+            answer: 0,
+            explain: "대기전력은 멀티탭 스위치를 끄거나 플러그를 뽑아야 차단됩니다."
+          },
+          {
+            q: "가정에서 대기전력 비중이 가장 큰 기기군은?",
+            options: ["① 셋톱박스·인터넷 모뎀", "② 손전등", "③ 기계식 시계"],
+            answer: 0,
+            explain: "셋톱박스는 꺼진 상태에서도 통신 유지를 위해 전력을 많이 소비합니다."
+          },
+          {
+            q: "소비전력 10W 기기를 10시간 켜두었을 때 소비 전력량은?",
+            options: ["① 100Wh (0.1kWh)", "② 1Wh", "③ 1000kWh"],
+            answer: 0,
+            explain: "전력량(Wh) = 소비전력(W) × 사용시간(h)으로 계산합니다."
+          },
+          {
+            q: "에너지 소비효율 등급 라벨에서 전기가 가장 적게 드는 등급은?",
+            options: ["① 1등급", "② 3등급", "③ 5등급"],
+            answer: 0,
+            explain: "1등급에 가까울수록 에너지 전환 효율이 높아 전력 소비가 적습니다."
+          },
+          {
+            q: "전류가 흐를 때 도선에서 일부 전기 에너지가 빠져나가는 형태는?",
+            options: ["① 열에너지", "② 핵에너지", "③ 탄성 에너지"],
+            answer: 0,
+            explain: "전류의 저항에 의해 전기 에너지의 일부가 열에너지로 전환됩니다."
+          }
+        ]
+      },
+      {
+        id: "temp",
+        title: "미션 2. 여름철 교실 적정 냉방 온도 맞추기",
+        reward: 180,
+        funGain: 18,
+        expGain: 35,
+        sceneType: "thermo",
+        sceneGuide: "19℃ 교실에 출동! [올리기(↑)]/[내리기(↓)]로 적정 온도(26~28℃)에 맞추세요!",
+        questions: [
+          {
+            q: "여름철 냉방 에너지를 아끼는 권장 실내 온도는?",
+            options: ["① 18~20℃", "② 26~28℃", "③ 32~34℃"],
+            answer: 1,
+            explain: "여름철 26~28℃ 유지 시 냉방기 압축기 가동 시간을 크게 줄일 수 있습니다."
+          },
+          {
+            q: "에어컨과 선풍기를 함께 틀면 냉방 효율이 높아지는 이유는?",
+            options: ["① 공기의 대류 순환 촉진", "② 실내 기압 상승", "③ 공기 중 산소 증가"],
+            answer: 0,
+            explain: "선풍기가 찬 공기를 순환시켜 열전달(대류) 속도를 높여줍니다."
+          },
+          {
+            q: "냉방 설정 온도를 1℃ 높일 때 줄어드는 냉방 전력량은 약 몇 %인가요?",
+            options: ["① 약 7%", "② 약 0.1%", "③ 약 50%"],
+            answer: 0,
+            explain: "설정 온도를 1℃만 높여도 약 7%의 전기 에너지를 절약할 수 있습니다."
+          },
+          {
+            q: "에어컨 먼지 필터를 주기적으로 청소해야 하는 과학적 이유는?",
+            options: ["① 열교환 효율 유지 및 팬 부하 감소", "② 냉매량 자동 증가", "③ 실내 습도 100% 유지"],
+            answer: 0,
+            explain: "필터가 막히면 공기 흡입이 어려워져 같은 냉방에 더 많은 전기가 듭니다."
+          },
+          {
+            q: "이중창(복층유리)이 냉난방 에너지를 아끼는 주된 원리는?",
+            options: ["① 공기층을 통한 전도·대류 열손실 차단", "② 태양광 발전", "③ 실내 온도 자동 측정"],
+            answer: 0,
+            explain: "유리 사이의 공기층은 열전도율이 낮아 실내외 열 이동을 막아줍니다."
+          }
+        ]
+      },
+      {
+        id: "light",
+        title: "미션 3. 빈 교실 전등 끄기 순찰",
+        reward: 160,
+        funGain: 15,
+        expGain: 30,
+        sceneType: "light",
+        sceneGuide: "에너몽(← →)으로 불 켜진 스위치 4개 앞에서 [스페이스바]를 눌러 소등하세요!",
+        questions: [
+          {
+            q: "백열등보다 LED 조명의 에너지 효율이 높은 이유는?",
+            options: ["① 열 손실이 적고 빛 전환 비율이 높음", "② 빛 속도가 더 빠름", "③ 전류가 흐르지 않음"],
+            answer: 0,
+            explain: "LED는 전기 에너지 대부분을 빛 에너지로 바꾸어 열 손실이 매우 적습니다."
+          },
+          {
+            q: "빛 에너지를 직접 전기 에너지로 전환하는 발전 방식은?",
+            options: ["① 태양광 발전", "② 화력 발전", "③ 조력 발전"],
+            answer: 0,
+            explain: "태양전지의 광전 효과를 이용해 태양의 빛 에너지를 전기로 바꿉니다."
+          },
+          {
+            q: "창가 쪽 블라인드를 열어 자연광을 활용하면 줄일 수 있는 에너지는?",
+            options: ["① 조명용 전기 에너지", "② 위치 에너지", "③ 화학 에너지"],
+            answer: 0,
+            explain: "낮 동안 태양의 빛 에너지를 직접 활용하면 조명 전력을 아낄 수 있습니다."
+          },
+          {
+            q: "에너지 보존 법칙에 대한 설명으로 옳은 것은?",
+            options: ["① 형태는 바뀌어도 전체 에너지 총량은 일정하다", "② 사용할수록 우주 전체 에너지가 사라진다", "③ 열에너지는 다시 100% 전기로 바뀐다"],
+            answer: 0,
+            explain: "에너지는 전환될 뿐 새로 생기거나 소멸하지 않으며 총합이 보존됩니다."
+          }
+        ]
+      },
+      {
+        id: "stairs",
+        title: "미션 4. 3층 이하 계단 이용하기",
+        reward: 200,
+        funGain: 20,
+        expGain: 40,
+        sceneType: "stairs",
+        sceneGuide: "[계단 오르기(Space)]를 연타해 3층 목표 지점까지 올라가세요!",
+        questions: [
+          {
+            q: "계단을 걸어 올라갈 때 음식의 화학 에너지가 전환되는 주된 에너지는?",
+            options: ["① 운동·중력 위치 에너지", "② 빛·소리 에너지", "③ 핵·자기 에너지"],
+            answer: 0,
+            explain: "근육이 움직이는 운동 에너지와 높은 곳으로 올라가는 위치 에너지로 바뀝니다."
+          },
+          {
+            q: "높이 h인 곳에 질량 m인 물체가 가질 수 있는 중력 위치 에너지 식은?",
+            options: ["① mgh (9.8mh)", "② 1/2 mv²", "③ V × I"],
+            answer: 0,
+            explain: "중력 위치 에너지는 질량(m), 중력가속도(g), 높이(h)에 비례합니다."
+          },
+          {
+            q: "화력 발전소에서 석탄·가스를 태워 전기를 만들 때 거치는 에너지 전환 순서는?",
+            options: ["① 화학 → 열 → 운동 → 전기", "② 빛 → 화학 → 소리 → 전기", "③ 위치 → 전기 → 핵 → 열"],
+            answer: 0,
+            explain: "연료의 화학 에너지가 열과 증기의 운동 에너지를 거쳐 터빈에서 전기가 됩니다."
+          },
+          {
+            q: "자전거 페달을 밟아 발전기 전구를 켤 때 일어나는 에너지 전환은?",
+            options: ["① 운동 에너지 → 전기 에너지 → 빛 에너지", "② 빛 에너지 → 위치 에너지", "③ 열에너지 → 화학 에너지"],
+            answer: 0,
+            explain: "바퀴의 회전 운동 에너지가 발전기를 통해 전기와 빛 에너지로 바뀝니다."
+          }
+        ]
+      }
+    ];
+
+    // =========================================================
+    // 3. 게임 상태 관리 & 중복 방지 출제 큐
+    // =========================================================
+    const state = {
+      hunger: 60,
+      fun: 60,
+      coin: 200,
+      level: 1,
+      exp: 0,
+      inventory: [
+        { id: "ramen", count: 1 }
+      ],
+      mouseX: 400,
+      mouseY: 260,
+      isMouthOpen: false,
+      chewTimer: 0,
+      squishTimer: 0,
+      draggingFoodId: null,
+      questionQueues: {},
+      lastQuestionIndex: {}
+    };
+
+    function getNextQuestion(mission) {
+      const total = mission.questions.length;
+      if (!state.questionQueues[mission.id] || state.questionQueues[mission.id].length === 0) {
+        const indices = Array.from({ length: total }, (_, i) => i);
+        // Fisher-Yates 셔플
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+        // 새로 섞은 첫 문제가 직전 문제와 겹치면 뒤로 보냄
+        if (total > 1 && indices[0] === state.lastQuestionIndex[mission.id]) {
+          indices.push(indices.shift());
+        }
+        state.questionQueues[mission.id] = indices;
+      }
+      const nextIdx = state.questionQueues[mission.id].shift();
+      state.lastQuestionIndex[mission.id] = nextIdx;
+      return mission.questions[nextIdx];
+    }
+
+    function getExpMax(lv) {
+      return lv * 100;
+    }
+
+    function getStageInfo(lv) {
+      if (lv === 1) return { name: "1단계 · 아기 세모 에너몽", color: "#9ee37d" };
+      if (lv === 2) return { name: "2단계 · 새싹 세모 에너몽", color: "#7cd992" };
+      if (lv === 3) return { name: "3단계 · 번개 세모 에너몽", color: "#ffe066" };
+      return { name: "4단계 · 태양왕관 에너몽", color: "#ff9f43" };
+    }
+
+    function setSpeech(msg) {
+      document.getElementById("speech-bubble").textContent = msg;
+    }
+
+    function updateHUD() {
+      state.hunger = Math.max(0, Math.min(100, Math.round(state.hunger)));
+      state.fun = Math.max(0, Math.min(100, Math.round(state.fun)));
+
+      document.getElementById("hunger-bar").style.width = state.hunger + "%";
+      document.getElementById("hunger-text").textContent = state.hunger + "%";
+      document.getElementById("fun-bar").style.width = state.fun + "%";
+      document.getElementById("fun-text").textContent = state.fun + "%";
+      document.getElementById("coin-text").textContent = state.coin;
+      document.getElementById("shop-coin").textContent = state.coin;
+      document.getElementById("level-text").textContent = state.level;
+      document.getElementById("exp-text").textContent = state.exp;
+      document.getElementById("exp-max-text").textContent = getExpMax(state.level);
+      document.getElementById("pet-stage-tag").textContent = getStageInfo(state.level).name;
+
+      renderInventory();
+    }
+
+    function addExp(amount) {
+      state.exp += amount;
+      let leveledUp = false;
+      while (state.level < 4 && state.exp >= getExpMax(state.level)) {
+        state.exp -= getExpMax(state.level);
+        state.level += 1;
+        leveledUp = true;
+      }
+      if (leveledUp) {
+        sfx.clear();
+        setSpeech(`🎉 축하해! 에너몽이 ${getStageInfo(state.level).name}(으)로 성장했어!`);
+      }
+      updateHUD();
+    }
+
+    // =========================================================
+    // 4. 둥근 세모 캐릭터 렌더링 (점과 선 얼굴 + 저화질 픽셀)
+    // =========================================================
+    const petCanvas = document.getElementById("pet-canvas");
+    const petCtx = petCanvas.getContext("2d");
+
+    function drawRoundedTrianglePet(ctx, w, h, options = {}) {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h / 2 + 6;
+      const lv = options.level || state.level;
+      const stage = getStageInfo(lv);
+
+      const t = Date.now() / 320;
+      const breathe = Math.sin(t) * 1.5;
+      const squish = state.squishTimer > 0 ? 3 : 0;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // 바닥 그림자
+      ctx.fillStyle = "rgba(20, 24, 20, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(0, 36, 34 + squish, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 진화 장식
+      ctx.strokeStyle = "#141814";
+      ctx.lineWidth = 3;
+      if (lv === 2) {
+        ctx.beginPath();
+        ctx.moveTo(0, -34 + breathe);
+        ctx.lineTo(0, -45 + breathe);
+        ctx.moveTo(0, -42 + breathe);
+        ctx.lineTo(-8, -47 + breathe);
+        ctx.moveTo(0, -42 + breathe);
+        ctx.lineTo(8, -47 + breathe);
+        ctx.stroke();
+      } else if (lv === 3) {
+        ctx.beginPath();
+        ctx.moveTo(-2, -34 + breathe);
+        ctx.lineTo(5, -42 + breathe);
+        ctx.lineTo(-3, -42 + breathe);
+        ctx.lineTo(4, -50 + breathe);
+        ctx.stroke();
+      } else if (lv >= 4) {
+        ctx.fillStyle = "#ffd15c";
+        ctx.beginPath();
+        ctx.moveTo(-12, -33 + breathe);
+        ctx.lineTo(-14, -45 + breathe);
+        ctx.lineTo(-5, -38 + breathe);
+        ctx.lineTo(0, -47 + breathe);
+        ctx.lineTo(5, -38 + breathe);
+        ctx.lineTo(14, -45 + breathe);
+        ctx.lineTo(12, -33 + breathe);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 둥근 세모 몸체
+      const topY = -34 + breathe + squish;
+      const botY = 32;
+      const halfW = 38 + squish;
+
+      ctx.fillStyle = stage.color;
+      ctx.strokeStyle = "#141814";
+      ctx.lineWidth = 4;
+
+      ctx.beginPath();
+      ctx.moveTo(0, topY);
+      ctx.quadraticCurveTo(22, topY + 2, halfW, 18);
+      ctx.quadraticCurveTo(halfW + 2, botY, 0, botY);
+      ctx.quadraticCurveTo(-halfW - 2, botY, -halfW, 18);
+      ctx.quadraticCurveTo(-22, topY + 2, 0, topY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 점 두 개 (눈) - 마우스 추적
+      const rect = petCanvas.getBoundingClientRect();
+      let lookX = 0, lookY = 0;
+      if (rect.width > 0) {
+        const pcx = rect.left + rect.width / 2;
+        const pcy = rect.top + rect.height / 2;
+        lookX = Math.max(-3, Math.min(3, (state.mouseX - pcx) / 60));
+        lookY = Math.max(-2, Math.min(2, (state.mouseY - pcy) / 60));
+      }
+
+      ctx.fillStyle = "#141814";
+      ctx.beginPath();
+      ctx.arc(-11 + lookX, -2 + lookY + breathe * 0.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(11 + lookX, -2 + lookY + breathe * 0.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 선 하나로 이루어진 입
+      ctx.strokeStyle = "#141814";
+      ctx.lineWidth = 3;
+      const mouthY = 11 + breathe * 0.5;
+
+      if (state.isMouthOpen) {
+        ctx.beginPath();
+        ctx.arc(0, mouthY + 1, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (state.chewTimer > 0) {
+        const wiggle = Math.sin(Date.now() / 60) * 3;
+        ctx.beginPath();
+        ctx.moveTo(-7, mouthY + wiggle);
+        ctx.lineTo(0, mouthY - wiggle);
+        ctx.lineTo(7, mouthY + wiggle);
+        ctx.stroke();
+      } else if (state.hunger < 25 || state.fun < 25) {
+        ctx.beginPath();
+        ctx.moveTo(-7, mouthY + 3);
+        ctx.quadraticCurveTo(0, mouthY - 2, 7, mouthY + 3);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-7, mouthY);
+        ctx.quadraticCurveTo(0, mouthY + 6, 7, mouthY);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function animateMainPet() {
+      if (state.chewTimer > 0) state.chewTimer -= 16;
+      if (state.squishTimer > 0) state.squishTimer -= 16;
+      drawRoundedTrianglePet(petCtx, 110, 110);
+
+      const titleCanvas = document.getElementById("title-pet-canvas");
+      if (titleCanvas && document.getElementById("title-screen").style.display !== "none") {
+        drawRoundedTrianglePet(titleCanvas.getContext("2d"), 90, 90, { level: 1 });
+      }
+      requestAnimationFrame(animateMainPet);
+    }
+
+    // =========================================================
+    // 5. 인벤토리 & 드래그 앤 드롭 먹이기
+    // =========================================================
+    const ghostEl = document.getElementById("drag-food-ghost");
+    const petWrapper = document.getElementById("pet-wrapper");
+
+    function renderInventory() {
+      const list = document.getElementById("inventory-list");
+      list.innerHTML = "";
+      const validItems = state.inventory.filter(item => item.count > 0);
+
+      if (validItems.length === 0) {
+        list.innerHTML = `<span style="font-size:13px;font-weight:bold;color:#444;">보유한 간식이 없어요. [학교 매점]에서 구매해 보세요!</span>`;
+        return;
+      }
+
+      validItems.forEach(entry => {
+        const food = SHOP_FOODS.find(f => f.id === entry.id);
+        if (!food) return;
+        const slot = document.createElement("div");
+        slot.className = "food-slot";
+        slot.innerHTML = `<span class="food-icon">${food.icon}</span><span>${food.name} x${entry.count}</span>`;
+
+        slot.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          sfx.click();
+          state.draggingFoodId = food.id;
+          ghostEl.textContent = food.icon;
+          ghostEl.style.left = e.clientX + "px";
+          ghostEl.style.top = e.clientY + "px";
+          ghostEl.style.display = "block";
+        });
+
+        list.appendChild(slot);
+      });
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      state.mouseX = e.clientX;
+      state.mouseY = e.clientY;
+
+      if (state.draggingFoodId) {
+        ghostEl.style.left = e.clientX + "px";
+        ghostEl.style.top = e.clientY + "px";
+
+        const rect = petWrapper.getBoundingClientRect();
+        const isNearPet =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+        state.isMouthOpen = isNearPet;
+      }
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!state.draggingFoodId) return;
+
+      const foodId = state.draggingFoodId;
+      state.draggingFoodId = null;
+      ghostEl.style.display = "none";
+      state.isMouthOpen = false;
+
+      const rect = petWrapper.getBoundingClientRect();
+      const droppedOnPet =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+
+      if (droppedOnPet) {
+        feedPet(foodId);
+      }
+    });
+
+    function feedPet(foodId) {
+      const inv = state.inventory.find(i => i.id === foodId && i.count > 0);
+      const food = SHOP_FOODS.find(f => f.id === foodId);
+      if (!inv || !food) return;
+
+      inv.count -= 1;
+      state.hunger += food.hunger;
+      state.fun += food.fun;
+      state.chewTimer = 1100;
+      state.squishTimer = 350;
+      sfx.eat();
+      setSpeech(`냠냠! [${food.name}] 맛있어! ${food.desc}`);
+      addExp(food.exp);
+    }
+
+    // =========================================================
+    // 6. 학교 매점 로직
+    // =========================================================
+    function openShop() {
+      sfx.click();
+      const container = document.getElementById("shop-items-container");
+      container.innerHTML = "";
+
+      SHOP_FOODS.forEach(food => {
+        const card = document.createElement("div");
+        card.className = "shop-item";
+        card.innerHTML = `
+          <div class="shop-item-info">
+            <div class="shop-item-title">${food.icon} ${food.name} (${food.price}원)</div>
+            <div class="shop-item-sub">포만감 +${food.hunger} / 즐거움 +${food.fun} / EXP +${food.exp}</div>
+            <div class="shop-item-sub" style="color:#2b591e;">${food.desc}</div>
+          </div>
+          <button class="retro-btn accent">구매</button>
+        `;
+
+        card.querySelector("button").addEventListener("click", () => {
+          if (state.coin < food.price) {
+            sfx.wrong();
+            setSpeech("코인이 부족해! 에너지 절약 미션을 깨서 코인을 벌어오자!");
+            return;
+          }
+          state.coin -= food.price;
+          const existing = state.inventory.find(i => i.id === food.id);
+          if (existing) existing.count += 1;
+          else state.inventory.push({ id: food.id, count: 1 });
+
+          sfx.buy();
+          updateHUD();
+        });
+
+        container.appendChild(card);
+      });
+
+      document.getElementById("shop-modal").classList.add("open");
+    }
+
+    // =========================================================
+    // 7. 에너지 절약 미션 (1단계 퀴즈 -> 2단계 현장 출동 미니게임)
+    // =========================================================
+    let activeMinigameCleanup = null;
+
+    function closeAllModals() {
+      if (activeMinigameCleanup) {
+        activeMinigameCleanup();
+        activeMinigameCleanup = null;
+      }
+      document.querySelectorAll(".modal-overlay").forEach(m => m.classList.remove("open"));
+    }
+
+    function openMissionList() {
+      sfx.click();
+      const body = document.getElementById("mission-body");
+      document.getElementById("mission-modal-title").textContent = "⚡ 에너지 절약 미션 선택";
+      body.innerHTML = `<div style="font-size:13px;font-weight:800;">과학 문제를 맞히면 에너몽이 현장으로 출동하는 미니게임이 시작됩니다!</div>`;
+
+      MISSIONS.forEach(m => {
+        const card = document.createElement("div");
+        card.className = "mission-card";
+        card.innerHTML = `
+          <div>
+            <div style="font-size:15px;font-weight:900;">${m.title}</div>
+            <div style="font-size:12px;font-weight:bold;color:#2b591e;">보상: 💰 +${m.reward}원 / 즐거움 +${m.funGain} / EXP +${m.expGain}</div>
+          </div>
+          <button class="retro-btn green">출동하기</button>
+        `;
+        card.querySelector("button").addEventListener("click", () => startMissionQuiz(m));
+        body.appendChild(card);
+      });
+
+      document.getElementById("mission-modal").classList.add("open");
+    }
+
+    function startMissionQuiz(mission) {
+      sfx.click();
+      const currentQ = getNextQuestion(mission);
+      const body = document.getElementById("mission-body");
+      document.getElementById("mission-modal-title").textContent = `1단계 과학 퀴즈 · ${mission.title}`;
+      body.innerHTML = `
+        <div class="retro-box" style="padding:12px;font-size:15px;font-weight:900;line-height:1.5;">
+          Q. ${currentQ.q}
+        </div>
+        <div id="quiz-options-box" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="quiz-feedback" style="font-size:14px;font-weight:900;color:#b82020;"></div>
+      `;
+
+      const optBox = document.getElementById("quiz-options-box");
+      currentQ.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-option";
+        btn.textContent = optText;
+        btn.addEventListener("click", () => {
+          if (idx === currentQ.answer) {
+            sfx.clear();
+            document.getElementById("quiz-feedback").style.color = "#1f6b18";
+            document.getElementById("quiz-feedback").textContent = `정답! ${currentQ.explain} 현장으로 이동합니다!`;
+            optBox.querySelectorAll("button").forEach(b => (b.disabled = true));
+            setTimeout(() => startMissionFieldGame(mission), 900);
+          } else {
+            sfx.wrong();
+            document.getElementById("quiz-feedback").textContent = "오답! 과학 원리를 다시 생각해 보세요.";
+          }
+        });
+        optBox.appendChild(btn);
+      });
+    }
+
+    // 2단계: 에너몽이 실제 문제 장소에 가서 해결하는 게임 속 미니게임
+    function startMissionFieldGame(mission) {
+      const body = document.getElementById("mission-body");
+      document.getElementById("mission-modal-title").textContent = `2단계 현장 출동 · ${mission.title}`;
+
+      body.innerHTML = `
+        <div style="font-size:13px;font-weight:900;background:#fff2a6;border:2px solid #141814;padding:6px 10px;">
+          ${mission.sceneGuide}
+        </div>
+        <div id="minigame-wrap">
+          <canvas id="minigame-canvas" width="280" height="140"></canvas>
+          <div class="mg-controls" id="mg-controls"></div>
+        </div>
+      `;
+
+      const canvas = document.getElementById("minigame-canvas");
+      const ctx = canvas.getContext("2d");
+      const controls = document.getElementById("mg-controls");
+      let finished = false;
+
+      function completeMission() {
+        if (finished) return;
+        finished = true;
+        sfx.clear();
+        state.coin += mission.reward;
+        state.fun += mission.funGain;
+        setSpeech(`⚡ [${mission.title}] 완료! ${mission.reward}원을 벌었어. 매점에서 간식을 사자!`);
+        addExp(mission.expGain);
+
+        setTimeout(() => {
+          closeAllModals();
+        }, 900);
+      }
+
+      function drawMiniEnemon(x, y) {
+        ctx.fillStyle = getStageInfo(state.level).color;
+        ctx.strokeStyle = "#141814";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 14);
+        ctx.lineTo(x + 13, y + 10);
+        ctx.lineTo(x - 13, y + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#141814";
+        ctx.fillRect(x - 5, y - 3, 2, 2);
+        ctx.fillRect(x + 3, y - 3, 2, 2);
+        ctx.fillRect(x - 3, y + 3, 6, 2);
+      }
+
+      if (mission.sceneType === "plug" || mission.sceneType === "light") {
+        let playerX = 40;
+        const targets = [
+          { x: 65, active: true },
+          { x: 125, active: true },
+          { x: 185, active: true },
+          { x: 240, active: true }
+        ];
+
+        controls.innerHTML = `
+          <button class="retro-btn" id="mg-left">◀ 왼쪽</button>
+          <button class="retro-btn accent" id="mg-act">⚡ 끄기 (Space)</button>
+          <button class="retro-btn" id="mg-right">오른쪽 ▶</button>
+        `;
+
+        function move(dx) {
+          playerX = Math.max(25, Math.min(255, playerX + dx));
+        }
+        function toggleTarget() {
+          sfx.action();
+          targets.forEach(t => {
+            if (t.active && Math.abs(playerX - t.x) < 22) {
+              t.active = false;
+            }
+          });
+          if (targets.every(t => !t.active)) {
+            completeMission();
+          }
+        }
+
+        document.getElementById("mg-left").onclick = () => move(-20);
+        document.getElementById("mg-right").onclick = () => move(20);
+        document.getElementById("mg-act").onclick = toggleTarget;
+
+        const keyHandler = (e) => {
+          if (e.key === "ArrowLeft") move(-16);
+          if (e.key === "ArrowRight") move(16);
+          if (e.key === " ") { e.preventDefault(); toggleTarget(); }
+        };
+        window.addEventListener("keydown", keyHandler);
+
+        let rafId;
+        function renderScene() {
+          ctx.fillStyle = mission.sceneType === "plug" ? "#d8cbb8" : "#c9d6df";
+          ctx.fillRect(0, 0, 280, 140);
+          ctx.fillStyle = "#6e6659";
+          ctx.fillRect(0, 112, 280, 28);
+
+          targets.forEach(t => {
+            if (mission.sceneType === "plug") {
+              ctx.fillStyle = "#eee";
+              ctx.fillRect(t.x - 10, 96, 20, 16);
+              ctx.strokeStyle = "#141814";
+              ctx.strokeRect(t.x - 10, 96, 20, 16);
+              ctx.fillStyle = t.active ? "#ff3b30" : "#34c759";
+              ctx.fillRect(t.x - 4, 100, 8, 6);
+            } else {
+              ctx.fillStyle = t.active ? "#ffe066" : "#555";
+              ctx.fillRect(t.x - 12, 14, 24, 10);
+              ctx.strokeStyle = "#141814";
+              ctx.strokeRect(t.x - 12, 14, 24, 10);
+              ctx.fillStyle = "#fff";
+              ctx.fillRect(t.x - 6, 75, 12, 16);
+              ctx.strokeRect(t.x - 6, 75, 12, 16);
+              ctx.fillStyle = t.active ? "#ff3b30" : "#34c759";
+              ctx.fillRect(t.x - 3, 79, 6, 8);
+            }
+          });
+
+          drawMiniEnemon(playerX, 102);
+
+          const remain = targets.filter(t => t.active).length;
+          ctx.fillStyle = "#141814";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText(`남은 낭비 지점: ${remain}개`, 8, 128);
+
+          if (!finished) rafId = requestAnimationFrame(renderScene);
+        }
+        renderScene();
+
+        activeMinigameCleanup = () => {
+          window.removeEventListener("keydown", keyHandler);
+          cancelAnimationFrame(rafId);
+        };
+      } else if (mission.sceneType === "thermo") {
+        let temp = 19;
+        controls.innerHTML = `
+          <button class="retro-btn" id="mg-down">▼ 온도 내리기</button>
+          <button class="retro-btn accent" id="mg-up">▲ 온도 올리기 (26~28℃)</button>
+        `;
+
+        function changeTemp(delta) {
+          sfx.action();
+          temp = Math.max(16, Math.min(32, temp + delta));
+          if (temp >= 26 && temp <= 28) {
+            completeMission();
+          }
+        }
+        document.getElementById("mg-down").onclick = () => changeTemp(-1);
+        document.getElementById("mg-up").onclick = () => changeTemp(1);
+
+        const keyHandler = (e) => {
+          if (e.key === "ArrowUp") changeTemp(1);
+          if (e.key === "ArrowDown") changeTemp(-1);
+        };
+        window.addEventListener("keydown", keyHandler);
+
+        let rafId;
+        function renderThermo() {
+          ctx.fillStyle = temp < 26 ? "#bfe6ff" : temp > 28 ? "#ffcab8" : "#c7f2b8";
+          ctx.fillRect(0, 0, 280, 140);
+          ctx.fillStyle = "#7a8572";
+          ctx.fillRect(0, 112, 280, 28);
+
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(150, 35, 85, 48);
+          ctx.strokeStyle = "#141814";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(150, 35, 85, 48);
+
+          ctx.fillStyle = "#141814";
+          ctx.font = "bold 18px monospace";
+          ctx.fillText(`${temp}℃`, 170, 64);
+
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText("목표: 26~28℃", 155, 96);
+
+          drawMiniEnemon(95, 102);
+
+          if (!finished) rafId = requestAnimationFrame(renderThermo);
+        }
+        renderThermo();
+
+        activeMinigameCleanup = () => {
+          window.removeEventListener("keydown", keyHandler);
+          cancelAnimationFrame(rafId);
+        };
+      } else if (mission.sceneType === "stairs") {
+        let step = 0;
+        const maxSteps = 12;
+        controls.innerHTML = `
+          <button class="retro-btn green" id="mg-climb" style="padding:10px 26px;">👟 계단 오르기 연타! (Space)</button>
+        `;
+
+        function climb() {
+          sfx.action();
+          step += 1;
+          if (step >= maxSteps) {
+            completeMission();
+          }
+        }
+        document.getElementById("mg-climb").onclick = climb;
+        const keyHandler = (e) => {
+          if (e.key === " " || e.key === "ArrowUp") {
+            e.preventDefault();
+            climb();
+          }
+        };
+        window.addEventListener("keydown", keyHandler);
+
+        let rafId;
+        function renderStairs() {
+          ctx.fillStyle = "#dce4d0";
+          ctx.fillRect(0, 0, 280, 140);
+
+          for (let i = 0; i <= maxSteps; i++) {
+            const sx = 24 + i * 18;
+            const sy = 122 - i * 8;
+            ctx.fillStyle = i === maxSteps ? "#ffd15c" : "#8d9982";
+            ctx.fillRect(sx, sy, 22, 140 - sy);
+            ctx.strokeStyle = "#141814";
+            ctx.strokeRect(sx, sy, 22, 140 - sy);
+          }
+
+          ctx.fillStyle = "#141814";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText("3층 도착!", 222, 20);
+
+          const px = 35 + step * 18;
+          const py = 112 - step * 8;
+          drawMiniEnemon(px, py);
+
+          if (!finished) rafId = requestAnimationFrame(renderStairs);
+        }
+        renderStairs();
+
+        activeMinigameCleanup = () => {
+          window.removeEventListener("keydown", keyHandler);
+          cancelAnimationFrame(rafId);
+        };
+      }
+    }
+
+    // =========================================================
+    // 8. 이벤트 연결 및 시간 경과 감소 루프
+    // =========================================================
+    document.getElementById("start-btn").addEventListener("click", () => {
+      sfx.clear();
+      document.getElementById("title-screen").style.display = "none";
+      updateHUD();
+    });
+
+    document.getElementById("btn-shop").addEventListener("click", openShop);
+    document.getElementById("btn-mission").addEventListener("click", openMissionList);
+    document.getElementById("btn-science").addEventListener("click", () => {
+      sfx.click();
+      document.getElementById("science-modal").classList.add("open");
+    });
+
+    document.querySelectorAll(".modal-close").forEach(btn => {
+      btn.addEventListener("click", () => {
+        sfx.click();
+        closeAllModals();
+      });
+    });
+
+    setInterval(() => {
+      if (document.getElementById("title-screen").style.display !== "none") return;
+      state.hunger -= 1;
+      state.fun -= 1;
+      updateHUD();
+    }, 6000);
+
+    updateHUD();
+    animateMainPet();
+  </script>
+</body>
+</html>

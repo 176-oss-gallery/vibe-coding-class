@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>네온 레이저 방어선 (Neon Laser Defense)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #05050a;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.8), 0 0 18px rgba(0, 243, 255, 0.5);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.8), 0 0 18px rgba(255, 0, 127, 0.5);
+        }
+        .neon-text-yellow {
+            text-shadow: 0 0 8px rgba(255, 190, 11, 0.8), 0 0 18px rgba(255, 190, 11, 0.5);
+        }
+        .neon-box {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.15), inset 0 0 15px rgba(0, 243, 255, 0.08);
+            backdrop-filter: blur(10px);
+        }
+        .upgrade-btn {
+            transition: all 0.15s ease;
+        }
+        .upgrade-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+        .upgrade-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+            filter: grayscale(70%);
+        }
+        #novaBtn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #novaBtn.ready {
+            animation: novaPulse 1.3s infinite alternate;
+            box-shadow: 0 0 22px rgba(0, 243, 255, 0.75), inset 0 0 12px rgba(255, 255, 255, 0.6);
+        }
+        @keyframes novaPulse {
+            from { transform: scale(1); filter: brightness(1); }
+            to { transform: scale(1.06); filter: brightness(1.25); }
+        }
+        @keyframes bossAlertFlash {
+            0%, 100% { opacity: 0; transform: scale(0.92); }
+            50% { opacity: 1; transform: scale(1.04); }
+        }
+        .boss-warning {
+            animation: bossAlertFlash 0.75s ease-in-out 3 forwards;
+        }
+        .stage-btn.unlocked {
+            border-color: rgba(0, 243, 255, 0.45);
+            background: rgba(15, 23, 42, 0.85);
+            color: #e2e8f0;
+        }
+        .stage-btn.unlocked:hover {
+            border-color: #00f3ff;
+            background: rgba(0, 243, 255, 0.14);
+        }
+        .stage-btn.selected {
+            border-color: #00f3ff !important;
+            background: rgba(0, 243, 255, 0.22) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.5);
+        }
+        .stage-btn.locked {
+            border-color: rgba(51, 65, 85, 0.4);
+            background: rgba(15, 23, 42, 0.35);
+            color: #475569;
+            cursor: not-allowed;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(0, 243, 255, 0.35);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between relative">
+
+    <!-- 게임 캔버스 -->
+    <canvas id="gameCanvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+    <!-- 상단 HUD -->
+    <header class="relative z-10 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4 pointer-events-none">
+        <!-- 좌측: 스테이지 / 웨이브 / 코어 내구도 -->
+        <div class="flex items-center gap-2 sm:gap-3 bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 neon-box">
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <span id="stageDisplay" class="font-orbitron text-[11px] sm:text-xs font-bold text-amber-400">STAGE 1</span>
+                    <span class="text-slate-600 text-xs">|</span>
+                    <span id="waveDisplay" class="font-orbitron text-[11px] sm:text-xs font-bold text-cyan-400">WAVE 1/5</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-xs font-bold text-rose-400">CORE</span>
+                    <div class="w-20 sm:w-28 h-2 bg-slate-800 rounded-full overflow-hidden border border-rose-500/40">
+                        <div id="hpBar" class="h-full bg-gradient-to-r from-rose-600 to-pink-400 transition-all duration-200" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 중앙: 에너지 게이지 + 궁극기 버튼 -->
+        <div class="flex items-center gap-2 sm:gap-3 bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 neon-box">
+            <div class="flex flex-col">
+                <div class="flex justify-between items-center text-[11px] font-orbitron mb-1">
+                    <span class="text-cyan-300 font-bold">ENERGY</span>
+                    <span id="energyText" class="text-cyan-400 font-bold">100 / 100</span>
+                </div>
+                <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden border border-cyan-500/40">
+                    <div id="energyBar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-400 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+            <button id="novaBtn" disabled class="pointer-events-auto relative overflow-hidden bg-slate-900 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 flex flex-col items-center justify-center min-w-[66px]">
+                <div id="novaChargeFill" class="absolute inset-0 bg-gradient-to-r from-cyan-500/35 to-fuchsia-500/35 transition-all duration-150" style="width: 0%;"></div>
+                <span class="relative z-10 font-orbitron text-[10px] font-black text-white tracking-wider">💥 NOVA</span>
+                <span id="novaPercentText" class="relative z-10 font-orbitron text-[10px] font-bold text-cyan-300">0%</span>
+            </button>
+        </div>
+
+        <!-- 우측: 보유 데이터 코인 + 일시정지/홈 버튼 -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="flex items-center gap-2.5 bg-slate-950/80 border border-amber-500/30 rounded-xl px-3 py-2 neon-box pointer-events-none">
+                <div class="text-right">
+                    <div class="text-[10px] text-amber-300/80 font-orbitron">DATA</div>
+                    <div id="coinDisplay" class="font-orbitron text-sm sm:text-base font-bold text-amber-400 neon-text-yellow">0</div>
+                </div>
+            </div>
+            <button id="pauseBtn" title="일시정지 (P / ESC)" class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center bg-slate-950/85 hover:bg-cyan-950/70 active:scale-95 border border-cyan-500/40 rounded-xl text-cyan-300 font-bold text-base neon-box transition">
+                ⏸
+            </button>
+            <button id="hudHomeBtn" title="홈으로 이동" class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center bg-slate-950/85 hover:bg-rose-950/70 active:scale-95 border border-rose-500/40 rounded-xl text-rose-300 font-bold text-base neon-box transition">
+                🏠
+            </button>
+        </div>
+    </header>
+
+    <!-- 보스 경보 배너 -->
+    <div id="bossWarningBanner" class="hidden relative z-10 mx-auto mt-1 pointer-events-none">
+        <div class="boss-warning bg-rose-950/90 border-2 border-rose-500 rounded-xl px-5 py-2 text-center shadow-[0_0_25px_rgba(244,63,94,0.8)]">
+            <div id="bossWarningTitle" class="font-orbitron text-sm sm:text-base font-black text-rose-400 tracking-widest">⚠️ WARNING: OVERLORD DETECTED ⚠️</div>
+            <div id="bossWarningSub" class="text-[11px] text-rose-200 font-semibold">거대 보스 출현! 방어선을 구축하세요!</div>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toastMessage" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-300 bg-slate-900/95 border border-cyan-400 text-cyan-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold shadow-lg">
+        에너지가 부족합니다!
+    </div>
+
+    <!-- 하단 실시간 인게임 업그레이드 패널 -->
+    <footer class="relative z-10 p-2 sm:p-3 flex justify-center pointer-events-none">
+        <div class="pointer-events-auto grid grid-cols-5 gap-1.5 sm:gap-2 max-w-2xl w-full bg-slate-950/85 border border-cyan-500/30 rounded-2xl p-2 neon-box">
+            <!-- 1. 레이저 출력 -->
+            <button id="upgPower" class="upgrade-btn flex flex-col items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 rounded-xl py-1.5 px-1 text-center">
+                <span class="text-[10px] sm:text-xs font-bold text-cyan-300 leading-tight">⚡ 레이저 출력</span>
+                <span id="powerStatText" class="text-[10px] sm:text-[11px] font-orbitron font-bold text-white my-0.5">DMG 45</span>
+                <div class="flex items-center gap-1">
+                    <span id="lvlPower" class="font-orbitron text-[10px] text-slate-400">Lv.1</span>
+                    <span id="costPower" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-400">30</span>
+                </div>
+            </button>
+
+            <!-- 2. 에너지 회복 -->
+            <button id="upgRegen" class="upgrade-btn flex flex-col items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-blue-500/40 rounded-xl py-1.5 px-1 text-center">
+                <span class="text-[10px] sm:text-xs font-bold text-blue-300 leading-tight">🔋 에너지</span>
+                <span id="regenStatText" class="text-[10px] sm:text-[11px] font-orbitron font-bold text-white my-0.5">18/s</span>
+                <div class="flex items-center gap-1">
+                    <span id="lvlRegen" class="font-orbitron text-[10px] text-slate-400">Lv.1</span>
+                    <span id="costRegen" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-400">35</span>
+                </div>
+            </button>
+
+            <!-- 3. 원형 궤도 방어막 -->
+            <button id="upgShield" class="upgrade-btn flex flex-col items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-purple-500/40 rounded-xl py-1.5 px-1 text-center">
+                <span class="text-[10px] sm:text-xs font-bold text-purple-300 leading-tight">💠 방어막</span>
+                <span id="shieldStatText" class="text-[10px] sm:text-[11px] font-orbitron font-bold text-white my-0.5">OFF</span>
+                <div class="flex items-center gap-1">
+                    <span id="lvlShield" class="font-orbitron text-[10px] text-slate-400">Lv.0</span>
+                    <span id="costShield" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-400">250</span>
+                </div>
+            </button>
+
+            <!-- 4. AI 자동 터렛 -->
+            <button id="upgTurret" class="upgrade-btn flex flex-col items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-amber-500/40 rounded-xl py-1.5 px-1 text-center">
+                <span class="text-[10px] sm:text-xs font-bold text-amber-300 leading-tight">🤖 AI 터렛</span>
+                <span id="turretStatText" class="text-[10px] sm:text-[11px] font-orbitron font-bold text-white my-0.5">0기</span>
+                <div class="flex items-center gap-1">
+                    <span id="lvlTurret" class="font-orbitron text-[10px] text-slate-400">0/3</span>
+                    <span id="costTurret" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-400">250</span>
+                </div>
+            </button>
+
+            <!-- 5. 코어 수리 -->
+            <button id="upgRepair" class="upgrade-btn flex flex-col items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/40 rounded-xl py-1.5 px-1 text-center">
+                <span class="text-[10px] sm:text-xs font-bold text-emerald-300 leading-tight">💚 수리</span>
+                <span class="text-[10px] sm:text-[11px] font-orbitron font-bold text-emerald-200 my-0.5">+35% HP</span>
+                <div class="flex items-center gap-1">
+                    <span class="font-orbitron text-[10px] text-emerald-400">HEAL</span>
+                    <span id="costRepair" class="font-orbitron text-[10px] sm:text-xs font-bold text-amber-400">40</span>
+                </div>
+            </button>
+        </div>
+    </footer>
+
+    <!-- 홈 화면 / 스테이지 선택 / 영구 업그레이드 모달 -->
+    <div id="overlayModal" class="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-4">
+        <div class="max-w-xl w-full max-h-[92vh] overflow-y-auto custom-scroll bg-slate-900/95 border border-cyan-500/40 rounded-3xl p-5 sm:p-6 text-center neon-box">
+            <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 font-orbitron text-[11px] tracking-widest mb-2">
+                COMMAND CENTER
+            </div>
+            <h1 id="modalTitle" class="font-orbitron text-2xl sm:text-3xl font-black text-white neon-text-cyan mb-1">
+                NEON LASER DEFENSE
+            </h1>
+            <p id="modalSubtitle" class="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">
+                클릭·홀드로 펄스 연사, 드래그로 방어선 설치! <span class="text-cyan-300 font-bold">NOVA</span>로 전장을 정화하세요.
+            </p>
+
+            <!-- 결과 요약 박스 (패배/클리어 시 표시) -->
+            <div id="resultBox" class="hidden bg-slate-950/85 border border-slate-700 rounded-2xl p-3.5 mb-4">
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div>
+                        <div class="text-[11px] text-slate-400">도달 웨이브</div>
+                        <div id="finalWave" class="font-orbitron text-base sm:text-lg font-bold text-cyan-400">STAGE 1</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-400">획득 연구 코어</div>
+                        <div id="earnedCorePoints" class="font-orbitron text-base sm:text-lg font-bold text-fuchsia-400">+0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-400">최고 클리어</div>
+                        <div id="bestWaveDisplay" class="font-orbitron text-base sm:text-lg font-bold text-amber-400">STAGE 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10 스테이지 자유 선택 그리드 -->
+            <div id="stageSelectSection" class="mb-4 text-left bg-slate-950/75 border border-cyan-500/25 rounded-2xl p-3.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-cyan-300">🗺️ 스테이지 선택 (클리어한 스테이지 자유 재도전 가능)</span>
+                    <span id="selectedStageInfo" class="font-orbitron text-[11px] font-bold text-amber-400">STAGE 1 READY</span>
+                </div>
+                <div id="stageGrid" class="grid grid-cols-5 gap-1.5">
+                    <!-- JS로 1~10 버튼 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 영구 업그레이드 (연구소) 섹션 -->
+            <div id="metaShopSection" class="mb-4 text-left bg-slate-950/75 border border-fuchsia-500/30 rounded-2xl p-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold text-fuchsia-300">🔬 영구 코어 연구소 (시작 레벨 & 스탯 상승)</span>
+                    <span class="font-orbitron text-xs font-bold text-fuchsia-400">보유 코어: <span id="metaCoreBalance">0</span></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="metaUpgPower" class="upgrade-btn bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 rounded-xl p-2 text-center flex flex-col items-center">
+                        <span class="text-[11px] font-bold text-cyan-300">기본 출력</span>
+                        <span id="metaPowerLvl" class="font-orbitron text-[10px] text-slate-400 my-0.5">Lv.1</span>
+                        <span id="metaPowerCost" class="font-orbitron text-xs font-bold text-fuchsia-400">💎 50</span>
+                    </button>
+                    <button id="metaUpgHp" class="upgrade-btn bg-slate-900 hover:bg-slate-800 border border-rose-500/40 rounded-xl p-2 text-center flex flex-col items-center">
+                        <span class="text-[11px] font-bold text-rose-300">코어 장갑</span>
+                        <span id="metaHpLvl" class="font-orbitron text-[10px] text-slate-400 my-0.5">Lv.1</span>
+                        <span id="metaHpCost" class="font-orbitron text-xs font-bold text-fuchsia-400">💎 50</span>
+                    </button>
+                    <button id="metaUpgRegen" class="upgrade-btn bg-slate-900 hover:bg-slate-800 border border-blue-500/40 rounded-xl p-2 text-center flex flex-col items-center">
+                        <span class="text-[11px] font-bold text-blue-300">에너지 코어</span>
+                        <span id="metaRegenLvl" class="font-orbitron text-[10px] text-slate-400 my-0.5">Lv.1</span>
+                        <span id="metaRegenCost" class="font-orbitron text-xs font-bold text-fuchsia-400">💎 50</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="homeBtn" class="hidden w-1/3 py-3.5 rounded-2xl font-orbitron font-bold text-sm sm:text-base bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition active:scale-95">
+                    홈으로
+                </button>
+                <button id="startBtn" class="w-full py-3.5 rounded-2xl font-orbitron font-bold text-base sm:text-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-[0_0_25px_rgba(0,243,255,0.5)] transition transform hover:scale-[1.02] active:scale-95">
+                    STAGE 1 출격
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 일시정지 모달 -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+        <div class="max-w-sm w-full bg-slate-900/95 border border-cyan-500/40 rounded-3xl p-6 text-center neon-box">
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 font-orbitron text-[11px] tracking-widest mb-2">
+                SYSTEM PAUSED
+            </div>
+            <h2 class="font-orbitron text-2xl font-black text-white neon-text-cyan mb-2">일시 정지</h2>
+            <p id="pauseStageInfo" class="text-xs text-slate-300 mb-5">STAGE 1 - WAVE 1/5 진행 중</p>
+            <div class="flex flex-col gap-2.5">
+                <button id="resumeBtn" class="w-full py-3 rounded-2xl font-orbitron font-bold text-sm bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-[0_0_20px_rgba(0,243,255,0.45)] transition active:scale-95">
+                    ▶ 전투 재개
+                </button>
+                <button id="restartStageBtn" class="w-full py-3 rounded-2xl font-orbitron font-bold text-sm bg-slate-800 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 transition active:scale-95">
+                    ↻ 현재 스테이지 재시작
+                </button>
+                <button id="pauseHomeBtn" class="w-full py-3 rounded-2xl font-orbitron font-bold text-sm bg-slate-950 hover:bg-rose-950/60 border border-rose-500/40 text-rose-300 transition active:scale-95">
+                    🏠 커맨드 센터 (홈으로)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 사운드 이펙트 엔진 (Web Audio API 신디사이저)
+         * ============================================================================
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playPulse() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(920, now);
+                osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.11);
+            }
+            playBarrierCreate() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.16);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            playNova() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.18);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.72);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.72);
+            }
+            playExplosion(isBig = false) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const duration = isBig ? 0.55 : 0.18;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(isBig ? 420 : 850, now);
+                filter.frequency.exponentialRampToValueAtTime(55, now + duration);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isBig ? 0.34 : 0.13, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+            playUpgrade() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+                    gain.gain.setValueAtTime(0.11, now + idx * 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.13);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.05);
+                    osc.stop(now + idx * 0.05 + 0.13);
+                });
+            }
+            playCoreHit() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.25);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+        }
+        const sfx = new SoundFX();
+
+        /**
+         * ============================================================================
+         * 2. 영구 저장 데이터 (스테이지 해금 & 연구소 레벨)
+         * ============================================================================
+         */
+        const MAX_STAGES = 10;
+
+        let metaState = {
+            corePoints: 0,
+            unlockedStage: 1,
+            bestClearedStage: 0,
+            powerLvl: 1,
+            hpLvl: 1,
+            regenLvl: 1
+        };
+
+        function saveMeta() {
+            // 인메모리 세션 상태 유지
+        }
+
+        let selectedStage = Math.min(MAX_STAGES, Math.max(1, metaState.unlockedStage));
+
+        /**
+         * ============================================================================
+         * 3. DOM 요소 및 게임 상태 초기화
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const stageDisplay = document.getElementById('stageDisplay');
+        const waveDisplay = document.getElementById('waveDisplay');
+        const hpBar = document.getElementById('hpBar');
+        const energyText = document.getElementById('energyText');
+        const energyBar = document.getElementById('energyBar');
+        const coinDisplay = document.getElementById('coinDisplay');
+
+        const novaBtn = document.getElementById('novaBtn');
+        const novaChargeFill = document.getElementById('novaChargeFill');
+        const novaPercentText = document.getElementById('novaPercentText');
+
+        const pauseBtn = document.getElementById('pauseBtn');
+        const hudHomeBtn = document.getElementById('hudHomeBtn');
+        const pauseModal = document.getElementById('pauseModal');
+        const pauseStageInfo = document.getElementById('pauseStageInfo');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const restartStageBtn = document.getElementById('restartStageBtn');
+        const pauseHomeBtn = document.getElementById('pauseHomeBtn');
+
+        const bossWarningBanner = document.getElementById('bossWarningBanner');
+        const bossWarningTitle = document.getElementById('bossWarningTitle');
+        const bossWarningSub = document.getElementById('bossWarningSub');
+        let bossBannerTimeout = null;
+        const toastMessage = document.getElementById('toastMessage');
+
+        const overlayModal = document.getElementById('overlayModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSubtitle = document.getElementById('modalSubtitle');
+        const resultBox = document.getElementById('resultBox');
+        const finalWave = document.getElementById('finalWave');
+        const earnedCorePoints = document.getElementById('earnedCorePoints');
+        const bestWaveDisplay = document.getElementById('bestWaveDisplay');
+        const stageSelectSection = document.getElementById('stageSelectSection');
+        const stageGrid = document.getElementById('stageGrid');
+        const selectedStageInfo = document.getElementById('selectedStageInfo');
+        const metaShopSection = document.getElementById('metaShopSection');
+        const startBtn = document.getElementById('startBtn');
+        const homeBtn = document.getElementById('homeBtn');
+
+        const upgPowerBtn = document.getElementById('upgPower');
+        const upgRegenBtn = document.getElementById('upgRegen');
+        const upgShieldBtn = document.getElementById('upgShield');
+        const upgTurretBtn = document.getElementById('upgTurret');
+        const upgRepairBtn = document.getElementById('upgRepair');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        const gameState = {
+            isRunning: false,
+            isPaused: false,
+            isGameOver: false,
+            isVictory: false,
+            isDying: false,
+            deathTimer: 0,
+            deathBurstTimer: 0,
+            stage: 1,
+            wave: 1,
+            maxWaves: 5,
+            coins: 0,
+            runEarnedCores: 0,
+            energy: 100,
+            maxEnergy: 100,
+            energyRegen: 18,
+            laserDamage: 45,
+            novaCharge: 0,
+            novaMax: 100,
+            core: {
+                x: width / 2,
+                y: height / 2,
+                radius: 26,
+                hp: 150,
+                maxHp: 150,
+                pulseAngle: 0
+            },
+            upgrades: {
+                power: { level: 1, cost: 30, costMult: 1.55 },
+                regen: { level: 1, cost: 35, costMult: 1.55 },
+                shield: { level: 0, cost: 250, costMult: 2 },
+                turret: { level: 0, maxLevel: 3, cost: 250, costMult: 2 },
+                repair: { cost: 40 }
+            },
+            shakeTime: 0,
+            shakeIntensity: 0
+        };
+
+        let enemies = [];
+        let enemyProjectiles = [];
+        let laserBeams = [];
+        let barriers = [];
+        let turrets = [];
+        let particles = [];
+        let shockRings = [];
+        let floatingTexts = [];
+        let shieldAngle = 0;
+
+        let waveState = {
+            enemiesToSpawn: 0,
+            spawnTimer: 0,
+            spawnInterval: 1.25,
+            waveClearDelay: 0,
+            bossSpawned: false
+        };
+
+        const pointer = {
+            isDown: false,
+            isDraggingBarrier: false,
+            isRapidFiring: false,
+            holdTime: 0,
+            startX: 0,
+            startY: 0,
+            currX: 0,
+            currY: 0,
+            fireTimer: 0
+        };
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            gameState.core.x = width / 2;
+            gameState.core.y = height / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            toastMessage.textContent = msg;
+            toastMessage.style.opacity = '1';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastMessage.style.opacity = '0';
+            }, 1400);
+        }
+
+        function triggerShake(duration, intensity) {
+            gameState.shakeTime = Math.max(gameState.shakeTime, duration);
+            gameState.shakeIntensity = Math.max(gameState.shakeIntensity, intensity);
+        }
+
+        /**
+         * ============================================================================
+         * 4. 수학 및 이펙트 유틸리티
+         * ============================================================================
+         */
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+            if (l2 === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+        }
+
+        function normalizeAngle(a) {
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+
+        function spawnParticles(x, y, color, count = 12, speed = 150) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = (0.25 + Math.random() * 0.75) * speed;
+                const life = 0.25 + Math.random() * 0.35;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    life,
+                    maxLife: life,
+                    color,
+                    size: 1.8 + Math.random() * 2.5
+                });
+            }
+        }
+
+        function spawnShockRing(x, y, color, maxRadius = 110, duration = 0.4) {
+            shockRings.push({
+                x, y,
+                radius: 8,
+                maxRadius,
+                life: duration,
+                maxLife: duration,
+                color
+            });
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ffffff', size = 13) {
+            floatingTexts.push({
+                x, y,
+                text,
+                color,
+                size,
+                life: 0.75,
+                maxLife: 0.75
+            });
+        }
+
+        function getOrbitShieldRadius() {
+            return gameState.core.radius + 54 + Math.min(35, (gameState.upgrades.shield.level - 1) * 5);
+        }
+
+        function getOrbitShieldDamage() {
+            return gameState.laserDamage * (0.26 + gameState.upgrades.shield.level * 0.14);
+        }
+
+        function getTurretDamage() {
+            return gameState.laserDamage * 0.65;
+        }
+
+        /**
+         * ============================================================================
+         * 5. 홈 화면 스테이지 그리드 & 영구 연구소 UI
+         * ============================================================================
+         */
+        function renderStageGrid() {
+            stageGrid.innerHTML = '';
+            for (let s = 1; s <= MAX_STAGES; s++) {
+                const isUnlocked = s <= metaState.unlockedStage;
+                const isCleared = s <= metaState.bestClearedStage;
+                const isSelected = s === selectedStage;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `stage-btn rounded-xl py-2 px-1 border text-center transition flex flex-col items-center justify-center ${
+                    isUnlocked ? 'unlocked' : 'locked'
+                } ${isSelected ? 'selected' : ''}`;
+
+                if (!isUnlocked) {
+                    btn.innerHTML = `
+                        <span class="font-orbitron text-[11px] font-bold">STG ${s}</span>
+                        <span class="text-[10px] mt-0.5">🔒</span>
+                    `;
+                    btn.onclick = () => showToast(`STAGE ${s - 1} 클리어 시 잠금 해제됩니다!`);
+                } else {
+                    btn.innerHTML = `
+                        <span class="font-orbitron text-[11px] font-black">STG ${s}</span>
+                        <span class="text-[10px] mt-0.5 ${isCleared ? 'text-amber-400' : 'text-cyan-400'}">${isCleared ? '★ CLEAR' : 'OPEN'}</span>
+                    `;
+                    btn.onclick = () => {
+                        selectedStage = s;
+                        renderStageGrid();
+                        updateMetaShopUI();
+                    };
+                }
+                stageGrid.appendChild(btn);
+            }
+            selectedStageInfo.textContent = `STAGE ${selectedStage} READY`;
+            startBtn.textContent = `STAGE ${selectedStage} 출격`;
+        }
+
+        function updateMetaShopUI() {
+            document.getElementById('metaCoreBalance').textContent = metaState.corePoints;
+
+            const powerCost = 50 + (metaState.powerLvl - 1) * 40;
+            const hpCost = 50 + (metaState.hpLvl - 1) * 40;
+            const regenCost = 50 + (metaState.regenLvl - 1) * 40;
+
+            document.getElementById('metaPowerLvl').textContent = `Lv.${metaState.powerLvl} (시작 Lv.${metaState.powerLvl})`;
+            document.getElementById('metaPowerCost').textContent = `💎 ${powerCost}`;
+            document.getElementById('metaUpgPower').disabled = metaState.corePoints < powerCost;
+
+            document.getElementById('metaHpLvl').textContent = `Lv.${metaState.hpLvl} (HP ${150 + (metaState.hpLvl - 1) * 35})`;
+            document.getElementById('metaHpCost').textContent = `💎 ${hpCost}`;
+            document.getElementById('metaUpgHp').disabled = metaState.corePoints < hpCost;
+
+            document.getElementById('metaRegenLvl').textContent = `Lv.${metaState.regenLvl} (시작 Lv.${metaState.regenLvl})`;
+            document.getElementById('metaRegenCost').textContent = `💎 ${regenCost}`;
+            document.getElementById('metaUpgRegen').disabled = metaState.corePoints < regenCost;
+        }
+
+        document.getElementById('metaUpgPower').addEventListener('click', () => {
+            sfx.init();
+            const cost = 50 + (metaState.powerLvl - 1) * 40;
+            if (metaState.corePoints >= cost) {
+                metaState.corePoints -= cost;
+                metaState.powerLvl++;
+                saveMeta();
+                sfx.playUpgrade();
+                updateMetaShopUI();
+            }
+        });
+
+        document.getElementById('metaUpgHp').addEventListener('click', () => {
+            sfx.init();
+            const cost = 50 + (metaState.hpLvl - 1) * 40;
+            if (metaState.corePoints >= cost) {
+                metaState.corePoints -= cost;
+                metaState.hpLvl++;
+                saveMeta();
+                sfx.playUpgrade();
+                updateMetaShopUI();
+            }
+        });
+
+        document.getElementById('metaUpgRegen').addEventListener('click', () => {
+            sfx.init();
+            const cost = 50 + (metaState.regenLvl - 1) * 40;
+            if (metaState.corePoints >= cost) {
+                metaState.corePoints -= cost;
+                metaState.regenLvl++;
+                saveMeta();
+                sfx.playUpgrade();
+                updateMetaShopUI();
+            }
+        });
+
+        function openHomeScreen() {
+            gameState.isRunning = false;
+            gameState.isPaused = false;
+            gameState.isGameOver = false;
+            gameState.isVictory = false;
+            gameState.isDying = false;
+
+            pauseModal.classList.add('hidden');
+            bossWarningBanner.classList.add('hidden');
+            resultBox.classList.add('hidden');
+            homeBtn.classList.add('hidden');
+
+            modalTitle.textContent = 'NEON LASER DEFENSE';
+            modalTitle.className = 'font-orbitron text-2xl sm:text-3xl font-black text-white neon-text-cyan mb-1';
+            modalSubtitle.innerHTML = '클릭·홀드로 펄스 연사, 드래그로 방어선 설치! <span class="text-cyan-300 font-bold">NOVA</span>로 전장을 정화하세요.';
+
+            selectedStage = Math.min(MAX_STAGES, Math.max(1, metaState.unlockedStage));
+            renderStageGrid();
+            updateMetaShopUI();
+            overlayModal.classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 6. 일시정지 & 스테이지 시작 / 결과 처리
+         * ============================================================================
+         */
+        function togglePause(forceState = null) {
+            if (!gameState.isRunning || gameState.isDying || gameState.isGameOver || gameState.isVictory) return;
+            gameState.isPaused = forceState !== null ? forceState : !gameState.isPaused;
+
+            if (gameState.isPaused) {
+                pointer.isDown = false;
+                pointer.isDraggingBarrier = false;
+                pauseStageInfo.textContent = `STAGE ${gameState.stage} - WAVE ${gameState.wave}/${gameState.maxWaves} 진행 중`;
+                pauseModal.classList.remove('hidden');
+            } else {
+                pauseModal.classList.add('hidden');
+                lastTimestamp = performance.now();
+            }
+        }
+
+        pauseBtn.addEventListener('click', () => {
+            sfx.init();
+            togglePause();
+        });
+        resumeBtn.addEventListener('click', () => togglePause(false));
+        restartStageBtn.addEventListener('click', () => {
+            pauseModal.classList.add('hidden');
+            startGame(gameState.stage);
+        });
+        pauseHomeBtn.addEventListener('click', () => openHomeScreen());
+        hudHomeBtn.addEventListener('click', () => openHomeScreen());
+        homeBtn.addEventListener('click', () => openHomeScreen());
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                togglePause();
+            }
+        });
+
+        function startGame(stageNum = selectedStage) {
+            sfx.init();
+            selectedStage = stageNum;
+
+            // 영구 연구소 업그레이드 수치가 인게임 시작 레벨 & 스탯에 즉시 반영됨
+            const startPowerLvl = metaState.powerLvl;
+            const startRegenLvl = metaState.regenLvl;
+            const startMaxHp = 150 + (metaState.hpLvl - 1) * 35;
+
+            gameState.isRunning = true;
+            gameState.isPaused = false;
+            gameState.isGameOver = false;
+            gameState.isVictory = false;
+            gameState.isDying = false;
+            gameState.deathTimer = 0;
+            gameState.deathBurstTimer = 0;
+            gameState.stage = stageNum;
+            gameState.wave = 1;
+            gameState.maxWaves = 5;
+            gameState.coins = 35 + (stageNum - 1) * 15;
+            gameState.runEarnedCores = 0;
+
+            gameState.maxEnergy = 100 + (startRegenLvl - 1) * 12;
+            gameState.energy = gameState.maxEnergy;
+            gameState.energyRegen = 18 + (startRegenLvl - 1) * 4.5;
+            gameState.laserDamage = 45 + (startPowerLvl - 1) * 16;
+
+            gameState.novaCharge = 0;
+            gameState.core.maxHp = startMaxHp;
+            gameState.core.hp = startMaxHp;
+            gameState.shakeTime = 0;
+
+            gameState.upgrades = {
+                power: {
+                    level: startPowerLvl,
+                    cost: Math.round(30 * Math.pow(1.55, startPowerLvl - 1)),
+                    costMult: 1.55
+                },
+                regen: {
+                    level: startRegenLvl,
+                    cost: Math.round(35 * Math.pow(1.55, startRegenLvl - 1)),
+                    costMult: 1.55
+                },
+                shield: { level: 0, cost: 250, costMult: 2 },
+                turret: { level: 0, maxLevel: 3, cost: 250, costMult: 2 },
+                repair: { cost: 40 }
+            };
+
+            enemies = [];
+            enemyProjectiles = [];
+            laserBeams = [];
+            barriers = [];
+            turrets = [];
+            particles = [];
+            shockRings = [];
+            floatingTexts = [];
+            shieldAngle = 0;
+
+            overlayModal.classList.add('hidden');
+            pauseModal.classList.add('hidden');
+            bossWarningBanner.classList.add('hidden');
+
+            startWave(1);
+            updateHUD();
+        }
+
+        function handleGameOver() {
+            gameState.isRunning = false;
+            gameState.isDying = false;
+            gameState.isGameOver = true;
+
+            const consolation = 100 + (gameState.stage - 1) * 25 + (gameState.wave - 1) * 15;
+            gameState.runEarnedCores += consolation;
+            metaState.corePoints += gameState.runEarnedCores;
+            saveMeta();
+
+            bossWarningBanner.classList.add('hidden');
+            modalTitle.textContent = 'CORE DESTROYED';
+            modalTitle.className = 'font-orbitron text-2xl sm:text-3xl font-black text-rose-500 neon-text-pink mb-1';
+            modalSubtitle.textContent = `STAGE ${gameState.stage} - WAVE ${gameState.wave}에서 방어선이 붕괴되었습니다.`;
+
+            finalWave.textContent = `STG ${gameState.stage}-${gameState.wave}`;
+            earnedCorePoints.textContent = `+${gameState.runEarnedCores}`;
+            bestWaveDisplay.textContent = `STAGE ${metaState.bestClearedStage}`;
+
+            resultBox.classList.remove('hidden');
+            homeBtn.classList.remove('hidden');
+            renderStageGrid();
+            updateMetaShopUI();
+            startBtn.textContent = `STAGE ${gameState.stage} 재도전`;
+            overlayModal.classList.remove('hidden');
+        }
+
+        function handleStageClear() {
+            gameState.isRunning = false;
+            gameState.isVictory = true;
+            sfx.playUpgrade();
+
+            const clearBonus = 100 + gameState.stage * 45;
+            gameState.runEarnedCores += clearBonus;
+            metaState.corePoints += gameState.runEarnedCores;
+
+            if (gameState.stage > metaState.bestClearedStage) {
+                metaState.bestClearedStage = gameState.stage;
+            }
+            if (gameState.stage < MAX_STAGES && gameState.stage + 1 > metaState.unlockedStage) {
+                metaState.unlockedStage = gameState.stage + 1;
+            }
+            saveMeta();
+
+            bossWarningBanner.classList.add('hidden');
+            const isAllClear = gameState.stage === MAX_STAGES;
+
+            modalTitle.textContent = isAllClear ? 'ALL STAGES CONQUERED!' : `STAGE ${gameState.stage} CLEAR!`;
+            modalTitle.className = 'font-orbitron text-2xl sm:text-3xl font-black text-cyan-300 neon-text-cyan mb-1';
+            modalSubtitle.textContent = isAllClear
+                ? '축하합니다! 모든 스테이지의 최종 오버로드를 완전히 격파했습니다!'
+                : `완벽한 방어입니다! STAGE ${gameState.stage + 1} 구역이 잠금 해제되었습니다.`;
+
+            finalWave.textContent = `STAGE ${gameState.stage}`;
+            earnedCorePoints.textContent = `+${gameState.runEarnedCores}`;
+            bestWaveDisplay.textContent = `STAGE ${metaState.bestClearedStage}`;
+
+            selectedStage = isAllClear ? MAX_STAGES : gameState.stage + 1;
+            resultBox.classList.remove('hidden');
+            homeBtn.classList.remove('hidden');
+            renderStageGrid();
+            updateMetaShopUI();
+            startBtn.textContent = isAllClear ? 'STAGE 10 재도전' : `STAGE ${selectedStage} 출격`;
+            overlayModal.classList.remove('hidden');
+        }
+
+        startBtn.addEventListener('click', () => startGame(selectedStage));
+
+        /**
+         * ============================================================================
+         * 7. 웨이브 및 스테이지별 맞춤형 보스(1~10) 스폰 시스템
+         * ============================================================================
+         */
+        function startWave(waveNum) {
+            gameState.wave = waveNum;
+            const stg = gameState.stage;
+
+            if (waveNum < gameState.maxWaves) {
+                waveState.enemiesToSpawn = 7 + waveNum * 3 + (stg - 1) * 3;
+                waveState.spawnInterval = Math.max(0.42, 1.25 - waveNum * 0.08 - (stg - 1) * 0.04);
+                waveState.spawnTimer = 0.4;
+                waveState.bossSpawned = false;
+                bossWarningBanner.classList.add('hidden');
+            } else {
+                // 마지막 5웨이브: 스테이지 고유 보스 출현!
+                waveState.enemiesToSpawn = 3 + Math.floor(stg * 0.8);
+                waveState.spawnInterval = 1.65;
+                waveState.spawnTimer = 1.2;
+                waveState.bossSpawned = true;
+                spawnStageBoss(stg);
+            }
+            updateHUD();
+        }
+
+        function getRandomSpawnEdge(margin = 45) {
+            const side = Math.floor(Math.random() * 4);
+            if (side === 0) return { x: Math.random() * width, y: -margin };
+            if (side === 1) return { x: width + margin, y: Math.random() * height };
+            if (side === 2) return { x: Math.random() * width, y: height + margin };
+            return { x: -margin, y: Math.random() * height };
+        }
+
+        function spawnEnemy(forcedType = null, customPos = null) {
+            const pos = customPos || getRandomSpawnEdge(42);
+            const stg = gameState.stage;
+            const w = gameState.wave;
+
+            const scaleHp = (1 + (stg - 1) * 0.34) * (1 + (w - 1) * 0.14);
+            const scaleSpd = 1 + (stg - 1) * 0.055;
+
+            let type = forcedType;
+            if (!type) {
+                // 스테이지별 해금: 1=기본+코어보석, 2+=분열 팔각형, 3+=쉴드 사각형, 4+=글리치
+                if (Math.random() < 0.14) {
+                    type = 'core_crystal';
+                } else {
+                    const pool = ['normal', 'normal', 'fast', 'tank'];
+                    if (stg >= 2) pool.push('splitter');
+                    if (stg >= 3) pool.push('shielder');
+                    if (stg >= 4) pool.push('glitch');
+                    type = pool[Math.floor(Math.random() * pool.length)];
+                }
+            }
+
+            const angleToCore = Math.atan2(gameState.core.y - pos.y, gameState.core.x - pos.x);
+
+            if (type === 'core_crystal') {
+                // 빛나는 연구 코어 보석 몬스터 (플레이어 코어 직접 레이저로 처치 시 +25 연구 코어!)
+                enemies.push({
+                    type: 'core_crystal',
+                    x: pos.x, y: pos.y,
+                    radius: 17,
+                    hp: 75 * scaleHp,
+                    maxHp: 75 * scaleHp,
+                    speed: (86 + Math.random() * 16) * scaleSpd,
+                    damage: 14,
+                    reward: 15 + stg * 2,
+                    coreBonus: 25,
+                    color: '#f0abfc',
+                    sides: 6,
+                    rot: 0,
+                    rotSpeed: 4.2,
+                    facingAngle: angleToCore
+                });
+            } else if (type === 'fast') {
+                // 노란색 고속 적 (빠른 돌진 속도)
+                enemies.push({
+                    type: 'fast',
+                    x: pos.x, y: pos.y,
+                    radius: 13,
+                    hp: 34 * scaleHp,
+                    maxHp: 34 * scaleHp,
+                    speed: (142 + Math.random() * 24) * scaleSpd,
+                    damage: 13,
+                    reward: 11 + stg,
+                    color: '#ffbe0b',
+                    sides: 4,
+                    rot: 0,
+                    rotSpeed: 5.5,
+                    facingAngle: angleToCore
+                });
+            } else if (type === 'tank') {
+                enemies.push({
+                    type: 'tank',
+                    x: pos.x, y: pos.y,
+                    radius: 23,
+                    hp: 155 * scaleHp,
+                    maxHp: 155 * scaleHp,
+                    speed: (44 + Math.random() * 8) * scaleSpd,
+                    damage: 26,
+                    reward: 22 + stg * 2,
+                    color: '#9d4edd',
+                    sides: 6,
+                    rot: 0,
+                    rotSpeed: 1.1,
+                    facingAngle: angleToCore
+                });
+            } else if (type === 'splitter') {
+                // Stage 2+ 해금: 분열형 정팔각형
+                enemies.push({
+                    type: 'splitter',
+                    x: pos.x, y: pos.y,
+                    radius: 21,
+                    hp: 115 * scaleHp,
+                    maxHp: 115 * scaleHp,
+                    speed: 56 * scaleSpd,
+                    damage: 20,
+                    reward: 18 + stg * 2,
+                    color: '#ff6b00',
+                    sides: 8,
+                    rot: 0,
+                    rotSpeed: 1.8,
+                    facingAngle: angleToCore
+                });
+            } else if (type === 'mini_splitter') {
+                enemies.push({
+                    type: 'mini_splitter',
+                    x: pos.x, y: pos.y,
+                    radius: 13,
+                    hp: 58 * scaleHp,
+                    maxHp: 58 * scaleHp,
+                    speed: 96 * scaleSpd,
+                    damage: 13,
+                    reward: 8 + Math.floor(stg * 0.5),
+                    color: '#ff9e00',
+                    sides: 8,
+                    rot: 0,
+                    rotSpeed: 3.4,
+                    facingAngle: angleToCore
+                });
+            } else if (type === 'shielder') {
+                // Stage 3+ 해금: 정면 에너지 방패 사각형 (측면·후면 공격 관통)
+                enemies.push({
+                    type: 'shielder',
+                    x: pos.x, y: pos.y,
+                    radius: 19,
+                    hp: 120 * scaleHp,
+                    maxHp: 120 * scaleHp,
+                    speed: 52 * scaleSpd,
+                    damage: 19,
+                    reward: 20 + stg * 2,
+                    color: '#38bdf8',
+                    sides: 4,
+                    rot: angleToCore,
+                    rotSpeed: 0,
+                    facingAngle: angleToCore,
+                    hasFrontShield: true
+                });
+            } else if (type === 'glitch') {
+                // Stage 4+ 해금: 순간이동 글리치
+                enemies.push({
+                    type: 'glitch',
+                    x: pos.x, y: pos.y,
+                    radius: 15,
+                    hp: 82 * scaleHp,
+                    maxHp: 82 * scaleHp,
+                    speed: 78 * scaleSpd,
+                    damage: 17,
+                    reward: 17 + stg,
+                    color: '#e879f9',
+                    sides: 5,
+                    rot: 0,
+                    rotSpeed: 4.5,
+                    facingAngle: angleToCore,
+                    blinkCooldown: 2.1 + Math.random() * 1.1
+                });
+            } else {
+                // 일반 삼각형 적
+                enemies.push({
+                    type: 'normal',
+                    x: pos.x, y: pos.y,
+                    radius: 16,
+                    hp: 56 * scaleHp,
+                    maxHp: 56 * scaleHp,
+                    speed: (68 + Math.random() * 14) * scaleSpd,
+                    damage: 16,
+                    reward: 10 + stg,
+                    color: '#ff007f',
+                    sides: 3,
+                    rot: 0,
+                    rotSpeed: 2.5,
+                    facingAngle: angleToCore
+                });
+            }
+        }
+
+        function spawnSplitOctagons(x, y, baseAngle) {
+            for (const offset of [-0.55, 0.55]) {
+                const ang = baseAngle + offset;
+                spawnEnemy('mini_splitter', {
+                    x: x + Math.cos(ang) * 18,
+                    y: y + Math.sin(ang) * 18
+                });
+            }
+        }
+
+        /**
+         * 스테이지 1~10 맞춤형 보스 생성
+         * 1: 거대 보스
+         * 2: 방패 2개
+         * 3: 방패 3개
+         * 4: 공격형 보스
+         * 5: 방패(2개) + 몹 소환
+         * 6: 방어 불가(방어선/방어막 관통!) 공격 보스
+         * 7: 공격 + 방패 4개
+         * 8: 분열 보스 (1기 -> 격파 시 2기 -> 격파 시 4기)
+         * 9: 몹 소환 + 공격 + 방패(3개)
+         * 10: 몹 소환 + 공격 + 방패 5개 + 격파 시 2마리 분열
+         */
+        function spawnStageBoss(stageNum, splitGeneration = 0, customPos = null) {
+            const pos = customPos || getRandomSpawnEdge(72);
+
+            let shieldCount = 0;
+            let canShoot = false;
+            let unblockableShot = false;
+            let canSummon = false;
+            let maxSplitGen = 0;
+            let name = 'DREADNOUGHT';
+            let sub = '거대 장갑 보스 출현!';
+
+            switch (stageNum) {
+                case 1:
+                    name = 'COLOSSUS MK-I';
+                    sub = '거대 장갑 보스 출현!';
+                    break;
+                case 2:
+                    shieldCount = 2;
+                    name = 'AEGIS TWIN';
+                    sub = '회전 방패 2기 장착 보스!';
+                    break;
+                case 3:
+                    shieldCount = 3;
+                    name = 'TRINITY GUARDIAN';
+                    sub = '회전 방패 3기 장착 보스!';
+                    break;
+                case 4:
+                    canShoot = true;
+                    name = 'PLASMA ARTILLERY';
+                    sub = '원거리 에너지탄 포격 보스!';
+                    break;
+                case 5:
+                    shieldCount = 2;
+                    canSummon = true;
+                    name = 'SWARM CARRIER';
+                    sub = '회전 방패 2기 + 지원군 소환 보스!';
+                    break;
+                case 6:
+                    canShoot = true;
+                    unblockableShot = true;
+                    name = 'VOID PIERCER';
+                    sub = '⚠️ 경고: 방어선·방어막을 관통하는 레이저탄 발사!';
+                    break;
+                case 7:
+                    canShoot = true;
+                    shieldCount = 4;
+                    name = 'QUAD FORTRESS';
+                    sub = '원거리 공격 + 회전 방패 4기 장착!';
+                    break;
+                case 8:
+                    maxSplitGen = 2; // 0(1기) -> 1(2기) -> 2(4기)
+                    name = 'MITOSIS CORE';
+                    sub = '격파 시 2마리 → 4마리로 분열하는 분열 보스!';
+                    break;
+                case 9:
+                    canSummon = true;
+                    canShoot = true;
+                    shieldCount = 3;
+                    name = 'APEX COMMANDER';
+                    sub = '소환 + 원거리 공격 + 회전 방패 3기!';
+                    break;
+                case 10:
+                default:
+                    canSummon = true;
+                    canShoot = true;
+                    shieldCount = 5;
+                    maxSplitGen = 1; // 0(1기) -> 1(2기)
+                    name = 'OMEGA OVERLORD';
+                    sub = '최종 보스: 5방패 + 소환 + 공격 + 2분열!';
+                    break;
+            }
+
+            if (splitGeneration === 0) {
+                bossWarningTitle.textContent = `⚠️ STAGE ${stageNum} BOSS: ${name} ⚠️`;
+                bossWarningSub.textContent = sub;
+                bossWarningBanner.classList.remove('hidden');
+                
+                // 애니메이션 리셋 후 정확히 3회(2.25초)만 깜빡이고 자동으로 숨김
+                const alertBox = bossWarningBanner.querySelector('.boss-warning');
+                if (alertBox) {
+                    alertBox.style.animation = 'none';
+                    alertBox.offsetHeight;
+                    alertBox.style.animation = '';
+                }
+                clearTimeout(bossBannerTimeout);
+                bossBannerTimeout = setTimeout(() => {
+                    bossWarningBanner.classList.add('hidden');
+                }, 2250);
+
+                triggerShake(0.45, 11);
+            }
+
+            // 분열 세대에 따른 크기 및 체력 배율
+            const genScale = splitGeneration === 0 ? 1 : (splitGeneration === 1 ? 0.56 : 0.36);
+            const baseHp = (1600 + (stageNum - 1) * 520) * genScale;
+            const radius = Math.max(24, Math.round(46 * (splitGeneration === 0 ? 1 : (splitGeneration === 1 ? 0.72 : 0.52))));
+            const speed = (25 + stageNum * 1.4) * (1 + splitGeneration * 0.28);
+
+            enemies.push({
+                type: 'boss',
+                stageNum,
+                splitGeneration,
+                maxSplitGen,
+                x: pos.x,
+                y: pos.y,
+                radius,
+                hp: baseHp,
+                maxHp: baseHp,
+                speed,
+                damage: Math.round((32 + stageNum * 3) * (splitGeneration === 0 ? 1 : 0.7)),
+                reward: Math.round((130 + stageNum * 35) * genScale),
+                color: splitGeneration === 0 ? '#f43f5e' : '#fb7185',
+                sides: 8,
+                rot: 0,
+                rotSpeed: 0.75 + splitGeneration * 0.4,
+                shieldCount: splitGeneration === 0 ? shieldCount : Math.max(0, shieldCount - 2),
+                shieldOrbitAngle: 0,
+                canShoot,
+                unblockableShot,
+                shootTimer: 2.0,
+                canSummon,
+                summonTimer: 4.5
+            });
+        }
+
+        function triggerBossDeathNova(boss) {
+            sfx.playNova();
+            triggerShake(0.55, 18);
+            spawnParticles(boss.x, boss.y, '#f43f5e', 55, 320);
+            spawnParticles(boss.x, boss.y, '#ffbe0b', 35, 250);
+            spawnShockRing(boss.x, boss.y, '#f43f5e', 290, 0.55);
+            spawnShockRing(boss.x, boss.y, '#ffffff', 220, 0.4);
+
+            // 주변 일반 몹들을 일소 (보스 분열체 제외)
+            const blastRadius = 310;
+            for (let idx = enemies.length - 1; idx >= 0; idx--) {
+                const other = enemies[idx];
+                if (other === boss || other.type === 'boss') continue;
+                if (Math.hypot(other.x - boss.x, other.y - boss.y) <= blastRadius) {
+                    spawnParticles(other.x, other.y, other.color, 10, 140);
+                    gameState.coins += other.reward;
+                    enemies.splice(idx, 1);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. 적 데미지 판정 & NOVA 궁극기
+         * ============================================================================
+         */
+        function damageEnemy(enemy, amount, index, fromNova = false, killedByCore = false) {
+            if (!enemy || enemy.hp <= 0) return;
+
+            enemy.hp -= amount;
+            spawnFloatingText(
+                enemy.x + (Math.random() - 0.5) * 14,
+                enemy.y - enemy.radius - 4,
+                Math.round(amount),
+                fromNova ? '#67e8f9' : '#ffffff',
+                enemy.type === 'boss' ? 15 : 12
+            );
+
+            if (enemy.hp <= 0) {
+                const isBoss = enemy.type === 'boss';
+                sfx.playExplosion(isBoss);
+                spawnParticles(enemy.x, enemy.y, enemy.color, isBoss ? 48 : 14, isBoss ? 290 : 150);
+                spawnShockRing(enemy.x, enemy.y, enemy.color, isBoss ? 190 : 42, isBoss ? 0.5 : 0.22);
+
+                gameState.coins += enemy.reward;
+                spawnFloatingText(enemy.x, enemy.y - 16, `+${enemy.reward}`, '#ffbe0b', 13);
+
+                // 빛나는 코어 몬스터를 플레이어 코어 직접 레이저로 처치한 경우에만 +25 영구 코어 지급!
+                if (enemy.type === 'core_crystal' && killedByCore) {
+                    const bonus = enemy.coreBonus || 25;
+                    gameState.runEarnedCores += bonus;
+                    spawnParticles(enemy.x, enemy.y, '#e879f9', 22, 190);
+                    spawnShockRing(enemy.x, enemy.y, '#e879f9', 65, 0.35);
+                    spawnFloatingText(enemy.x, enemy.y - 34, `+${bonus} 💎 CORE!`, '#f0abfc', 15);
+                }
+
+                // NOVA로 처치한 적은 NOVA 게이지 충전에서 제외
+                if (!fromNova) {
+                    const gain = isBoss ? 30 : 6.5;
+                    gameState.novaCharge = Math.min(gameState.novaMax, gameState.novaCharge + gain);
+                }
+
+                // 현재 배열에서 인덱스 안전하게 찾아 제거
+                const currentIdx = enemies.indexOf(enemy);
+                if (currentIdx !== -1) {
+                    enemies.splice(currentIdx, 1);
+                }
+
+                // 분열형 정팔각형 사망 시 2마리로 분열
+                if (enemy.type === 'splitter') {
+                    const ang = Math.atan2(gameState.core.y - enemy.y, gameState.core.x - enemy.x);
+                    spawnSplitOctagons(enemy.x, enemy.y, ang);
+                }
+
+                // 보스 격파 시 전방위 폭발 파동 + 스테이지 8·10 보스 분열 처리
+                if (isBoss) {
+                    triggerBossDeathNova(enemy);
+
+                    if (enemy.splitGeneration < enemy.maxSplitGen) {
+                        const nextGen = enemy.splitGeneration + 1;
+                        const baseAng = Math.atan2(gameState.core.y - enemy.y, gameState.core.x - enemy.x);
+                        for (const side of [-1, 1]) {
+                            const offsetAng = baseAng + side * (Math.PI / 2);
+                            const spawnPos = {
+                                x: Math.max(40, Math.min(width - 40, enemy.x + Math.cos(offsetAng) * 38)),
+                                y: Math.max(40, Math.min(height - 40, enemy.y + Math.sin(offsetAng) * 38))
+                            };
+                            spawnStageBoss(enemy.stageNum, nextGen, spawnPos);
+                        }
+                    } else {
+                        // 전장에 남은 다른 보스가 없으면 경보 해제
+                        const remainingBoss = enemies.some(e => e.type === 'boss');
+                        if (!remainingBoss) {
+                            bossWarningBanner.classList.add('hidden');
+                        }
+                    }
+                }
+                updateHUD();
+            }
+        }
+
+        function activateNova() {
+            if (!gameState.isRunning || gameState.isPaused || gameState.isDying || gameState.novaCharge < gameState.novaMax) return;
+
+            gameState.novaCharge = 0;
+            sfx.playNova();
+            triggerShake(0.45, 16);
+
+            const maxDist = Math.hypot(width, height) * 0.65;
+            spawnShockRing(gameState.core.x, gameState.core.y, '#00f3ff', maxDist, 0.65);
+            spawnShockRing(gameState.core.x, gameState.core.y, '#e879f9', maxDist * 0.78, 0.5);
+            spawnParticles(gameState.core.x, gameState.core.y, '#00f3ff', 42, 320);
+
+            enemyProjectiles = [];
+
+            const novaDmg = gameState.laserDamage * 5.2;
+            const snapshot = [...enemies];
+            for (const enemy of snapshot) {
+                if (enemies.includes(enemy)) {
+                    const actualDmg = enemy.type === 'boss' ? novaDmg * 0.45 : novaDmg;
+                    damageEnemy(enemy, actualDmg, -1, true);
+                }
+            }
+            updateHUD();
+        }
+        novaBtn.addEventListener('click', activateNova);
+
+        /**
+         * ============================================================================
+         * 9. 인게임 실시간 업그레이드 버튼 처리
+         * ============================================================================
+         */
+        upgPowerBtn.addEventListener('click', () => {
+            const u = gameState.upgrades.power;
+            if (gameState.coins >= u.cost) {
+                gameState.coins -= u.cost;
+                u.level++;
+                u.cost = Math.round(u.cost * u.costMult);
+                gameState.laserDamage += 16;
+                sfx.playUpgrade();
+                updateHUD();
+            }
+        });
+
+        upgRegenBtn.addEventListener('click', () => {
+            const u = gameState.upgrades.regen;
+            if (gameState.coins >= u.cost) {
+                gameState.coins -= u.cost;
+                u.level++;
+                u.cost = Math.round(u.cost * u.costMult);
+                gameState.energyRegen += 4.5;
+                gameState.maxEnergy += 12;
+                gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + 25);
+                sfx.playUpgrade();
+                updateHUD();
+            }
+        });
+
+        upgShieldBtn.addEventListener('click', () => {
+            const u = gameState.upgrades.shield;
+            if (gameState.coins >= u.cost) {
+                gameState.coins -= u.cost;
+                u.level++;
+                u.cost = Math.round(u.cost * u.costMult);
+                sfx.playUpgrade();
+                spawnShockRing(gameState.core.x, gameState.core.y, '#a855f7', getOrbitShieldRadius(), 0.35);
+                updateHUD();
+            }
+        });
+
+        upgTurretBtn.addEventListener('click', () => {
+            const u = gameState.upgrades.turret;
+            if (u.level < u.maxLevel && gameState.coins >= u.cost) {
+                gameState.coins -= u.cost;
+                u.level++;
+                u.cost = Math.round(u.cost * u.costMult);
+                sfx.playUpgrade();
+
+                // 3기 배치 시 정확히 120도 간격의 정삼각형 대형으로 정렬
+                turrets = [];
+                for (let i = 0; i < u.level; i++) {
+                    turrets.push({
+                        angle: (Math.PI * 2 / u.level) * i - Math.PI / 2,
+                        fireTimer: i * 0.45
+                    });
+                }
+                updateHUD();
+            }
+        });
+
+        upgRepairBtn.addEventListener('click', () => {
+            const u = gameState.upgrades.repair;
+            if (gameState.coins >= u.cost && gameState.core.hp < gameState.core.maxHp) {
+                gameState.coins -= u.cost;
+                const healAmount = Math.round(gameState.core.maxHp * 0.35);
+                gameState.core.hp = Math.min(gameState.core.maxHp, gameState.core.hp + healAmount);
+                u.cost = Math.round(u.cost * 1.35);
+                sfx.playUpgrade();
+                spawnParticles(gameState.core.x, gameState.core.y, '#10b981', 18, 130);
+                spawnFloatingText(gameState.core.x, gameState.core.y - 30, `+${healAmount} HP`, '#34d399', 15);
+                updateHUD();
+            }
+        });
+
+        function updateHUD() {
+            stageDisplay.textContent = `STAGE ${gameState.stage}`;
+            waveDisplay.textContent = `WAVE ${gameState.wave}/${gameState.maxWaves}`;
+
+            const hpPct = Math.max(0, (gameState.core.hp / gameState.core.maxHp) * 100);
+            hpBar.style.width = `${hpPct}%`;
+
+            energyText.textContent = `${Math.floor(gameState.energy)} / ${gameState.maxEnergy}`;
+            energyBar.style.width = `${(gameState.energy / gameState.maxEnergy) * 100}%`;
+
+            const novaPct = Math.floor((gameState.novaCharge / gameState.novaMax) * 100);
+            novaChargeFill.style.width = `${novaPct}%`;
+            novaPercentText.textContent = novaPct >= 100 ? 'READY!' : `${novaPct}%`;
+            if (novaPct >= 100) {
+                novaBtn.disabled = false;
+                novaBtn.classList.add('ready');
+            } else {
+                novaBtn.disabled = true;
+                novaBtn.classList.remove('ready');
+            }
+
+            coinDisplay.textContent = gameState.coins;
+
+            const upg = gameState.upgrades;
+            document.getElementById('lvlPower').textContent = `Lv.${upg.power.level}`;
+            document.getElementById('powerStatText').textContent = `DMG ${Math.round(gameState.laserDamage)}`;
+            document.getElementById('costPower').textContent = upg.power.cost;
+            upgPowerBtn.disabled = gameState.coins < upg.power.cost;
+
+            document.getElementById('lvlRegen').textContent = `Lv.${upg.regen.level}`;
+            document.getElementById('regenStatText').textContent = `${gameState.energyRegen.toFixed(1)}/s`;
+            document.getElementById('costRegen').textContent = upg.regen.cost;
+            upgRegenBtn.disabled = gameState.coins < upg.regen.cost;
+
+            document.getElementById('lvlShield').textContent = `Lv.${upg.shield.level}`;
+            document.getElementById('shieldStatText').textContent = upg.shield.level === 0 ? 'OFF' : `DMG ${Math.round(getOrbitShieldDamage())}`;
+            document.getElementById('costShield').textContent = upg.shield.cost;
+            upgShieldBtn.disabled = gameState.coins < upg.shield.cost;
+
+            const isMaxTurret = upg.turret.level >= upg.turret.maxLevel;
+            document.getElementById('lvlTurret').textContent = `${upg.turret.level}/${upg.turret.maxLevel}`;
+            document.getElementById('turretStatText').textContent = upg.turret.level === 0 ? '0기' : `${upg.turret.level}기 (${Math.round(getTurretDamage())})`;
+            document.getElementById('costTurret').textContent = isMaxTurret ? 'MAX' : upg.turret.cost;
+            upgTurretBtn.disabled = isMaxTurret || gameState.coins < upg.turret.cost;
+
+            document.getElementById('costRepair').textContent = upg.repair.cost;
+            upgRepairBtn.disabled = gameState.coins < upg.repair.cost || gameState.core.hp >= gameState.core.maxHp;
+        }
+
+        /**
+         * ============================================================================
+         * 10. 포인터 조작 (탭·홀드 펄스 연사 / 드래그 방어선 설치 - 조준선 없음)
+         * ============================================================================
+         */
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function firePulse(tx, ty) {
+            const cost = 6;
+            if (gameState.energy < cost) {
+                showToast('에너지가 부족합니다!');
+                return false;
+            }
+            gameState.energy -= cost;
+
+            const cx = gameState.core.x;
+            const cy = gameState.core.y;
+            const angle = Math.atan2(ty - cy, tx - cx);
+            const maxDist = Math.hypot(width, height);
+            let endX = cx + Math.cos(angle) * maxDist;
+            let endY = cy + Math.sin(angle) * maxDist;
+
+            // 레이저 경로상 가장 먼저 닿는 적 또는 보스 방패 탐색
+            let closestDist = maxDist;
+            let hitTarget = null;
+            let hitBlockedByBossShield = false;
+
+            for (const enemy of enemies) {
+                // 1) 보스 회전 방패와 먼저 부딪히는지 체크 (곡선형 실드 패널 판정)
+                if (enemy.type === 'boss' && enemy.shieldCount > 0) {
+                    const shieldOrbitR = enemy.radius + 20;
+                    const shieldHalfArc = Math.min(0.45, (Math.PI / enemy.shieldCount) * 0.58);
+                    for (let s = 0; s < enemy.shieldCount; s++) {
+                        const sAng = enemy.shieldOrbitAngle + (Math.PI * 2 / enemy.shieldCount) * s;
+                        // 방패 호의 중앙 및 양 끝점 기준 선분 체크
+                        const p1x = enemy.x + Math.cos(sAng - shieldHalfArc) * shieldOrbitR;
+                        const p1y = enemy.y + Math.sin(sAng - shieldHalfArc) * shieldOrbitR;
+                        const p2x = enemy.x + Math.cos(sAng) * shieldOrbitR;
+                        const p2y = enemy.y + Math.sin(sAng) * shieldOrbitR;
+                        const p3x = enemy.x + Math.cos(sAng + shieldHalfArc) * shieldOrbitR;
+                        const p3y = enemy.y + Math.sin(sAng + shieldHalfArc) * shieldOrbitR;
+
+                        const dSeg = Math.min(
+                            distToSegment(p1x, p1y, cx, cy, endX, endY),
+                            distToSegment(p2x, p2y, cx, cy, endX, endY),
+                            distToSegment(p3x, p3y, cx, cy, endX, endY)
+                        );
+                        if (dSeg <= 12) {
+                            const dCore = Math.hypot(p2x - cx, p2y - cy);
+                            if (dCore < closestDist) {
+                                closestDist = dCore;
+                                hitTarget = null;
+                                hitBlockedByBossShield = true;
+                            }
+                        }
+                    }
+                }
+
+                // 2) 적 본체와 부딪히는지 체크
+                const dSeg = distToSegment(enemy.x, enemy.y, cx, cy, endX, endY);
+                if (dSeg <= enemy.radius + 6) {
+                    const dCore = Math.hypot(enemy.x - cx, enemy.y - cy);
+                    if (dCore < closestDist) {
+                        closestDist = dCore;
+                        hitTarget = enemy;
+                        hitBlockedByBossShield = false;
+                    }
+                }
+            }
+
+            if (hitTarget || hitBlockedByBossShield) {
+                endX = cx + Math.cos(angle) * closestDist;
+                endY = cy + Math.sin(angle) * closestDist;
+
+                if (hitBlockedByBossShield) {
+                    spawnParticles(endX, endY, '#38bdf8', 7, 90);
+                } else if (hitTarget) {
+                    let finalDmg = gameState.laserDamage;
+                    // 쉴드 사각형 정면 방어 판정 (측면·후면은 100% 관통)
+                    if (hitTarget.hasFrontShield) {
+                        const incomingAngle = Math.atan2(cy - hitTarget.y, cx - hitTarget.x);
+                        const diff = Math.abs(normalizeAngle(incomingAngle - hitTarget.facingAngle));
+                        if (diff <= Math.PI * 0.42) {
+                            finalDmg *= 0.2;
+                            spawnParticles(endX, endY, '#38bdf8', 6, 80);
+                        }
+                    }
+                    spawnParticles(endX, endY, '#00f3ff', 8, 110);
+                    damageEnemy(hitTarget, finalDmg, -1, false, true);
+                }
+            }
+
+            laserBeams.push({
+                x1: cx + Math.cos(angle) * (gameState.core.radius + 4),
+                y1: cy + Math.sin(angle) * (gameState.core.radius + 4),
+                x2: endX,
+                y2: endY,
+                color: '#00f3ff',
+                width: 4.5,
+                life: 0.14,
+                maxLife: 0.14
+            });
+
+            sfx.playPulse();
+            updateHUD();
+            return true;
+        }
+
+        function createBarrier(x1, y1, x2, y2) {
+            const len = Math.hypot(x2 - x1, y2 - y1);
+            if (len < 28) return;
+
+            const cost = Math.min(55, Math.max(16, Math.round(len * 0.16)));
+            if (gameState.energy < cost) {
+                showToast(`방어선 설치에 에너지 ${cost}이 필요합니다!`);
+                return;
+            }
+            gameState.energy -= cost;
+
+            barriers.push({
+                x1, y1, x2, y2,
+                life: 3.0,
+                maxLife: 3.0,
+                hp: 18,
+                hitTimers: new WeakMap()
+            });
+            sfx.playBarrierCreate();
+            spawnParticles((x1 + x2) / 2, (y1 + y2) / 2, '#00f3ff', 12, 95);
+            updateHUD();
+        }
+
+        function onPointerDown(e) {
+            if (!gameState.isRunning || gameState.isPaused || gameState.isDying || gameState.isGameOver || gameState.isVictory) return;
+            sfx.init();
+            const pos = getCanvasCoords(e);
+            pointer.isDown = true;
+            pointer.isDraggingBarrier = false;
+            pointer.isRapidFiring = false;
+            pointer.holdTime = 0;
+            pointer.startX = pos.x;
+            pointer.startY = pos.y;
+            pointer.currX = pos.x;
+            pointer.currY = pos.y;
+            pointer.fireTimer = 0.16;
+        }
+
+        function onPointerMove(e) {
+            if (!pointer.isDown) return;
+            const pos = getCanvasCoords(e);
+            pointer.currX = pos.x;
+            pointer.currY = pos.y;
+
+            // 이미 홀드 연사 모드로 진입했다면 손가락을 움직여도 방어선으로 바뀌지 않고 계속 조준 연사
+            if (pointer.isRapidFiring) return;
+
+            const dragDist = Math.hypot(pointer.currX - pointer.startX, pointer.currY - pointer.startY);
+            if (dragDist > 26) {
+                pointer.isDraggingBarrier = true;
+            }
+        }
+
+        function onPointerUp() {
+            if (!pointer.isDown) return;
+            if (gameState.isRunning && !gameState.isPaused && !gameState.isDying) {
+                if (pointer.isDraggingBarrier) {
+                    createBarrier(pointer.startX, pointer.startY, pointer.currX, pointer.currY);
+                } else if (!pointer.isRapidFiring) {
+                    // 짧게 탭한 경우 정확히 1발 단발 사격!
+                    firePulse(pointer.currX, pointer.currY);
+                }
+            }
+            pointer.isDown = false;
+            pointer.isDraggingBarrier = false;
+            pointer.isRapidFiring = false;
+            pointer.holdTime = 0;
+        }
+
+        canvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.target === canvas) e.preventDefault();
+            onPointerDown(e);
+        }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            if (pointer.isDown) e.preventDefault();
+            onPointerMove(e);
+        }, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+
+        /**
+         * ============================================================================
+         * 11. 메인 게임 업데이트 루프
+         * ============================================================================
+         */
+        function update(dt) {
+            if (!gameState.isRunning || gameState.isPaused || gameState.isGameOver || gameState.isVictory) return;
+
+            if (gameState.shakeTime > 0) gameState.shakeTime -= dt;
+
+            // 코어 파괴 시퀀스 애니메이션 진행 중
+            if (gameState.isDying) {
+                gameState.deathTimer -= dt;
+                gameState.deathBurstTimer -= dt;
+
+                if (gameState.deathBurstTimer <= 0) {
+                    gameState.deathBurstTimer = 0.16;
+                    const offsetAngle = Math.random() * Math.PI * 2;
+                    const offsetDist = Math.random() * 24;
+                    const bx = gameState.core.x + Math.cos(offsetAngle) * offsetDist;
+                    const by = gameState.core.y + Math.sin(offsetAngle) * offsetDist;
+                    const burstColors = ['#f43f5e', '#00f3ff', '#ffbe0b', '#ffffff'];
+                    const col = burstColors[Math.floor(Math.random() * burstColors.length)];
+
+                    sfx.playExplosion(false);
+                    triggerShake(0.25, 14);
+                    spawnParticles(bx, by, col, 18, 240);
+                    spawnShockRing(bx, by, col, 85, 0.35);
+                }
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const pt = particles[i];
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.life -= dt;
+                    if (pt.life <= 0) particles.splice(i, 1);
+                }
+                for (let i = shockRings.length - 1; i >= 0; i--) {
+                    const sr = shockRings[i];
+                    sr.life -= dt;
+                    sr.radius += ((sr.maxRadius - sr.radius) * 10) * dt;
+                    if (sr.life <= 0) shockRings.splice(i, 1);
+                }
+                for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = floatingTexts[i];
+                    ft.y -= 28 * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) floatingTexts.splice(i, 1);
+                }
+
+                if (gameState.deathTimer <= 0) {
+                    sfx.playExplosion(true);
+                    triggerShake(0.55, 22);
+                    spawnParticles(gameState.core.x, gameState.core.y, '#00f3ff', 55, 360);
+                    spawnParticles(gameState.core.x, gameState.core.y, '#f43f5e', 45, 300);
+                    spawnShockRing(gameState.core.x, gameState.core.y, '#ffffff', 280, 0.6);
+                    handleGameOver();
+                }
+                return;
+            }
+
+            // 에너지 회복 & 회전 애니메이션 (원형 방어막은 차분한 속도)
+            gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + gameState.energyRegen * dt);
+            gameState.core.pulseAngle += dt * 2.2;
+            shieldAngle += dt * 0.7;
+
+            // 웨이브 적군 스폰 & 다음 웨이브 / 스테이지 클리어 진행
+            if (waveState.enemiesToSpawn > 0) {
+                waveState.spawnTimer -= dt;
+                if (waveState.spawnTimer <= 0) {
+                    spawnEnemy();
+                    waveState.enemiesToSpawn--;
+                    waveState.spawnTimer = waveState.spawnInterval;
+                }
+            } else if (enemies.length === 0) {
+                waveState.waveClearDelay += dt;
+                if (waveState.waveClearDelay >= 1.25) {
+                    waveState.waveClearDelay = 0;
+                    if (gameState.wave < gameState.maxWaves) {
+                        startWave(gameState.wave + 1);
+                        showToast(`WAVE ${gameState.wave} 시작!`);
+                    } else {
+                        handleStageClear();
+                        return;
+                    }
+                }
+            }
+
+            // 홀드 연사 판정: 같은 자리를 0.16초 이상 누르면 연사 모드 잠금, 이후 드래그해도 계속 추적 연사
+            if (pointer.isDown && !pointer.isDraggingBarrier) {
+                pointer.holdTime += dt;
+                if (!pointer.isRapidFiring && pointer.holdTime >= 0.16) {
+                    pointer.isRapidFiring = true;
+                    firePulse(pointer.currX, pointer.currY);
+                    pointer.fireTimer = 0.16;
+                } else if (pointer.isRapidFiring) {
+                    pointer.fireTimer -= dt;
+                    if (pointer.fireTimer <= 0) {
+                        firePulse(pointer.currX, pointer.currY);
+                        pointer.fireTimer = 0.16;
+                    }
+                }
+            }
+
+            // AI 전투 드론 터렛 공전 (3기 시 정삼각형 120도 유지) & 자동 사격
+            const turretOrbitR = gameState.core.radius + 36;
+            for (let t = 0; t < turrets.length; t++) {
+                const tr = turrets[t];
+                tr.angle += dt * 1.1;
+                tr.fireTimer -= dt;
+
+                const tx = gameState.core.x + Math.cos(tr.angle) * turretOrbitR;
+                const ty = gameState.core.y + Math.sin(tr.angle) * turretOrbitR;
+
+                if (tr.fireTimer <= 0 && enemies.length > 0) {
+                    let nearest = null;
+                    let minD = 430;
+                    for (const enemy of enemies) {
+                        const d = Math.hypot(enemy.x - tx, enemy.y - ty);
+                        if (d < minD) {
+                            minD = d;
+                            nearest = enemy;
+                        }
+                    }
+
+                    if (nearest) {
+                        const aimAngle = Math.atan2(nearest.y - ty, nearest.x - tx);
+                        let endX = nearest.x;
+                        let endY = nearest.y;
+                        let blocked = false;
+
+                        // 보스 회전 방패 체크 (곡선형 실드 패널 판정)
+                        if (nearest.type === 'boss' && nearest.shieldCount > 0) {
+                            const shieldOrbitR = nearest.radius + 20;
+                            const shieldHalfArc = Math.min(0.45, (Math.PI / nearest.shieldCount) * 0.58);
+                            for (let s = 0; s < nearest.shieldCount; s++) {
+                                const sAng = nearest.shieldOrbitAngle + (Math.PI * 2 / nearest.shieldCount) * s;
+                                const p1x = nearest.x + Math.cos(sAng - shieldHalfArc) * shieldOrbitR;
+                                const p1y = nearest.y + Math.sin(sAng - shieldHalfArc) * shieldOrbitR;
+                                const p2x = nearest.x + Math.cos(sAng) * shieldOrbitR;
+                                const p2y = nearest.y + Math.sin(sAng) * shieldOrbitR;
+                                const p3x = nearest.x + Math.cos(sAng + shieldHalfArc) * shieldOrbitR;
+                                const p3y = nearest.y + Math.sin(sAng + shieldHalfArc) * shieldOrbitR;
+
+                                const dSeg = Math.min(
+                                    distToSegment(p1x, p1y, tx, ty, nearest.x, nearest.y),
+                                    distToSegment(p2x, p2y, tx, ty, nearest.x, nearest.y),
+                                    distToSegment(p3x, p3y, tx, ty, nearest.x, nearest.y)
+                                );
+                                if (dSeg <= 12) {
+                                    endX = p2x;
+                                    endY = p2y;
+                                    blocked = true;
+                                    spawnParticles(p2x, p2y, '#38bdf8', 5, 75);
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (!blocked) {
+                            let finalDmg = getTurretDamage();
+                            // 쉴드 사각형 정면 방패 판정 (AI 터렛 레이저도 정면은 막히고 측면/후면은 관통)
+                            if (nearest.hasFrontShield) {
+                                const incomingAngle = Math.atan2(ty - nearest.y, tx - nearest.x);
+                                const diff = Math.abs(normalizeAngle(incomingAngle - nearest.facingAngle));
+                                if (diff <= Math.PI * 0.42) {
+                                    finalDmg *= 0.2;
+                                    spawnParticles(endX, endY, '#38bdf8', 5, 70);
+                                }
+                            }
+                            spawnParticles(endX, endY, '#ffbe0b', 6, 95);
+                            damageEnemy(nearest, finalDmg, -1, false);
+                        }
+
+                        laserBeams.push({
+                            x1: tx + Math.cos(aimAngle) * 10,
+                            y1: ty + Math.sin(aimAngle) * 10,
+                            x2: endX,
+                            y2: endY,
+                            color: '#ffbe0b',
+                            width: 3.2,
+                            life: 0.14,
+                            maxLife: 0.14
+                        });
+                        tr.fireTimer = 1.65;
+                    }
+                }
+            }
+
+            // 직선 레이저 빔 잔상 수명 업데이트
+            for (let i = laserBeams.length - 1; i >= 0; i--) {
+                laserBeams[i].life -= dt;
+                if (laserBeams[i].life <= 0) {
+                    laserBeams.splice(i, 1);
+                }
+            }
+
+            // 드래그 레이저 방어선 수명 업데이트
+            for (let i = barriers.length - 1; i >= 0; i--) {
+                const b = barriers[i];
+                b.life -= dt;
+                if (b.life <= 0 || b.hp <= 0) {
+                    barriers.splice(i, 1);
+                }
+            }
+
+            // 적군 이동 및 통과형 방어막/방어선/코어 충돌 판정
+            const hasOrbitShield = gameState.upgrades.shield.level > 0;
+            const orbitShieldR = getOrbitShieldRadius();
+            const orbitShieldDmg = getOrbitShieldDamage();
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                const dx = gameState.core.x - enemy.x;
+                const dy = gameState.core.y - enemy.y;
+                const angle = Math.atan2(dy, dx);
+
+                enemy.facingAngle = angle;
+                if (enemy.hasFrontShield) {
+                    enemy.rot = angle;
+                } else {
+                    enemy.rot += enemy.rotSpeed * dt;
+                }
+
+                // 글리치 순간이동 처리
+                if (enemy.type === 'glitch') {
+                    enemy.blinkCooldown -= dt;
+                    if (enemy.blinkCooldown <= 0) {
+                        enemy.blinkCooldown = 2.2 + Math.random();
+                        const sideStep = (Math.random() > 0.5 ? 1 : -1) * 58;
+                        const perp = angle + Math.PI / 2;
+                        spawnParticles(enemy.x, enemy.y, '#e879f9', 8, 80);
+                        enemy.x += Math.cos(perp) * sideStep + Math.cos(angle) * 22;
+                        enemy.y += Math.sin(perp) * sideStep + Math.sin(angle) * 22;
+                    }
+                }
+
+                // 보스 특수 패턴 업데이트 (회전 방패, 원거리 포격, 부하 소환)
+                if (enemy.type === 'boss') {
+                    enemy.shieldOrbitAngle += dt * 1.45;
+
+                    if (enemy.canShoot) {
+                        enemy.shootTimer -= dt;
+                        if (enemy.shootTimer <= 0) {
+                            enemy.shootTimer = enemy.unblockableShot ? 2.5 : 2.2;
+                            const projSpd = enemy.unblockableShot ? 255 : 220;
+                            enemyProjectiles.push({
+                                x: enemy.x + Math.cos(angle) * (enemy.radius + 8),
+                                y: enemy.y + Math.sin(angle) * (enemy.radius + 8),
+                                vx: Math.cos(angle) * projSpd,
+                                vy: Math.sin(angle) * projSpd,
+                                radius: enemy.unblockableShot ? 8 : 7,
+                                damage: 18 + gameState.stage * 2,
+                                unblockable: enemy.unblockableShot
+                            });
+                        }
+                    }
+
+                    if (enemy.canSummon) {
+                        enemy.summonTimer -= dt;
+                        if (enemy.summonTimer <= 0) {
+                            enemy.summonTimer = 5.4;
+                            for (const side of [-1, 1]) {
+                                const sAng = angle + side * 1.15;
+                                spawnEnemy(Math.random() < 0.5 ? 'fast' : 'normal', {
+                                    x: enemy.x + Math.cos(sAng) * (enemy.radius + 24),
+                                    y: enemy.y + Math.sin(sAng) * (enemy.radius + 24)
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // 모든 적(보스 포함) 넉백 없이 코어를 향해 전진
+                enemy.x += Math.cos(angle) * enemy.speed * dt;
+                enemy.y += Math.sin(angle) * enemy.speed * dt;
+
+                // 1) 원형 궤도 방어막 통과 & 지속 데미지 (적이 멈추지 않고 통과하면서 0.45초마다 감전 데미지)
+                if (hasOrbitShield) {
+                    const distToCore = Math.hypot(enemy.x - gameState.core.x, enemy.y - gameState.core.y);
+                    if (distToCore <= orbitShieldR + enemy.radius && distToCore >= gameState.core.radius) {
+                        enemy.shieldTickTimer = (enemy.shieldTickTimer || 0) - dt;
+                        if (enemy.shieldTickTimer <= 0) {
+                            enemy.shieldTickTimer = 0.45;
+                            spawnParticles(enemy.x, enemy.y, '#a855f7', 5, 85);
+                            damageEnemy(enemy, orbitShieldDmg, i, false);
+                            if (enemy.hp <= 0) continue;
+                        }
+                    }
+                }
+
+                // 2) 플레이어 드래그 레이저 방어선 통과 (닿아 있는 동안 0.18초마다 연속 감전 데미지)
+                for (let bIdx = barriers.length - 1; bIdx >= 0; bIdx--) {
+                    const b = barriers[bIdx];
+                    const d = distToSegment(enemy.x, enemy.y, b.x1, b.y1, b.x2, b.y2);
+                    if (d <= enemy.radius + 6) {
+                        const prevTimer = b.hitTimers.get(enemy) || 0;
+                        if (prevTimer <= 0) {
+                            b.hitTimers.set(enemy, 0.18);
+                            b.hp -= enemy.type === 'boss' ? 1.5 : 0.6;
+                            spawnParticles(enemy.x, enemy.y, '#00f3ff', 6, 110);
+                            spawnShockRing(enemy.x, enemy.y, '#00f3ff', 16, 0.14);
+                            const barrierDmg = gameState.laserDamage * 0.45;
+                            damageEnemy(enemy, barrierDmg, i, false);
+                            if (enemy.hp <= 0) break;
+                        } else {
+                            b.hitTimers.set(enemy, prevTimer - dt);
+                        }
+                    } else {
+                        b.hitTimers.delete(enemy);
+                    }
+                }
+                if (enemy.hp <= 0) continue;
+
+                // 3) 중앙 코어 직접 충돌
+                if (Math.hypot(gameState.core.x - enemy.x, gameState.core.y - enemy.y) <= gameState.core.radius + enemy.radius) {
+                    gameState.core.hp -= enemy.damage;
+                    sfx.playCoreHit();
+                    triggerShake(0.28, 10);
+                    spawnParticles(enemy.x, enemy.y, '#f43f5e', 18, 180);
+                    spawnFloatingText(gameState.core.x, gameState.core.y - 34, `-${Math.round(enemy.damage)}`, '#f43f5e', 16);
+
+                    if (enemy.type !== 'boss') {
+                        enemies.splice(i, 1);
+                    } else {
+                        enemy.x = gameState.core.x - Math.cos(angle) * (gameState.core.radius + enemy.radius + 2);
+                        enemy.y = gameState.core.y - Math.sin(angle) * (gameState.core.radius + enemy.radius + 2);
+                    }
+
+                    if (gameState.core.hp <= 0 && !gameState.isDying) {
+                        gameState.core.hp = 0;
+                        gameState.isDying = true;
+                        gameState.deathTimer = 1.45;
+                        gameState.deathBurstTimer = 0;
+                        sfx.playCoreHit();
+                        updateHUD();
+                        return;
+                    }
+                }
+            }
+
+            // 보스 에너지 투사체 업데이트 (Stage 6 unblockable 투사체는 방어선/방어막 관통!)
+            for (let p = enemyProjectiles.length - 1; p >= 0; p--) {
+                const proj = enemyProjectiles[p];
+                proj.x += proj.vx * dt;
+                proj.y += proj.vy * dt;
+
+                let blocked = false;
+                if (!proj.unblockable) {
+                    for (let bIdx = barriers.length - 1; bIdx >= 0; bIdx--) {
+                        const b = barriers[bIdx];
+                        if (distToSegment(proj.x, proj.y, b.x1, b.y1, b.x2, b.y2) <= proj.radius + 4) {
+                            b.hp -= 1;
+                            spawnParticles(proj.x, proj.y, '#00f3ff', 6, 90);
+                            enemyProjectiles.splice(p, 1);
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) continue;
+
+                    if (gameState.upgrades.shield.level > 0) {
+                        const shieldR = getOrbitShieldRadius();
+                        const distCore = Math.hypot(proj.x - gameState.core.x, proj.y - gameState.core.y);
+                        if (Math.abs(distCore - shieldR) <= proj.radius + 7) {
+                            spawnParticles(proj.x, proj.y, '#a855f7', 6, 90);
+                            enemyProjectiles.splice(p, 1);
+                            continue;
+                        }
+                    }
+                }
+
+                const distCoreHit = Math.hypot(proj.x - gameState.core.x, proj.y - gameState.core.y);
+                if (distCoreHit <= gameState.core.radius + proj.radius) {
+                    gameState.core.hp -= proj.damage;
+                    sfx.playCoreHit();
+                    triggerShake(0.2, 7);
+                    spawnParticles(proj.x, proj.y, proj.unblockable ? '#fb7185' : '#f43f5e', 10, 120);
+                    enemyProjectiles.splice(p, 1);
+
+                    if (gameState.core.hp <= 0 && !gameState.isDying) {
+                        gameState.core.hp = 0;
+                        gameState.isDying = true;
+                        gameState.deathTimer = 1.45;
+                        gameState.deathBurstTimer = 0;
+                        sfx.playCoreHit();
+                        updateHUD();
+                        return;
+                    }
+                    continue;
+                }
+
+                if (proj.x < -50 || proj.x > width + 50 || proj.y < -50 || proj.y > height + 50) {
+                    enemyProjectiles.splice(p, 1);
+                }
+            }
+
+            // 파티클, 충격파, 데미지 텍스트 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = shockRings.length - 1; i >= 0; i--) {
+                const sr = shockRings[i];
+                sr.life -= dt;
+                sr.radius += ((sr.maxRadius - sr.radius) * 9) * dt;
+                if (sr.life <= 0) shockRings.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 26 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            updateHUD();
+        }
+
+        /**
+         * ============================================================================
+         * 12. 캔버스 렌더링 엔진
+         * ============================================================================
+         */
+        function drawPolygon(x, y, radius, sides, rotation) {
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+                const a = rotation + (Math.PI * 2 / sides) * i;
+                const px = x + Math.cos(a) * radius;
+                const py = y + Math.sin(a) * radius;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+        }
+
+        function render() {
+            ctx.save();
+            ctx.fillStyle = '#05050a';
+            ctx.fillRect(0, 0, width, height);
+
+            if (gameState.shakeTime > 0) {
+                const sx = (Math.random() - 0.5) * gameState.shakeIntensity * 2;
+                const sy = (Math.random() - 0.5) * gameState.shakeIntensity * 2;
+                ctx.translate(sx, sy);
+            }
+
+            // 1) 사이버 그리드 배경
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.045)';
+            ctx.lineWidth = 1;
+            const gridSize = 48;
+            for (let gx = (width / 2) % gridSize; gx < width; gx += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, height);
+                ctx.stroke();
+            }
+            for (let gy = (height / 2) % gridSize; gy < height; gy += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(width, gy);
+                ctx.stroke();
+            }
+
+            const cx = gameState.core.x;
+            const cy = gameState.core.y;
+
+            // 2) 원형 궤도 방어막 렌더링 (차분한 회전 속도 & 통과형 에너지 필드)
+            if (gameState.upgrades.shield.level > 0 && !gameState.isGameOver) {
+                const shieldR = getOrbitShieldRadius();
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, shieldR, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.05)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = '#a855f7';
+                ctx.shadowBlur = 14;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, shieldR - 4, shieldAngle, shieldAngle + Math.PI * 2);
+                ctx.setLineDash([12, 16]);
+                ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 7) 직선 레이저 빔 렌더링
+            for (const beam of laserBeams) {
+                const alpha = Math.max(0, beam.life / beam.maxLife);
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(beam.x1, beam.y1);
+                ctx.lineTo(beam.x2, beam.y2);
+                ctx.strokeStyle = beam.color;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = beam.width * alpha + 1.5;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = beam.color;
+                ctx.shadowBlur = 16;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(beam.x1, beam.y1);
+                ctx.lineTo(beam.x2, beam.y2);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = Math.max(1, beam.width * 0.4 * alpha);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3) 드래그 방어선(레이저 배리어) 렌더링 (3초간 유지 후 부드럽게 연해지며 소멸)
+            for (const b of barriers) {
+                const ratio = Math.max(0, b.life / b.maxLife);
+                // 초반에는 선명하게 유지되다가 마지막 1.2초 동안 부드럽게 페이드아웃
+                const alpha = ratio > 0.4 ? 1 : Math.pow(ratio / 0.4, 1.5);
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.strokeStyle = `rgba(0, 243, 255, ${alpha})`;
+                ctx.lineWidth = 1.5 + 3.5 * alpha;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = '#00f3ff';
+                ctx.shadowBlur = 16 * alpha;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+                ctx.lineWidth = 0.6 + 1.2 * alpha;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 4) 드래그 미리보기 가이드 (조준십자선 없이 라인 가이드만 표시)
+            if (pointer.isDown && pointer.isDraggingBarrier) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(pointer.startX, pointer.startY);
+                ctx.lineTo(pointer.currX, pointer.currY);
+                ctx.setLineDash([8, 6]);
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.65)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 5) 중앙 네온 코어 렌더링 (파괴 시퀀스 시 과부하 팽창 및 균열 이펙트)
+            if (!gameState.isGameOver) {
+                ctx.save();
+                const isDying = gameState.isDying;
+                const deathProgress = isDying ? Math.max(0, 1 - gameState.deathTimer / 1.45) : 0;
+                const coreR = gameState.core.radius * (isDying ? 1 + Math.sin(deathProgress * Math.PI * 6) * 0.18 + deathProgress * 0.35 : 1);
+                const enRatio = gameState.energy / gameState.maxEnergy;
+
+                // 외곽 실시간 에너지 링
+                ctx.beginPath();
+                ctx.arc(cx, cy, coreR + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * enRatio);
+                ctx.strokeStyle = isDying ? 'rgba(244, 63, 94, 0.85)' : 'rgba(0, 243, 255, 0.55)';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // 코어 본체
+                ctx.beginPath();
+                ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+                ctx.fillStyle = isDying ? '#2a0814' : '#081226';
+                ctx.fill();
+                ctx.strokeStyle = isDying ? '#f43f5e' : '#00f3ff';
+                ctx.lineWidth = isDying ? 4.5 : 3;
+                ctx.shadowColor = isDying ? '#f43f5e' : '#00f3ff';
+                ctx.shadowBlur = isDying ? 32 : 20;
+                ctx.stroke();
+
+                // 내부 회전 기하학 코어
+                const spinAngle = isDying ? gameState.core.pulseAngle + deathProgress * 14 : gameState.core.pulseAngle;
+                drawPolygon(cx, cy, coreR * 0.62, 3, spinAngle);
+                ctx.strokeStyle = isDying ? '#fda4af' : '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                drawPolygon(cx, cy, coreR * 0.62, 3, -spinAngle + Math.PI);
+                ctx.strokeStyle = isDying ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 243, 255, 0.6)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // 파괴 진행 중 내부 균열선(Cracks) 표시
+                if (isDying) {
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    for (let c = 0; c < 6; c++) {
+                        const ca = (Math.PI * 2 / 6) * c + 0.3;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy);
+                        ctx.lineTo(cx + Math.cos(ca) * coreR * 0.5, cy + Math.sin(ca) * coreR * 0.5);
+                        ctx.lineTo(cx + Math.cos(ca + 0.25) * coreR * 0.95, cy + Math.sin(ca + 0.25) * coreR * 0.95);
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            // 6) AI 전투 드론 터렛 렌더링 (육각 장갑 + 트윈 레일건 포신 + 후면 추진기)
+            const turretOrbitR = gameState.core.radius + 36;
+            for (const tr of turrets) {
+                const tx = cx + Math.cos(tr.angle) * turretOrbitR;
+                const ty = cy + Math.sin(tr.angle) * turretOrbitR;
+
+                ctx.save();
+                ctx.translate(tx, ty);
+                ctx.rotate(tr.angle);
+
+                // 트윈 레일건 포신
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(2, -6.5, 11, 3);
+                ctx.fillRect(2, 3.5, 11, 3);
+
+                // 육각 장갑 본체
+                drawPolygon(0, 0, 8.5, 6, 0);
+                ctx.fillStyle = '#1e1b08';
+                ctx.fill();
+                ctx.strokeStyle = '#ffbe0b';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = '#ffbe0b';
+                ctx.shadowBlur = 12;
+                ctx.stroke();
+
+                // 중앙 에너지 코어 점 & 후면 추진기
+                ctx.beginPath();
+                ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(-8, -3.5);
+                ctx.lineTo(-13, 0);
+                ctx.lineTo(-8, 3.5);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // 8) 적군 및 보스 렌더링 (각 몬스터 고유 컬러 체력바)
+            for (const enemy of enemies) {
+                ctx.save();
+
+                // 빛나는 코어 몬스터 전용 아우라 & 프리즘 코어 광채
+                if (enemy.type === 'core_crystal') {
+                    const pulse = 0.75 + Math.sin(performance.now() * 0.01) * 0.25;
+                    ctx.beginPath();
+                    ctx.arc(enemy.x, enemy.y, enemy.radius + 7 * pulse, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(232, 121, 249, 0.18)';
+                    ctx.fill();
+                }
+
+                drawPolygon(enemy.x, enemy.y, enemy.radius, enemy.sides, enemy.rot);
+                ctx.fillStyle = enemy.type === 'core_crystal' ? 'rgba(88, 28, 135, 0.9)' : 'rgba(10, 14, 28, 0.88)';
+                ctx.fill();
+                ctx.strokeStyle = enemy.color;
+                ctx.lineWidth = enemy.type === 'boss' ? 3.5 : (enemy.type === 'core_crystal' ? 3 : 2.4);
+                ctx.shadowColor = enemy.color;
+                ctx.shadowBlur = enemy.type === 'boss' ? 20 : (enemy.type === 'core_crystal' ? 22 : 12);
+                ctx.stroke();
+
+                // 빛나는 코어 몬스터 내부 다이아몬드 핵
+                if (enemy.type === 'core_crystal') {
+                    drawPolygon(enemy.x, enemy.y, enemy.radius * 0.5, 4, -enemy.rot * 1.5);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                }
+
+                // 쉴드 사각형 정면 에너지 방패 호(Arc) 및 장갑 플레이트 렌더링
+                if (enemy.hasFrontShield) {
+                    const shieldR = enemy.radius + 6;
+                    const startA = enemy.facingAngle - Math.PI * 0.42;
+                    const endA = enemy.facingAngle + Math.PI * 0.42;
+
+                    ctx.beginPath();
+                    ctx.arc(enemy.x, enemy.y, shieldR, startA, endA);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 5.5;
+                    ctx.lineCap = 'round';
+                    ctx.shadowColor = '#38bdf8';
+                    ctx.shadowBlur = 14;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(enemy.x, enemy.y, shieldR, startA + 0.08, endA - 0.08);
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // 보스 회전 방패 패널 렌더링 (곡선형 에너지 방패)
+                if (enemy.type === 'boss' && enemy.shieldCount > 0) {
+                    const sOrbit = enemy.radius + 20;
+                    const halfArc = Math.min(0.45, (Math.PI / enemy.shieldCount) * 0.58);
+                    for (let s = 0; s < enemy.shieldCount; s++) {
+                        const sAng = enemy.shieldOrbitAngle + (Math.PI * 2 / enemy.shieldCount) * s;
+                        const startA = sAng - halfArc;
+                        const endA = sAng + halfArc;
+
+                        // 외곽 네온 에너지 방패 곡선
+                        ctx.beginPath();
+                        ctx.arc(enemy.x, enemy.y, sOrbit, startA, endA);
+                        ctx.strokeStyle = '#38bdf8';
+                        ctx.lineWidth = 7;
+                        ctx.lineCap = 'round';
+                        ctx.shadowColor = '#0ea5e9';
+                        ctx.shadowBlur = 16;
+                        ctx.stroke();
+
+                        // 내부 하얀색 코어 코팅 라인
+                        ctx.beginPath();
+                        ctx.arc(enemy.x, enemy.y, sOrbit, startA + 0.04, endA - 0.04);
+                        ctx.strokeStyle = '#e0f2fe';
+                        ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                    }
+                }
+
+                // 몬스터 고유 컬러 체력바 (피격 시 또는 보스일 때 표시)
+                if (enemy.hp < enemy.maxHp || enemy.type === 'boss') {
+                    const barW = enemy.type === 'boss' ? enemy.radius * 2.2 : enemy.radius * 1.8;
+                    const barH = enemy.type === 'boss' ? 5 : 3.5;
+                    const bx = enemy.x - barW / 2;
+                    const by = enemy.y - enemy.radius - 12;
+                    const ratio = Math.max(0, enemy.hp / enemy.maxHp);
+
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                    ctx.fillRect(bx, by, barW, barH);
+                    ctx.fillStyle = enemy.color;
+                    ctx.fillRect(bx, by, barW * ratio, barH);
+                }
+
+                ctx.restore();
+            }
+
+            // 9) 보스 투사체 렌더링
+            for (const proj of enemyProjectiles) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+                ctx.fillStyle = proj.unblockable ? '#f43f5e' : '#fb923c';
+                ctx.shadowColor = proj.unblockable ? '#f43f5e' : '#fb923c';
+                ctx.shadowBlur = 14;
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 10) 충격파 링 렌더링
+            for (const sr of shockRings) {
+                const alpha = Math.max(0, sr.life / sr.maxLife);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(sr.x, sr.y, sr.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = sr.color;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 11) 파편 파티클 렌더링
+            for (const pt of particles) {
+                const alpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 12) 플로팅 데미지 & 코인 텍스트 렌더링
+            for (const ft of floatingTexts) {
+                const alpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = `bold ${ft.size}px Orbitron, sans-serif`;
+                ctx.fillStyle = ft.color;
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * 13. 메인 애니메이션 루프 & 초기 화면 세팅
+         * ============================================================================
+         */
+        let lastTimestamp = 0;
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            renderStageGrid();
+            updateMetaShopUI();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
