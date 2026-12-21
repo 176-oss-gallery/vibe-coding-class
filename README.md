@@ -99,7 +99,9 @@ python tools/tally.py likes.csv
 
 | 점검 | 결과 |
 |---|---|
-| 외부 주소, 외부 파일(script·link·@import) | 실패 |
+| 외부 주소, 외부 파일(script·link·@import) | 실패 (아래 허용 목록은 제외) |
+| 허용 목록: three.js, Tone.js, tailwind, 구글 글꼴(`fonts.googleapis.com`·`fonts.gstatic.com`, 미리 연결 줄 포함) | 경고 (학교 인터넷에서 열리는지 확인) |
+| CSS로만 허용: font-awesome 아이콘(`cdnjs.cloudflare.com/ajax/libs/font-awesome/`), pretendard 글꼴(`cdn.jsdelivr.net/gh/orioncactus/pretendard`). `<script src>`나 `.js` 주소로 부르면 실패 | 경고 |
 | fetch·XMLHttpRequest·WebSocket·window.open·document.cookie | 실패 |
 | 이메일·전화번호 형태, 작성자의 학번·이름이 코드나 제목에 있음 | 실패 |
 | 금칙어 | 실패 |

@@ -37,12 +37,22 @@ REL_RE = re.compile(r'(?:src|href)\s*=\s*["\']//[^"\']+', re.I)
 ALLOW_RE = re.compile(r'^https://(?:cdnjs\.cloudflare\.com/ajax/libs/three\.js/|cdn\.jsdelivr\.net/npm/three@|unpkg\.com/three@'
                       r'|cdnjs\.cloudflare\.com/ajax/libs/tone/|cdn\.jsdelivr\.net/npm/tone@|unpkg\.com/tone@'
                       r'|cdn\.tailwindcss\.com(?:[/?#]|$)|fonts\.(?:googleapis|gstatic)\.com(?:[/?#]|$))', re.I)
+# CSS(link href, @import)로만 허용하는 아이콘·글꼴(교사 결정 2026-12-21): font-awesome, pretendard.
+# <script src> 로 부르거나 .js 주소면 실패. CSP 도 style-src·font-src 에만 열었다. 같은 목록이 Publish.gs·site/index.html 에도 있다.
+CSS_ALLOW_RE = re.compile(r'^https://(?:cdnjs\.cloudflare\.com/ajax/libs/font-awesome/|cdn\.jsdelivr\.net/gh/orioncactus/pretendard(?:@[^/?#\s]+)?/)'
+                          r'(?![^?#\s]*\.m?js(?:[?#]|$))', re.I)
+SCRIPT_SRC_RE = re.compile(r"""<script(?=[\s/>])[^>]*?\ssrc\s*=\s*["']?([^"'\s>]*)""", re.I)
 # 외부 파일을 부르는 곳(script src, link href, @import)의 주소
 EXTREF_RE = re.compile(r"""<(?:script|link)(?=[\s/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)""", re.I)
 
 
 def ext_allowed(url):
-    return bool(ALLOW_RE.match(url))
+    return bool(ALLOW_RE.match(url) or CSS_ALLOW_RE.match(url))
+
+
+def script_refs_bad(html):
+    """<script src> 로 CSS 전용 도구(아이콘·글꼴)를 부르면 True"""
+    return any(CSS_ALLOW_RE.match(u) and not ALLOW_RE.match(u) for u in SCRIPT_SRC_RE.findall(html))
 
 
 def ext_refs(html):
@@ -132,11 +142,11 @@ def check_html(html, sid, name, banned=(), roster_re=None):
     urls = [u for u in all_urls if not ext_allowed(u)] + REL_RE.findall(html)
     if urls:
         out.append(('fail', 'EXT_URL', '외부 주소: ' + ', '.join(urls[:3])))
-    if any(not ext_allowed(u) for u in ext_refs(html)):
+    if any(not ext_allowed(u) for u in ext_refs(html)) or script_refs_bad(html):
         out.append(('fail', 'EXT_FILE', '외부 파일(script/link/@import) 사용'))
     ok_urls = [u for u in all_urls if ext_allowed(u)]
     if ok_urls:
-        out.append(('warn', 'EXT_OK', '허용된 외부 도구 사용(three.js·Tone.js·tailwind·구글 글꼴): 학교 인터넷에서 열리는지 확인'))
+        out.append(('warn', 'EXT_OK', '허용된 외부 도구 사용(three.js·Tone.js·tailwind·구글 글꼴·font-awesome·pretendard): 학교 인터넷에서 열리는지 확인'))
     api = sorted(set(API_RE.findall(html)))
     if api:
         out.append(('fail', 'API', '네트워크·위험 코드: ' + ', '.join(api)))
@@ -144,7 +154,10 @@ def check_html(html, sid, name, banned=(), roster_re=None):
         out.append(('warn', 'EVAL', 'eval/new Function 사용'))
     if STORE_RE.search(html):
         out.append(('warn', 'STORAGE', '저장 기능(localStorage 등) 사용: 갤러리에서는 동작하지 않을 수 있음'))
-    if EMAIL_RE.search(html) or PHONE_RE.search(html):
+    pii_text = html  # 허용된 도구 주소(예: three@0.160.0, pretendard@v1.3.9)는 이메일처럼 보여도 빼고 본다
+    for u in ok_urls:
+        pii_text = pii_text.replace(u, ' ')
+    if EMAIL_RE.search(pii_text) or PHONE_RE.search(pii_text):
         out.append(('fail', 'PII', '이메일 또는 전화번호 형태가 있음'))
     if sid and sid in html or (name and len(name) >= 2 and name in html):
         out.append(('fail', 'NAME_IN_CODE', '작성자의 학번 또는 이름이 코드에 있음'))

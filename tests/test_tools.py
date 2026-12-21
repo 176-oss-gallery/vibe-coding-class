@@ -103,6 +103,38 @@ class Checks(unittest.TestCase):
         # 허용 도구를 써도 인터넷 연결 코드는 그대로 실패
         self.assertIn('API', self.codes(page(extra=ok[0] + '<script>fetch("https://cdn.tailwindcss.com")</script>')))
 
+    def test_css_only_tools(self):
+        # font-awesome 아이콘·pretendard 글꼴은 CSS(link, @import)로만 통과, 스크립트로 부르면 실패
+        ok = ['<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">',
+              '<style>@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css");</style>',
+              '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">',
+              '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">']
+        for x in ok:
+            c = self.codes(page(extra=x))
+            self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
+            self.assertNotIn('PII', c, x)
+        self.assertIn('PII', self.codes(page(extra=ok[2] + ' kid@school.kr')))
+        bad = ['<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></script>',
+               '<script>var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"</script>',
+               '<script src="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/x.js"></script>',
+               '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/someone-else/pretendard@v1/x.css">',
+               '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard-evil@v1/x.css">',
+               '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome-evil/1/x.css">',
+               '<script src="https://www.gstatic.com/x/a.js"></script>',
+               '<link rel="stylesheet" href="https://www.gstatic.com/x/a.css">',
+               '<script>var c={"gemini.google.com","proxieddomains"}</script><link href="https://gemini.google.com","proxieddomains">']
+        for x in bad:
+            c = self.codes(page(extra=x))
+            self.assertTrue('EXT_URL' in c or 'EXT_FILE' in c, x)
+        import publish
+        script_src = publish.CSP.split('script-src')[1].split(';')[0]
+        self.assertNotIn('font-awesome', script_src); self.assertNotIn('orioncactus', script_src)
+        for part in ('style-src', 'font-src'):
+            sec = publish.CSP.split(part)[1].split(';')[0]
+            self.assertIn('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/', sec)
+            self.assertIn('https://cdn.jsdelivr.net/gh/orioncactus/', sec)
+
     def test_csp_allows_only_listed_tools(self):
         import publish
         csp = publish.CSP

@@ -15,11 +15,19 @@ var PUB_NAME_IGNORE = ['테스트', '이동하'];
 // 보안 규칙: tools/publish.py 의 CSP 와 글자 하나까지 같아야 한다(테스트로 확인)
 var PUB_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ " +
   "https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; " +
-  "style-src 'unsafe-inline' https://fonts.googleapis.com; " +
-  "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; " +
+  "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; " +
+  "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; worker-src blob:; " +
   "connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
 // 허용하는 외부 도구(tools/common.py 의 ALLOW_RE 와 같음): three.js(3D), tailwind, 구글 글꼴
 var PUB_ALLOW_RE = /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/|cdn\.jsdelivr\.net\/npm\/three@|unpkg\.com\/three@|cdnjs\.cloudflare\.com\/ajax\/libs\/tone\/|cdn\.jsdelivr\.net\/npm\/tone@|unpkg\.com\/tone@|cdn\.tailwindcss\.com(?:[\/?#]|$)|fonts\.(?:googleapis|gstatic)\.com(?:[\/?#]|$))/i;
+// CSS(link href, @import)로만 허용하는 아이콘·글꼴(tools/common.py 의 CSS_ALLOW_RE 와 같음): font-awesome, pretendard. <script src>·.js 주소는 실패
+var PUB_CSS_ALLOW_RE = /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/font-awesome\/|cdn\.jsdelivr\.net\/gh\/orioncactus\/pretendard(?:@[^\/?#\s]+)?\/)(?![^?#\s]*\.m?js(?:[?#]|$))/i;
+function pubExtOk(u) { return PUB_ALLOW_RE.test(u) || PUB_CSS_ALLOW_RE.test(u); }
+function pubScriptRefsBad(html) {
+  var re = /<script(?=[\s\/>])[^>]*?\ssrc\s*=\s*["']?([^"'\s>]*)/gi, m;
+  while ((m = re.exec(html))) { if (PUB_CSS_ALLOW_RE.test(m[1]) && !PUB_ALLOW_RE.test(m[1])) return true; }
+  return false;
+}
 var PUB_EXTREF_RE = /<(?:script|link)(?=[\s\/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)/gi;
 
 function pubExtRefs(html) {
@@ -99,7 +107,7 @@ function pubExtUses(html) {
     .concat(pubExtRefs(html).filter(function (u) { return u && !/^(?:https?:)?\/\//i.test(u); }));
   var by = {};
   urls.forEach(function (u) {
-    var k = pubToolKey(u), ok = PUB_ALLOW_RE.test(u);
+    var k = pubToolKey(u), ok = pubExtOk(u);
     by[k] = by[k] === undefined ? ok : (by[k] && ok);
   });
   return Object.keys(by).map(function (k) { return { key: k, allowed: by[k] }; });
@@ -138,16 +146,18 @@ function pubCheck(part, sid, name, banned, otherNames) {
   else if (size >= PUB_SIZE_WARN) add('warn', '크기 500KB 이상');
   if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) add('fail', 'HTML 전체가 아님');
   var allUrls = pubUniq_(html.match(/https?:\/\/(?!www\.w3\.org\/)[^\s"'<>)]+/gi) || []);
-  var urls = pubUniq_(allUrls.filter(function (u) { return !PUB_ALLOW_RE.test(u); })
+  var urls = pubUniq_(allUrls.filter(function (u) { return !pubExtOk(u); })
     .concat(html.match(/(?:src|href)\s*=\s*["']\/\/[^"']+/gi) || []));
   if (urls.length) add('fail', '외부 주소: ' + urls.slice(0, 3).join(', '));
-  if (pubExtRefs(html).some(function (u) { return !PUB_ALLOW_RE.test(u); })) add('fail', '외부 파일(script/link/@import) 사용');
-  if (allUrls.some(function (u) { return PUB_ALLOW_RE.test(u); })) add('warn', '허용된 외부 도구 사용(three.js·Tone.js·tailwind·구글 글꼴): 학교 인터넷에서 열리는지 확인');
+  if (pubExtRefs(html).some(function (u) { return !pubExtOk(u); }) || pubScriptRefsBad(html)) add('fail', '외부 파일(script/link/@import) 사용');
+  if (allUrls.some(pubExtOk)) add('warn', '허용된 외부 도구 사용(three.js·Tone.js·tailwind·구글 글꼴·font-awesome·pretendard): 학교 인터넷에서 열리는지 확인');
   var api = html.match(/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|window\.open|document\.cookie)\b/g);
   if (api) add('fail', '네트워크·위험 코드: ' + pubUniq_(api).slice(0, 3).join(', '));
   if (/\beval\s*\(|new\s+Function\s*\(/.test(html)) add('warn', 'eval/new Function 사용');
   if (/\b(localStorage|sessionStorage|indexedDB)\b/.test(html)) add('warn', '저장 기능 사용: 갤러리에서는 동작하지 않을 수 있음');
-  if (/[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{2,63}/.test(all) || /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(all)) add('fail', '이메일 또는 전화번호 형태가 있음');
+  var piiText = all; // 허용된 도구 주소(예: three@0.160.0, pretendard@v1.3.9)는 이메일처럼 보여도 빼고 본다
+  allUrls.filter(pubExtOk).forEach(function (u) { piiText = piiText.split(u).join(' '); });
+  if (/[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{2,63}/.test(piiText) || /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(piiText)) add('fail', '이메일 또는 전화번호 형태가 있음');
   if (all.indexOf(sid) >= 0 || (name && name.length >= 2 && all.indexOf(name) >= 0)) add('fail', '작성자의 학번 또는 이름이 들어 있음');
   if (html.indexOf('vibe-submit') >= 0) add('fail', '제출 표식이 남아 있음');
   var low = all.toLowerCase();

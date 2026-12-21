@@ -166,6 +166,25 @@ test('허용된 외부 도구(three.js·tailwind·구글 글꼴)는 경고, 그 
   }
   assert.ok(G.pubHarden('<html><head></head></html>').includes('no-referrer'));
 });
+test('font-awesome·pretendard 는 CSS 로만 통과, 스크립트는 실패', () => {
+  const chk = (x) => G.pubStatus(J(G.pubCheck({ body: '<!DOCTYPE html><html><head>' + x + '</head><body>hi</body></html>', title: 't', desc: '' }, '20315', '김하늘', [], [])));
+  for (const x of ['<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">',
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">']) {
+    assert.notStrictEqual(chk(x), '실패', x);
+  }
+  for (const x of ['<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>',
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></script>',
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/someone-else/pretendard@v1/x.css">',
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard-evil@v1/x.css">',
+    '<script src="https://www.gstatic.com/x/a.js"></script>']) {
+    assert.strictEqual(chk(x), '실패', x);
+  }
+  const ss = G.PUB_CSP.split('script-src')[1].split(';')[0];
+  assert.ok(!ss.includes('font-awesome') && !ss.includes('orioncactus'));
+  assert.ok(G.PUB_CSP.split('font-src')[1].split(';')[0].includes('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/'));
+  const app = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').match(/const EXT_CSS=\/(.*)\/i;/)[1];
+  assert.strictEqual(app, G.PUB_CSS_ALLOW_RE.source);
+});
 test('구글 글꼴 미리 연결(preconnect, 주소 끝 / 없음)은 실패가 아님', () => {
   const chk = (x) => J(G.pubCheck({ body: '<!DOCTYPE html><html><head>' + x + '</head><body>hi</body></html>', title: 't', desc: '' }, '20315', '김하늘', [], []));
   const r = chk('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
