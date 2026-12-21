@@ -160,10 +160,20 @@ test('허용된 외부 도구(three.js·tailwind·구글 글꼴)는 경고, 그 
   assert.strictEqual(G.pubStatus(chk('<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>')), '경고');
   assert.ok(G.PUB_CSP.includes('https://cdnjs.cloudflare.com/ajax/libs/tone/'));
   assert.ok(ok.some((r) => r.text.includes('허용된 외부 도구')));
-  for (const x of ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>', '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>', '<script src="game.js"></script>']) {
+  for (const x of ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>', '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>', '<script src="game.js"></script>',
+    '<link href="https://fonts.googleapis.com.evil.example/x.css" rel="stylesheet">']) {
     assert.strictEqual(G.pubStatus(chk(x)), '실패', x);
   }
   assert.ok(G.pubHarden('<html><head></head></html>').includes('no-referrer'));
+});
+test('구글 글꼴 미리 연결(preconnect, 주소 끝 / 없음)은 실패가 아님', () => {
+  const chk = (x) => J(G.pubCheck({ body: '<!DOCTYPE html><html><head>' + x + '</head><body>hi</body></html>', title: 't', desc: '' }, '20315', '김하늘', [], []));
+  const r = chk('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+  assert.notStrictEqual(G.pubStatus(r), '실패', JSON.stringify(r));
+  assert.strictEqual(G.pubStatus(chk('<link rel="preconnect" href="https://fonts.gstatic.com.evil.example">')), '실패');
+  // 학생 앱의 사전 점검 목록과 같아야 함
+  const app = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8').match(/const EXT_OK=\/(.*)\/i;/)[1];
+  assert.strictEqual(app, G.PUB_ALLOW_RE.source);
 });
 test('외부 주소 통계: 도구별 학생 수, 학번·이름 없음', () => {
   const w = world();

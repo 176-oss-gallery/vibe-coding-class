@@ -82,7 +82,8 @@ class Checks(unittest.TestCase):
               '<script src="https://unpkg.com/tone@14.7.77/build/Tone.js"></script>',
               '<script src="https://cdn.tailwindcss.com"></script>',
               '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">',
-              '<style>@import url("https://fonts.googleapis.com/css2?family=Jua");</style>']
+              '<style>@import url("https://fonts.googleapis.com/css2?family=Jua");</style>',
+              '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>']
         for x in ok:
             c = self.codes(page(extra=x))
             self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
@@ -92,6 +93,8 @@ class Checks(unittest.TestCase):
                '<script src="http://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
                '<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>',
                '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>',
+               '<link href="https://fonts.googleapis.com.evil.example/x.css" rel="stylesheet">',
+               '<link rel="preconnect" href="https://fonts.gstatic.com.evil.example">',
                '<script src="//cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
                '<script src="game.js"></script>']
         for x in bad:

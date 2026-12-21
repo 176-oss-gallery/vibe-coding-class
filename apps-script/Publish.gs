@@ -19,7 +19,7 @@ var PUB_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob
   "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; " +
   "connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
 // 허용하는 외부 도구(tools/common.py 의 ALLOW_RE 와 같음): three.js(3D), tailwind, 구글 글꼴
-var PUB_ALLOW_RE = /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/|cdn\.jsdelivr\.net\/npm\/three@|unpkg\.com\/three@|cdnjs\.cloudflare\.com\/ajax\/libs\/tone\/|cdn\.jsdelivr\.net\/npm\/tone@|unpkg\.com\/tone@|cdn\.tailwindcss\.com(?:[\/?#]|$)|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/i;
+var PUB_ALLOW_RE = /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/|cdn\.jsdelivr\.net\/npm\/three@|unpkg\.com\/three@|cdnjs\.cloudflare\.com\/ajax\/libs\/tone\/|cdn\.jsdelivr\.net\/npm\/tone@|unpkg\.com\/tone@|cdn\.tailwindcss\.com(?:[\/?#]|$)|fonts\.(?:googleapis|gstatic)\.com(?:[\/?#]|$))/i;
 var PUB_EXTREF_RE = /<(?:script|link)(?=[\s\/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)/gi;
 
 function pubExtRefs(html) {

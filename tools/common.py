@@ -36,7 +36,7 @@ REL_RE = re.compile(r'(?:src|href)\s*=\s*["\']//[^"\']+', re.I)
 # 데이터를 밖으로 보내는 코드(fetch 등)는 여전히 실패. 같은 목록이 Publish.gs·site/index.html 에도 있다.
 ALLOW_RE = re.compile(r'^https://(?:cdnjs\.cloudflare\.com/ajax/libs/three\.js/|cdn\.jsdelivr\.net/npm/three@|unpkg\.com/three@'
                       r'|cdnjs\.cloudflare\.com/ajax/libs/tone/|cdn\.jsdelivr\.net/npm/tone@|unpkg\.com/tone@'
-                      r'|cdn\.tailwindcss\.com(?:[/?#]|$)|fonts\.googleapis\.com/|fonts\.gstatic\.com/)', re.I)
+                      r'|cdn\.tailwindcss\.com(?:[/?#]|$)|fonts\.(?:googleapis|gstatic)\.com(?:[/?#]|$))', re.I)
 # 외부 파일을 부르는 곳(script src, link href, @import)의 주소
 EXTREF_RE = re.compile(r"""<(?:script|link)(?=[\s/>])[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]*)|@import\s+(?:url\(\s*)?["']?([^"')\s;]*)""", re.I)
 
