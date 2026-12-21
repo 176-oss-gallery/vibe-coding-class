@@ -1,0 +1,3146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delta Core</title>
+  <style>
+    /* ==========================================================================
+       [1] 청사진(Blueprint / PCB) 테마 스타일 (800px 최적화 + 좌측 슬라이딩 부품함)
+       ========================================================================== */
+    :root {
+      --bg-outer: #040912;
+      --bg-board: #0a1729;
+      --bg-panel: #0f223b;
+      --bg-card: #152d4d;
+      --grid-minor: rgba(56, 189, 248, 0.07);
+      --grid-major: rgba(56, 189, 248, 0.16);
+      --accent-cyan: #38bdf8;
+      --accent-gold: #fbbf24;
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --accent-purple: #c084fc;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --border-line: #1e3b61;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 6px;
+      overflow-x: hidden;
+    }
+
+    /* 가로 820px 최적화 메인 컨테이너 */
+    .game-shell {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      background-color: var(--bg-board);
+      border: 2px solid var(--accent-cyan);
+      border-radius: 12px;
+      box-shadow: 0 0 32px rgba(56, 189, 248, 0.22), inset 0 0 24px rgba(2, 6, 23, 0.85);
+      padding: 8px 10px 10px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* 상단 HUD 영역 */
+    .top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-line);
+      border-radius: 9px;
+      padding: 4px 8px;
+    }
+
+    .stage-pill {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .stat-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .hp-bar-wrap {
+      width: 68px;
+      height: 9px;
+      background: #081220;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #f87171);
+      transition: width 0.2s ease;
+    }
+
+    .wave-btn {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1px solid #7dd3fc;
+      border-radius: 7px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .wave-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .wave-btn:disabled {
+      background: #1e3a5f;
+      border-color: #38bdf8;
+      color: #93c5fd;
+      cursor: default;
+      box-shadow: none;
+      opacity: 0.85;
+    }
+
+    .auto-toggle {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: #0b1b30;
+      border: 1px solid #295280;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .auto-toggle input {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      background: #173354;
+      border: 1px solid #2e5d91;
+      border-radius: 6px;
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 6px;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .charge-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+
+    .charge-text {
+      color: var(--accent-gold);
+      font-size: 13.5px;
+      font-weight: 900;
+    }
+
+    .drain-text {
+      font-size: 9.5px;
+      font-family: "Consolas", monospace;
+      color: #fb7185;
+      font-weight: 700;
+    }
+
+    .drain-text.idle {
+      color: #64748b;
+    }
+
+    /* 실시간 디지털 멀티미터 */
+    .multimeter {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #06101d;
+      border: 1px solid #264b77;
+      border-radius: 7px;
+      padding: 2px 7px;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    .meter-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 42px;
+    }
+
+    .meter-label {
+      font-size: 8.5px;
+      color: var(--text-sub);
+    }
+
+    .meter-val {
+      font-weight: 800;
+      font-size: 11.5px;
+    }
+
+    .val-v { color: #fbbf24; }
+    .val-r { color: #38bdf8; }
+    .val-i { color: #34d399; }
+
+    /* ==========================================================================
+       [2] 메인 보드 영역 & 좌측 슬라이딩 부품함 드로어 (#shop-drawer)
+       ========================================================================== */
+    .board-stage-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1.5px solid #254e7a;
+      background-color: #071322;
+      background-image:
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+
+    /* 좌측 슬라이딩 부품 구매 드로어 */
+    .shop-drawer {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 0;
+      width: 214px;
+      background: rgba(11, 26, 46, 0.96);
+      backdrop-filter: blur(6px);
+      border-top: 1.5px solid var(--accent-cyan);
+      border-right: 1.5px solid var(--accent-cyan);
+      border-bottom: 1.5px solid var(--accent-cyan);
+      border-radius: 0 10px 10px 0;
+      box-shadow: 6px 0 22px rgba(2, 6, 23, 0.85);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      padding: 7px;
+      gap: 6px;
+      transform: translateX(0);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .shop-drawer.collapsed {
+      transform: translateX(-214px);
+    }
+
+    /* 드로어 우측 외부에 부착된 슬라이드 토글 손잡이 탭 */
+    .drawer-toggle-tab {
+      position: absolute;
+      top: 50%;
+      right: -30px;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 88px;
+      background: linear-gradient(180deg, #0f294a, #0b1f3a);
+      border: 1.5px solid var(--accent-cyan);
+      border-left: none;
+      border-radius: 0 9px 9px 0;
+      color: #e0f2fe;
+      font-size: 10.5px;
+      font-weight: 800;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 4px 0 12px rgba(2, 6, 23, 0.65);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .drawer-toggle-tab:hover {
+      background: #173d6b;
+      color: var(--accent-gold);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .drawer-parts-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      padding-right: 2px;
+      align-content: start;
+    }
+
+    .drawer-parts-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .drawer-parts-scroll::-webkit-scrollbar-thumb {
+      background: #275382;
+      border-radius: 4px;
+    }
+
+    .part-btn {
+      background: var(--bg-card);
+      border: 1.5px solid #264d78;
+      border-radius: 8px;
+      padding: 5px 4px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .part-btn:hover {
+      border-color: var(--accent-cyan);
+      background: #1b3a60;
+    }
+
+    .part-btn:active {
+      transform: scale(0.97);
+    }
+
+    .part-btn.active {
+      border-color: var(--accent-gold);
+      background: rgba(251, 191, 36, 0.18);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+    }
+
+    .part-icon {
+      font-size: 13px;
+      line-height: 1.1;
+      font-family: "Consolas", monospace;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 16px;
+    }
+
+    .part-name {
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .part-spec {
+      font-size: 8.5px;
+      color: var(--accent-cyan);
+      font-family: "Consolas", monospace;
+      text-align: center;
+    }
+
+    .part-cost {
+      font-size: 9px;
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    /* 잠긴 부품(7스테이지 해금 전 빛 센서) 스타일 */
+    .part-btn.locked {
+      opacity: 0.5;
+      filter: grayscale(0.65);
+      border-style: dashed;
+      border-color: #475569;
+      cursor: not-allowed;
+    }
+
+    .part-btn.locked:hover {
+      border-color: #64748b;
+      background: var(--bg-card);
+    }
+
+    .lock-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 17, 31, 0.7);
+      border-radius: 7px;
+      color: #fbbf24;
+      font-size: 9.5px;
+      font-weight: 900;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    .lock-badge.hidden {
+      display: none;
+    }
+
+    /* 드로어 하단 도구 버튼 모음 */
+    .drawer-tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .tool-btn {
+      background: #173354;
+      border: 1px solid #2e5d91;
+      border-radius: 6px;
+      color: var(--text-main);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover {
+      background: #214672;
+      border-color: var(--accent-cyan);
+    }
+
+    .tool-btn.active-mode {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent-cyan);
+      color: #e0f2fe;
+    }
+
+    .tool-btn.active-delete {
+      grid-column: span 2;
+      background: #1d293e;
+      border-color: #64748b;
+    }
+
+    .tool-btn.active-delete.on {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: var(--accent-red);
+      color: #fecaca;
+    }
+
+    /* 오버레이 화면 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 10, 20, 0.88);
+      backdrop-filter: blur(5px);
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(180deg, #0f223b 0%, #091628 100%);
+      border: 2px solid var(--accent-cyan);
+      border-radius: 14px;
+      padding: 26px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 28px rgba(56, 189, 248, 0.25);
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: var(--accent-cyan);
+      font-family: "Consolas", monospace;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .game-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #f8fafc;
+      margin-bottom: 10px;
+      line-height: 1.25;
+      text-shadow: 0 2px 12px rgba(56, 189, 248, 0.3);
+    }
+
+    .game-subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .game-subtitle b {
+      color: var(--accent-gold);
+    }
+
+    .tip-box {
+      background: rgba(6, 16, 29, 0.75);
+      border: 1px solid #264b77;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+      line-height: 1.6;
+    }
+
+    .primary-cta {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1.5px solid #7dd3fc;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      padding: 11px 28px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.42);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    @media (max-width: 680px) {
+      .top-hud {
+        justify-content: center;
+      }
+      .game-title {
+        font-size: 20px;
+      }
+      .shop-drawer {
+        width: 188px;
+      }
+      .shop-drawer.collapsed {
+        transform: translateX(-188px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- [상단 HUD: 왼쪽(스테이지/체력/웨이브), 오른쪽(전하 재화/실시간 멀티미터)] -->
+    <header class="top-hud">
+      <div class="hud-group">
+        <span class="stage-pill" id="stageLabel">WAVE 1 / ∞</span>
+        <div class="stat-badge" title="메인 코어 체력">
+          <span>❤️</span>
+          <span id="hpText">100/100</span>
+          <div class="hp-bar-wrap">
+            <div class="hp-bar-fill" id="hpBar"></div>
+          </div>
+        </div>
+        <button class="wave-btn" id="btnWave" type="button">▶ 웨이브 시작</button>
+        <label class="auto-toggle" title="클리어 시 다음 웨이브 자동 시작">
+          <input type="checkbox" id="chkAutoWave" />
+          <span>자동</span>
+        </label>
+        <button class="icon-btn" id="btnMute" type="button" title="효과음 켜기/끄기">🔊</button>
+      </div>
+
+      <div class="hud-group">
+        <div class="charge-box">
+          <span class="charge-text" id="chargeText">120 Q</span>
+          <span class="drain-text idle" id="drainText">소비: 0.0 Q/s (대기 중)</span>
+        </div>
+        <div class="multimeter" title="실시간 회로 계측값">
+          <div class="meter-item">
+            <span class="meter-label">전압(V)</span>
+            <span class="meter-val val-v" id="meterV">0.0V</span>
+          </div>
+          <div class="meter-item">
+            <span class="meter-label">저항(R)</span>
+            <span class="meter-val val-r" id="meterR">∞ Ω</span>
+          </div>
+          <div class="meter-item">
+            <span class="meter-label">전류(I)</span>
+            <span class="meter-val val-i" id="meterI">0.00A</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- [중앙 24×12 회로 기판 & 좌측 슬라이딩 부품 구매창] -->
+    <div class="board-stage-wrap">
+      <canvas id="circuitCanvas" width="796" height="416"></canvas>
+
+      <aside class="shop-drawer" id="shop-drawer">
+        <button class="drawer-toggle-tab" id="btnToggleShop" type="button" title="부품함 열기/닫기">◀ 부품함</button>
+        <div class="drawer-header">
+          <span>⚡ 부품 구매</span>
+          <span id="dirIndicator">방향: →</span>
+        </div>
+
+        <div class="drawer-parts-scroll">
+          <button class="part-btn active" data-part="battery" id="btn-battery">
+            <span class="part-icon">🔋</span>
+            <span class="part-name">건전지</span>
+            <span class="part-spec">1.5V (-1Q/s)</span>
+            <span class="part-cost">⚡ 20 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="bulb" id="btn-bulb">
+            <span class="part-icon">💡</span>
+            <span class="part-name">꼬마전구</span>
+            <span class="part-spec">3.0Ω 범위공격</span>
+            <span class="part-cost">⚡ 25 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="led" id="btn-led">
+            <span class="part-icon">🔺</span>
+            <span class="part-name">고휘도 LED</span>
+            <span class="part-spec">2.0Ω (≤0.65A)</span>
+            <span class="part-cost">⚡ 35 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="resistor" id="btn-resistor">
+            <span class="part-icon">〰️</span>
+            <span class="part-name">저항</span>
+            <span class="part-spec">2.5Ω 전류제한</span>
+            <span class="part-cost">⚡ 15 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="wire_straight" id="btn-wire_straight">
+            <span class="part-icon">━</span>
+            <span class="part-name">일자 도선</span>
+            <span class="part-spec">2단자 직선</span>
+            <span class="part-cost">⚡ 5 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="wire_corner" id="btn-wire_corner">
+            <span class="part-icon">┗</span>
+            <span class="part-name">꺾인 도선</span>
+            <span class="part-spec">2단자 직각</span>
+            <span class="part-cost">⚡ 5 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="wire_tee" id="btn-wire_tee">
+            <span class="part-icon">┻</span>
+            <span class="part-name">T자 도선</span>
+            <span class="part-spec">3단자 병렬분기</span>
+            <span class="part-cost">⚡ 8 Q</span>
+          </button>
+
+          <button class="part-btn" data-part="light_sensor" id="btn-light_sensor">
+            <span class="part-icon" aria-hidden="true">
+              <svg width="24" height="16" viewBox="0 0 24 16" fill="none">
+                <line x1="1" y1="9" x2="7" y2="9" stroke="#38bdf8" stroke-width="1.5"/>
+                <polygon points="7,4.5 16,9 7,13.5" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1.4"/>
+                <line x1="16" y1="4.5" x2="16" y2="13.5" stroke="#38bdf8" stroke-width="1.5"/>
+                <line x1="16" y1="9" x2="23" y2="9" stroke="#38bdf8" stroke-width="1.5"/>
+                <line x1="8" y1="1" x2="11" y2="4" stroke="#fde047" stroke-width="1.2"/>
+                <line x1="12" y1="1" x2="15" y2="4" stroke="#fde047" stroke-width="1.2"/>
+              </svg>
+            </span>
+            <span class="part-name">빛 센서</span>
+            <span class="part-spec">적 감지 단방향</span>
+            <span class="part-cost">⚡ 30 Q</span>
+            <span class="lock-badge hidden" id="lock-light_sensor">🔒 7스테이지</span>
+          </button>
+
+          <button class="part-btn" data-part="transistor" id="btn-transistor">
+            <span class="part-icon">⏚</span>
+            <span class="part-name">트랜지스터</span>
+            <span class="part-spec">NPN (C·E·B)</span>
+            <span class="part-cost">⚡ 45 Q</span>
+          </button>
+        </div>
+
+        <div class="drawer-tools">
+          <button class="tool-btn" id="btnRotate" title="선택/배치 방향 90° 회전 (R키 / 우클릭)">🔄 회전 (R)</button>
+          <button class="tool-btn" id="btnRotateMode" title="클릭한 기판 부품을 회전시키는 모드">🎯 개별회전</button>
+          <button class="tool-btn active-delete" id="btnDelete" title="부품 철거 및 100% 환급 (X키)">🗑️ 철거 (100% 환급)</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- [첫 화면 시작 오버레이] -->
+    <div class="overlay" id="startOverlay">
+      <div class="overlay-card">
+        <div class="title-badge">24×12 SCHEMATIC PCB // OHM'S LAW DEFENSE</div>
+        <h1 class="game-title">Delta Core</h1>
+        <p class="game-subtitle">
+          건전지와 전구·LED를 도선으로 끊김 없이 이어 <b>폐회로</b>를 만들면<br/>
+          전류(<b>I = V / R</b>)가 흐르며 다가오는 노이즈를 공격합니다.
+        </p>
+        <button class="primary-cta" id="btnStartGame">⚡ 회로 가동 시작</button>
+      </div>
+    </div>
+
+    <!-- [게임 오버 오버레이] -->
+    <div class="overlay hidden" id="resultOverlay">
+      <div class="overlay-card">
+        <div class="title-badge">SYSTEM OVERLOAD</div>
+        <h2 class="game-title">메인 코어 방어 실패</h2>
+        <p class="game-subtitle">노이즈 입자가 코어에 도달했습니다. 회로를 재설계해 다시 도전하세요!</p>
+        <div class="tip-box" id="resultSummary" style="margin-bottom: 14px; text-align: center;"></div>
+        <button class="primary-cta" id="btnNextAction">🔄 처음부터 다시 실험하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * [SOLID 원칙 기반 설계 아키텍처]
+     * - GridGeometry: 24x12 격자 좌표계 및 방향(0:우, 1:하, 2:좌, 3:상) 매칭 전담
+     * - SoundSynthesizer: Web Audio API 효과음 합성 (버튼 클릭 이후 활성화)
+     * - CircuitComponent 계층: 건전지, 꼬마전구, 고휘도 LED, 저항, 3종 도선, 빛 센서, NPN 트랜지스터
+     * - CircuitSolver: Union-Find + MNA(수정 노드 해석법) + 비선형 반복 수렴(LED 과전류, 빛 센서, NPN 트랜지스터)
+     * - WaveManager: 무한 스테이지(1 ~ ∞) 난이도 관리
+     * - SchematicRenderer: 24x12 청사진 보드, 매끈한 도선 접합, 표준 기호, 실제 전자 이동(e⁻: -극→+극) 애니메이션
+     * - GameEngine: 웨이브 중 건전지 전력 소비(1Q/s), 전투, UI 및 루프 제어
+     * ============================================================================
+     */
+
+    /* --------------------------------------------------------------------------
+       1. 격자 및 방향 기하학 유틸리티 (GridGeometry)
+          dir: 0 = 오른쪽(→), 1 = 아래(↓), 2 = 왼쪽(←), 3 = 위(↑)
+       -------------------------------------------------------------------------- */
+    class GridGeometry {
+      static DIRS = [
+        { dx: 1, dy: 0, name: "→" },
+        { dx: 0, dy: 1, name: "↓" },
+        { dx: -1, dy: 0, name: "←" },
+        { dx: 0, dy: -1, name: "↑" }
+      ];
+
+      static opposite(dir) {
+        return (dir + 2) % 4;
+      }
+
+      static getConnectedNeighbor(grid, r, c, dir, rows = grid.length, cols = grid[0]?.length || 0) {
+        const comp = grid[r]?.[c];
+        if (!comp || !comp.getPorts().includes(dir)) return null;
+        const d = GridGeometry.DIRS[dir];
+        const nr = r + d.dy;
+        const nc = c + d.dx;
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) return null;
+        const neighbor = grid[nr][nc];
+        if (!neighbor) return null;
+        const opp = GridGeometry.opposite(dir);
+        if (!neighbor.getPorts().includes(opp)) return null;
+        return { r: nr, c: nc, comp: neighbor, oppDir: opp };
+      }
+
+      constructor(rows, cols, offsetX, offsetY, cellW, cellH) {
+        this.rows = rows;
+        this.cols = cols;
+        this.offsetX = offsetX;
+        this.offsetY = offsetY;
+        this.cellW = cellW;
+        this.cellH = cellH;
+      }
+
+      isValid(r, c) {
+        return r >= 0 && r < this.rows && c >= 0 && c < this.cols;
+      }
+
+      cellCenter(r, c) {
+        return {
+          x: this.offsetX + c * this.cellW + this.cellW / 2,
+          y: this.offsetY + r * this.cellH + this.cellH / 2
+        };
+      }
+
+      pointToCell(x, y) {
+        const c = Math.floor((x - this.offsetX) / this.cellW);
+        const r = Math.floor((y - this.offsetY) / this.cellH);
+        if (!this.isValid(r, c)) return null;
+        return { r, c };
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       2. 사운드 합성기 (SoundSynthesizer)
+       -------------------------------------------------------------------------- */
+    class SoundSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.unlocked = false;
+      }
+
+      unlock() {
+        this.unlocked = true;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, gainVal = 0.06, endFreq = null) {
+        if (!this.unlocked || this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          // 오디오 예외 무시
+        }
+      }
+
+      playPlace() { this.playTone(540, "triangle", 0.07, 0.08, 810); }
+      playRemove() { this.playTone(330, "sawtooth", 0.08, 0.05, 170); }
+      playRotate() { this.playTone(660, "sine", 0.045, 0.055, 880); }
+      playBulbZap() { this.playTone(290, "sine", 0.09, 0.032, 430); }
+      playLedLaser() { this.playTone(1040, "square", 0.055, 0.028, 560); }
+      playEnemyDefeat() { this.playTone(460, "triangle", 0.09, 0.065, 920); }
+      playWarning() { this.playTone(185, "sawtooth", 0.15, 0.07, 135); }
+      playWaveClear() {
+        if (!this.unlocked || this.muted) return;
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+          setTimeout(() => this.playTone(f, "triangle", 0.14, 0.06), idx * 70);
+        });
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       3. 방향성 회로 부품 계층 (CircuitComponent - OCP & LSP 준수)
+          dir (rot): 0(우→), 1(하↓), 2(좌←), 3(상↑)
+       -------------------------------------------------------------------------- */
+    class CircuitComponent {
+      constructor(type, row, col, dir = 0) {
+        this.type = type;
+        this.row = row;
+        this.col = col;
+        this.dir = ((dir % 4) + 4) % 4;
+
+        // 시뮬레이션 해석 결과
+        this.active = false;
+        this.current = 0;            // 소자를 통과하는 전류 (A)
+        this.voltageDrop = 0;        // 양단 전위차 (V)
+        this.power = 0;              // 소비 전력 (W)
+        this.electronEdges = [];     // 실제 전자 이동(e⁻: 저전위→고전위) 벡터 [{ fromDir, toDir, current }]
+        this.overloaded = false;
+        this.reverseBiased = false;
+        this.shortCircuited = false;
+        this.transistorOn = false;
+        this.baseSignal = false;
+        this.sensorTriggered = false;
+        this.cooldown = 0;
+      }
+
+      getPorts() { return []; }
+      getTerminalPair() { return null; }
+      getResistance() { return 0; }
+      getVoltage() { return 0; }
+      getCost() { return 10; }
+      canAttack() { return false; }
+
+      rotate() {
+        this.dir = (this.dir + 1) % 4;
+      }
+
+      resetSimulationState() {
+        this.active = false;
+        this.current = 0;
+        this.voltageDrop = 0;
+        this.power = 0;
+        this.electronEdges = [];
+        this.overloaded = false;
+        this.reverseBiased = false;
+        this.shortCircuited = false;
+        this.transistorOn = false;
+        this.baseSignal = false;
+      }
+    }
+
+    // 건전지 (1.5V, 웨이브 중 작동 시 1Q/s 소비): neg = (2+rot)%4 (뒤), pos = (0+rot)%4 (앞)
+    class BatteryComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("battery", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getTerminalPair() {
+        const [neg, pos] = this.getPorts();
+        return { neg, pos };
+      }
+      getVoltage() { return 1.5; }
+      getCost() { return 20; }
+    }
+
+    // 꼬마전구 (3.0Ω): portA = (2+rot)%4, portB = (0+rot)%4
+    class BulbComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("bulb", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getTerminalPair() {
+        const [a, b] = this.getPorts();
+        return { a, b };
+      }
+      getResistance() { return 3.0; }
+      getCost() { return 25; }
+      canAttack() { return true; }
+      getRange() { return 96 + Math.min(72, this.current * 46); }
+      getFireInterval() { return Math.max(0.42, 0.98 - this.current * 0.28); }
+      getDamage() { return Math.round(16 + this.power * 21); }
+    }
+
+    // 고휘도 LED (2.0Ω, 최대 0.65A 보호 차단): anode = (2+rot)%4, cathode = (0+rot)%4
+    class LedComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("led", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getTerminalPair() {
+        const [anode, cathode] = this.getPorts();
+        return { anode, cathode };
+      }
+      getResistance() { return 2.0; }
+      getCost() { return 35; }
+      canAttack() { return true; }
+      getRange() { return 134 + Math.min(68, this.current * 52); }
+      getFireInterval() { return Math.max(0.16, 0.36 - this.current * 0.24); }
+      getDamage() { return Math.round(15 + this.power * 28); }
+    }
+
+    // 저항 (2.5Ω): portA = (2+rot)%4, portB = (0+rot)%4
+    class ResistorComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("resistor", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getTerminalPair() {
+        const [a, b] = this.getPorts();
+        return { a, b };
+      }
+      getResistance() { return 2.5; }
+      getCost() { return 15; }
+    }
+
+    // 일자 도선: [(2+rot)%4, (0+rot)%4]
+    class StraightWireComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("wire_straight", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getCost() { return 5; }
+    }
+
+    // 꺾인 도선: [(3+rot)%4, (0+rot)%4] (rot=0일 때 위+오른쪽 ┗)
+    class CornerWireComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("wire_corner", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(3 + r) % 4, (0 + r) % 4];
+      }
+      getCost() { return 5; }
+    }
+
+    // T자 도선: [(2+rot)%4, (3+rot)%4, (0+rot)%4] (rot=0일 때 좌+상+우 ┻)
+    class TeeWireComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("wire_tee", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (3 + r) % 4, (0 + r) % 4];
+      }
+      getCost() { return 8; }
+    }
+
+    // 적 감지 빛 센서 (포토다이오드 스위치): 감지 범위 내 적이 있으면 IN(뒤) -> OUT(앞) 단방향 전류 도통
+    class LightSensorComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("light_sensor", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4];
+      }
+      getTerminalPair() {
+        const [anode, cathode] = this.getPorts();
+        return { anode, cathode };
+      }
+      getDetectionRange() { return 98; }
+      getCost() { return 30; }
+    }
+
+    // NPN 트랜지스터: C=(2+rot)%4, E=(0+rot)%4, B=(1+rot)%4
+    class TransistorComponent extends CircuitComponent {
+      constructor(row, col, dir = 0) { super("transistor", row, col, dir); }
+      getPorts() {
+        const r = this.dir;
+        return [(2 + r) % 4, (0 + r) % 4, (1 + r) % 4];
+      }
+      getTerminals() {
+        const r = this.dir;
+        return {
+          collector: (2 + r) % 4,
+          emitter: (0 + r) % 4,
+          base: (1 + r) % 4
+        };
+      }
+      getCost() { return 45; }
+    }
+
+    class ComponentFactory {
+      static create(type, row, col, dir = 0) {
+        switch (type) {
+          case "battery": return new BatteryComponent(row, col, dir);
+          case "bulb": return new BulbComponent(row, col, dir);
+          case "led": return new LedComponent(row, col, dir);
+          case "resistor": return new ResistorComponent(row, col, dir);
+          case "wire_straight": return new StraightWireComponent(row, col, dir);
+          case "wire_corner": return new CornerWireComponent(row, col, dir);
+          case "wire_tee": return new TeeWireComponent(row, col, dir);
+          case "light_sensor": return new LightSensorComponent(row, col, dir);
+          case "transistor":
+          default: return new TransistorComponent(row, col, dir);
+        }
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       4. 과학적 전기회로 해석기 (CircuitSolver)
+       -------------------------------------------------------------------------- */
+    class UnionFind {
+      constructor() {
+        this.parent = new Map();
+      }
+      find(x) {
+        if (!this.parent.has(x)) this.parent.set(x, x);
+        const p = this.parent.get(x);
+        if (p === x) return x;
+        const root = this.find(p);
+        this.parent.set(x, root);
+        return root;
+      }
+      union(a, b) {
+        const ra = this.find(a);
+        const rb = this.find(b);
+        if (ra !== rb) this.parent.set(ra, rb);
+      }
+    }
+
+    class CircuitSolver {
+      constructor(geometry) {
+        this.geo = geometry;
+      }
+
+      isWireType(type) {
+        return type === "wire_straight" || type === "wire_corner" || type === "wire_tee";
+      }
+
+      solve(grid, hasCharge = true) {
+        const rows = this.geo.rows;
+        const cols = this.geo.cols;
+        const components = [];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const comp = grid[r][c];
+            if (comp) {
+              comp.resetSimulationState();
+              components.push(comp);
+            }
+          }
+        }
+
+        const summary = {
+          voltage: 0,
+          resistance: 0,
+          current: 0,
+          activeBatteryCount: 0,
+          hasClosedLoop: false,
+          hasActiveEmitter: false,
+          isShortCircuit: false,
+          warning: ""
+        };
+
+        const batteries = components.filter(c => c.type === "battery");
+        if (batteries.length === 0) {
+          summary.warning = "⚠️ 전원이 없습니다. 좌측 부품함에서 건전지(1.5V)를 배치해 전압을 공급하세요.";
+          return summary;
+        }
+
+        if (!hasCharge) {
+          summary.warning = "🪫 보유 전하(Q)가 0 Q입니다! 부품을 철거(100% 환급)하거나 적을 처치해 전하를 확보하세요.";
+          return summary;
+        }
+
+        const disabledDiodes = new Set();
+        const activeTransistors = new Set();
+        let finalResult = null;
+
+        for (let iter = 0; iter < 8; iter++) {
+          finalResult = this.solvePass(grid, components, batteries, disabledDiodes, activeTransistors);
+          if (!finalResult.needsRecompute) break;
+        }
+
+        return finalResult.summary;
+      }
+
+      solvePass(grid, components, batteries, disabledDiodes, activeTransistors) {
+        const uf = new UnionFind();
+        const portId = (r, c, dir) => `${c},${r},${dir}`;
+
+        for (const comp of components) {
+          for (const dir of comp.getPorts()) {
+            uf.find(portId(comp.row, comp.col, dir));
+          }
+        }
+
+        for (const comp of components) {
+          const ports = comp.getPorts();
+          if (this.isWireType(comp.type) && ports.length > 0) {
+            for (let i = 1; i < ports.length; i++) {
+              uf.union(portId(comp.row, comp.col, ports[0]), portId(comp.row, comp.col, ports[i]));
+            }
+          }
+        }
+
+        for (const comp of components) {
+          for (const dir of comp.getPorts()) {
+            const conn = GridGeometry.getConnectedNeighbor(grid, comp.row, comp.col, dir, this.geo.rows, this.geo.cols);
+            if (conn) {
+              uf.union(portId(comp.row, comp.col, dir), portId(conn.r, conn.c, conn.oppDir));
+            }
+          }
+        }
+
+        // 단락(합선) 검사
+        let isShortCircuit = false;
+        for (const bat of batteries) {
+          const tp = bat.getTerminalPair();
+          const nNeg = uf.find(portId(bat.row, bat.col, tp.neg));
+          const nPos = uf.find(portId(bat.row, bat.col, tp.pos));
+          if (nNeg === nPos) {
+            bat.shortCircuited = true;
+            isShortCircuit = true;
+          }
+        }
+
+        const summary = {
+          voltage: 0,
+          resistance: 0,
+          current: 0,
+          activeBatteryCount: 0,
+          hasClosedLoop: false,
+          hasActiveEmitter: false,
+          isShortCircuit,
+          warning: ""
+        };
+
+        if (isShortCircuit) {
+          summary.warning = "🚨 단락(합선) 경고! 저항이나 전구 없이 건전지 (+)극과 (-)극이 도선만으로 직접 연결되었습니다!";
+          for (const comp of components) {
+            if (this.isWireType(comp.type)) {
+              const p0 = uf.find(portId(comp.row, comp.col, comp.getPorts()[0]));
+              for (const bat of batteries) {
+                if (bat.shortCircuited) {
+                  const bNode = uf.find(portId(bat.row, bat.col, bat.getTerminalPair().pos));
+                  if (p0 === bNode) comp.shortCircuited = true;
+                }
+              }
+            }
+          }
+          return { summary, needsRecompute: false };
+        }
+
+        const branches = [];
+        const transistors = [];
+        const lightSensors = [];
+
+        for (const comp of components) {
+          if (comp.type === "bulb" || comp.type === "resistor") {
+            const tp = comp.getTerminalPair();
+            const nA = uf.find(portId(comp.row, comp.col, tp.a));
+            const nB = uf.find(portId(comp.row, comp.col, tp.b));
+            if (nA !== nB) {
+              branches.push({ comp, nA, nB, R: comp.getResistance(), dirA: tp.a, dirB: tp.b, kind: comp.type });
+            }
+          } else if (comp.type === "led") {
+            if (disabledDiodes.has(comp)) continue;
+            const tp = comp.getTerminalPair();
+            const nAnode = uf.find(portId(comp.row, comp.col, tp.anode));
+            const nCathode = uf.find(portId(comp.row, comp.col, tp.cathode));
+            if (nAnode !== nCathode) {
+              branches.push({ comp, nA: nAnode, nB: nCathode, R: comp.getResistance(), dirA: tp.anode, dirB: tp.cathode, kind: "led" });
+            }
+          } else if (comp.type === "light_sensor") {
+            lightSensors.push(comp);
+            if (!comp.sensorTriggered || disabledDiodes.has(comp)) continue;
+            const tp = comp.getTerminalPair();
+            const nIn = uf.find(portId(comp.row, comp.col, tp.anode));
+            const nOut = uf.find(portId(comp.row, comp.col, tp.cathode));
+            if (nIn !== nOut) {
+              branches.push({ comp, nA: nIn, nB: nOut, R: 0.05, dirA: tp.anode, dirB: tp.cathode, kind: "light_sensor" });
+            }
+          } else if (comp.type === "transistor") {
+            transistors.push(comp);
+            const t = comp.getTerminals();
+            const nC = uf.find(portId(comp.row, comp.col, t.collector));
+            const nE = uf.find(portId(comp.row, comp.col, t.emitter));
+            const nB = uf.find(portId(comp.row, comp.col, t.base));
+
+            if (nB !== nE) {
+              branches.push({ comp, nA: nB, nB: nE, R: 180.0, dirA: t.base, dirB: t.emitter, kind: "tr_base" });
+            }
+            if (activeTransistors.has(comp) && nC !== nE) {
+              branches.push({ comp, nA: nC, nB: nE, R: 0.05, dirA: t.collector, dirB: t.emitter, kind: "tr_ce" });
+            }
+          }
+        }
+
+        const rootSet = new Set();
+        for (const bat of batteries) {
+          const tp = bat.getTerminalPair();
+          rootSet.add(uf.find(portId(bat.row, bat.col, tp.neg)));
+          rootSet.add(uf.find(portId(bat.row, bat.col, tp.pos)));
+        }
+        for (const br of branches) {
+          rootSet.add(br.nA);
+          rootSet.add(br.nB);
+        }
+
+        const roots = Array.from(rootSet);
+        const numNodes = roots.length;
+        const numBats = batteries.length;
+        const nodeIdx = new Map();
+        roots.forEach((root, idx) => nodeIdx.set(root, idx));
+
+        const dim = numNodes + numBats;
+        const A = Array.from({ length: dim }, () => Array(dim).fill(0));
+        const bVec = Array(dim).fill(0);
+
+        for (const br of branches) {
+          const g = 1 / br.R;
+          const ia = nodeIdx.get(br.nA);
+          const ib = nodeIdx.get(br.nB);
+          A[ia][ia] += g;
+          A[ib][ib] += g;
+          A[ia][ib] -= g;
+          A[ib][ia] -= g;
+        }
+
+        batteries.forEach((bat, k) => {
+          const tp = bat.getTerminalPair();
+          const ip = nodeIdx.get(uf.find(portId(bat.row, bat.col, tp.pos)));
+          const ineg = nodeIdx.get(uf.find(portId(bat.row, bat.col, tp.neg)));
+          const rowIdx = numNodes + k;
+
+          A[ip][rowIdx] += 1;
+          A[rowIdx][ip] += 1;
+          A[ineg][rowIdx] -= 1;
+          A[rowIdx][ineg] -= 1;
+          bVec[rowIdx] = bat.getVoltage();
+        });
+
+        for (let i = 0; i < numNodes; i++) {
+          A[i][i] += 1e-9;
+        }
+
+        const sol = this.gaussianElimination(A, bVec);
+        if (!sol) {
+          summary.warning = "⚠️ 병렬 전압원 충돌이 감지되었습니다. 건전지 극성 방향을 확인하세요.";
+          return { summary, needsRecompute: false };
+        }
+
+        const getV = (rootKey) => {
+          const idx = nodeIdx.get(rootKey);
+          return idx !== undefined ? sol[idx] : 0;
+        };
+
+        let needsRecompute = false;
+        for (const tr of transistors) {
+          const t = tr.getTerminals();
+          const nB = uf.find(portId(tr.row, tr.col, t.base));
+          const nE = uf.find(portId(tr.row, tr.col, t.emitter));
+          const vB = getV(nB);
+          const vE = getV(nE);
+          const iBase = (vB - vE) / 180.0;
+
+          const shouldBeOn = (vB - vE) > 0.25 && iBase > 0.0014;
+          const wasOn = activeTransistors.has(tr);
+
+          if (shouldBeOn && !wasOn) {
+            activeTransistors.add(tr);
+            needsRecompute = true;
+          } else if (!shouldBeOn && wasOn) {
+            activeTransistors.delete(tr);
+            needsRecompute = true;
+          }
+        }
+
+        for (const br of branches) {
+          if (br.kind !== "led" && br.kind !== "light_sensor") continue;
+          const vDiff = getV(br.nA) - getV(br.nB);
+          const current = vDiff / br.R;
+
+          if (vDiff <= 0.01) {
+            br.comp.reverseBiased = true;
+            disabledDiodes.add(br.comp);
+            needsRecompute = true;
+          } else if (br.kind === "led" && current > 0.655) {
+            br.comp.overloaded = true;
+            disabledDiodes.add(br.comp);
+            needsRecompute = true;
+          }
+        }
+
+        if (needsRecompute) {
+          return { summary, needsRecompute: true };
+        }
+
+        let totalPower = 0;
+        let activeBatteryCurrent = 0;
+        let activeBatteryCount = 0;
+
+        const nodePortEntries = new Map();
+        const registerNodeFlow = (root, comp, dir, conventionalIntoComp) => {
+          if (!nodePortEntries.has(root)) nodePortEntries.set(root, []);
+          nodePortEntries.get(root).push({ comp, dir, conventionalIntoComp });
+        };
+
+        batteries.forEach((bat, k) => {
+          const iBat = -sol[numNodes + k];
+          const tp = bat.getTerminalPair();
+          const nPos = uf.find(portId(bat.row, bat.col, tp.pos));
+          const nNeg = uf.find(portId(bat.row, bat.col, tp.neg));
+
+          if (Math.abs(iBat) >= 0.015) {
+            bat.active = true;
+            bat.current = Math.abs(iBat);
+            bat.voltageDrop = bat.getVoltage();
+            activeBatteryCount++;
+
+            if (iBat > 0) {
+              totalPower += bat.getVoltage() * iBat;
+              activeBatteryCurrent += iBat;
+              bat.electronEdges.push({ fromDir: tp.pos, toDir: tp.neg, current: iBat });
+              registerNodeFlow(nPos, bat, tp.pos, -iBat);
+              registerNodeFlow(nNeg, bat, tp.neg, +iBat);
+            } else {
+              bat.electronEdges.push({ fromDir: tp.neg, toDir: tp.pos, current: Math.abs(iBat) });
+              registerNodeFlow(nPos, bat, tp.pos, -iBat);
+              registerNodeFlow(nNeg, bat, tp.neg, +iBat);
+            }
+          }
+        });
+
+        let activeLoadCurrentSum = 0;
+        let hasActiveEmitter = false;
+
+        for (const br of branches) {
+          const vA = getV(br.nA);
+          const vB = getV(br.nB);
+          const iBranch = (vA - vB) / br.R;
+
+          if (br.kind === "tr_base") {
+            if (activeTransistors.has(br.comp) && iBranch > 0.0014) {
+              br.comp.transistorOn = true;
+              br.comp.baseSignal = true;
+              br.comp.electronEdges.push({ fromDir: br.dirB, toDir: br.dirA, current: Math.max(0.18, iBranch * 15) });
+              registerNodeFlow(br.nA, br.comp, br.dirA, +iBranch);
+              registerNodeFlow(br.nB, br.comp, br.dirB, -iBranch);
+            }
+            continue;
+          }
+
+          if (br.kind === "tr_ce") {
+            br.comp.transistorOn = activeTransistors.has(br.comp);
+            if (br.comp.transistorOn && Math.abs(iBranch) >= 0.01) {
+              br.comp.active = true;
+              br.comp.current = Math.abs(iBranch);
+              br.comp.voltageDrop = Math.abs(vA - vB);
+              if (iBranch >= 0) {
+                br.comp.electronEdges.push({ fromDir: br.dirB, toDir: br.dirA, current: Math.abs(iBranch) });
+              } else {
+                br.comp.electronEdges.push({ fromDir: br.dirA, toDir: br.dirB, current: Math.abs(iBranch) });
+              }
+              registerNodeFlow(br.nA, br.comp, br.dirA, +iBranch);
+              registerNodeFlow(br.nB, br.comp, br.dirB, -iBranch);
+            }
+            continue;
+          }
+
+          if (br.kind === "light_sensor") {
+            if (iBranch >= 0.01) {
+              br.comp.active = true;
+              br.comp.current = iBranch;
+              br.comp.voltageDrop = Math.abs(vA - vB);
+              br.comp.electronEdges.push({ fromDir: br.dirB, toDir: br.dirA, current: iBranch });
+              registerNodeFlow(br.nA, br.comp, br.dirA, +iBranch);
+              registerNodeFlow(br.nB, br.comp, br.dirB, -iBranch);
+            }
+            continue;
+          }
+
+          if (Math.abs(iBranch) >= 0.01) {
+            const c = br.comp;
+            c.active = true;
+            c.current = Math.abs(iBranch);
+            c.voltageDrop = Math.abs(vA - vB);
+            c.power = c.voltageDrop * c.current;
+            activeLoadCurrentSum += c.current;
+
+            if (iBranch >= 0) {
+              c.electronEdges.push({ fromDir: br.dirB, toDir: br.dirA, current: Math.abs(iBranch) });
+            } else {
+              c.electronEdges.push({ fromDir: br.dirA, toDir: br.dirB, current: Math.abs(iBranch) });
+            }
+
+            registerNodeFlow(br.nA, c, br.dirA, +iBranch);
+            registerNodeFlow(br.nB, c, br.dirB, -iBranch);
+
+            if (c.canAttack()) {
+              hasActiveEmitter = true;
+            }
+          }
+        }
+
+        this.solveWireElectronFlows(grid, components, uf, portId, nodePortEntries);
+
+        for (const diode of disabledDiodes) {
+          const tp = diode.getTerminalPair();
+          const vDiff = getV(uf.find(portId(diode.row, diode.col, tp.anode))) - getV(uf.find(portId(diode.row, diode.col, tp.cathode)));
+          if (vDiff <= 0.01) {
+            diode.reverseBiased = true;
+          } else if (diode.type === "led" && vDiff / diode.getResistance() > 0.655) {
+            diode.overloaded = true;
+          }
+        }
+
+        const maxSupplyV = this.computeMaxSeriesVoltage(batteries, uf, portId);
+        const hasOverload = components.some(c => c.overloaded);
+        const hasReverse = components.some(c => c.reverseBiased);
+        const hasOffTransistor = transistors.some(t => !t.transistorOn);
+        const hasStandbySensor = lightSensors.some(s => !s.sensorTriggered);
+
+        summary.activeBatteryCount = activeBatteryCount;
+
+        if (activeBatteryCurrent >= 0.015) {
+          summary.hasClosedLoop = true;
+          summary.hasActiveEmitter = hasActiveEmitter;
+          summary.voltage = maxSupplyV;
+          const effectiveI = maxSupplyV > 0 ? totalPower / maxSupplyV : activeLoadCurrentSum;
+          summary.current = effectiveI;
+          summary.resistance = effectiveI > 0.001 ? maxSupplyV / effectiveI : 0;
+
+          if (!hasActiveEmitter) {
+            summary.warning = "💡 폐회로는 연결되었으나 작동 중인 전구나 LED가 없습니다. 전구 또는 순방향 LED를 연결하세요!";
+          } else if (hasOverload) {
+            summary.warning = "⚠️ 일부 LED가 과전류(0.65A 초과)로 보호 차단되었습니다! 저항(2.5Ω)을 직렬로 추가해 전류를 낮추세요.";
+          } else if (hasReverse) {
+            summary.warning = "⚠️ 역방향 연결된 LED 또는 빛 센서가 있습니다. 해당 부품을 클릭하거나 [🔄 회전(R)]으로 극성을 맞추세요.";
+          }
+        } else {
+          summary.voltage = maxSupplyV;
+          summary.resistance = 0;
+          summary.current = 0;
+          if (hasOverload) {
+            summary.warning = "⚠️ LED 과전류 보호 차단! 1.5V 건전지 직렬(3.0V)에 LED(2.0Ω)만 연결하면 1.50A가 되어 차단됩니다. 저항(2.5Ω)을 직렬 연결하세요!";
+          } else if (hasReverse) {
+            summary.warning = "⚠️ LED 또는 빛 센서가 역방향으로 연결되어 전류가 차단되었습니다. 부품을 회전시키세요!";
+          } else if (hasStandbySensor) {
+            summary.warning = "👁️ 빛 센서 대기(OFF): 감지 범위 내 적이 접근하면 단방향으로 전류가 흐르며 건전지가 가동됩니다.";
+          } else if (hasOffTransistor) {
+            summary.warning = "🔌 트랜지스터가 OFF 상태입니다! 베이스(B) 단자에 전기 신호를 연결하면 C↔E 전류가 흐르며 건전지가 가동됩니다.";
+          } else {
+            summary.warning = "🔌 열린 회로(Open Circuit)입니다. 빈 고리(○) 단자들이 서로 마주보도록 도선을 연결하세요.";
+          }
+        }
+
+        return { summary, needsRecompute: false };
+      }
+
+      solveWireElectronFlows(grid, components, uf, portId, nodePortEntries) {
+        const wireComps = components.filter(c => this.isWireType(c.type));
+        if (wireComps.length === 0) return;
+
+        const clusters = new Map();
+        for (const w of wireComps) {
+          const ports = w.getPorts();
+          if (ports.length === 0) continue;
+          const root = uf.find(portId(w.row, w.col, ports[0]));
+          if (!clusters.has(root)) clusters.set(root, []);
+          clusters.get(root).push(w);
+        }
+
+        for (const [root, wires] of clusters.entries()) {
+          const extEntries = nodePortEntries.get(root) || [];
+          if (extEntries.length === 0) continue;
+
+          const nWires = wires.length;
+          const wireIdx = new Map();
+          wires.forEach((w, i) => wireIdx.set(w, i));
+
+          const L = Array.from({ length: nWires }, () => Array(nWires).fill(0));
+          const rhs = Array(nWires).fill(0);
+          const portInjections = new Map();
+
+          for (const entry of extEntries) {
+            const { comp, dir, conventionalIntoComp } = entry;
+            const conn = GridGeometry.getConnectedNeighbor(grid, comp.row, comp.col, dir, this.geo.rows, this.geo.cols);
+            if (!conn || !wireIdx.has(conn.comp)) continue;
+
+            const convIntoWire = -conventionalIntoComp;
+            const wi = wireIdx.get(conn.comp);
+            rhs[wi] += convIntoWire;
+            const key = `${conn.r},${conn.c},${conn.oppDir}`;
+            portInjections.set(key, (portInjections.get(key) || 0) + convIntoWire);
+          }
+
+          for (let i = 0; i < nWires; i++) {
+            const w = wires[i];
+            for (const dir of w.getPorts()) {
+              const conn = GridGeometry.getConnectedNeighbor(grid, w.row, w.col, dir, this.geo.rows, this.geo.cols);
+              if (conn && wireIdx.has(conn.comp)) {
+                const j = wireIdx.get(conn.comp);
+                L[i][i] += 1;
+                L[i][j] -= 1;
+              }
+            }
+          }
+
+          for (let j = 0; j < nWires; j++) L[0][j] = 0;
+          L[0][0] = 1;
+          rhs[0] = 0;
+
+          const phi = this.gaussianElimination(L, rhs);
+          if (!phi) continue;
+
+          for (let i = 0; i < nWires; i++) {
+            const w = wires[i];
+            const portFlows = [];
+
+            for (const dir of w.getPorts()) {
+              const key = `${w.row},${w.col},${dir}`;
+              let convIn = portInjections.get(key) || 0;
+
+              const conn = GridGeometry.getConnectedNeighbor(grid, w.row, w.col, dir, this.geo.rows, this.geo.cols);
+              if (conn && wireIdx.has(conn.comp)) {
+                const j = wireIdx.get(conn.comp);
+                convIn += (phi[j] - phi[i]);
+              }
+              portFlows.push({ dir, convIn });
+            }
+
+            const sources = [];
+            const sinks = [];
+            let maxFlow = 0;
+
+            for (const pf of portFlows) {
+              const eIn = -pf.convIn;
+              if (eIn > 0.003) {
+                sources.push({ dir: pf.dir, mag: eIn });
+                if (eIn > maxFlow) maxFlow = eIn;
+              } else if (eIn < -0.003) {
+                sinks.push({ dir: pf.dir, mag: -eIn });
+                if (-eIn > maxFlow) maxFlow = -eIn;
+              }
+            }
+
+            if (sources.length > 0 && sinks.length > 0 && maxFlow >= 0.003) {
+              w.active = true;
+              w.current = maxFlow;
+              for (const src of sources) {
+                for (const snk of sinks) {
+                  w.electronEdges.push({
+                    fromDir: src.dir,
+                    toDir: snk.dir,
+                    current: Math.min(src.mag, snk.mag)
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      computeMaxSeriesVoltage(batteries, uf, portId) {
+        let maxV = 1.5;
+        for (const startBat of batteries) {
+          let vSum = startBat.getVoltage();
+          let curr = startBat;
+          const visited = new Set([curr]);
+
+          while (true) {
+            const posNode = uf.find(portId(curr.row, curr.col, curr.getTerminalPair().pos));
+            const nextBat = batteries.find(b => !visited.has(b) && uf.find(portId(b.row, b.col, b.getTerminalPair().neg)) === posNode);
+            if (!nextBat) break;
+            visited.add(nextBat);
+            vSum += nextBat.getVoltage();
+            curr = nextBat;
+          }
+          if (vSum > maxV) maxV = vSum;
+        }
+        return maxV;
+      }
+
+      gaussianElimination(A, b) {
+        const n = b.length;
+        const M = A.map((row, i) => [...row, b[i]]);
+
+        for (let col = 0; col < n; col++) {
+          let pivot = col;
+          for (let row = col + 1; row < n; row++) {
+            if (Math.abs(M[row][col]) > Math.abs(M[pivot][col])) pivot = row;
+          }
+          if (Math.abs(M[pivot][col]) < 1e-11) return null;
+
+          [M[col], M[pivot]] = [M[pivot], M[col]];
+          const div = M[col][col];
+          for (let j = col; j <= n; j++) M[col][j] /= div;
+
+          for (let row = 0; row < n; row++) {
+            if (row === col) continue;
+            const factor = M[row][col];
+            if (Math.abs(factor) < 1e-13) continue;
+            for (let j = col; j <= n; j++) {
+              M[row][j] -= factor * M[col][j];
+            }
+          }
+        }
+        return M.map(row => row[n]);
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       5. 적(노이즈 입자), 투사체, 파티클 시스템
+       -------------------------------------------------------------------------- */
+    class Enemy {
+      constructor(type, waypoints, stageNum) {
+        this.type = type; // 'static', 'surge', 'shield', 'boss'
+        this.waypoints = waypoints;
+        this.wpIndex = 0;
+        this.x = waypoints[0].x;
+        this.y = waypoints[0].y;
+
+        // 체력 난이도 상승률 소폭 상향 + 스테이지 진행 시 이동속도 고정 + 스테이지 비례 재화 보상
+        const hpScale = 1 + (stageNum - 1) * 0.30 + Math.pow(Math.max(0, stageNum - 1), 1.45) * 0.05;
+        const speedBonus = 0;
+        const rewardMult = 1 + (stageNum - 1) * 0.22;
+
+        if (type === "static") {
+          this.maxHp = Math.round(32 * hpScale);
+          this.speed = 46 + speedBonus;
+          this.reward = Math.round(5 * rewardMult);
+          this.coreDamage = 8;
+          this.radius = 8.5;
+          this.color = "#f87171";
+        } else if (type === "surge") {
+          this.maxHp = Math.round(24 * hpScale);
+          this.speed = 68 + speedBonus * 1.15;
+          this.reward = Math.round(4 * rewardMult);
+          this.coreDamage = 10;
+          this.radius = 8;
+          this.color = "#fb923c";
+        } else if (type === "shield") {
+          this.maxHp = Math.round(72 * hpScale);
+          this.speed = 32 + speedBonus * 0.7;
+          this.reward = Math.round(8 * rewardMult);
+          this.coreDamage = 15;
+          this.radius = 10.5;
+          this.color = "#c084fc";
+        } else {
+          this.maxHp = Math.round(190 * hpScale);
+          this.speed = 26 + speedBonus * 0.5;
+          this.reward = Math.round(24 * rewardMult);
+          this.coreDamage = 30;
+          this.radius = 13.5;
+          this.color = "#f43f5e";
+        }
+
+        this.hp = this.maxHp;
+        this.reachedCore = false;
+        this.dead = false;
+        this.hitFlash = 0;
+      }
+
+      update(dt) {
+        if (this.dead || this.reachedCore) return;
+        if (this.hitFlash > 0) this.hitFlash -= dt;
+
+        const target = this.waypoints[this.wpIndex + 1];
+        if (!target) {
+          this.reachedCore = true;
+          return;
+        }
+
+        const dx = target.x - this.x;
+        const dy = target.y - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= this.speed * dt) {
+          this.x = target.x;
+          this.y = target.y;
+          this.wpIndex++;
+          if (this.wpIndex >= this.waypoints.length - 1) {
+            this.reachedCore = true;
+          }
+        } else {
+          this.x += (dx / dist) * this.speed * dt;
+          this.y += (dy / dist) * this.speed * dt;
+        }
+      }
+
+      takeDamage(dmg) {
+        this.hp -= dmg;
+        this.hitFlash = 0.1;
+        if (this.hp <= 0) {
+          this.hp = 0;
+          this.dead = true;
+        }
+      }
+    }
+
+    class Projectile {
+      constructor(kind, x1, y1, targetEnemy, damage) {
+        this.kind = kind; // 'bulb_wave' | 'led_beam'
+        this.x = x1;
+        this.y = y1;
+        this.startX = x1;
+        this.startY = y1;
+        this.target = targetEnemy;
+        this.damage = damage;
+        this.speed = 360;
+        this.life = kind === "led_beam" ? 0.12 : 1.1;
+        this.done = false;
+
+        if (kind === "led_beam" && targetEnemy) {
+          this.endX = targetEnemy.x;
+          this.endY = targetEnemy.y;
+          targetEnemy.takeDamage(damage);
+        }
+      }
+
+      update(dt) {
+        if (this.done) return;
+        if (this.kind === "led_beam") {
+          this.life -= dt;
+          if (this.life <= 0) this.done = true;
+          return;
+        }
+
+        this.life -= dt;
+        if (this.life <= 0 || !this.target || this.target.dead || this.target.reachedCore) {
+          this.done = true;
+          return;
+        }
+
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= this.speed * dt + 5) {
+          this.target.takeDamage(this.damage);
+          this.done = true;
+        } else {
+          this.x += (dx / dist) * this.speed * dt;
+          this.y += (dy / dist) * this.speed * dt;
+        }
+      }
+    }
+
+    class ParticleSystem {
+      constructor() {
+        this.sparks = [];
+        this.texts = [];
+      }
+
+      spawnBurst(x, y, color, count = 6) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 35 + Math.random() * 55;
+          this.sparks.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            color,
+            life: 0.35,
+            maxLife: 0.35
+          });
+        }
+      }
+
+      spawnText(text, x, y, color) {
+        this.texts.push({ text, x, y, color, life: 0.9, maxLife: 0.9 });
+      }
+
+      update(dt) {
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+          const s = this.sparks[i];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.life -= dt;
+          if (s.life <= 0) this.sparks.splice(i, 1);
+        }
+        for (let i = this.texts.length - 1; i >= 0; i--) {
+          const t = this.texts[i];
+          t.y -= 22 * dt;
+          t.life -= dt;
+          if (t.life <= 0) this.texts.splice(i, 1);
+        }
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       6. 무한 스테이지 웨이브 관리자 (WaveManager)
+       -------------------------------------------------------------------------- */
+    class WaveManager {
+      constructor(waypoints) {
+        this.waypoints = waypoints;
+        this.currentStage = 1;
+        this.spawnQueue = [];
+        this.totalInWave = 0;
+        this.spawnInterval = 1.4;
+        this.spawnTimer = 0.5;
+        this.waveActive = false;
+        this.prepareStage(1);
+      }
+
+      prepareStage(stageNum) {
+        this.currentStage = stageNum;
+        const count = Math.min(42, 6 + stageNum * 2);
+        const queue = [];
+
+        for (let i = 0; i < count; i++) {
+          if (stageNum === 1) {
+            queue.push("static");
+          } else if (stageNum === 2) {
+            queue.push(i % 3 === 2 ? "surge" : "static");
+          } else {
+            const roll = (i + stageNum) % 5;
+            if (roll === 0 || roll === 2) queue.push("static");
+            else if (roll === 1 || roll === 3) queue.push("surge");
+            else queue.push("shield");
+          }
+        }
+
+        if (stageNum % 5 === 0) {
+          const bossCount = Math.min(3, Math.floor(stageNum / 5));
+          for (let b = 0; b < bossCount; b++) {
+            queue.push("boss");
+          }
+        }
+
+        this.spawnQueue = queue;
+        this.totalInWave = queue.length;
+        this.spawnInterval = Math.max(0.42, 1.45 - (stageNum - 1) * 0.06);
+        this.spawnTimer = 0.4;
+        this.waveActive = false;
+      }
+
+      getStageHint() {
+        const s = this.currentStage;
+        if (s === 1) return "전자(e⁻)가 건전지 (-)극에서 (+)극으로 흐르고 있습니다! 빛 센서와 트랜지스터도 처음부터 사용할 수 있습니다.";
+        if (s === 2) return "2웨이브: 스테이지 클리어 시 코어 체력이 100% 회복됩니다. 직렬 승압과 병렬 분기로 화력을 높이세요!";
+        if (s % 5 === 0) return `⚠️ ${s}웨이브 보스 출현! 직렬 승압과 병렬 분기 회로로 고화력 방어선을 구축하세요.`;
+        return `무한 스테이지 ${s}웨이브: 스테이지가 올라갈수록 적 처치 보상이 늘어나고 클리어 시 체력이 모두 회복됩니다.`;
+      }
+
+      startWave() {
+        if (!this.waveActive) {
+          this.waveActive = true;
+          return true;
+        }
+        return false;
+      }
+
+      update(dt, enemies) {
+        if (!this.waveActive) return false;
+
+        if (this.spawnQueue.length > 0) {
+          this.spawnTimer -= dt;
+          if (this.spawnTimer <= 0) {
+            const enemyType = this.spawnQueue.shift();
+            enemies.push(new Enemy(enemyType, this.waypoints, this.currentStage));
+            this.spawnTimer = this.spawnInterval;
+          }
+        } else if (enemies.length === 0) {
+          this.waveActive = false;
+          return true;
+        }
+        return false;
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       7. 청사진 회로도 렌더러 (SchematicRenderer)
+       -------------------------------------------------------------------------- */
+    class SchematicRenderer {
+      constructor(canvas, geometry) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.geo = geometry;
+      }
+
+      portOffset(dir, halfW, halfH) {
+        switch (dir) {
+          case 0: return { x: halfW, y: 0 };
+          case 1: return { x: 0, y: halfH };
+          case 2: return { x: -halfW, y: 0 };
+          case 3:
+          default: return { x: 0, y: -halfH };
+        }
+      }
+
+      render(state) {
+        const ctx = this.ctx;
+        const { width, height } = this.canvas;
+        ctx.clearRect(0, 0, width, height);
+
+        this.drawGrid(state.pathCells);
+        this.drawEnemyPath(state.waypoints);
+        this.drawAttackRanges(state.grid);
+        this.drawComponents(state.grid, state.animTime);
+        this.drawHoverPreview(state);
+        this.drawProjectiles(state.projectiles);
+        this.drawEnemies(state.enemies);
+        this.drawParticles(state.particles);
+      }
+
+      drawGrid(pathCells) {
+        const ctx = this.ctx;
+        const { rows, cols, offsetX, offsetY, cellW, cellH } = this.geo;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = offsetX + c * cellW;
+            const y = offsetY + r * cellH;
+            const isPath = pathCells.has(`${r},${c}`);
+
+            if (isPath) {
+              ctx.fillStyle = "rgba(248, 113, 113, 0.08)";
+              ctx.fillRect(x, y, cellW, cellH);
+              ctx.strokeStyle = "rgba(248, 113, 113, 0.16)";
+            } else {
+              ctx.fillStyle = "rgba(15, 34, 59, 0.36)";
+              ctx.fillRect(x, y, cellW, cellH);
+              ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
+            }
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, cellW, cellH);
+
+            if (!isPath) {
+              ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+              ctx.fillRect(x - 1, y - 1, 2, 2);
+            }
+          }
+        }
+      }
+
+      drawEnemyPath(waypoints) {
+        if (waypoints.length < 2) return;
+        const ctx = this.ctx;
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // 외부 글로우 트랙
+        ctx.beginPath();
+        ctx.moveTo(waypoints[0].x, waypoints[0].y);
+        for (let i = 1; i < waypoints.length; i++) {
+          ctx.lineTo(waypoints[i].x, waypoints[i].y);
+        }
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.16)";
+        ctx.lineWidth = 20;
+        ctx.stroke();
+
+        // 내부 점선 가이드
+        ctx.beginPath();
+        ctx.moveTo(waypoints[0].x, waypoints[0].y);
+        for (let i = 1; i < waypoints.length; i++) {
+          ctx.lineTo(waypoints[i].x, waypoints[i].y);
+        }
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 구간별 진행 방향 화살표
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          const p1 = waypoints[i];
+          const p2 = waypoints[i + 1];
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.fillStyle = "rgba(252, 165, 165, 0.65)";
+          ctx.beginPath();
+          ctx.moveTo(5, 0);
+          ctx.lineTo(-3, -3.5);
+          ctx.lineTo(-3, 3.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 시작점(IN) & 메인 코어(CORE) 마커
+        const start = waypoints[0];
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(start.x, start.y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 8px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("IN", start.x, start.y);
+
+        const end = waypoints[waypoints.length - 1];
+        ctx.fillStyle = "#0ea5e9";
+        ctx.beginPath();
+        ctx.arc(end.x, end.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 7.5px sans-serif";
+        ctx.fillText("CORE", end.x, end.y);
+
+        ctx.restore();
+      }
+
+      drawAttackRanges(grid) {
+        const ctx = this.ctx;
+        for (let r = 0; r < this.geo.rows; r++) {
+          for (let c = 0; c < this.geo.cols; c++) {
+            const comp = grid[r][c];
+            if (!comp) continue;
+            const center = this.geo.cellCenter(r, c);
+
+            if (comp.canAttack() && comp.active) {
+              const range = comp.getRange();
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(center.x, center.y, range, 0, Math.PI * 2);
+              ctx.fillStyle = comp.type === "led"
+                ? "rgba(52, 211, 153, 0.045)"
+                : "rgba(251, 191, 36, 0.045)";
+              ctx.fill();
+              ctx.strokeStyle = comp.type === "led"
+                ? "rgba(52, 211, 153, 0.22)"
+                : "rgba(251, 191, 36, 0.22)";
+              ctx.setLineDash([4, 4]);
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.restore();
+            } else if (comp.type === "light_sensor") {
+              const range = comp.getDetectionRange();
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(center.x, center.y, range, 0, Math.PI * 2);
+              ctx.fillStyle = comp.sensorTriggered
+                ? "rgba(253, 224, 71, 0.06)"
+                : "rgba(56, 189, 248, 0.025)";
+              ctx.fill();
+              ctx.strokeStyle = comp.sensorTriggered
+                ? "rgba(253, 224, 71, 0.35)"
+                : "rgba(56, 189, 248, 0.16)";
+              ctx.setLineDash([3, 4]);
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      drawComponents(grid, animTime) {
+        for (let r = 0; r < this.geo.rows; r++) {
+          for (let c = 0; c < this.geo.cols; c++) {
+            const comp = grid[r][c];
+            if (!comp) continue;
+            const center = this.geo.cellCenter(r, c);
+            this.drawSingleComponent(grid, comp, center.x, center.y, animTime);
+          }
+        }
+      }
+
+      drawSingleComponent(grid, comp, cx, cy, animTime) {
+        const ctx = this.ctx;
+        const halfW = this.geo.cellW / 2;
+        const halfH = this.geo.cellH / 2;
+        const ports = comp.getPorts();
+
+        const wireColor = comp.shortCircuited
+          ? "#f87171"
+          : (comp.active ? "#38bdf8" : "#475569");
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // 1) 단자 리드선 및 미연결 고리(○) 그리기 (연결된 단자는 매끈하게 이어짐)
+        for (const dir of ports) {
+          const conn = grid
+            ? GridGeometry.getConnectedNeighbor(grid, comp.row, comp.col, dir, this.geo.rows, this.geo.cols)
+            : null;
+          const pEdge = this.portOffset(dir, halfW, halfH);
+
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(pEdge.x, pEdge.y);
+          ctx.strokeStyle = wireColor;
+          ctx.lineWidth = comp.active ? 2.6 : 2.0;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          // 연결되지 않은 열린 단자만 빈 고리(○) 표시
+          if (!conn) {
+            const tip = this.portOffset(dir, halfW - 3.2, halfH - 3.2);
+            ctx.beginPath();
+            ctx.arc(tip.x, tip.y, 2.4, 0, Math.PI * 2);
+            ctx.fillStyle = "#0a1729";
+            ctx.fill();
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+        }
+
+        // 2) 부품별 회로 기호 렌더링
+        this.drawSymbol(comp, wireColor, halfW, halfH);
+
+        // 3) 활성 폐회로의 실제 전자 이동(e⁻: 저전위 → 고전위) 입자 애니메이션
+        if (comp.active && comp.electronEdges.length > 0 && !comp.shortCircuited) {
+          const speed = Math.min(2.6, 0.75 + comp.current * 1.45);
+          const phase = (animTime * speed) % 1;
+
+          for (const edge of comp.electronEdges) {
+            const pFrom = this.portOffset(edge.fromDir, halfW, halfH);
+            const pTo = this.portOffset(edge.toDir, halfW, halfH);
+
+            let ex, ey;
+            if (phase < 0.5) {
+              const t = phase * 2;
+              ex = pFrom.x * (1 - t);
+              ey = pFrom.y * (1 - t);
+            } else {
+              const t = (phase - 0.5) * 2;
+              ex = pTo.x * t;
+              ey = pTo.y * t;
+            }
+
+            ctx.beginPath();
+            ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+            ctx.fillStyle = "#a5f3fc";
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 6;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        }
+
+        ctx.restore();
+      }
+
+      drawSymbol(comp, wireColor, halfW, halfH) {
+        const ctx = this.ctx;
+        const rotAngle = (comp.dir * Math.PI) / 2;
+
+        if (comp.type === "wire_straight" || comp.type === "wire_corner" || comp.type === "wire_tee") {
+          // T자 분기점 중앙 접합 노드 표시
+          if (comp.type === "wire_tee") {
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+            ctx.fillStyle = wireColor;
+            ctx.fill();
+          }
+          return;
+        }
+
+        ctx.save();
+        ctx.rotate(rotAngle);
+
+        if (comp.type === "battery") {
+          // 배경 판
+          ctx.fillStyle = "#0a1729";
+          ctx.fillRect(-7, -10, 14, 20);
+
+          // (-)극 짧은 굵은 판 (왼쪽, dir=2)
+          ctx.strokeStyle = comp.active ? "#38bdf8" : "#94a3b8";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-4, -6);
+          ctx.lineTo(-4, 6);
+          ctx.stroke();
+
+          // (+)극 긴 얇은 판 (오른쪽, dir=0)
+          ctx.strokeStyle = comp.active ? "#fbbf24" : "#cbd5e1";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(4, -10);
+          ctx.lineTo(4, 10);
+          ctx.stroke();
+
+          // '+' 기호 표시
+          ctx.fillStyle = "#fbbf24";
+          ctx.font = "bold 8px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("+", 9, -8);
+        } else if (comp.type === "bulb") {
+          // 전구 원형 유리관
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = comp.active ? "rgba(251, 191, 36, 0.35)" : "#0a1729";
+          ctx.fill();
+          ctx.strokeStyle = comp.active ? "#fbbf24" : "#94a3b8";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // 내부 필라멘트 (Ω 루프)
+          ctx.beginPath();
+          ctx.moveTo(-9, 0);
+          ctx.lineTo(-4, 0);
+          ctx.arc(0, 0, 4, Math.PI, 0, false);
+          ctx.lineTo(9, 0);
+          ctx.strokeStyle = comp.active ? "#fef08a" : "#64748b";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (comp.type === "led") {
+          // LED 다이오드 삼각형 (애노드 좌 -> 캐소드 우)
+          ctx.beginPath();
+          ctx.moveTo(-6, -7);
+          ctx.lineTo(6, 0);
+          ctx.lineTo(-6, 7);
+          ctx.closePath();
+          ctx.fillStyle = comp.overloaded
+            ? "rgba(239, 68, 68, 0.55)"
+            : (comp.active ? "rgba(52, 211, 153, 0.48)" : "#0f2942");
+          ctx.fill();
+          ctx.strokeStyle = comp.overloaded
+            ? "#f87171"
+            : (comp.reverseBiased ? "#fb923c" : (comp.active ? "#34d399" : "#94a3b8"));
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // 캐소드 수직 막대
+          ctx.beginPath();
+          ctx.moveTo(6, -7);
+          ctx.lineTo(6, 7);
+          ctx.stroke();
+
+          // 발광 화살표
+          ctx.strokeStyle = comp.active ? "#6ee7b7" : "#64748b";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(1, -8);
+          ctx.lineTo(5, -12);
+          ctx.moveTo(5, -8);
+          ctx.lineTo(9, -12);
+          ctx.stroke();
+        } else if (comp.type === "resistor") {
+          // 지그재그 저항 기호
+          ctx.fillStyle = "#0a1729";
+          ctx.fillRect(-9, -6, 18, 12);
+
+          ctx.beginPath();
+          ctx.moveTo(-10, 0);
+          ctx.lineTo(-7, -5);
+          ctx.lineTo(-3.5, 5);
+          ctx.lineTo(0, -5);
+          ctx.lineTo(3.5, 5);
+          ctx.lineTo(7, -5);
+          ctx.lineTo(10, 0);
+          ctx.strokeStyle = comp.active ? "#38bdf8" : "#94a3b8";
+          ctx.lineWidth = 1.7;
+          ctx.stroke();
+        } else if (comp.type === "light_sensor") {
+          // 포토다이오드 센서 기호 (삼각형 + 수직바 + 입사광 화살표)
+          ctx.beginPath();
+          ctx.moveTo(-6, -6.5);
+          ctx.lineTo(5, 0);
+          ctx.lineTo(-6, 6.5);
+          ctx.closePath();
+          ctx.fillStyle = comp.sensorTriggered ? "rgba(253, 224, 71, 0.42)" : "#0f2942";
+          ctx.fill();
+          ctx.strokeStyle = comp.sensorTriggered ? "#fde047" : "#38bdf8";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(5, -6.5);
+          ctx.lineTo(5, 6.5);
+          ctx.stroke();
+
+          // 외부에서 들어오는 광자 화살표
+          ctx.strokeStyle = comp.sensorTriggered ? "#fef08a" : "#7dd3fc";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-4, -12);
+          ctx.lineTo(0, -8);
+          ctx.moveTo(1, -12);
+          ctx.lineTo(5, -8);
+          ctx.stroke();
+        } else if (comp.type === "transistor") {
+          // NPN 트랜지스터 원형 케이스
+          ctx.beginPath();
+          ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+          ctx.fillStyle = comp.transistorOn ? "rgba(52, 211, 153, 0.2)" : "#0a1729";
+          ctx.fill();
+          ctx.strokeStyle = comp.transistorOn ? "#34d399" : "#94a3b8";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // 수평 베이스(B) 막대 (아래쪽 dir=1이 베이스)
+          ctx.strokeStyle = comp.baseSignal ? "#fbbf24" : "#cbd5e1";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-6, 3);
+          ctx.lineTo(6, 3);
+          ctx.stroke();
+
+          // 베이스 리드 (아래 방향 +y)
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 3);
+          ctx.lineTo(0, 11);
+          ctx.stroke();
+
+          // 컬렉터(좌 -x) & 이미터(우 +x)
+          ctx.strokeStyle = comp.transistorOn ? "#34d399" : "#94a3b8";
+          ctx.beginPath();
+          ctx.moveTo(-11, 0);
+          ctx.lineTo(-3, 3);
+          ctx.moveTo(3, 3);
+          ctx.lineTo(11, 0);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        // 회전하지 않는 경고 배지
+        if (comp.overloaded) {
+          ctx.fillStyle = "#f87171";
+          ctx.font = "bold 7.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("OVER", 0, -12);
+        } else if (comp.reverseBiased) {
+          ctx.fillStyle = "#fb923c";
+          ctx.font = "bold 7.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("REV", 0, -12);
+        }
+      }
+
+      drawHoverPreview(state) {
+        const { hoverCell, pathCells, grid, selectedPart, placementDir, deleteMode, rotateMode } = state;
+        if (!hoverCell) return;
+        const { r, c } = hoverCell;
+        if (pathCells.has(`${r},${c}`)) return;
+
+        const ctx = this.ctx;
+        const center = this.geo.cellCenter(r, c);
+        const x = this.geo.offsetX + c * this.geo.cellW;
+        const y = this.geo.offsetY + r * this.geo.cellH;
+        const existing = grid[r][c];
+
+        ctx.save();
+        if (deleteMode) {
+          ctx.fillStyle = existing ? "rgba(239, 68, 68, 0.32)" : "rgba(148, 163, 184, 0.14)";
+          ctx.fillRect(x + 1, y + 1, this.geo.cellW - 2, this.geo.cellH - 2);
+          ctx.strokeStyle = "#f87171";
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x + 1, y + 1, this.geo.cellW - 2, this.geo.cellH - 2);
+        } else if (rotateMode) {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+          ctx.fillRect(x + 1, y + 1, this.geo.cellW - 2, this.geo.cellH - 2);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x + 1, y + 1, this.geo.cellW - 2, this.geo.cellH - 2);
+        } else if (!existing) {
+          const ghost = ComponentFactory.create(selectedPart, r, c, placementDir);
+          ctx.globalAlpha = 0.62;
+          this.drawSingleComponent(null, ghost, center.x, center.y, 0);
+
+          if (ghost.canAttack()) {
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, ghost.getRange(), 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          } else if (ghost.type === "light_sensor") {
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, ghost.getDetectionRange(), 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+            ctx.setLineDash([3, 4]);
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      drawProjectiles(projectiles) {
+        const ctx = this.ctx;
+        for (const p of projectiles) {
+          ctx.save();
+          if (p.kind === "led_beam") {
+            ctx.beginPath();
+            ctx.moveTo(p.startX, p.startY);
+            ctx.lineTo(p.endX, p.endY);
+            ctx.strokeStyle = "#34d399";
+            ctx.lineWidth = 2.6;
+            ctx.shadowColor = "#10b981";
+            ctx.shadowBlur = 8;
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#fde047";
+            ctx.shadowColor = "#f59e0b";
+            ctx.shadowBlur = 8;
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      drawEnemies(enemies) {
+        const ctx = this.ctx;
+        for (const e of enemies) {
+          if (e.dead || e.reachedCore) continue;
+          ctx.save();
+
+          // 본체
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+          ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
+          ctx.fill();
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // 노이즈 번개 심볼
+          ctx.fillStyle = "#090d16";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(e.type === "boss" ? "⚡" : "!", e.x, e.y);
+
+          // 체력바
+          const bw = e.radius * 2.2;
+          const bh = 3.2;
+          const bx = e.x - bw / 2;
+          const by = e.y - e.radius - 6;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = "#4ade80";
+          ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
+
+          ctx.restore();
+        }
+      }
+
+      drawParticles(particles) {
+        const ctx = this.ctx;
+        for (const s of particles.sparks) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        for (const t of particles.texts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+          ctx.fillStyle = t.color;
+          ctx.font = "bold 11px Consolas, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(t.text, t.x, t.y);
+          ctx.restore();
+        }
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       8. 메인 게임 엔진 (GameEngine)
+       -------------------------------------------------------------------------- */
+    class GameEngine {
+      constructor() {
+        this.canvas = document.getElementById("circuitCanvas");
+        // 24열 x 12행 격자 (796 x 416 캔버스 중앙 정렬: 32x32 셀)
+        this.geo = new GridGeometry(12, 24, 14, 16, 32, 32);
+        this.sound = new SoundSynthesizer();
+        this.solver = new CircuitSolver(this.geo);
+        this.renderer = new SchematicRenderer(this.canvas, this.geo);
+        this.particles = new ParticleSystem();
+
+        this.rows = 12;
+        this.cols = 24;
+        this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+        this.pathCells = new Set();
+        this.waypoints = [];
+
+        this.maxHp = 100;
+        this.hp = 100;
+        this.charge = 120;
+        this.selectedPart = "battery";
+        this.placementDir = 0; // 0:→, 1:↓, 2:←, 3:↑
+        this.deleteMode = false;
+        this.rotateMode = false;
+        this.hoverCell = null;
+
+        this.enemies = [];
+        this.projectiles = [];
+        this.circuitSummary = null;
+        this.batteryDrainTick = 0;
+        this.animTime = 0;
+        this.lastTime = 0;
+        this.gameOver = false;
+        this.lightSensorUnlocked = true;
+
+        this.setupWindingPath();
+        this.waveManager = new WaveManager(this.waypoints);
+        this.setupStarterCircuit();
+        this.bindEvents();
+        this.updateLightSensorUnlockUI();
+        this.recalculateCircuit();
+        this.updateUI();
+      }
+
+      setupWindingPath() {
+        // 10번 꺾이는 복잡한 노이즈 이동 경로
+        const pathNodes = [
+          { r: 2, c: 0 },
+          { r: 2, c: 4 },
+          { r: 9, c: 4 },
+          { r: 9, c: 10 },
+          { r: 2, c: 10 },
+          { r: 2, c: 15 },
+          { r: 6, c: 15 },
+          { r: 6, c: 19 },
+          { r: 2, c: 19 },
+          { r: 2, c: 22 },
+          { r: 9, c: 22 },
+          { r: 9, c: 15 },
+          { r: 10, c: 15 },
+          { r: 10, c: 23 }
+        ];
+
+        this.pathCells.clear();
+        this.waypoints = [];
+
+        for (let i = 0; i < pathNodes.length; i++) {
+          const curr = pathNodes[i];
+          this.waypoints.push(this.geo.cellCenter(curr.r, curr.c));
+          if (i < pathNodes.length - 1) {
+            const next = pathNodes[i + 1];
+            const dr = Math.sign(next.r - curr.r);
+            const dc = Math.sign(next.c - curr.c);
+            let r = curr.r;
+            let c = curr.c;
+            while (r !== next.r || c !== next.c) {
+              this.pathCells.add(`${r},${c}`);
+              r += dr;
+              c += dc;
+            }
+            this.pathCells.add(`${next.r},${next.c}`);
+          }
+        }
+      }
+
+      setupStarterCircuit() {
+        // 중앙 포켓(6~8행, 6~8열)에 기본 폐회로 배치
+        this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+        this.grid[6][6] = ComponentFactory.create("wire_corner", 6, 6, 1);
+        this.grid[6][7] = ComponentFactory.create("bulb", 6, 7, 0);
+        this.grid[6][8] = ComponentFactory.create("wire_corner", 6, 8, 2);
+        this.grid[7][6] = ComponentFactory.create("wire_straight", 7, 6, 1);
+        this.grid[7][8] = ComponentFactory.create("wire_straight", 7, 8, 1);
+        this.grid[8][6] = ComponentFactory.create("wire_corner", 8, 6, 0);
+        this.grid[8][7] = ComponentFactory.create("battery", 8, 7, 0);
+        this.grid[8][8] = ComponentFactory.create("wire_corner", 8, 8, 3);
+      }
+
+      resetGame() {
+        this.hp = this.maxHp;
+        this.charge = 120;
+        this.enemies = [];
+        this.projectiles = [];
+        this.particles = new ParticleSystem();
+        this.batteryDrainTick = 0;
+        this.gameOver = false;
+        this.deleteMode = false;
+        this.rotateMode = false;
+        this.lightSensorUnlocked = true;
+        this.setupStarterCircuit();
+        this.waveManager.prepareStage(1);
+        this.updateLightSensorUnlockUI();
+        this.recalculateCircuit();
+        this.updateToolButtons();
+        this.updateUI();
+      }
+
+      // 빛 센서 해금 상태(7스테이지 이상)를 부품함 버튼과 선택 상태에 반영
+      updateLightSensorUnlockUI() {
+        const btn = document.getElementById("btn-light_sensor");
+        const badge = document.getElementById("lock-light_sensor");
+        if (btn) btn.classList.toggle("locked", !this.lightSensorUnlocked);
+        if (badge) badge.classList.toggle("hidden", this.lightSensorUnlocked);
+        if (!this.lightSensorUnlocked && this.selectedPart === "light_sensor") {
+          this.selectedPart = "battery";
+          this.updateToolButtons();
+        }
+      }
+
+      // 스테이지가 7 이상에 도달하면 빛 센서를 해금하고 알림 표시
+      checkLightSensorUnlock() {
+        if (!this.lightSensorUnlocked && this.waveManager.currentStage >= 7) {
+          this.lightSensorUnlocked = true;
+          this.updateLightSensorUnlockUI();
+          this.particles.spawnText(
+            "🔓 빛 센서 해금!",
+            this.canvas.width / 2,
+            this.canvas.height / 2 - 20,
+            "#fde047"
+          );
+        }
+      }
+
+      recalculateCircuit() {
+        this.circuitSummary = this.solver.solve(this.grid, this.charge > 0);
+      }
+
+      rotateDirection() {
+        this.placementDir = (this.placementDir + 1) % 4;
+        const dirName = GridGeometry.DIRS[this.placementDir].name;
+        document.getElementById("dirIndicator").textContent = `방향: ${dirName}`;
+        this.sound.playRotate();
+      }
+
+      updateToolButtons() {
+        document.querySelectorAll(".part-btn").forEach(btn => {
+          btn.classList.toggle("active", !this.deleteMode && !this.rotateMode && btn.dataset.part === this.selectedPart);
+        });
+        document.getElementById("btnRotateMode").classList.toggle("active-mode", this.rotateMode);
+        document.getElementById("btnDelete").classList.toggle("on", this.deleteMode);
+      }
+
+      bindEvents() {
+        // 좌측 부품함 슬라이드 토글
+        const drawer = document.getElementById("shop-drawer");
+        const toggleTab = document.getElementById("btnToggleShop");
+        toggleTab.addEventListener("click", () => {
+          this.sound.unlock();
+          const collapsed = drawer.classList.toggle("collapsed");
+          toggleTab.textContent = collapsed ? "▶ 부품함" : "◀ 부품함";
+          this.sound.playRotate();
+        });
+
+        // 부품 선택 버튼
+        document.querySelectorAll(".part-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            this.sound.unlock();
+            if (btn.dataset.part === "light_sensor" && !this.lightSensorUnlocked) {
+              this.sound.playWarning();
+              this.particles.spawnText(
+                "빛 센서는 7스테이지 해금!",
+                this.canvas.width / 2,
+                this.canvas.height / 2 - 12,
+                "#fbbf24"
+              );
+              return;
+            }
+            this.selectedPart = btn.dataset.part;
+            this.deleteMode = false;
+            this.rotateMode = false;
+            this.updateToolButtons();
+            this.sound.playRotate();
+          });
+        });
+
+        // 회전 / 개별회전 / 철거 버튼
+        document.getElementById("btnRotate").addEventListener("click", () => {
+          this.sound.unlock();
+          this.rotateDirection();
+        });
+
+        document.getElementById("btnRotateMode").addEventListener("click", () => {
+          this.sound.unlock();
+          this.rotateMode = !this.rotateMode;
+          if (this.rotateMode) this.deleteMode = false;
+          this.updateToolButtons();
+          this.sound.playRotate();
+        });
+
+        document.getElementById("btnDelete").addEventListener("click", () => {
+          this.sound.unlock();
+          this.deleteMode = !this.deleteMode;
+          if (this.deleteMode) this.rotateMode = false;
+          this.updateToolButtons();
+          this.sound.playRotate();
+        });
+
+        // 웨이브 시작 버튼
+        document.getElementById("btnWave").addEventListener("click", () => {
+          this.sound.unlock();
+          if (this.gameOver || this.waveManager.waveActive) return;
+
+          if (this.waveManager.startWave()) {
+            this.sound.playPlace();
+            this.recalculateCircuit();
+            this.updateUI();
+          }
+        });
+
+        // 음소거 버튼
+        document.getElementById("btnMute").addEventListener("click", () => {
+          this.sound.unlock();
+          const muted = this.sound.toggleMute();
+          document.getElementById("btnMute").textContent = muted ? "🔇" : "🔊";
+        });
+
+        // 시작 & 재시작 버튼
+        document.getElementById("btnStartGame").addEventListener("click", () => {
+          this.sound.unlock();
+          document.getElementById("startOverlay").classList.add("hidden");
+          this.sound.playPlace();
+        });
+
+        document.getElementById("btnNextAction").addEventListener("click", () => {
+          this.sound.unlock();
+          document.getElementById("resultOverlay").classList.add("hidden");
+          this.resetGame();
+          this.sound.playPlace();
+        });
+
+        // 단축키 지원 (R: 회전, X: 철거)
+        window.addEventListener("keydown", (e) => {
+          if (this.gameOver) return;
+          if (e.key === "r" || e.key === "R" || e.key === "ㄱ") {
+            this.rotateDirection();
+          } else if (e.key === "x" || e.key === "X" || e.key === "ㅌ") {
+            this.deleteMode = !this.deleteMode;
+            if (this.deleteMode) this.rotateMode = false;
+            this.updateToolButtons();
+          }
+        });
+
+        // 캔버스 마우스/터치 좌표 변환 및 상호작용
+        const getCanvasCell = (clientX, clientY) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const scaleX = this.canvas.width / rect.width;
+          const scaleY = this.canvas.height / rect.height;
+          const x = (clientX - rect.left) * scaleX;
+          const y = (clientY - rect.top) * scaleY;
+          return this.geo.pointToCell(x, y);
+        };
+
+        this.canvas.addEventListener("mousemove", (e) => {
+          this.hoverCell = getCanvasCell(e.clientX, e.clientY);
+        });
+
+        this.canvas.addEventListener("mouseleave", () => {
+          this.hoverCell = null;
+        });
+
+        this.canvas.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          this.sound.unlock();
+          const cell = getCanvasCell(e.clientX, e.clientY);
+          if (cell && this.grid[cell.r][cell.c]) {
+            this.grid[cell.r][cell.c].rotate();
+            this.sound.playRotate();
+            this.recalculateCircuit();
+            this.updateUI();
+          } else {
+            this.rotateDirection();
+          }
+        });
+
+        this.canvas.addEventListener("click", (e) => {
+          this.sound.unlock();
+          if (this.gameOver) return;
+          const cell = getCanvasCell(e.clientX, e.clientY);
+          if (!cell) return;
+          this.handleCellClick(cell.r, cell.c);
+        });
+      }
+
+      handleCellClick(r, c) {
+        if (this.pathCells.has(`${r},${c}`)) {
+          this.sound.playWarning();
+          return;
+        }
+
+        const existing = this.grid[r][c];
+        const center = this.geo.cellCenter(r, c);
+
+        // 1) 철거 모드: 100% 환급
+        if (this.deleteMode) {
+          if (existing) {
+            const refund = existing.getCost();
+            this.charge += refund;
+            this.grid[r][c] = null;
+            this.particles.spawnBurst(center.x, center.y, "#f87171", 6);
+            this.particles.spawnText(`+${refund} Q`, center.x, center.y - 8, "#fbbf24");
+            this.sound.playRemove();
+            this.recalculateCircuit();
+            this.updateUI();
+          }
+          return;
+        }
+
+        // 2) 개별회전 모드 또는 이미 설치된 부품 클릭 시 90도 회전
+        if (this.rotateMode || existing) {
+          if (existing) {
+            existing.rotate();
+            this.sound.playRotate();
+            this.recalculateCircuit();
+            this.updateUI();
+          }
+          return;
+        }
+
+        // 3) 새 부품 배치
+        if (this.selectedPart === "light_sensor" && !this.lightSensorUnlocked) {
+          this.particles.spawnText("7스테이지 해금!", center.x, center.y - 6, "#fbbf24");
+          this.sound.playWarning();
+          return;
+        }
+        const newComp = ComponentFactory.create(this.selectedPart, r, c, this.placementDir);
+        const cost = newComp.getCost();
+        if (this.charge < cost) {
+          this.particles.spawnText("전하 부족!", center.x, center.y - 6, "#f87171");
+          this.sound.playWarning();
+          return;
+        }
+
+        this.charge -= cost;
+        this.grid[r][c] = newComp;
+        this.particles.spawnBurst(center.x, center.y, "#38bdf8", 5);
+        this.sound.playPlace();
+        this.recalculateCircuit();
+        this.updateUI();
+      }
+
+      updateLightSensors() {
+        let stateChanged = false;
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const comp = this.grid[r][c];
+            if (!comp || comp.type !== "light_sensor") continue;
+            const center = this.geo.cellCenter(r, c);
+            const range = comp.getDetectionRange();
+            const detected = this.enemies.some(e => !e.dead && !e.reachedCore && Math.hypot(e.x - center.x, e.y - center.y) <= range);
+            if (comp.sensorTriggered !== detected) {
+              comp.sensorTriggered = detected;
+              stateChanged = true;
+            }
+          }
+        }
+        if (stateChanged) {
+          this.recalculateCircuit();
+        }
+      }
+
+      updateSimulation(dt) {
+        if (this.gameOver) return;
+
+        // 1) 웨이브가 실제로 진행 중일 때만 작동 중인 건전지마다 초당 1Q 전력 소비 & 건전지 위 -1 Q 표시
+        const isStageRunning = this.waveManager.waveActive;
+        if (isStageRunning && this.circuitSummary && this.circuitSummary.activeBatteryCount > 0 && this.charge > 0) {
+          const prevCharge = this.charge;
+          this.charge = Math.max(0, this.charge - this.circuitSummary.activeBatteryCount * dt);
+          this.batteryDrainTick += dt;
+
+          if (this.batteryDrainTick >= 1.0) {
+            this.batteryDrainTick -= 1.0;
+            for (let r = 0; r < this.rows; r++) {
+              for (let c = 0; c < this.cols; c++) {
+                const comp = this.grid[r][c];
+                if (comp && comp.type === "battery" && comp.active) {
+                  const pos = this.geo.cellCenter(r, c);
+                  this.particles.spawnText("-1 Q", pos.x, pos.y - 10, "#fb7185");
+                }
+              }
+            }
+          }
+
+          if (prevCharge > 0 && this.charge === 0) {
+            this.recalculateCircuit();
+          }
+        } else if (!isStageRunning) {
+          this.batteryDrainTick = 0;
+        }
+
+        // 2) 웨이브 스폰 및 클리어 판정
+        const waveCleared = this.waveManager.update(dt, this.enemies);
+        if (waveCleared) {
+          this.hp = this.maxHp; // 스테이지 클리어 시 코어 체력 모두 회복
+          this.sound.playWaveClear();
+          const nextStage = this.waveManager.currentStage + 1;
+          this.waveManager.prepareStage(nextStage);
+          this.checkLightSensorUnlock();
+
+          if (document.getElementById("chkAutoWave").checked) {
+            this.waveManager.startWave();
+          }
+          this.recalculateCircuit();
+        }
+
+        // 3) 적 이동 업데이트
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          e.update(dt);
+          if (e.reachedCore) {
+            this.hp = Math.max(0, this.hp - e.coreDamage);
+            this.particles.spawnBurst(e.x, e.y, "#f87171", 10);
+            this.sound.playWarning();
+            this.enemies.splice(i, 1);
+
+            if (this.hp <= 0) {
+              this.gameOver = true;
+              document.getElementById("resultSummary").innerHTML =
+                `도달 스테이지: <b>WAVE ${this.waveManager.currentStage}</b><br/>보유 전하: <b>${Math.floor(this.charge)} Q</b>`;
+              document.getElementById("resultOverlay").classList.remove("hidden");
+              return;
+            }
+          }
+        }
+
+        // 4) 빛 센서 적 감지 상태 반영
+        this.updateLightSensors();
+
+        // 5) 활성 전구 및 LED 타워 공격 처리
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const comp = this.grid[r][c];
+            if (!comp || !comp.canAttack() || !comp.active) continue;
+
+            if (comp.cooldown > 0) comp.cooldown -= dt;
+            if (comp.cooldown <= 0) {
+              const center = this.geo.cellCenter(r, c);
+              const range = comp.getRange();
+              let target = null;
+              let bestProgress = -1;
+
+              for (const e of this.enemies) {
+                if (e.dead || e.reachedCore) continue;
+                const dist = Math.hypot(e.x - center.x, e.y - center.y);
+                if (dist <= range && e.wpIndex >= bestProgress) {
+                  bestProgress = e.wpIndex;
+                  target = e;
+                }
+              }
+
+              if (target) {
+                const kind = comp.type === "led" ? "led_beam" : "bulb_wave";
+                this.projectiles.push(new Projectile(kind, center.x, center.y, target, comp.getDamage()));
+                comp.cooldown = comp.getFireInterval();
+                if (comp.type === "led") this.sound.playLedLaser();
+                else this.sound.playBulbZap();
+              }
+            }
+          }
+        }
+
+        // 6) 투사체 및 처치된 적 보상 처리
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+          const p = this.projectiles[i];
+          p.update(dt);
+          if (p.done) this.projectiles.splice(i, 1);
+        }
+
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          if (e.dead) {
+            const wasZero = this.charge <= 0;
+            this.charge += e.reward;
+            this.particles.spawnBurst(e.x, e.y, e.color, 7);
+            this.particles.spawnText(`+${e.reward} Q`, e.x, e.y - 8, "#fbbf24");
+            this.sound.playEnemyDefeat();
+            this.enemies.splice(i, 1);
+            if (wasZero) this.recalculateCircuit();
+          }
+        }
+
+        this.particles.update(dt);
+      }
+
+      updateUI() {
+        document.getElementById("stageLabel").textContent = `WAVE ${this.waveManager.currentStage} / ∞`;
+        document.getElementById("hpText").textContent = `${this.hp}/${this.maxHp}`;
+        document.getElementById("hpBar").style.width = `${(this.hp / this.maxHp) * 100}%`;
+
+        const btnWave = document.getElementById("btnWave");
+        if (!this.waveManager.waveActive) {
+          btnWave.textContent = "▶ 웨이브 시작";
+          btnWave.disabled = false;
+        } else {
+          btnWave.textContent = "⚔️ 진행 중";
+          btnWave.disabled = true;
+        }
+
+        document.getElementById("chargeText").textContent = `${Math.floor(this.charge)} Q`;
+
+        const summary = this.circuitSummary || {
+          voltage: 0,
+          resistance: 0,
+          current: 0,
+          activeBatteryCount: 0,
+          hasClosedLoop: false,
+          warning: ""
+        };
+
+        const drainText = document.getElementById("drainText");
+        const isStageRunning = this.waveManager.waveActive;
+        if (isStageRunning && summary.activeBatteryCount > 0) {
+          drainText.textContent = `소비: -${summary.activeBatteryCount.toFixed(1)} Q/s (${summary.activeBatteryCount}개 가동)`;
+          drainText.classList.remove("idle");
+        } else {
+          drainText.textContent = "소비: 0.0 Q/s (대기 중)";
+          drainText.classList.add("idle");
+        }
+
+        document.getElementById("meterV").textContent = `${summary.voltage.toFixed(1)}V`;
+        document.getElementById("meterR").textContent = summary.resistance > 0 ? `${summary.resistance.toFixed(1)}Ω` : "∞ Ω";
+        document.getElementById("meterI").textContent = `${summary.current.toFixed(2)}A`;
+      }
+
+      start() {
+        this.lastTime = performance.now();
+        const frame = (now) => {
+          const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
+          this.lastTime = now;
+
+          if (!this.gameOver) {
+            this.animTime += dt;
+          }
+
+          this.updateSimulation(dt);
+          this.updateUI();
+          this.renderer.render({
+            grid: this.grid,
+            pathCells: this.pathCells,
+            waypoints: this.waypoints,
+            hoverCell: this.hoverCell,
+            selectedPart: this.selectedPart,
+            placementDir: this.placementDir,
+            deleteMode: this.deleteMode,
+            rotateMode: this.rotateMode,
+            enemies: this.enemies,
+            projectiles: this.projectiles,
+            particles: this.particles,
+            animTime: this.animTime
+          });
+
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }
+    }
+
+    window.addEventListener("load", () => {
+      const game = new GameEngine();
+      game.start();
+    });
+  </script>
+</body>
+</html>
