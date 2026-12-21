@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>어두운 과학실 탈출: 20번까지의 암호</title>
+  <style>
+    :root {
+      --bg-dark: #070b12;
+      --panel-bg: #101826;
+      --panel-border: #25354d;
+      --text-main: #e6eef8;
+      --text-muted: #93a7c2;
+      --accent-cyan: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-red: #f87171;
+      --accent-green: #34d399;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: radial-gradient(circle at top, #111b2e 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .game-wrapper {
+      width: 820px;
+      max-width: 100%;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 HUD */
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 14px;
+      background: #0b111c;
+      border-bottom: 1px solid var(--panel-border);
+      font-size: 13px;
+    }
+
+    .hud-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .timer-box {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent-cyan);
+      min-width: 96px;
+      justify-content: center;
+    }
+
+    .timer-box.warning {
+      color: var(--accent-red);
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    .code-slots { display: flex; gap: 4px; align-items: center; }
+
+    .code-slot {
+      width: 22px;
+      height: 26px;
+      border-radius: 5px;
+      background: #06090f;
+      border: 1px solid #334866;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: var(--accent-amber);
+      font-size: 14px;
+    }
+
+    .code-slot.solved {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.35);
+    }
+
+    .btn {
+      background: #1a283d;
+      color: var(--text-main);
+      border: 1px solid #38537a;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) { background: #253a58; border-color: var(--accent-cyan); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.12); }
+
+    /* 1인칭 시점 뷰포트 */
+    .viewport-container {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      background: #05080f;
+      overflow: hidden;
+    }
+
+    #viewCanvas { width: 100%; height: 100%; display: block; }
+
+    .flashlight-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at 50% 48%,
+        rgba(255, 248, 220, 0.04) 0%,
+        rgba(5, 8, 15, 0.36) 38%,
+        rgba(2, 4, 9, 0.86) 78%
+      );
+    }
+
+    .crosshair {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .crosshair.active {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 10px var(--accent-amber);
+      transform: translate(-50%, -50%) scale(1.25);
+    }
+
+    .interact-prompt {
+      position: absolute;
+      bottom: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 18, 30, 0.92);
+      border: 1px solid var(--accent-amber);
+      color: var(--accent-amber);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+    }
+
+    .status-toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent-cyan);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+      z-index: 5;
+    }
+
+    .status-toast.show { opacity: 1; }
+
+    .minimap-box {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 124px;
+      height: 92px;
+      background: rgba(8, 13, 23, 0.85);
+      border: 1px solid #31496b;
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    #minimapCanvas { width: 100%; height: 100%; display: block; }
+
+    .move-pad {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 34px);
+      grid-template-rows: repeat(2, 32px);
+      gap: 4px;
+    }
+
+    .pad-btn {
+      background: rgba(16, 26, 43, 0.85);
+      border: 1px solid #355075;
+      color: var(--text-main);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pad-btn:active { background: var(--accent-cyan); color: #05080f; }
+
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: #0b111c;
+      border-top: 1px solid var(--panel-border);
+      font-size: 12px;
+      color: var(--text-muted);
+      gap: 12px;
+    }
+
+    /* 모달 공통 */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 7, 13, 0.9);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 660px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #101a2b;
+      border: 1px solid #36537a;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .modal-title { margin: 0; font-size: 18px; color: var(--accent-cyan); }
+
+    .name-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+      background: #09101c;
+      border: 1px solid #2b4466;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+
+    .name-input {
+      flex: 1;
+      background: #060a12;
+      border: 1px solid #3b5982;
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      user-select: text;
+    }
+
+    .difficulty-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    .diff-card {
+      background: #0b121f;
+      border: 2px solid #263954;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .diff-card.selected { border-color: var(--accent-amber); background: #152238; }
+    .diff-name { font-weight: 800; font-size: 14px; color: var(--accent-amber); margin-bottom: 3px; }
+    .diff-desc { font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+
+    /* 순위표 */
+    .lb-panel {
+      background: #09101c;
+      border: 1px solid #294163;
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+    }
+
+    .lb-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+    .lb-tab {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #2b4466;
+      background: #0e1726;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .lb-tab.active {
+      background: #1b2f4d;
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    table.lb-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.lb-table th, table.lb-table td {
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      text-align: center;
+    }
+    table.lb-table th { color: var(--text-muted); font-weight: 600; }
+    table.lb-table tr.me-row { background: rgba(56, 189, 248, 0.14); color: var(--accent-amber); font-weight: 700; }
+
+    /* 조사 / 문제 / 힌트 / 에셋 */
+    .object-inspect-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+    .inspect-item-btn {
+      background: #0b1322;
+      border: 1px solid #2e486b;
+      color: var(--text-main);
+      padding: 10px;
+      border-radius: 8px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .inspect-item-btn:hover { border-color: var(--accent-cyan); background: #13223b; }
+    .inspect-item-btn.done { border-color: var(--accent-green); opacity: 0.78; }
+
+    .question-box { background: #09101c; border: 1px solid #294163; border-radius: 10px; padding: 14px; margin-top: 8px; }
+    .question-prompt { font-size: 14px; font-weight: 700; line-height: 1.5; margin-bottom: 10px; }
+    .options-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .option-btn {
+      background: #122036;
+      border: 1px solid #35547d;
+      color: var(--text-main);
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .option-btn:hover { border-color: var(--accent-amber); background: #1a2d4b; }
+
+    .feedback-msg { margin-top: 10px; min-height: 20px; font-size: 13px; font-weight: 700; }
+    .feedback-msg.err { color: var(--accent-red); }
+    .feedback-msg.ok { color: var(--accent-green); }
+
+    .hint-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .hint-box {
+      background: #09101c;
+      border-left: 3px solid var(--accent-amber);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .keypad-row { display: flex; gap: 8px; margin-top: 12px; }
+    .code-input {
+      flex: 1;
+      background: #060a12;
+      border: 1px solid #3b5982;
+      color: var(--accent-amber);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 8px;
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      user-select: text;
+    }
+
+    .asset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+    .asset-item {
+      background: #09101c;
+      border: 1px solid #294163;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .asset-item label { display: block; font-weight: 700; margin-bottom: 6px; color: var(--accent-cyan); }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- 상단 HUD -->
+    <div class="hud-bar">
+      <div class="hud-item">
+        <span>👤</span><strong id="hudName" style="color: var(--text-main);">탐험가</strong>
+        <span style="color: var(--text-muted);">|</span>
+        <strong id="hudDiff" style="color: var(--accent-amber);">보통</strong>
+        <span style="color: var(--text-muted);">|</span>
+        <strong id="hudScore" style="color: var(--accent-green);">0</strong>점
+      </div>
+
+      <div class="hud-item timer-box" id="hudTimer">⏱ 01:10</div>
+
+      <div class="hud-item">
+        <span>🔐</span>
+        <div class="code-slots">
+          <div class="code-slot" id="slot0">?</div>
+          <div class="code-slot" id="slot1">?</div>
+          <div class="code-slot" id="slot2">?</div>
+          <div class="code-slot" id="slot3">?</div>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+        <button class="btn" onclick="openAssetModal()">🖼️ 에셋</button>
+        <button class="btn" onclick="openRankModal()">🏆 순위표</button>
+        <button class="btn" onclick="openHintModal()">💡 힌트(<span id="hintLeft">3</span>)</button>
+        <button class="btn" id="btnSound" onclick="toggleSound()">🔊</button>
+      </div>
+    </div>
+
+    <!-- 1인칭 뷰포트 -->
+    <div class="viewport-container">
+      <canvas id="viewCanvas" width="820" height="440"></canvas>
+      <div class="flashlight-overlay"></div>
+      <div class="crosshair" id="crosshair"></div>
+      <div class="status-toast" id="statusToast"></div>
+      <div class="interact-prompt" id="interactPrompt" onclick="triggerInteract()">[F] 또는 클릭하여 조사하기</div>
+
+      <div class="move-pad" aria-label="이동 조작">
+        <div></div>
+        <button class="pad-btn" onmousedown="setKey('KeyW', true)" onmouseup="setKey('KeyW', false)" onmouseleave="setKey('KeyW', false)">W</button>
+        <div></div>
+        <button class="pad-btn" onmousedown="setKey('KeyA', true)" onmouseup="setKey('KeyA', false)" onmouseleave="setKey('KeyA', false)">←</button>
+        <button class="pad-btn" onmousedown="setKey('KeyS', true)" onmouseup="setKey('KeyS', false)" onmouseleave="setKey('KeyS', false)">S</button>
+        <button class="pad-btn" onmousedown="setKey('KeyD', true)" onmouseup="setKey('KeyD', false)" onmouseleave="setKey('KeyD', false)">→</button>
+      </div>
+
+      <div class="minimap-box">
+        <canvas id="minimapCanvas" width="116" height="84"></canvas>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div>조작: <strong>WASD / 방향키</strong> 이동 · <strong>Q/E</strong> 회전 · <strong>F / 화면 클릭</strong> 조사</div>
+      <div id="clueSummary" style="color: var(--accent-cyan); font-weight: 700;">해결한 암호 자릿수: 0 / 4</div>
+    </div>
+
+    <!-- 시작 화면 모달 -->
+    <div class="modal-backdrop open" id="startModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h1 class="modal-title">🔦 어두운 과학실 탈출: 20번까지의 암호</h1>
+        </div>
+
+        <!-- 1단계: 첫 타이틀 화면 (게임 시작 / 조작법 버튼) -->
+        <div id="startTitleStep" style="text-align: center; padding: 18px 8px;">
+          <p style="margin: 0 0 22px; font-size: 14px; color: var(--text-muted); line-height: 1.6;">
+            정전된 과학실에 갇혔습니다!<br/>
+            원소기호(1~20번) 문제를 풀어 <strong>4자리 암호</strong>를 찾고 제한 시간 안에 탈출하세요.
+          </p>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 240px; margin: 0 auto;">
+            <button class="btn btn-primary" style="width: 100%; padding: 12px 20px; font-size: 15px;" onclick="showSetupStep()">▶ 게임 시작</button>
+            <button class="btn" style="width: 100%; padding: 10px 20px; font-size: 14px;" onclick="openControlsModal()">🎮 조작법</button>
+          </div>
+        </div>
+
+        <!-- 2단계: 이름 입력 + 난이도 선택 + 순위표 -->
+        <div id="startSetupStep" style="display: none;">
+          <p style="margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+            이름을 입력하고 난이도를 선택하세요. <strong>칠판(2문제)</strong>, <strong>시약병 선반(1문제)</strong>, <strong>사물함(1문제)</strong>에서 중학교 원소기호(1~20번) 문제를 풀어 4자리 탈출 암호를 알아내세요! (오답 시 -10초)
+          </p>
+
+          <div class="name-input-row">
+            <label for="playerNameInput" style="font-size: 13px; font-weight: 700; color: var(--accent-cyan);">플레이어 이름</label>
+            <input id="playerNameInput" class="name-input" type="text" maxlength="12" placeholder="이름 또는 닉네임을 입력하세요 (예: 홍길동)" />
+          </div>
+
+          <div class="difficulty-group" id="startDiffGroup">
+            <div class="diff-card" data-diff="easy" onclick="selectDifficulty('easy')">
+              <div class="diff-name">🟢 쉬움</div>
+              <div class="diff-desc">제한시간 <strong>1분 40초</strong><br/>기초 원소(1~12번)</div>
+            </div>
+            <div class="diff-card selected" data-diff="normal" onclick="selectDifficulty('normal')">
+              <div class="diff-name">🟡 보통</div>
+              <div class="diff-desc">제한시간 <strong>1분 10초</strong><br/>표준 원소(1~18번)</div>
+            </div>
+            <div class="diff-card" data-diff="hard" onclick="selectDifficulty('hard')">
+              <div class="diff-name">🔴 어려움</div>
+              <div class="diff-desc">제한시간 <strong>0분 40초</strong><br/>전체 원소(1~20번)</div>
+            </div>
+          </div>
+
+          <!-- 시작 화면 내 순위표 -->
+          <div class="lb-panel">
+            <div style="font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--accent-amber);">🏆 난이도별 최단 시간 순위표</div>
+            <div class="lb-tabs" id="startLbTabs">
+              <button class="lb-tab" onclick="switchLbTab('easy', 'start')">쉬움</button>
+              <button class="lb-tab active" onclick="switchLbTab('normal', 'start')">보통</button>
+              <button class="lb-tab" onclick="switchLbTab('hard', 'start')">어려움</button>
+            </div>
+            <div id="startLbBody"></div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <button class="btn" onclick="showTitleStep()">← 처음으로</button>
+            <button class="btn btn-primary" style="padding: 10px 24px; font-size: 14px;" onclick="startGame()">▶ 탈출 시작하기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 조작법 안내 모달 -->
+    <div class="modal-backdrop" id="controlsModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🎮 조작법 안내</h2>
+          <button class="btn" onclick="closeModal('controlsModal')">✕ 닫기</button>
+        </div>
+        <div style="background: #09101c; border: 1px solid #294163; border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.85; color: var(--text-main);">
+          <div>• <strong>이동:</strong> <code>W / A / S / D</code> 또는 방향키(<code>↑ / ↓</code>) / 좌측 하단 이동 패드</div>
+          <div>• <strong>시선 회전:</strong> <code>Q / E</code> 또는 방향키(<code>← / →</code>)</div>
+          <div>• <strong>오브젝트 조사:</strong> 칠판·시약병 선반·사물함·출입문 근처에서 <code>F</code> 또는 <strong>화면 클릭</strong></div>
+          <div>• <strong>문제 보기 선택:</strong> 마우스 클릭 또는 키보드 숫자키 <code>1 / 2 / 3 / 4</code></div>
+          <div>• <strong>창 닫기:</strong> <code>Space</code>(스페이스바) 또는 <code>ESC</code></div>
+          <div>• <strong>출입문 암호 제출:</strong> 4자리 숫자 입력 후 <code>Enter</code>(엔터키)</div>
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #25354d; color: var(--accent-amber);">
+            ※ <strong>칠판(2문제)</strong>, <strong>시약병 선반(1문제)</strong>, <strong>사물함(1문제)</strong>을 풀면 암호 4자리가 공개됩니다. 오답 시 시간이 <strong>10초</strong> 줄어듭니다.
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
+          <button class="btn btn-primary" onclick="closeModal('controlsModal')">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 오브젝트 조사 및 문제 모달 -->
+    <div class="modal-backdrop" id="interactModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="modalObjTitle">오브젝트 조사</h2>
+          <button class="btn" onclick="closeModal('interactModal')">✕ 닫기</button>
+        </div>
+        <div id="modalObjBody"></div>
+      </div>
+    </div>
+
+    <!-- 힌트 모달 -->
+    <div class="modal-backdrop" id="hintModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">💡 원소기호 힌트 (남은 횟수: <span id="hintModalCount">3</span>)</h2>
+          <button class="btn" onclick="closeModal('hintModal')">✕ 닫기</button>
+        </div>
+        <div class="hint-list" id="hintList"></div>
+        <div style="display: flex; justify-content: flex-end;">
+          <button class="btn btn-primary" id="btnUseHint" onclick="revealNextHint()">새 힌트 열기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 외부 이미지 에셋 교체 모달 -->
+    <div class="modal-backdrop" id="assetModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🖼️ 오브젝트 외부 이미지 교체</h2>
+          <button class="btn" onclick="closeModal('assetModal')">✕ 닫기</button>
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 0;">
+          기본 내장 텍스처 대신 내 PC에 있는 이미지(PNG/JPG)를 불러와 과학실 오브젝트를 꾸밀 수 있습니다.
+        </p>
+        <div class="asset-grid">
+          <div class="asset-item">
+            <label>📋 칠판 이미지</label>
+            <input type="file" accept="image/*" onchange="uploadTexture('blackboard', this)" />
+          </div>
+          <div class="asset-item">
+            <label>🧪 시약병 선반 이미지</label>
+            <input type="file" accept="image/*" onchange="uploadTexture('shelf', this)" />
+          </div>
+          <div class="asset-item">
+            <label>🗄️ 사물함 이미지</label>
+            <input type="file" accept="image/*" onchange="uploadTexture('locker', this)" />
+          </div>
+          <div class="asset-item">
+            <label>🚪 과학실 출입문 이미지</label>
+            <input type="file" accept="image/*" onchange="uploadTexture('door', this)" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 단독 순위표 모달 -->
+    <div class="modal-backdrop" id="rankModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🏆 난이도별 최단 시간 순위표</h2>
+          <button class="btn" onclick="closeModal('rankModal')">✕ 닫기</button>
+        </div>
+        <div class="lb-tabs" id="modalLbTabs">
+          <button class="lb-tab" onclick="switchLbTab('easy', 'modal')">쉬움</button>
+          <button class="lb-tab active" onclick="switchLbTab('normal', 'modal')">보통</button>
+          <button class="lb-tab" onclick="switchLbTab('hard', 'modal')">어려움</button>
+        </div>
+        <div id="modalLbBody"></div>
+      </div>
+    </div>
+
+    <!-- 종료 모달 (난이도 재선택 + 순위표) -->
+    <div class="modal-backdrop" id="endModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="endTitle">결과</h2>
+        </div>
+        <p id="endDesc" style="font-size: 13px; margin: 4px 0 8px;"></p>
+        <div id="endStats" style="background: #09101c; border: 1px solid #294163; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 10px;"></div>
+
+        <div class="lb-panel">
+          <div style="font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--accent-amber);">🏆 순위표 확인</div>
+          <div class="lb-tabs" id="endLbTabs">
+            <button class="lb-tab" onclick="switchLbTab('easy', 'end')">쉬움</button>
+            <button class="lb-tab active" onclick="switchLbTab('normal', 'end')">보통</button>
+            <button class="lb-tab" onclick="switchLbTab('hard', 'end')">어려움</button>
+          </div>
+          <div id="endLbBody"></div>
+        </div>
+
+        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">다음 판 난이도 다시 선택:</div>
+        <div class="difficulty-group" id="endDiffGroup">
+          <div class="diff-card" data-diff="easy" onclick="selectDifficulty('easy')">
+            <div class="diff-name">🟢 쉬움</div>
+            <div class="diff-desc">1분 40초</div>
+          </div>
+          <div class="diff-card selected" data-diff="normal" onclick="selectDifficulty('normal')">
+            <div class="diff-name">🟡 보통</div>
+            <div class="diff-desc">1분 10초</div>
+          </div>
+          <div class="diff-card" data-diff="hard" onclick="selectDifficulty('hard')">
+            <div class="diff-name">🔴 어려움</div>
+            <div class="diff-desc">0분 40초</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button class="btn" onclick="backToMenu()">이름 변경</button>
+          <button class="btn btn-primary" style="padding: 8px 18px;" onclick="startGame()">선택한 난이도로 다시 시작</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "science_escape_lb_v1";
+
+    const ELEMENTS_1_TO_20 = [
+      { z: 1, name: "수소", symbol: "H", tip: "가장 가벼운 기체 원소, 기호는 H입니다." },
+      { z: 2, name: "헬륨", symbol: "He", tip: "풍선에 쓰이는 비활성 기체, 기호는 He입니다." },
+      { z: 3, name: "리튬", symbol: "Li", tip: "배터리에 쓰이는 금속, 기호는 Li입니다." },
+      { z: 4, name: "베릴륨", symbol: "Be", tip: "4번 원소, 기호는 Be입니다." },
+      { z: 5, name: "붕소", symbol: "B", tip: "5번 원소, 기호는 B입니다." },
+      { z: 6, name: "탄소", symbol: "C", tip: "다이아몬드와 흑연의 성분, 기호는 C입니다." },
+      { z: 7, name: "질소", symbol: "N", tip: "공기의 약 78%를 차지하는 기체, 기호는 N입니다." },
+      { z: 8, name: "산소", symbol: "O", tip: "호흡과 연소에 쓰이는 기체, 기호는 O입니다." },
+      { z: 9, name: "플루오린", symbol: "F", tip: "9번 할로젠 원소, 기호는 F입니다." },
+      { z: 10, name: "네온", symbol: "Ne", tip: "네온사인에 쓰이는 기체, 기호는 Ne입니다." },
+      { z: 11, name: "나트륨", symbol: "Na", tip: "라틴어 Natrium에서 온 기호 Na입니다." },
+      { z: 12, name: "마그네슘", symbol: "Mg", tip: "밝게 타는 금속, 기호는 Mg입니다." },
+      { z: 13, name: "알루미늄", symbol: "Al", tip: "가볍고 부식에 강한 금속, 기호는 Al입니다." },
+      { z: 14, name: "규소", symbol: "Si", tip: "반도체 재료, 기호는 Si입니다." },
+      { z: 15, name: "인", symbol: "P", tip: "15번 원소, 기호는 P입니다." },
+      { z: 16, name: "황", symbol: "S", tip: "노란색 고체 원소, 기호는 S입니다." },
+      { z: 17, name: "염소", symbol: "Cl", tip: "17번 원소, 기호는 Cl입니다." },
+      { z: 18, name: "아르곤", symbol: "Ar", tip: "18번 비활성 기체, 기호는 Ar입니다." },
+      { z: 19, name: "칼륨", symbol: "K", tip: "라틴어 Kalium에서 온 기호 K입니다." },
+      { z: 20, name: "칼슘", symbol: "Ca", tip: "뼈와 치아의 주요 성분, 기호는 Ca입니다." }
+    ];
+
+    const DIFFICULTY_CONFIG = {
+      easy:   { label: "쉬움",   time: 100, scoreMult: 1.0, poolMax: 12 },
+      normal: { label: "보통",   time: 70,  scoreMult: 1.3, poolMax: 18 },
+      hard:   { label: "어려움", time: 40,  scoreMult: 1.7, poolMax: 20 }
+    };
+
+    const MAP_GRID = [
+      [1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,1,1,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    // 칠판 2문제(암호 #1, #2), 시약병 선반 1문제(암호 #3), 사물함 1문제(암호 #4)
+    const ROOM_OBJECTS = [
+      {
+        id: "blackboard", name: "칠판", emoji: "📋", x: 5.0, y: 1.25,
+        items: [
+          { id: "bb_note1", label: "분필 메모 (1번째 암호 단서)", slotIndex: 0 },
+          { id: "bb_diagram", label: "주기율표 낙서 판독 (2번째 암호 단서)", slotIndex: 1 }
+        ]
+      },
+      {
+        id: "shelf", name: "시약병 선반", emoji: "🧪", x: 8.5, y: 3.5,
+        items: [
+          { id: "sh_bottle1", label: "갈색 시약병 라벨 확인 (3번째 암호 단서)", slotIndex: 2 }
+        ]
+      },
+      {
+        id: "locker", name: "사물함", emoji: "🗄️", x: 1.5, y: 5.5,
+        items: [
+          { id: "lk_door1", label: "사물함 자물쇠 문제 (4번째 암호 단서)", slotIndex: 3 }
+        ]
+      },
+      {
+        id: "door", name: "출입문", emoji: "🚪", x: 5.0, y: 6.75,
+        items: [{ id: "dr_panel", label: "출입문 보안장치 (4자리 암호 입력)", isExit: true }]
+      }
+    ];
+
+    // 고해상도 내장 Canvas 텍스처 생성
+    const ASSET_TEXTURES = {};
+
+    function createDefaultTextures() {
+      // 1) 칠판
+      const bb = document.createElement("canvas");
+      bb.width = 260; bb.height = 180;
+      let c = bb.getContext("2d");
+      c.fillStyle = "#5c3a21"; c.fillRect(0, 0, 260, 180);
+      c.fillStyle = "#184233"; c.fillRect(10, 10, 240, 150);
+      c.strokeStyle = "rgba(255,255,255,0.2)"; c.lineWidth = 2; c.strokeRect(16, 16, 228, 138);
+      c.fillStyle = "rgba(241,245,249,0.9)"; c.font = "bold 18px sans-serif"; c.textAlign = "center";
+      c.fillText("주기율표 (1 ~ 20번)", 130, 48);
+      c.font = "14px monospace";
+      c.fillText("H   He  Li  Be  B   C   N   O", 130, 86);
+      c.fillText("Na  Mg  Al  Si  P   S   Cl  K  Ca", 130, 118);
+      c.fillStyle = "#7c502e"; c.fillRect(6, 156, 248, 14);
+      ASSET_TEXTURES.blackboard = bb;
+
+      // 2) 시약병 선반
+      const sh = document.createElement("canvas");
+      sh.width = 200; sh.height = 240;
+      c = sh.getContext("2d");
+      c.fillStyle = "#3f2618"; c.fillRect(10, 10, 180, 220);
+      c.fillStyle = "#26160d"; c.fillRect(20, 20, 160, 200);
+      for (const y of [75, 145, 212]) {
+        c.fillStyle = "#6b4226"; c.fillRect(15, y, 170, 10);
+      }
+      const bottles = [
+        { x: 40, y: 38, color: "#b45309", h: 37 }, { x: 80, y: 42, color: "#0284c7", h: 33 },
+        { x: 125, y: 34, color: "#15803d", h: 41 }, { x: 48, y: 108, color: "#7c3aed", h: 37 },
+        { x: 102, y: 104, color: "#dc2626", h: 41 }, { x: 145, y: 112, color: "#ca8a04", h: 33 },
+        { x: 60, y: 175, color: "#0ea5e9", h: 37 }, { x: 120, y: 178, color: "#22c55e", h: 34 }
+      ];
+      bottles.forEach(b => {
+        c.fillStyle = b.color;
+        c.fillRect(b.x, b.y + 8, 22, b.h - 8);
+        c.fillStyle = "#cbd5e1";
+        c.fillRect(b.x + 6, b.y, 10, 8);
+        c.fillStyle = "rgba(255,255,255,0.75)";
+        c.fillRect(b.x + 3, b.y + 18, 16, 10);
+      });
+      ASSET_TEXTURES.shelf = sh;
+
+      // 3) 사물함
+      const lk = document.createElement("canvas");
+      lk.width = 200; lk.height = 240;
+      c = lk.getContext("2d");
+      c.fillStyle = "#1e3a5f"; c.fillRect(10, 10, 180, 220);
+      c.strokeStyle = "#476a94"; c.lineWidth = 3; c.strokeRect(10, 10, 180, 220);
+      for (const x of [16, 102]) {
+        c.fillStyle = "#2b4d78"; c.fillRect(x, 18, 82, 204);
+        c.strokeStyle = "#102138"; c.lineWidth = 2; c.strokeRect(x, 18, 82, 204);
+        for (let i = 0; i < 4; i++) {
+          c.fillStyle = "#0f172a"; c.fillRect(x + 18, 36 + i * 8, 46, 4);
+        }
+        c.fillStyle = "#94a3b8"; c.fillRect(x + 64, 110, 8, 26);
+        c.fillStyle = "#fbbf24"; c.fillRect(x + 61, 130, 14, 14);
+      }
+      ASSET_TEXTURES.locker = lk;
+
+      // 4) 과학실 출입문
+      const dr = document.createElement("canvas");
+      dr.width = 200; dr.height = 250;
+      c = dr.getContext("2d");
+      c.fillStyle = "#334155"; c.fillRect(12, 8, 176, 234);
+      c.fillStyle = "#475569"; c.fillRect(22, 18, 156, 218);
+      c.fillStyle = "#065f46"; c.fillRect(62, 2, 76, 22);
+      c.fillStyle = "#ecfdf5"; c.font = "bold 12px sans-serif"; c.textAlign = "center";
+      c.fillText("EXIT 출구", 100, 17);
+      c.fillStyle = "#0f172a"; c.fillRect(46, 44, 108, 66);
+      c.strokeStyle = "#94a3b8"; c.lineWidth = 3; c.strokeRect(46, 44, 108, 66);
+      c.fillStyle = "#0f172a"; c.fillRect(138, 132, 30, 46);
+      c.fillStyle = "#38bdf8"; c.fillRect(142, 137, 22, 10);
+      c.fillStyle = "#cbd5e1";
+      for (let r = 0; r < 3; r++) {
+        for (let col = 0; col < 3; col++) {
+          c.fillRect(143 + col * 7, 152 + r * 7, 5, 5);
+        }
+      }
+      c.fillStyle = "#fbbf24"; c.fillRect(34, 146, 16, 8);
+      ASSET_TEXTURES.door = dr;
+    }
+
+    function uploadTexture(key, input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          ASSET_TEXTURES[key] = img;
+          showToast(`외부 이미지가 적용되었습니다.`);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 순위표 데이터
+    function getDefaultLeaderboard() {
+      return {
+        easy: [
+          { name: "보일법칙", clearTimeSec: 34, score: 860, wrongAttempts: 0, date: "2026-12-01" },
+          { name: "돌턴박사", clearTimeSec: 46, score: 810, wrongAttempts: 0, date: "2026-12-02" }
+        ],
+        normal: [
+          { name: "멘델레예프", clearTimeSec: 28, score: 960, wrongAttempts: 0, date: "2026-12-01" },
+          { name: "퀴리연구원", clearTimeSec: 37, score: 910, wrongAttempts: 0, date: "2026-12-03" }
+        ],
+        hard: [
+          { name: "패러데이", clearTimeSec: 24, score: 1320, wrongAttempts: 0, date: "2026-12-02" },
+          { name: "러더퍼드", clearTimeSec: 33, score: 1240, wrongAttempts: 0, date: "2026-12-04" }
+        ]
+      };
+    }
+
+    function loadLeaderboard() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return getDefaultLeaderboard();
+    }
+
+    function saveLeaderboard(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    let leaderboardData = loadLeaderboard();
+    let activeLbTab = "normal";
+    let lastRecordId = null;
+
+    function renderLeaderboardTable(diffKey, targetId) {
+      const list = (leaderboardData[diffKey] || [])
+        .slice()
+        .sort((a, b) => a.clearTimeSec - b.clearTimeSec || b.score - a.score)
+        .slice(0, 10);
+
+      const container = document.getElementById(targetId);
+      if (!container) return;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px;">아직 기록이 없습니다.</div>`;
+        return;
+      }
+
+      const rows = list.map((r, i) => `
+        <tr class="${r.recordId && r.recordId === lastRecordId ? 'me-row' : ''}">
+          <td>${i + 1}위</td>
+          <td>${r.name}</td>
+          <td>${formatTime(r.clearTimeSec)}</td>
+          <td>${r.score}점</td>
+          <td>${r.wrongAttempts}회</td>
+        </tr>
+      `).join("");
+
+      container.innerHTML = `
+        <table class="lb-table">
+          <thead><tr><th>순위</th><th>이름</th><th>소요시간</th><th>점수</th><th>오답</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function switchLbTab(diffKey, scope) {
+      activeLbTab = diffKey;
+      const tabGroupId = scope === "start" ? "startLbTabs" : scope === "end" ? "endLbTabs" : "modalLbTabs";
+      const bodyId = scope === "start" ? "startLbBody" : scope === "end" ? "endLbBody" : "modalLbBody";
+      document.querySelectorAll(`#${tabGroupId} .lb-tab`).forEach((btn, idx) => {
+        btn.classList.toggle("active", ["easy", "normal", "hard"][idx] === diffKey);
+      });
+      renderLeaderboardTable(diffKey, bodyId);
+    }
+
+    function openRankModal() {
+      switchLbTab(gameState.difficulty, "modal");
+      document.getElementById("rankModal").classList.add("open");
+    }
+
+    function openAssetModal() {
+      document.getElementById("assetModal").classList.add("open");
+    }
+
+    function showSetupStep() {
+      document.getElementById("startTitleStep").style.display = "none";
+      document.getElementById("startSetupStep").style.display = "block";
+      switchLbTab(gameState.difficulty, "start");
+    }
+
+    function showTitleStep() {
+      document.getElementById("startSetupStep").style.display = "none";
+      document.getElementById("startTitleStep").style.display = "block";
+    }
+
+    function openControlsModal() {
+      document.getElementById("controlsModal").classList.add("open");
+    }
+
+    function closeModal(id) {
+      if (id === "interactModal") gameState.activeQuestionSlot = null;
+      document.getElementById(id).classList.remove("open");
+    }
+
+    // 게임 상태
+    let gameState = {
+      running: false,
+      playerName: "",
+      difficulty: "normal",
+      timeLeft: 70,
+      score: 0,
+      soundEnabled: true,
+      player: { x: 5.0, y: 4.3, angle: -Math.PI / 2 },
+      keys: {},
+      secretCode: [],
+      revealedCode: [null, null, null, null],
+      solvedSlots: 0,
+      questionsBySlot: [],
+      unlockedHints: [],
+      hintsRemaining: 3,
+      wrongAttempts: 0,
+      activeObject: null,
+      activeQuestionSlot: null
+    };
+
+    let timerInterval = null;
+    let animFrameId = null;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!gameState.soundEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.08) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function toggleSound() {
+      gameState.soundEnabled = !gameState.soundEnabled;
+      document.getElementById("btnSound").textContent = gameState.soundEnabled ? "🔊" : "🔇";
+    }
+
+    function selectDifficulty(diff) {
+      gameState.difficulty = diff;
+      document.querySelectorAll(".diff-card").forEach(card => {
+        card.classList.toggle("selected", card.dataset.diff === diff);
+      });
+    }
+
+    function generateQuestions(diffKey) {
+      const cfg = DIFFICULTY_CONFIG[diffKey];
+      const pool = ELEMENTS_1_TO_20.slice(0, cfg.poolMax);
+      const selected = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
+
+      const secretCode = [];
+      const questions = selected.map((el, idx) => {
+        const digit = Math.floor(Math.random() * 9) + 1;
+        secretCode.push(digit);
+        const distractors = ELEMENTS_1_TO_20
+          .filter(item => item.symbol !== el.symbol)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3)
+          .map(item => item.symbol);
+        const options = [el.symbol, ...distractors].sort(() => Math.random() - 0.5);
+        return {
+          slotIndex: idx,
+          digit,
+          element: el,
+          prompt: `[암호 #${idx + 1}] 원자번호 ${el.z}번 '${el.name}'의 올바른 원소기호는?`,
+          options,
+          answer: el.symbol,
+          solved: false
+        };
+      });
+      return { secretCode, questions };
+    }
+
+    function startGame() {
+      const inputEl = document.getElementById("playerNameInput");
+      const nameVal = (inputEl.value || "").trim() || gameState.playerName || "탐험가";
+      gameState.playerName = nameVal.slice(0, 12);
+      inputEl.value = gameState.playerName;
+
+      ensureAudio();
+      playTone(587.33, 0.14, "triangle", 0.08);
+
+      const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+      const { secretCode, questions } = generateQuestions(gameState.difficulty);
+
+      gameState.running = true;
+      gameState.timeLeft = cfg.time;
+      gameState.score = 0;
+      gameState.player = { x: 5.0, y: 4.3, angle: -Math.PI / 2 };
+      gameState.secretCode = secretCode;
+      gameState.revealedCode = [null, null, null, null];
+      gameState.solvedSlots = 0;
+      gameState.questionsBySlot = questions;
+      gameState.unlockedHints = [];
+      gameState.hintsRemaining = 3;
+      gameState.wrongAttempts = 0;
+      gameState.activeObject = null;
+      lastRecordId = null;
+
+      ["startModal", "endModal", "interactModal", "hintModal", "rankModal", "assetModal", "controlsModal"].forEach(closeModal);
+      document.getElementById("hudName").textContent = gameState.playerName;
+      document.getElementById("hudDiff").textContent = cfg.label;
+      updateHUD();
+      showToast("칠판(2개), 시약병 선반(1개), 사물함(1개)의 문제를 해결하세요!");
+
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!gameState.running) return;
+        gameState.timeLeft -= 1;
+        updateHUD();
+        if (gameState.timeLeft <= 0) {
+          gameState.timeLeft = 0;
+          finishGame(false, "제한 시간이 모두 지나 탈출에 실패했습니다.");
+        }
+      }, 1000);
+
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      loop();
+    }
+
+    function backToMenu() {
+      gameState.running = false;
+      if (timerInterval) clearInterval(timerInterval);
+      closeModal("endModal");
+      showSetupStep();
+      document.getElementById("startModal").classList.add("open");
+    }
+
+    function updateHUD() {
+      const timerEl = document.getElementById("hudTimer");
+      timerEl.textContent = `⏱ ${formatTime(gameState.timeLeft)}`;
+      timerEl.classList.toggle("warning", gameState.timeLeft <= 20);
+      document.getElementById("hudScore").textContent = Math.round(gameState.score);
+      document.getElementById("hintLeft").textContent = gameState.hintsRemaining;
+      document.getElementById("clueSummary").textContent = `해결한 암호 자릿수: ${gameState.solvedSlots} / 4`;
+
+      for (let i = 0; i < 4; i++) {
+        const slot = document.getElementById(`slot${i}`);
+        if (gameState.revealedCode[i] !== null) {
+          slot.textContent = gameState.revealedCode[i];
+          slot.classList.add("solved");
+        } else {
+          slot.textContent = "?";
+          slot.classList.remove("solved");
+        }
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("statusToast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    function setKey(code, pressed) { gameState.keys[code] = pressed; }
+
+    function triggerInteract() {
+      if (gameState.running && gameState.activeObject) {
+        openObjectModal(gameState.activeObject);
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") {
+        // 출입문 암호 입력칸에서 Enter 키 입력 시 즉시 제출
+        if (e.code === "Enter" && document.activeElement.id === "doorCodeInput") {
+          e.preventDefault();
+          submitDoorCode();
+        }
+        return;
+      }
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      gameState.keys[e.code] = true;
+      if (e.code === "KeyF" && gameState.running && !anyModalOpen() && gameState.activeObject) {
+        openObjectModal(gameState.activeObject);
+      }
+      // 문제 모달이 열려 있을 때 숫자 1, 2, 3, 4 키로 보기 선택
+      if (
+        document.getElementById("interactModal").classList.contains("open") &&
+        gameState.activeQuestionSlot !== null &&
+        ["1", "2", "3", "4"].includes(e.key)
+      ) {
+        const q = gameState.questionsBySlot[gameState.activeQuestionSlot];
+        if (q && !q.solved) {
+          const idx = Number(e.key) - 1;
+          if (q.options[idx] !== undefined) {
+            e.preventDefault();
+            answerQuestion(gameState.activeQuestionSlot, q.options[idx]);
+          }
+        }
+      }
+      if (e.code === "Escape" || (e.code === "Space" && anyModalOpen())) {
+        gameState.activeQuestionSlot = null;
+        ["interactModal", "hintModal", "rankModal", "assetModal", "controlsModal"].forEach(closeModal);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => { gameState.keys[e.code] = false; });
+
+    document.getElementById("viewCanvas").addEventListener("click", () => {
+      if (!gameState.running) return;
+      ensureAudio();
+      if (gameState.activeObject) openObjectModal(gameState.activeObject);
+      else showToast("칠판, 시약병 선반, 사물함, 출입문 가까이 이동하세요.");
+    });
+
+    function anyModalOpen() {
+      return ["startModal", "endModal", "interactModal", "hintModal", "rankModal", "assetModal", "controlsModal"]
+        .some(id => document.getElementById(id).classList.contains("open"));
+    }
+
+    function isWall(x, y) {
+      const gx = Math.floor(x);
+      const gy = Math.floor(y);
+      if (gy < 0 || gy >= MAP_GRID.length || gx < 0 || gx >= MAP_GRID[0].length) return true;
+      return MAP_GRID[gy][gx] === 1;
+    }
+
+    function updateMovement() {
+      if (!gameState.running || anyModalOpen()) return;
+      const p = gameState.player;
+      const moveSpeed = 0.055;
+      const rotSpeed = 0.042;
+
+      if (gameState.keys["KeyQ"] || gameState.keys["ArrowLeft"]) p.angle -= rotSpeed;
+      if (gameState.keys["KeyE"] || gameState.keys["ArrowRight"]) p.angle += rotSpeed;
+
+      let forward = 0, strafe = 0;
+      if (gameState.keys["KeyW"] || gameState.keys["ArrowUp"]) forward += 1;
+      if (gameState.keys["KeyS"] || gameState.keys["ArrowDown"]) forward -= 1;
+      if (gameState.keys["KeyA"]) strafe -= 1;
+      if (gameState.keys["KeyD"]) strafe += 1;
+
+      const dx = (Math.cos(p.angle) * forward - Math.sin(p.angle) * strafe) * moveSpeed;
+      const dy = (Math.sin(p.angle) * forward + Math.cos(p.angle) * strafe) * moveSpeed;
+      const margin = 0.25;
+
+      if (!isWall(p.x + dx + Math.sign(dx) * margin, p.y)) p.x += dx;
+      if (!isWall(p.x, p.y + dy + Math.sign(dy) * margin)) p.y += dy;
+
+      let nearest = null, bestDist = 2.3;
+      for (const obj of ROOM_OBJECTS) {
+        const d = Math.hypot(obj.x - p.x, obj.y - p.y);
+        if (d < bestDist) { bestDist = d; nearest = obj; }
+      }
+      gameState.activeObject = nearest;
+
+      const promptEl = document.getElementById("interactPrompt");
+      const crossEl = document.getElementById("crosshair");
+      if (nearest) {
+        promptEl.style.display = "block";
+        promptEl.textContent = `${nearest.emoji} ${nearest.name} — [F] 또는 클릭하여 조사하기`;
+        crossEl.classList.add("active");
+      } else {
+        promptEl.style.display = "none";
+        crossEl.classList.remove("active");
+      }
+    }
+
+    function renderFirstPersonView() {
+      const canvas = document.getElementById("viewCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      const p = gameState.player;
+
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+      ceilGrad.addColorStop(0, "#050912"); ceilGrad.addColorStop(1, "#132036");
+      ctx.fillStyle = ceilGrad; ctx.fillRect(0, 0, w, h * 0.5);
+
+      const floorGrad = ctx.createLinearGradient(0, h * 0.5, 0, h);
+      floorGrad.addColorStop(0, "#101827"); floorGrad.addColorStop(1, "#060911");
+      ctx.fillStyle = floorGrad; ctx.fillRect(0, h * 0.5, w, h * 0.5);
+
+      const fov = Math.PI / 3;
+      const numRays = 160;
+      const stripWidth = w / numRays;
+      const zBuffer = new Array(numRays).fill(Infinity);
+
+      for (let i = 0; i < numRays; i++) {
+        const rayAngle = p.angle - fov / 2 + (i / numRays) * fov;
+        const eyeX = Math.cos(rayAngle), eyeY = Math.sin(rayAngle);
+        let dist = 0, hit = false;
+        while (!hit && dist < 12) {
+          dist += 0.04;
+          if (isWall(p.x + eyeX * dist, p.y + eyeY * dist)) hit = true;
+        }
+        const correctedDist = dist * Math.cos(rayAngle - p.angle);
+        zBuffer[i] = correctedDist;
+        const wallHeight = Math.min(h * 1.4, h / Math.max(0.2, correctedDist));
+        const wallTop = (h - wallHeight) * 0.5;
+        const shade = Math.max(0.16, 1 - correctedDist / 9.5);
+        ctx.fillStyle = `rgb(${Math.round(45 * shade)}, ${Math.round(68 * shade)}, ${Math.round(102 * shade)})`;
+        ctx.fillRect(i * stripWidth, wallTop, stripWidth + 1, wallHeight);
+      }
+
+      const sprites = ROOM_OBJECTS.map(obj => {
+        const dx = obj.x - p.x, dy = obj.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        let angleDiff = Math.atan2(dy, dx) - p.angle;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        return { obj, dist, angleDiff };
+      }).sort((a, b) => b.dist - a.dist);
+
+      for (const sp of sprites) {
+        if (Math.abs(sp.angleDiff) > fov * 0.72 || sp.dist < 0.35) continue;
+        const screenX = (0.5 + sp.angleDiff / fov) * w;
+        const rayIdx = Math.floor((screenX / w) * numRays);
+        if (rayIdx >= 0 && rayIdx < numRays && zBuffer[rayIdx] < sp.dist - 0.15) continue;
+
+        const spriteH = Math.min(h * 0.85, (h * 0.72) / sp.dist);
+        const tex = ASSET_TEXTURES[sp.obj.id];
+        const ratio = tex ? tex.width / tex.height : 0.85;
+        const spriteW = spriteH * ratio;
+        const top = h * 0.52 - spriteH * 0.45;
+        const left = screenX - spriteW * 0.5;
+        const isActive = gameState.activeObject && gameState.activeObject.id === sp.obj.id;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.32, 1 - sp.dist / 8.5);
+        if (tex) ctx.drawImage(tex, left, top, spriteW, spriteH);
+        if (isActive) {
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(left - 2, top - 2, spriteW + 4, spriteH + 4);
+        }
+        ctx.restore();
+      }
+    }
+
+    function renderMinimap() {
+      const canvas = document.getElementById("minimapCanvas");
+      const ctx = canvas.getContext("2d");
+      const cellW = canvas.width / MAP_GRID[0].length;
+      const cellH = canvas.height / MAP_GRID.length;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < MAP_GRID.length; r++) {
+        for (let c = 0; c < MAP_GRID[0].length; c++) {
+          ctx.fillStyle = MAP_GRID[r][c] === 1 ? "#334155" : "#0f172a";
+          ctx.fillRect(c * cellW, r * cellH, cellW - 0.5, cellH - 0.5);
+        }
+      }
+
+      ROOM_OBJECTS.forEach(obj => {
+        ctx.fillStyle = obj.id === "door" ? "#f87171" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(obj.x * cellW, obj.y * cellH, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const p = gameState.player;
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x * cellW, p.y * cellH);
+      ctx.lineTo(p.x * cellW + Math.cos(p.angle) * 10, p.y * cellH + Math.sin(p.angle) * 10);
+      ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(p.x * cellW, p.y * cellH, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function loop() {
+      if (!gameState.running) return;
+      updateMovement();
+      renderFirstPersonView();
+      renderMinimap();
+      animFrameId = requestAnimationFrame(loop);
+    }
+
+    function openObjectModal(obj) {
+      gameState.activeQuestionSlot = null;
+      document.getElementById("modalObjTitle").textContent = `${obj.emoji} ${obj.name} 조사`;
+      const body = document.getElementById("modalObjBody");
+
+      if (obj.id === "door") {
+        body.innerHTML = `
+          <p style="font-size:13px; color:var(--text-muted); margin-top:0;">
+            모아온 <strong>4자리 암호</strong>를 입력해 과학실 문을 여세요. (오답 시 -10초 / <strong>Enter</strong>로 제출)
+          </p>
+          <div style="font-size:13px; margin-bottom:8px;">
+            현재 확인한 암호: <strong style="color:var(--accent-amber); letter-spacing:4px;">${gameState.revealedCode.map(v => v ?? "?").join(" ")}</strong>
+          </div>
+          <div class="keypad-row">
+            <input id="doorCodeInput" class="code-input" type="text" maxlength="4" placeholder="____" />
+            <button class="btn btn-primary" onclick="submitDoorCode()">해제하기</button>
+          </div>
+          <div id="doorFeedback" class="feedback-msg"></div>
+        `;
+        setTimeout(() => {
+          const doorInput = document.getElementById("doorCodeInput");
+          if (doorInput) doorInput.focus();
+        }, 50);
+      } else {
+        const gridStyle = obj.items.length === 1 ? "grid-template-columns: 1fr;" : "";
+        const itemsHtml = obj.items.map(item => {
+          const solved = gameState.questionsBySlot[item.slotIndex].solved;
+          return `
+            <button class="inspect-item-btn ${solved ? 'done' : ''}" onclick="showQuestion(${item.slotIndex})">
+              <strong>${solved ? "✅ " : "🔍 "}${item.label}</strong><br/>
+              <span style="font-size:11px; color:var(--text-muted);">${solved ? "확인 완료 (암호: " + gameState.revealedCode[item.slotIndex] + ")" : "클릭하여 문제 풀기"}</span>
+            </button>
+          `;
+        }).join("");
+        body.innerHTML = `<div class="object-inspect-list" style="${gridStyle}">${itemsHtml}</div><div id="questionArea"></div>`;
+
+        // 문제가 1개인 오브젝트(시약병 선반, 사물함)는 열자마자 바로 문제를 표시
+        if (obj.items.length === 1) {
+          showQuestion(obj.items[0].slotIndex);
+        }
+      }
+
+      document.getElementById("interactModal").classList.add("open");
+    }
+
+    function showQuestion(slotIndex) {
+      gameState.activeQuestionSlot = slotIndex;
+      const q = gameState.questionsBySlot[slotIndex];
+      const area = document.getElementById("questionArea");
+      if (q.solved) {
+        area.innerHTML = `<div class="question-box" style="color:var(--accent-green);">이미 해결한 단서입니다. ${slotIndex + 1}번째 암호 숫자는 <strong>${q.digit}</strong>입니다.</div>`;
+        return;
+      }
+
+      const opts = q.options.map((sym, idx) =>
+        `<button class="option-btn" onclick="answerQuestion(${slotIndex}, '${sym}')">${idx + 1}. ${sym}</button>`
+      ).join("");
+
+      area.innerHTML = `
+        <div class="question-box">
+          <div class="question-prompt">${q.prompt} <span style="font-size:12px; color:var(--text-muted);">(키보드 1~4 선택 가능)</span></div>
+          <div class="options-grid">${opts}</div>
+          <div id="qFeedback" class="feedback-msg"></div>
+        </div>
+      `;
+    }
+
+    function answerQuestion(slotIndex, chosen) {
+      const q = gameState.questionsBySlot[slotIndex];
+      const fb = document.getElementById("qFeedback");
+      if (chosen === q.answer) {
+        q.solved = true;
+        gameState.revealedCode[slotIndex] = q.digit;
+        gameState.solvedSlots = gameState.questionsBySlot.filter(x => x.solved).length;
+        gameState.score += Math.round(200 * DIFFICULTY_CONFIG[gameState.difficulty].scoreMult);
+        playTone(660, 0.14, "triangle", 0.08);
+        updateHUD();
+        fb.className = "feedback-msg ok";
+        fb.textContent = `정답! ${slotIndex + 1}번째 탈출 암호는 [ ${q.digit} ] 입니다.`;
+      } else {
+        gameState.wrongAttempts += 1;
+        gameState.timeLeft = Math.max(0, gameState.timeLeft - 10);
+        playTone(190, 0.25, "sawtooth", 0.09);
+        updateHUD();
+        fb.className = "feedback-msg err";
+        fb.textContent = "오답입니다! 제한 시간이 10초 감소했습니다.";
+        if (gameState.timeLeft <= 0) finishGame(false, "오답 패널티로 시간이 모두 소진되었습니다.");
+      }
+    }
+
+    function submitDoorCode() {
+      const val = (document.getElementById("doorCodeInput").value || "").trim();
+      const target = gameState.secretCode.join("");
+      const fb = document.getElementById("doorFeedback");
+
+      if (val === target) {
+        playTone(784, 0.2, "triangle", 0.09);
+        finishGame(true, "축하합니다! 모든 원소기호 암호를 풀고 과학실을 탈출했습니다!");
+      } else {
+        gameState.wrongAttempts += 1;
+        gameState.timeLeft = Math.max(0, gameState.timeLeft - 10);
+        playTone(190, 0.25, "sawtooth", 0.09);
+        updateHUD();
+        fb.className = "feedback-msg err";
+        fb.textContent = "암호가 틀렸습니다! 시간이 10초 감소했습니다.";
+        if (gameState.timeLeft <= 0) finishGame(false, "시간이 모두 소진되어 문이 잠겼습니다.");
+      }
+    }
+
+    function openHintModal() {
+      document.getElementById("hintModalCount").textContent = gameState.hintsRemaining;
+      const list = document.getElementById("hintList");
+      list.innerHTML = gameState.unlockedHints.length
+        ? gameState.unlockedHints.map(h => `<div class="hint-box">${h}</div>`).join("")
+        : `<div style="font-size:13px; color:var(--text-muted);">아직 열어본 힌트가 없습니다.</div>`;
+      document.getElementById("btnUseHint").disabled = gameState.hintsRemaining <= 0;
+      document.getElementById("hintModal").classList.add("open");
+    }
+
+    function revealNextHint() {
+      if (gameState.hintsRemaining <= 0) return;
+      const nextQ = gameState.questionsBySlot.find(q => !q.solved && !gameState.unlockedHints.some(h => h.includes(`암호 #${q.slotIndex + 1}`)));
+      if (!nextQ) {
+        showToast("공개할 새 단서가 없습니다.");
+        return;
+      }
+      gameState.hintsRemaining -= 1;
+      gameState.unlockedHints.push(`<strong>[암호 #${nextQ.slotIndex + 1} 힌트]</strong> ${nextQ.element.name}(${nextQ.element.z}번): ${nextQ.element.tip}`);
+      updateHUD();
+      openHintModal();
+    }
+
+    function finishGame(isWin, message) {
+      gameState.running = false;
+      if (timerInterval) clearInterval(timerInterval);
+      ["interactModal", "hintModal", "rankModal", "assetModal"].forEach(closeModal);
+
+      const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+      const clearTimeSec = Math.max(1, cfg.time - gameState.timeLeft);
+
+      if (isWin) {
+        gameState.score += Math.round(gameState.timeLeft * 10 * cfg.scoreMult);
+        const recId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        lastRecordId = recId;
+        leaderboardData[gameState.difficulty].push({
+          recordId: recId,
+          name: gameState.playerName,
+          clearTimeSec,
+          score: Math.round(gameState.score),
+          wrongAttempts: gameState.wrongAttempts,
+          date: new Date().toISOString().slice(0, 10)
+        });
+        saveLeaderboard(leaderboardData);
+      }
+
+      document.getElementById("endTitle").textContent = isWin ? "🎉 과학실 탈출 성공!" : "⏰ 탈출 실패";
+      document.getElementById("endDesc").textContent = message;
+      document.getElementById("endStats").innerHTML = `
+        플레이어: <strong>${gameState.playerName}</strong> · 난이도: <strong>${cfg.label}</strong><br/>
+        소요 시간: <strong>${formatTime(clearTimeSec)}</strong> · 최종 점수: <strong>${Math.round(gameState.score)}점</strong> · 오답: <strong>${gameState.wrongAttempts}회</strong>
+      `;
+
+      selectDifficulty(gameState.difficulty);
+      switchLbTab(gameState.difficulty, "end");
+      document.getElementById("endModal").classList.add("open");
+    }
+
+    // 초기화
+    createDefaultTextures();
+    switchLbTab("normal", "start");
+  </script>
+</body>
+</html>
