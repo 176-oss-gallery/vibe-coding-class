@@ -1,0 +1,3479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>투석기 물리 실험실: 지렛대 대작전 ULTIMATE</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background-color: #0f172a;
+      color: #1e293b;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 네비게이션 & 상태 헤더 */
+    header {
+      height: 52px;
+      background: linear-gradient(90deg, #ffffff 0%, #f0f9ff 100%);
+      border-bottom: 2px solid #bae6fd;
+      padding: 0 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .header-left, .header-center, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-pill {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .stat-pill.last { border-color: #38bdf8; background: #e0f2fe; color: #0369a1; }
+    .stat-pill.best { border-color: #f59e0b; background: #fef3c7; color: #b45309; }
+    .stat-pill.stone { border-color: #6366f1; background: #eef2ff; color: #4338ca; }
+
+    .stat-pill strong {
+      font-size: 0.95rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-btn {
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .nav-btn.active { background: #0284c7; color: #ffffff; border-color: #0369a1; }
+    .nav-btn.locked { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    .nav-btn.collection { border-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; }
+    .nav-btn.ranking { border-color: #f59e0b; background: #fffbeb; color: #b45309; }
+    .nav-btn.shop { border-color: #10b981; background: #ecfdf5; color: #047857; }
+    .nav-btn.sound { border-color: #0ea5e9; background: #e0f2fe; color: #0369a1; }
+    .nav-btn.sound.muted { border-color: #94a3b8; background: #f1f5f9; color: #64748b; }
+    .stat-pill.coin { border-color: #eab308; background: #fefce8; color: #854d0e; }
+    .game-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #0f172a;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas#gameCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* 좌측 상단: 실시간 물리 계기판 HUD */
+    .physics-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(4px);
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      line-height: 1.4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      pointer-events: none;
+      z-index: 15;
+      min-width: 245px;
+    }
+
+    .physics-hud h4 {
+      font-size: 0.8rem;
+      color: #0f172a;
+      margin-bottom: 3px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 2px;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hud-label { color: #475569; font-weight: 600; }
+    .hud-val { font-weight: 800; color: #0284c7; font-variant-numeric: tabular-nums; }
+
+    /* 중앙 상단: 피버(FEVER) 메가 혜성 게이지 */
+    .fever-hud {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid #475569;
+      border-radius: 999px;
+      padding: 5px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 16;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    .fever-hud.active {
+      border-color: #f97316;
+      box-shadow: 0 0 18px rgba(249, 115, 22, 0.85);
+      animation: pulseFever 0.5s infinite alternate;
+    }
+
+    @keyframes pulseFever {
+      from { transform: translateX(-50%) scale(1.0); }
+      to { transform: translateX(-50%) scale(1.05); }
+    }
+
+    .fever-label {
+      font-size: 0.76rem;
+      font-weight: 900;
+      color: #fb923c;
+      white-space: nowrap;
+    }
+
+    .fever-bar-bg {
+      width: 120px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .fever-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #facc15 0%, #f97316 50%, #ef4444 100%);
+      border-radius: 999px;
+      transition: width 0.15s ease;
+    }
+
+    .fever-pct {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #ffffff;
+      min-width: 34px;
+      text-align: right;
+    }
+
+    /* 우측 상단: 공중 날갯짓 대시 스태미나 */
+    .stamina-hud {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #facc15;
+      border-radius: 12px;
+      padding: 6px 12px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      z-index: 16;
+      cursor: pointer;
+    }
+
+    .stamina-title { font-size: 0.74rem; font-weight: 800; color: #fde047; }
+    .feather-charges { display: flex; gap: 4px; font-size: 1.1rem; }
+    .feather-icon { transition: transform 0.2s, opacity 0.2s; }
+    .feather-icon.used { opacity: 0.2; filter: grayscale(100%); transform: scale(0.8); }
+    .stamina-hint { font-size: 0.68rem; color: #cbd5e1; }
+
+    /* 우측 중앙: 실시간 전방 레이더 HUD (클로즈업 중 전방 오브젝트 예고) */
+    .radar-hud {
+      position: absolute;
+      top: 86px;
+      right: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    .radar-hud.visible {
+      display: flex;
+    }
+
+    .radar-item {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid #38bdf8;
+      border-radius: 999px;
+      padding: 5px 11px;
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      animation: slideInRadar 0.2s ease;
+    }
+
+    .radar-item.danger {
+      border-color: #f87171;
+      background: rgba(127, 29, 29, 0.9);
+    }
+
+    .radar-item.bonus {
+      border-color: #facc15;
+      background: rgba(113, 63, 18, 0.92);
+    }
+
+    @keyframes slideInRadar {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* 우측 하단: 고도 & 지면 거리 게이지 */
+    .altitude-gauge {
+      position: absolute;
+      bottom: 62px;
+      right: 12px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1.5px solid #38bdf8;
+      border-radius: 10px;
+      padding: 6px 8px;
+      color: #ffffff;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      z-index: 16;
+      pointer-events: none;
+      width: 56px;
+    }
+
+    .altitude-gauge.visible { display: flex; }
+    .alt-track {
+      width: 10px;
+      height: 76px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+    }
+    .alt-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #facc15 0%, #38bdf8 100%);
+    }
+    .alt-txt { font-size: 0.68rem; font-weight: 800; color: #bae6fd; text-align: center; }
+
+    /* 토스트 알림 배너 */
+    .toast-banner {
+      position: absolute;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-banner.highlight { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+
+    /* 비행 중 하단 공중 대시 액션 버튼 */
+    .midair-action {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      display: none;
+      z-index: 22;
+    }
+
+    .midair-action.visible { display: block; }
+
+    .btn-flap {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      border: 2px solid #fef08a;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.5);
+    }
+
+    .btn-flap:disabled {
+      background: #64748b;
+      border-color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
+    /* 하단 콤팩트 컨트롤 덱 (스크롤 없이 한 화면에 완벽 배치) */
+    .bottom-deck {
+      background: #ffffff;
+      border-top: 2px solid #cbd5e1;
+      padding: 8px 14px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .deck-card {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .deck-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .deck-val {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 900;
+    }
+
+    /* 새 캐릭터 선택 미니 버튼 그룹 */
+    .bird-mini-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .bird-mini-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 5px 4px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      transition: all 0.12s;
+    }
+
+    .bird-mini-btn span.sub { font-size: 0.65rem; color: #64748b; font-weight: 600; }
+    .bird-mini-btn.active[data-bird="RED"] { border-color: #ef4444; background: #fef2f2; color: #991b1b; }
+    .bird-mini-btn.active[data-bird="YELLOW"] { border-color: #eab308; background: #fefce8; color: #854d0e; }
+    .bird-mini-btn.active[data-bird="BLACK"] { border-color: #1e293b; background: #f1f5f9; color: #0f172a; }
+
+    .sliders-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .slider-line label { min-width: 78px; color: #334155; }
+    .slider-line input[type="range"] { flex: 1; accent-color: #0284c7; height: 6px; cursor: pointer; }
+    .slider-line span { min-width: 52px; text-align: right; font-weight: 800; color: #0284c7; }
+
+    /* 장착 돌 선택기 + 과학 노트 버튼 */
+    .stone-deck-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .stone-select {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #6366f1;
+      background: #ffffff;
+      color: #312e81;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .btn-science-note {
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1.5px solid #0284c7;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .action-btns {
+      display: flex;
+      gap: 7px;
+    }
+
+    .btn-main {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .btn-main:active { transform: translateY(2px); }
+    .btn-drop { background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%); color: #fff; box-shadow: 0 3px 0 #991b1b; }
+    .btn-drop:disabled { background: #94a3b8; box-shadow: 0 3px 0 #64748b; cursor: not-allowed; }
+    .btn-ready { background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); color: #fff; box-shadow: 0 3px 0 #1d4ed8; }
+
+    /* 공통 모달 오버레이 스타일 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal-box {
+      background: #ffffff;
+      border: 3px solid #38bdf8;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+
+    .modal-header h2 { font-size: 1.15rem; color: #0f172a; }
+
+    .btn-close-modal {
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* 착지 결과 리플레이 모달 내부 */
+    .result-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .res-stat-box {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .res-stat-box span { display: block; font-size: 0.75rem; color: #64748b; font-weight: 700; }
+    .res-stat-box strong { display: block; font-size: 1.25rem; color: #0284c7; font-weight: 900; margin-top: 2px; }
+    .res-stat-box.gold { border-color: #f59e0b; background: #fffbeb; }
+    .res-stat-box.gold strong { color: #b45309; }
+
+    .replay-graph-wrap {
+      background: #0f172a;
+      border-radius: 12px;
+      padding: 10px;
+      border: 2px solid #334155;
+    }
+
+    .replay-graph-title {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    canvas#trajectoryCanvas {
+      width: 100%;
+      height: 130px;
+      display: block;
+    }
+
+    .science-tip-box {
+      background: #f0f9ff;
+      border: 1.5px solid #7dd3fc;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #0369a1;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .rank-save-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: #fefce8;
+      border: 1.5px solid #fde047;
+      padding: 8px 12px;
+      border-radius: 12px;
+    }
+
+    .rank-save-row input {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 0.85rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .btn-save-rank {
+      background: #eab308;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 900;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .modal-footer-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* 20종 돌 도감 그리드 */
+    .dex-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .dex-card {
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    .dex-card.unlocked:hover { transform: translateY(-2px); border-color: #6366f1; }
+    .dex-card.equipped { border-color: #4f46e5; background: #eef2ff; }
+    .dex-card.locked { opacity: 0.65; background: #e2e8f0; cursor: not-allowed; }
+    .dex-card-top { display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 800; color: #64748b; }
+    .dex-card-name { font-size: 0.86rem; font-weight: 900; color: #0f172a; }
+    .dex-card-desc { font-size: 0.72rem; color: #475569; line-height: 1.35; }
+
+    /* 우리 반 Top 5 랭킹 테이블 */
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .rank-row.top1 { background: #fefce8; border-color: #facc15; }
+    .rank-row.top2 { background: #f8fafc; border-color: #94a3b8; }
+    .rank-row.top3 { background: #fff7ed; border-color: #fb923c; }
+
+    /* 상점 & 과학 퀴즈 모달 스타일 */
+    .shop-tabs { display: flex; gap: 8px; }
+    .shop-tab-btn {
+      flex: 1; padding: 8px 12px; border-radius: 10px; border: 2px solid #cbd5e1;
+      background: #f8fafc; font-weight: 800; cursor: pointer; font-size: 0.86rem;
+    }
+    .shop-tab-btn.active { border-color: #10b981; background: #ecfdf5; color: #047857; }
+    .shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .shop-card {
+      border: 2px solid #cbd5e1; border-radius: 12px; padding: 12px; background: #f8fafc;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    }
+    .shop-card-title { font-size: 0.9rem; font-weight: 900; color: #0f172a; }
+    .shop-card-desc { font-size: 0.76rem; color: #475569; line-height: 1.35; }
+    .btn-buy {
+      background: #10b981; color: #fff; border: none; border-radius: 8px;
+      padding: 7px 10px; font-weight: 900; font-size: 0.8rem; cursor: pointer;
+    }
+    .btn-buy:disabled { background: #94a3b8; cursor: not-allowed; }
+    .quiz-box {
+      background: #f0f9ff; border: 2px solid #38bdf8; border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .quiz-question { font-size: 0.96rem; font-weight: 900; color: #0f172a; line-height: 1.4; }
+    .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .quiz-opt-btn {
+      padding: 9px 10px; border-radius: 10px; border: 2px solid #bae6fd; background: #fff;
+      font-weight: 800; font-size: 0.82rem; cursor: pointer; text-align: left;
+    }
+    .quiz-opt-btn:hover { background: #e0f2fe; }
+    .quiz-feedback { font-size: 0.82rem; font-weight: 800; min-height: 20px; }
+
+    @media (max-width: 920px) {
+      .bottom-deck { grid-template-columns: 1fr 1fr; }
+      .dex-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 상단 상태 바 -->
+  <header>
+    <div class="header-left">
+      <div class="stat-pill last">
+        <span>🎯 방금 전:</span>
+        <strong id="lastDistText">0.0 m</strong>
+      </div>
+      <div class="stat-pill best">
+        <span>🏆 최고 기록:</span>
+        <strong id="bestDistText">0.0 m</strong>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <button type="button" class="nav-btn active" data-world="0">🌍 1세계 초원</button>
+      <button type="button" class="nav-btn locked" data-world="1" id="worldBtn1">🔒 2세계 달 (3000m)</button>
+      <button type="button" class="nav-btn locked" data-world="2" id="worldBtn2">🔒 3세계 화성 (5000m)</button>
+      <button type="button" class="nav-btn locked" data-world="3" id="worldBtn3">🔒 4세계 태양 (9000m)</button>
+    </div>
+
+    <div class="header-right">
+      <div class="stat-pill coin">
+        <span>💰 코인:</span>
+        <strong id="coinText">50</strong>
+      </div>
+      <div class="stat-pill stone">
+        <span>🪨 장착 돌:</span>
+        <strong id="equippedStoneText">10 kg</strong>
+      </div>
+      <button type="button" class="nav-btn shop" id="openShopBtn">🛒 상점 & 퀴즈</button>
+      <button type="button" class="nav-btn collection" id="openDexBtn">📖 25종 돌 도감</button>
+      <button type="button" class="nav-btn ranking" id="openRankBtn">🏆 우리 반 Top 5</button>
+      <button type="button" class="nav-btn sound" id="soundToggleBtn">🔊 소리 ON</button>
+    </div>
+  </header>
+
+  <!-- 메인 게임 스테이지 -->
+  <div class="game-stage" id="stageContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 좌측 상단: 실시간 물리 계기판 -->
+    <div class="physics-hud">
+      <h4 id="hudHeaderTitle">📊 초원 실험실 (g=9.8) | 레드 버드 (2.0kg)</h4>
+      <div class="hud-row">
+        <span class="hud-label">위치 에너지 (Ep = mgh):</span>
+        <span class="hud-val" id="hudEp">294.0 J</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">운동 에너지 (Ek = ½mv²):</span>
+        <span class="hud-val" id="hudEk">344.0 J</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">발사 속력 (v₀):</span>
+        <span class="hud-val" id="hudV0">18.5 m/s</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">수평 / 수직 속도 (vx / vy):</span>
+        <span class="hud-val" id="hudVel">0.0 / 0.0 m/s</span>
+      </div>
+      <div class="hud-row">
+        <span class="hud-label">수평 거리 / 현재 고도:</span>
+        <span class="hud-val" id="hudPos">0.0 m / 0.0 m</span>
+      </div>
+    </div>
+
+    <!-- 중앙 상단: 피버(FEVER) 메가 혜성 게이지 -->
+    <div class="fever-hud" id="feverHud">
+      <span class="fever-label" id="feverLabel">🔥 FEVER</span>
+      <div class="fever-bar-bg">
+        <div class="fever-bar-fill" id="feverBarFill"></div>
+      </div>
+      <span class="fever-pct" id="feverPctText">0%</span>
+    </div>
+
+    <!-- 우측 상단: 공중 날갯짓 대시 스태미나 -->
+    <div class="stamina-hud" id="staminaHudBtn" title="비행 중 클릭하거나 스페이스바를 누르면 날갯짓 대시를 사용합니다!">
+      <div class="stamina-title">🪶 공중 날갯짓 대시</div>
+      <div class="feather-charges">
+        <span class="feather-icon" id="feather0">🪶</span>
+        <span class="feather-icon" id="feather1">🪶</span>
+        <span class="feather-icon" id="feather2">🪶</span>
+      </div>
+      <div class="stamina-hint">비행 중 [스페이스바 / 클릭]</div>
+    </div>
+
+    <!-- 우측 중앙: 전방 레이더 HUD (클로즈업 중 전방 오브젝트 거리 안내) -->
+    <div class="radar-hud" id="radarHud"></div>
+
+    <!-- 우측 하단: 고도 미니 게이지 -->
+    <div class="altitude-gauge" id="altitudeGauge">
+      <div class="alt-txt">고도</div>
+      <div class="alt-track">
+        <div class="alt-fill" id="altFill"></div>
+      </div>
+      <div class="alt-txt" id="altText">0m</div>
+    </div>
+
+    <!-- 알림 토스트 배너 -->
+    <div class="toast-banner" id="toastBanner">알림 메시지</div>
+
+    <!-- 비행 중 하단 공중 대시 버튼 -->
+    <div class="midair-action" id="midairAction">
+      <button type="button" class="btn-flap" id="midairFlapBtn">🪶 공중 날갯짓 대시! (3회)</button>
+    </div>
+  </div>
+
+  <!-- 하단 콤팩트 컨트롤 덱 -->
+  <div class="bottom-deck">
+    <!-- 1. 특수 앵그리버드 캐릭터 3종 선택 -->
+    <div class="deck-card">
+      <div class="deck-header">
+        <span>🐦 발사할 앵그리버드 선택</span>
+        <span class="deck-val" id="selectedBirdBadge">레드 (2.0kg)</span>
+      </div>
+      <div class="bird-mini-group" id="birdSelectorGroup">
+        <button type="button" class="bird-mini-btn active" data-bird="RED">
+          <span>🔴 레드 버드</span>
+          <span class="sub">2.0kg · 균형형</span>
+        </button>
+        <button type="button" class="bird-mini-btn" data-bird="YELLOW">
+          <span>🟡 옐로우</span>
+          <span class="sub">1.3kg · 대시1.4x</span>
+        </button>
+        <button type="button" class="bird-mini-btn" data-bird="BLACK">
+          <span>⚫ 블랙 버드</span>
+          <span class="sub">3.4kg · 관성돌파</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. 낙하 높이 & 지렛대 팔 비율 조절 -->
+    <div class="deck-card">
+      <div class="sliders-stack">
+        <div class="slider-line">
+          <label for="heightSlider">📏 돌 높이(h)</label>
+          <input type="range" id="heightSlider" min="1.0" max="5.0" step="0.2" value="3.0" />
+          <span id="heightValText">3.0 m</span>
+        </div>
+        <div class="slider-line">
+          <label for="leverSlider">⚖️ 지렛대 비율</label>
+          <input type="range" id="leverSlider" min="0.8" max="1.5" step="0.1" value="1.1" />
+          <span id="leverValText">1.0 : 1.1</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 발사 각도 & 20종 돌 빠른 장착 -->
+    <div class="deck-card">
+      <div class="slider-line">
+        <label for="angleSlider">📐 발사 각도(θ)</label>
+        <input type="range" id="angleSlider" min="15" max="75" step="1" value="42" />
+        <span id="angleValText">42°</span>
+      </div>
+      <div class="stone-deck-row">
+        <select class="stone-select" id="stoneQuickSelect" title="보유한 돌 빠르게 장착"></select>
+        <button type="button" class="btn-science-note" id="openScienceBtn">🔬 과학 원리</button>
+      </div>
+    </div>
+
+    <!-- 4. 실행 버튼 -->
+    <div class="action-btns">
+      <button type="button" class="btn-main btn-drop" id="launchBtn">🪨 돌 떨어뜨리기</button>
+      <button type="button" class="btn-main btn-ready" id="resetBtn">🔄 다시 준비</button>
+    </div>
+  </div>
+
+  <!-- [모달 1] 착지 결과 & 비행 궤적 그래프 리플레이 -->
+  <div class="modal-overlay" id="resultModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="resultModalTitle">🎯 비행 실험 결과 리포트</h2>
+        <button type="button" class="btn-close-modal" id="closeResultBtn">✕ 닫기</button>
+      </div>
+
+      <div class="result-summary-grid">
+        <div class="res-stat-box gold">
+          <span>순수 수평 이동 거리</span>
+          <strong id="resDistVal">0.0 m</strong>
+        </div>
+        <div class="res-stat-box">
+          <span>최고 도달 고도 (Hmax)</span>
+          <strong id="resMaxAltVal">0.0 m</strong>
+        </div>
+        <div class="res-stat-box">
+          <span>피버 혜성 돌진 발동</span>
+          <strong id="resFeverCountVal">0 회</strong>
+        </div>
+      </div>
+
+      <div class="replay-graph-wrap">
+        <div class="replay-graph-title">
+          <span>📈 실제 비행 경로 (고도 vs 수평 거리 그래프)</span>
+          <span id="graphMetaText">초원 실험실 · 10kg 조약돌</span>
+        </div>
+        <canvas id="trajectoryCanvas"></canvas>
+      </div>
+
+      <div class="science-tip-box" id="scienceTipText">
+        💡 실험 피드백: 돌을 떨어뜨리는 높이를 5.0m까지 올리면 위치 에너지(Ep = mgh)가 커져 더 멀리 날아갈 수 있어요!
+      </div>
+
+      <div class="rank-save-row" id="rankSaveSection">
+        <input type="text" id="nicknameInput" maxlength="12" placeholder="우리 반 랭킹 등록 별명 (예: 과학왕 민수)" />
+        <button type="button" class="btn-save-rank" id="saveRankBtn">🏆 랭킹 등록</button>
+      </div>
+
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-main btn-ready" id="retryFromModalBtn">🔄 바로 다시 실험하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [모달 2] 25종 우주·지구 광물 돌 도감 -->
+  <div class="modal-overlay" id="dexModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>📖 25종 우주·지구 광물 돌 도감 (클릭하여 장착)</h2>
+        <button type="button" class="btn-close-modal" id="closeDexBtn">✕ 닫기</button>
+      </div>
+      <div class="dex-grid" id="dexGrid"></div>
+    </div>
+  </div>
+
+  <!-- [모달 3] 우리 반 Top 5 명예의 전당 -->
+  <div class="modal-overlay" id="rankModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>🏆 우리 반 명예의 전당 (Top 5 최고 기록)</h2>
+        <button type="button" class="btn-close-modal" id="closeRankBtn">✕ 닫기</button>
+      </div>
+      <div class="rank-list" id="rankListContainer"></div>
+    </div>
+  </div>
+
+  <!-- [모달 4] 중학교 과학 핵심 개념 노트 -->
+  <div class="modal-overlay" id="scienceModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>🔬 투석기 속 중학교 과학 핵심 원리</h2>
+        <button type="button" class="btn-close-modal" id="closeScienceBtn">✕ 닫기</button>
+      </div>
+      <div class="science-tip-box">
+        <strong>1. 지렛대의 원리 (받침점 · 힘점 · 작용점)</strong><br />
+        받침점을 기준으로 왼쪽 높은 힘점에 무거운 돌이 떨어지면, 지렛대 팔 비율에 따라 오른쪽 작용점의 앵그리버드가 빠른 속도로 튕겨 오릅니다.
+      </div>
+      <div class="science-tip-box">
+        <strong>2. 역학적 에너지 전환 (Ep = mgh → Ek = ½mv²)</strong><br />
+        질량(m)이 큰 돌을 높이(h)에서 떨어뜨릴수록 큰 위치 에너지가 운동 에너지로 전환됩니다. 같은 에너지라면 질량이 가벼운 옐로우 버드(1.3kg)가 더 빠른 초기 속력을 얻습니다!
+      </div>
+      <div class="science-tip-box">
+        <strong>3. 수평 등속 운동 & 착지 마찰력</strong><br />
+        공중에서는 수평 방향 속력(vx)이 유지되려 하고, 지면에 닿은 뒤 🧊 얼음 슬라이드에서는 마찰력이 매우 작아 관성에 의해 멀리 미끄러집니다.
+      </div>
+      <div class="science-tip-box">
+        <strong>4. 중력에 의한 자유낙하 & 운동량(관성)</strong><br />
+        연직 아래로는 중력 가속도(g)가 작용하며, 질량이 큰 블랙 버드(3.4kg)는 운동량(p = mv)이 커서 장애물 벽과 먹구름 역풍을 감속 없이 부수며 돌파합니다!
+      </div>
+    </div>
+  </div>
+
+  <!-- [모달 5] 과학 퀴즈 & 아이템 상점 -->
+  <div class="modal-overlay" id="shopModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>🛒 과학 퀴즈 & 아이템 상점 (보유: <span id="shopCoinText">50</span>💰)</h2>
+        <button type="button" class="btn-close-modal" id="closeShopBtn">✕ 닫기</button>
+      </div>
+      <div class="shop-tabs">
+        <button type="button" class="shop-tab-btn active" id="tabQuizBtn">🧠 중학생 과학 퀴즈 (+50💰)</button>
+        <button type="button" class="shop-tab-btn" id="tabShopBtn">🛍️ 아이템 & 새로운 새 상점</button>
+      </div>
+
+      <div id="quizPanel" class="quiz-box">
+        <div class="quiz-question" id="quizQuestionText">문제를 불러오는 중...</div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn-buy" id="nextQuizBtn" style="background:#0284c7;">다음 문제 ▶</button>
+        </div>
+      </div>
+
+      <div id="shopPanel" class="shop-grid" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 투석기 물리 실험실: 지렛대 대작전 ULTIMATE
+     * 단일 HTML5 Canvas 물리 시뮬레이션 (외부 라이브러리/파일/URL 미사용)
+     */
+    (function () {
+      // ==========================================
+      // 1. 핵심 게임 상수 및 데이터 정의
+      // ==========================================
+      const MAX_FLAP_CHARGES = 3;
+      const INITIAL_SEESAW_ANGLE = 0.34;   // 발사 전 '/' 각도
+      const LAUNCHED_SEESAW_ANGLE = -0.34; // 발사 후 '\' 각도
+      const RANK_STORAGE_KEY = "catapult_lab_class_rankings_v1";
+
+      // 4개의 세계(행성) 스테이지 정의
+      const WORLDS = [
+        {
+          id: 0,
+          name: "초원 실험실",
+          shortName: "🌍 1세계 초원",
+          gravity: 9.8,
+          unlockDist: 0,
+          unlocked: true,
+          skyTop: "#0ea5e9",
+          skyBottom: "#e0f2fe",
+          hillColor: "#86efac",
+          groundTop: "#22c55e",
+          groundBottom: "#15803d",
+          hasStars: false
+        },
+        {
+          id: 1,
+          name: "달 기지 실험실",
+          shortName: "🌙 2세계 달",
+          gravity: 1.62,
+          unlockDist: 3000,
+          unlocked: false,
+          skyTop: "#020617",
+          skyBottom: "#1e293b",
+          hillColor: "#475569",
+          groundTop: "#94a3b8",
+          groundBottom: "#475569",
+          hasStars: true
+        },
+        {
+          id: 2,
+          name: "화성 연구소",
+          shortName: "🪐 3세계 화성",
+          gravity: 3.71,
+          unlockDist: 5000,
+          unlocked: false,
+          skyTop: "#7c2d12",
+          skyBottom: "#fdba74",
+          hillColor: "#c2410c",
+          groundTop: "#ea580c",
+          groundBottom: "#9a3412",
+          hasStars: false
+        },
+        {
+          id: 3,
+          name: "태양 초고중력장",
+          shortName: "☀️ 4세계 태양",
+          gravity: 27.4,
+          unlockDist: 9000,
+          unlocked: false,
+          skyTop: "#450a0a",
+          skyBottom: "#f59e0b",
+          hillColor: "#b45309",
+          groundTop: "#facc15",
+          groundBottom: "#d97706",
+          hasStars: true
+        }
+      ];
+
+      // 특수 앵그리버드 캐릭터 3종 (물리 특성 차이)
+      const BIRD_TYPES = {
+        RED: {
+          key: "RED",
+          name: "레드 버드",
+          mass: 2.0,
+          dashMult: 1.0,
+          stormResistance: 0.72,
+          canSmash: false,
+          bodyColor: "#ef4444",
+          strokeColor: "#7f1d1d",
+          bellyColor: "#fecaca",
+          wingColor: "#dc2626"
+        },
+        YELLOW: {
+          key: "YELLOW",
+          name: "옐로우 버드",
+          mass: 1.3,
+          dashMult: 1.45,
+          stormResistance: 0.52,
+          canSmash: false,
+          bodyColor: "#facc15",
+          strokeColor: "#854d0e",
+          bellyColor: "#fef9c3",
+          wingColor: "#eab308"
+        },
+        BLACK: {
+          key: "BLACK",
+          name: "블랙 버드",
+          mass: 3.4,
+          dashMult: 0.9,
+          stormResistance: 1.0,
+          canSmash: true,
+          bodyColor: "#1e293b",
+          strokeColor: "#0f172a",
+          bellyColor: "#64748b",
+          wingColor: "#334155",
+          unlocked: true
+        }
+      };
+
+      // 중학생 수준 과학 퀴즈 은행
+      const SCIENCE_QUIZZES = [
+        { q: "물체가 높은 곳에 있을 때 가지는 에너지를 무엇이라고 할까요?", opts: ["운동 에너지", "위치 에너지", "열에너지", "빛에너지"], a: 1 },
+        { q: "질량이 2kg인 물체를 5m 높이에 올렸을 때 위치 에너지는? (g=9.8)", opts: ["49 J", "98 J", "19.6 J", "10 J"], a: 1 },
+        { q: "공기 저항을 무시할 때 수평으로 던진 물체의 수평 방향 운동은?", opts: ["등속 직선 운동", "자유 낙하 운동", "등가속도 운동", "진자 운동"], a: 0 },
+        { q: "지렛대의 원리에서 받침점으로부터 힘점까지의 거리를 길게 하면?", opts: ["더 큰 힘이 든다", "더 작은 힘으로 들 수 있다", "변화가 없다", "물체가 무거워진다"], a: 1 },
+        { q: "빙판 위에서 미끄러질 때 멀리 가는 이유는 무엇이 매우 작기 때문인가요?", opts: ["중력", "탄성력", "마찰력", "부력"], a: 2 },
+        { q: "달의 중력은 지구의 약 몇 분의 몇일까요?", opts: ["약 1/2", "약 1/4", "약 1/6", "약 1/10"], a: 2 },
+        { q: "운동 에너지 공식(Ek = ½mv²)에서 속력(v)이 2배가 되면 운동 에너지는 몇 배?", opts: ["2배", "3배", "4배", "8배"], a: 2 },
+        { q: "물체가 원래의 운동 상태를 계속 유지하려는 성질을 무엇이라고 할까요?", opts: ["관성", "탄성", "부력", "압력"], a: 0 },
+        { q: "중력 가속도가 지구(9.8)보다 훨씬 커서 물체가 아주 빨리 떨어지는 천체는?", opts: ["달", "화성", "태양", "명왕성"], a: 2 },
+        { q: "작용과 반작용의 법칙으로 옳은 것은?", opts: ["힘이 한 물체에만 작용", "크기는 같고 방향은 반대", "크기가 서로 다르다", "방향이 항상 같다"], a: 1 }
+      ];
+
+      // 상점 상품 목록 (가격대 상향 & 다양한 아이템 추가)
+      const SHOP_ITEMS = [
+        { id: "extra_flap", name: "🪶 점프 한 번 더 (+1)", desc: "공중 날갯짓 대시 최대 횟수를 +1회 영구 증가시킵니다.", price: 250, type: "upgrade" },
+        { id: "aero_wing", name: "🪽 에어로 날개 (항력 감소)", desc: "먹구름 역풍 저항을 영구적으로 크게 줄여줍니다.", price: 320, type: "upgrade" },
+        { id: "start_boost", name: "🚀 발사 부스터 (+15%)", desc: "다음 1회 발사 시 초기 속력을 15% 높여줍니다.", price: 180, type: "consumable" },
+        { id: "super_boost", name: "🛸 슈퍼 부스터 (+30%)", desc: "다음 1회 발사 시 초기 속력을 30% 폭발적으로 높여줍니다.", price: 350, type: "consumable" },
+        { id: "fever_pack", name: "🔥 피버 충전팩 (+50%)", desc: "다음 비행 시작 시 피버 게이지를 50% 채워 출발합니다.", price: 200, type: "consumable" },
+        { id: "full_fever", name: "☄️ 완전 피버 팩 (100%)", desc: "다음 비행 시작 즉시 메가 혜성 돌진을 발동할 수 있게 합니다.", price: 380, type: "consumable" },
+        { id: "gold_magnet", name: "🧲 황금 자석 (보상 2배)", desc: "다음 비행에서 착지 시 과학 코인 보상을 2배로 받습니다.", price: 220, type: "consumable" }
+      ];
+
+      // 25종의 해금 가능한 무거운 돌 (10kg ~ 10,000kg)
+      const STONES_DATA = [
+        { id: 0,  weight: 10,    unlockDist: 0,    worldReq: 0, name: "10kg 조약돌",         color: "#64748b", unlocked: true,  desc: "강가에서 쉽게 볼 수 있는 매끄러운 기본 돌입니다. (밀도 약 2.6 g/cm³)" },
+        { id: 1,  weight: 18,    unlockDist: 65,   worldReq: 0, name: "18kg 강돌",           color: "#475569", unlocked: false, desc: "흐르는 물에 깎여 단단해진 둥근 강돌입니다. 위치 에너지가 1.8배 커집니다." },
+        { id: 2,  weight: 30,    unlockDist: 110,  worldReq: 0, name: "30kg 화강암",         color: "#78716c", unlocked: false, desc: "마그마가 지하 깊은 곳에서 천천히 식어 만들어진 결정질 암석입니다." },
+        { id: 3,  weight: 45,    unlockDist: 160,  worldReq: 0, name: "45kg 현무암",         color: "#334155", unlocked: false, desc: "용암이 지표면에서 빠르게 식어 구멍이 송송 뚫린 어두운 화산암입니다." },
+        { id: 4,  weight: 65,    unlockDist: 220,  worldReq: 0, name: "65kg 청동 추",        color: "#b45309", unlocked: false, desc: "구리와 주석을 합금해 만든 무거운 실험용 금속 추입니다." },
+        { id: 5,  weight: 90,    unlockDist: 290,  worldReq: 0, name: "90kg 무쇠 바위",      color: "#1e293b", unlocked: false, desc: "철 성분이 풍부해 부피에 비해 질량이 매우 큰 묵직한 바위입니다." },
+        { id: 6,  weight: 120,   unlockDist: 370,  worldReq: 0, name: "120kg 자철석",        color: "#312e81", unlocked: false, desc: "강한 자성을 띠는 철광석으로, 지렛대를 힘차게 내리누릅니다." },
+        { id: 7,  weight: 160,   unlockDist: 460,  worldReq: 0, name: "160kg 운석 파편",     color: "#4c1d95", unlocked: false, desc: "우주에서 대기권을 뚫고 떨어진 철질 운석 조각입니다." },
+        { id: 8,  weight: 210,   unlockDist: 560,  worldReq: 0, name: "210kg 황금 암석",     color: "#ca8a04", unlocked: false, desc: "밀도가 매우 높은 금맥이 박혀 있어 엄청난 위치 에너지를 냅니다." },
+        { id: 9,  weight: 270,   unlockDist: 680,  worldReq: 0, name: "270kg 고대 석상",     color: "#0f766e", unlocked: false, desc: "고대 과학자들이 지렛대 실험을 위해 깎아 만든 거대 석상입니다." },
+        { id: 10, weight: 350,   unlockDist: 1000, worldReq: 0, name: "350kg 다이아몬드 원석",color: "#06b6d4", unlocked: false, desc: "지구 맨틀 깊은 곳의 초고압에서 만들어진 가장 단단한 광물입니다." },
+        { id: 11, weight: 440,   unlockDist: 1500, worldReq: 0, name: "440kg 티타늄 코어",   color: "#0369a1", unlocked: false, desc: "우주선 장갑에 쓰이는 초강력 티타늄 합금 덩어리입니다." },
+        { id: 12, weight: 550,   unlockDist: 2000, worldReq: 0, name: "550kg 헬륨-3 결정",   color: "#2563eb", unlocked: false, desc: "미래 핵융합 에너지원으로 주목받는 희귀 결정체입니다." },
+        { id: 13, weight: 680,   unlockDist: 2500, worldReq: 0, name: "680kg 중력 이상체",   color: "#4f46e5", unlocked: false, desc: "질량이 비정상적으로 집중된 초고밀도 광물입니다." },
+        { id: 14, weight: 850,   unlockDist: 3000, worldReq: 1, name: "850kg 월석 바위",     color: "#6d28d9", unlocked: false, desc: "[달 기지] 달 표면에서 채취한 고밀도 현무암질 월석입니다." },
+        { id: 15, weight: 1050,  unlockDist: 3500, worldReq: 1, name: "1,050kg 백색왜성 조각",color: "#7e22ce", unlocked: false, desc: "[달 기지] 수명을 다한 별의 중심핵처럼 극도로 압축된 물질입니다." },
+        { id: 16, weight: 1300,  unlockDist: 4200, worldReq: 1, name: "1,300kg 반물질 캡슐", color: "#a21caf", unlocked: false, desc: "[달 기지] 입자와 만나면 막대한 에너지를 방출하는 초중량 캡슐입니다." },
+        { id: 17, weight: 1600,  unlockDist: 5000, worldReq: 2, name: "1,600kg 화성 적철석", color: "#ea580c", unlocked: false, desc: "[화성] 붉은 행성 화성 표면을 가득 채운 고밀도 산화철 암석입니다." },
+        { id: 18, weight: 2000,  unlockDist: 5800, worldReq: 2, name: "2,000kg 올림푸스 화산암",color: "#c2410c", unlocked: false, desc: "[화성] 태양계 최대 화산 올림푸스 산에서 떨어져 나온 거대 암석입니다." },
+        { id: 19, weight: 2500,  unlockDist: 6500, worldReq: 2, name: "2,500kg 중성자별 파편",color: "#be185d", unlocked: false, desc: "[화성] 티스푼 하나가 산 하나 무게와 맞먹는 초고밀도 별 파편입니다." },
+        { id: 20, weight: 3200,  unlockDist: 7500, worldReq: 2, name: "3,200kg 블랙홀 코어", color: "#090d16", unlocked: false, desc: "[화성] 시공간을 휘게 만들 정도로 엄청난 질량을 지닌 암석입니다." },
+        { id: 21, weight: 4500,  unlockDist: 8200, worldReq: 2, name: "4,500kg 퀘이사 결정", color: "#e11d48", unlocked: false, desc: "[화성] 은하 중심에서 뿜어져 나오는 막대한 에너지를 응축한 결정입니다." },
+        { id: 22, weight: 6000,  unlockDist: 9000, worldReq: 3, name: "6,000kg 태양 플라즈마구",color: "#f59e0b", unlocked: false, desc: "[태양] 수천 도의 고온 플라즈마를 자기장으로 가둔 초중량 구체입니다." },
+        { id: 23, weight: 8000,  unlockDist: 10500,worldReq: 3, name: "8,000kg 초신성 핵",   color: "#f97316", unlocked: false, desc: "[태양] 거대한 별이 폭발하며 탄생한 궁극의 초고밀도 중심핵입니다." },
+        { id: 24, weight: 10000, unlockDist: 12000,worldReq: 3, name: "10,000kg 빅뱅 코어",  color: "#facc15", unlocked: false, desc: "[전설의 광물] 우주 탄생의 에너지를 품은 최종 10톤 질량의 돌입니다!" }
+      ];
+
+      // 65m 간격으로 배치되는 하늘/지면 필드 오브젝트
+      const FIELD_ITEM_TYPES = [
+        { type: "BALLOON",       zone: "AIR",    icon: "🎈", label: "헬륨 풍선",   category: "bonus",  color: "#ec4899" },
+        { type: "ICE_SLIDE",     zone: "GROUND", icon: "🧊", label: "얼음 슬라이드",category: "bonus",  color: "#38bdf8" },
+        { type: "SKY_RING",      zone: "AIR",    icon: "⭕", label: "하늘 가속 링",category: "bonus",  color: "#f59e0b" },
+        { type: "WALL",          zone: "GROUND", icon: "🧱", label: "장애물 벽",   category: "danger", color: "#d97706" },
+        { type: "TRAMPOLINE",    zone: "GROUND", icon: "🌀", label: "트램펄린",    category: "bonus",  color: "#06b6d4" },
+        { type: "STORM_CLOUD",   zone: "AIR",    icon: "⛈️", label: "먹구름 역풍", category: "danger", color: "#64748b" },
+        { type: "TORNADO",       zone: "GROUND", icon: "🌪️", label: "상승 회오리", category: "bonus",  color: "#38bdf8" },
+        { type: "GOLDEN_TARGET", zone: "GROUND", icon: "🎯", label: "황금 과녁판", category: "bonus",  color: "#facc15" }
+      ];
+
+      // ==========================================
+      // 2. Web Audio API 다층 레이어 리얼 사운드 엔진
+      // ==========================================
+      const SoundEngine = {
+        ctx: null,
+        muted: false,
+        dropNodes: null,
+        windNodes: null,
+        iceNodes: null,
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+        },
+
+        toggleMute() {
+          this.init();
+          this.muted = !this.muted;
+          if (this.muted) {
+            this.stopDropSound();
+            this.stopWindSound();
+            this.stopIceSlideSound();
+          }
+          return this.muted;
+        },
+
+        createNoiseBuffer(sec = 2.0) {
+          const size = Math.floor(this.ctx.sampleRate * sec);
+          const buf = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
+          return buf;
+        },
+
+        playStoneDropSound(weight, dropHeight) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          this.stopDropSound();
+
+          const now = this.ctx.currentTime;
+          const massFactor = Math.min(1.0, Math.sqrt(weight) / 50);
+          const startFreq = 750 - massFactor * 360;
+          const endFreq = 150 - massFactor * 75;
+          const dur = Math.max(0.35, Math.min(1.2, Math.sqrt((2 * dropHeight) / 9.8) * 0.9));
+
+          const osc = this.ctx.createOscillator();
+          const oscGain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(50, endFreq), now + dur);
+
+          oscGain.gain.setValueAtTime(0.005, now);
+          oscGain.gain.linearRampToValueAtTime(0.18, now + dur);
+
+          osc.connect(oscGain);
+          oscGain.connect(this.ctx.destination);
+          osc.start(now);
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(2.0);
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(500 - massFactor * 200, now);
+          filter.frequency.exponentialRampToValueAtTime(160, now + dur);
+          filter.Q.setValueAtTime(2.5, now);
+
+          const noiseGain = this.ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.01, now);
+          noiseGain.gain.linearRampToValueAtTime(0.2 + massFactor * 0.1, now + dur);
+
+          noise.connect(filter);
+          filter.connect(noiseGain);
+          noiseGain.connect(this.ctx.destination);
+          noise.start(now);
+
+          this.dropNodes = { osc, oscGain, noise, noiseGain };
+        },
+
+        stopDropSound() {
+          if (this.dropNodes) {
+            try {
+              const now = this.ctx ? this.ctx.currentTime : 0;
+              this.dropNodes.oscGain.gain.setTargetAtTime(0.0001, now, 0.015);
+              this.dropNodes.noiseGain.gain.setTargetAtTime(0.0001, now, 0.015);
+              this.dropNodes.osc.stop(now + 0.04);
+              this.dropNodes.noise.stop(now + 0.04);
+            } catch (e) {}
+            this.dropNodes = null;
+          }
+        },
+
+        playSeesawImpactSound(weight) {
+          this.stopDropSound();
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const massPower = Math.min(1.0, Math.sqrt(weight) / 45);
+
+          // 서브베이스 충격음
+          const subOsc = this.ctx.createOscillator();
+          const subGain = this.ctx.createGain();
+          subOsc.type = "sine";
+          subOsc.frequency.setValueAtTime(145 + massPower * 25, now);
+          subOsc.frequency.exponentialRampToValueAtTime(25, now + 0.34);
+          subGain.gain.setValueAtTime(0.45 + massPower * 0.15, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          subOsc.connect(subGain);
+          subGain.connect(this.ctx.destination);
+          subOsc.start(now);
+          subOsc.stop(now + 0.37);
+
+          // 목재 판자 공명
+          const woodOsc = this.ctx.createOscillator();
+          const woodGain = this.ctx.createGain();
+          woodOsc.type = "triangle";
+          woodOsc.frequency.setValueAtTime(280, now);
+          woodOsc.frequency.exponentialRampToValueAtTime(80, now + 0.14);
+          woodGain.gain.setValueAtTime(0.28, now);
+          woodGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          woodOsc.connect(woodGain);
+          woodGain.connect(this.ctx.destination);
+          woodOsc.start(now);
+          woodOsc.stop(now + 0.16);
+        },
+
+        playBirdLaunchSound(birdKey) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          if (birdKey === "YELLOW") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(1180, now + 0.15);
+          } else if (birdKey === "BLACK") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(185, now);
+            osc.frequency.exponentialRampToValueAtTime(350, now + 0.18);
+          } else {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(790, now + 0.16);
+          }
+
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+
+          this.startWindSound();
+        },
+
+        playWingFlapSound(birdKey) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(0.28);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(birdKey === "YELLOW" ? 440 : 300, now);
+          filter.frequency.exponentialRampToValueAtTime(birdKey === "YELLOW" ? 960 : 660, now + 0.18);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+        },
+
+        playFeverSound() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const notes = [440, 554.37, 659.25, 880, 1108.73];
+          notes.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, now + idx * 0.05);
+            g.gain.setValueAtTime(0.14, now + idx * 0.05);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.28);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(now + idx * 0.05);
+            osc.stop(now + idx * 0.05 + 0.3);
+          });
+        },
+
+        startWindSound() {
+          if (this.muted || !this.ctx) return;
+          this.stopWindSound();
+
+          const now = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(2.0);
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(320, now);
+          filter.Q.setValueAtTime(3.0, now);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.025, now);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+
+          this.windNodes = { noise, filter, gain };
+        },
+
+        updateWindSound(speed) {
+          if (this.muted || !this.ctx || !this.windNodes) return;
+          const now = this.ctx.currentTime;
+          const clamped = Math.min(120, Math.max(4, speed));
+          this.windNodes.filter.frequency.setTargetAtTime(220 + clamped * 9.0, now, 0.08);
+          this.windNodes.gain.gain.setTargetAtTime(Math.min(0.11, 0.02 + clamped * 0.0009), now, 0.08);
+        },
+
+        stopWindSound() {
+          if (this.windNodes) {
+            try {
+              this.windNodes.noise.stop();
+              this.windNodes.noise.disconnect();
+            } catch (e) {}
+            this.windNodes = null;
+          }
+        },
+
+        startIceSlideSound() {
+          this.stopWindSound();
+          if (this.muted || !this.ctx || this.iceNodes) return;
+
+          const now = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.createNoiseBuffer(2.0);
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1850, now);
+          filter.Q.setValueAtTime(4.5, now);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.14, now);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+
+          this.iceNodes = { noise, filter, gain };
+        },
+
+        updateIceSlideSound(vx) {
+          if (this.muted || !this.ctx || !this.iceNodes) return;
+          const now = this.ctx.currentTime;
+          const ratio = Math.min(1.0, Math.max(0.05, vx / 28));
+          this.iceNodes.filter.frequency.setTargetAtTime(1100 + ratio * 1400, now, 0.06);
+          this.iceNodes.gain.gain.setTargetAtTime(ratio * 0.15, now, 0.06);
+        },
+
+        stopIceSlideSound() {
+          if (this.iceNodes) {
+            try {
+              this.iceNodes.noise.stop();
+              this.iceNodes.noise.disconnect();
+            } catch (e) {}
+            this.iceNodes = null;
+          }
+        },
+
+        playItemSound(type, isSmash = false) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          if (type === "BALLOON") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(480, now);
+            osc.frequency.exponentialRampToValueAtTime(1220, now + 0.15);
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          } else if (type === "SKY_RING" || type === "TORNADO") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.exponentialRampToValueAtTime(987.77, now + 0.22);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          } else if (type === "TRAMPOLINE") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(760, now + 0.24);
+            gain.gain.setValueAtTime(0.26, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          } else if (type === "GOLDEN_TARGET") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(659.25, now);
+            osc.frequency.setValueAtTime(987.77, now + 0.07);
+            osc.frequency.setValueAtTime(1318.5, now + 0.14);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          } else {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(isSmash ? 240 : 160, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + (isSmash ? 0.3 : 0.2));
+            gain.gain.setValueAtTime(isSmash ? 0.35 : 0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          }
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        },
+
+        playLandSound(isNewRecord) {
+          this.stopWindSound();
+          this.stopIceSlideSound();
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const landOsc = this.ctx.createOscillator();
+          const landGain = this.ctx.createGain();
+          landOsc.type = "sine";
+          landOsc.frequency.setValueAtTime(125, now);
+          landOsc.frequency.exponentialRampToValueAtTime(32, now + 0.22);
+          landGain.gain.setValueAtTime(0.3, now);
+          landGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          landOsc.connect(landGain);
+          landGain.connect(this.ctx.destination);
+          landOsc.start(now);
+          landOsc.stop(now + 0.25);
+
+          if (isNewRecord) {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              const start = now + 0.12 + i * 0.08;
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(freq, start);
+              gain.gain.setValueAtTime(0.18, start);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(start);
+              osc.stop(start + 0.24);
+            });
+          }
+        }
+      };
+
+      // ==========================================
+      // 3. 시뮬레이션 상태 변수
+      // ==========================================
+      const state = {
+        currentWorldIndex: 0,
+        selectedBirdKey: "RED",
+        selectedStoneIndex: 0,
+        phase: "READY", // READY, DROPPING, LEVER_SWING, FLYING, SLIDING, LANDED
+
+        dropHeight: 3.0,
+        launchAngleDeg: 42,
+        leverRatio: 1.1,
+
+        lastDistance: 0.0,
+        bestDistance: 0.0,
+        maxAltitudeThisRun: 0.0,
+        feverCountThisRun: 0,
+
+        // 투석기 시소 상태
+        stoneCurrentY: 3.0,
+        stoneVelY: 0.0,
+        seesawAngle: INITIAL_SEESAW_ANGLE,
+        swingTimer: 0.0,
+        screenShake: 0.0,
+        shockwaves: [],
+
+        // 새 위치 및 속도
+        birdX: 0.0,
+        birdY: 0.0,
+        birdVx: 0.0,
+        birdVy: 0.0,
+        flightTime: 0.0,
+        trail: [],
+
+        // 공중 날갯짓 대시 & 피버(FEVER) 상태
+        flapCharges: MAX_FLAP_CHARGES,
+        wingFlapTimer: 0.0,
+        boostMoodTimer: 0.0,
+        dizzyMoodTimer: 0.0,
+        feverGauge: 0,
+        feverTimer: 0.0,
+
+        // 슬로우 모션 연출
+        timeScale: 1.0,
+
+        // 필드 오브젝트 및 파티클
+        fieldItems: [],
+        particles: [],
+
+        // 클로즈업 카메라 상태
+        cameraX: 0.0,
+        cameraY: 0.0,
+        zoomScale: 13.0,
+        isDraggingStone: false,
+
+        // 상점 & 과학 퀴즈 상태
+        coins: 50,
+        bonusFlaps: 0,
+        aeroWingOwned: false,
+        pendingBoost: false,
+        pendingSuperBoost: false,
+        pendingFeverStart: false,
+        pendingFullFever: false,
+        pendingMagnet: false,
+        currentQuizIdx: 0,
+        quizAnswered: false
+      };
+
+      // ==========================================
+      // 4. DOM 요소 참조
+      // ==========================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const stageContainer = document.getElementById("stageContainer");
+
+      const lastDistText = document.getElementById("lastDistText");
+      const bestDistText = document.getElementById("bestDistText");
+      const equippedStoneText = document.getElementById("equippedStoneText");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+      const hudHeaderTitle = document.getElementById("hudHeaderTitle");
+      const hudEp = document.getElementById("hudEp");
+      const hudEk = document.getElementById("hudEk");
+      const hudV0 = document.getElementById("hudV0");
+      const hudVel = document.getElementById("hudVel");
+      const hudPos = document.getElementById("hudPos");
+
+      const feverHud = document.getElementById("feverHud");
+      const feverLabel = document.getElementById("feverLabel");
+      const feverBarFill = document.getElementById("feverBarFill");
+      const feverPctText = document.getElementById("feverPctText");
+
+      const staminaHudBtn = document.getElementById("staminaHudBtn");
+      const radarHud = document.getElementById("radarHud");
+      const altitudeGauge = document.getElementById("altitudeGauge");
+      const altFill = document.getElementById("altFill");
+      const altText = document.getElementById("altText");
+      const toastBanner = document.getElementById("toastBanner");
+      const midairAction = document.getElementById("midairAction");
+      const midairFlapBtn = document.getElementById("midairFlapBtn");
+
+      const selectedBirdBadge = document.getElementById("selectedBirdBadge");
+      const heightSlider = document.getElementById("heightSlider");
+      const heightValText = document.getElementById("heightValText");
+      const leverSlider = document.getElementById("leverSlider");
+      const leverValText = document.getElementById("leverValText");
+      const angleSlider = document.getElementById("angleSlider");
+      const angleValText = document.getElementById("angleValText");
+      const stoneQuickSelect = document.getElementById("stoneQuickSelect");
+
+      const launchBtn = document.getElementById("launchBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      // 모달 관련 DOM
+      const resultModal = document.getElementById("resultModal");
+      const trajectoryCanvas = document.getElementById("trajectoryCanvas");
+      const dexModal = document.getElementById("dexModal");
+      const rankModal = document.getElementById("rankModal");
+      const scienceModal = document.getElementById("scienceModal");
+
+      // ==========================================
+      // 5. 균형 잡힌 도전적 물리 계산 엔진
+      // ==========================================
+      function getCurrentWorld() { return WORLDS[state.currentWorldIndex]; }
+      function getCurrentStone() { return STONES_DATA[state.selectedStoneIndex]; }
+      function getCurrentBird() { return BIRD_TYPES[state.selectedBirdKey]; }
+
+      /**
+       * 현실적이고 도전적인 비거리/고도 밸런스 계산
+       * - 10kg 조약돌(높이 3.0m, 비율 1.1) 기준 초원 실험실에서 약 45~105m 내외 비행
+       * - 더 무거운 돌 해금, 높이/지렛대 최적화, 공중 날갯짓 대시 및 부스트 활용이 필수!
+       */
+      function calculateInitialPhysics() {
+        const g = getCurrentWorld().gravity;
+        const stoneMass = getCurrentStone().weight;
+        const birdMass = getCurrentBird().mass;
+
+        // 실제 위치 에너지 (표시용)
+        const ep = stoneMass * g * state.dropHeight;
+
+        // 지렛대 전달 효율 및 에너지 감쇠 보정 (거리와 높이를 현실적이고 도전적으로 조정)
+        const leverEfficiency = 0.58 + state.leverRatio * 0.24;
+        const effectiveMassScale = Math.pow(stoneMass, 0.72) * 3.1;
+        const ek = effectiveMassScale * g * state.dropHeight * leverEfficiency;
+
+        // 발사 초기 속력 v0 (상한을 적절히 조절해 과도한 성층권 이탈 방지)
+        const rawV0 = Math.sqrt((2 * ek) / birdMass);
+        const v0 = Math.min(82, rawV0 * 0.74);
+
+        const rad = (state.launchAngleDeg * Math.PI) / 180;
+        const boostMult = state.pendingSuperBoost ? 1.30 : (state.pendingBoost ? 1.15 : 1.0);
+        const vx = v0 * Math.cos(rad) * boostMult;
+        const vy = v0 * Math.sin(rad) * 0.88 * boostMult; // 수직 고도를 과하지 않게 억제
+
+        return { g, ep, ek, v0, vx, vy };
+      }
+
+      function updatePhysicsHUD() {
+        const world = getCurrentWorld();
+        const bird = getCurrentBird();
+        const { ep, ek, v0, vx, vy } = calculateInitialPhysics();
+
+        hudHeaderTitle.textContent = `📊 ${world.name} (g=${world.gravity}) | ${bird.name} (${bird.mass}kg)`;
+        hudEp.textContent = `${ep.toFixed(1)} J`;
+        hudEk.textContent = `${ek.toFixed(1)} J`;
+        hudV0.textContent = `${v0.toFixed(1)} m/s`;
+
+        if (state.phase === "READY" || state.phase === "DROPPING" || state.phase === "LEVER_SWING") {
+          hudVel.textContent = `${vx.toFixed(1)} / ${vy.toFixed(1)} m/s`;
+          hudPos.textContent = `0.0 m / 0.0 m`;
+        } else if (state.phase === "SLIDING") {
+          hudVel.textContent = `${state.birdVx.toFixed(1)} / 0.0 m/s (빙판)`;
+          hudPos.textContent = `${state.birdX.toFixed(1)} m / 0.0 m`;
+        } else {
+          hudVel.textContent = `${state.birdVx.toFixed(1)} / ${state.birdVy.toFixed(1)} m/s`;
+          hudPos.textContent = `${state.birdX.toFixed(1)} m / ${Math.max(0, state.birdY).toFixed(1)} m`;
+        }
+      }
+
+      function updateFeverUI() {
+        const pct = Math.min(100, Math.round(state.feverGauge));
+        feverBarFill.style.width = `${pct}%`;
+        feverPctText.textContent = state.feverTimer > 0 ? "MAX!" : `${pct}%`;
+        feverHud.classList.toggle("active", state.feverTimer > 0);
+        feverLabel.textContent = state.feverTimer > 0 ? "🔥 메가 혜성 돌진!" : "🔥 FEVER";
+      }
+
+      function addFeverGauge(amount) {
+        if (state.feverTimer > 0) return;
+        state.feverGauge = Math.min(100, state.feverGauge + amount);
+        updateFeverUI();
+
+        if (state.feverGauge >= 100 && state.phase === "FLYING") {
+          activateFeverMode();
+        }
+      }
+
+      function activateFeverMode() {
+        state.feverGauge = 0;
+        state.feverTimer = 3.2;
+        state.feverCountThisRun += 1;
+        state.boostMoodTimer = 3.2;
+        state.screenShake = 8.0;
+        SoundEngine.playFeverSound();
+
+        // 무적 혜성 돌진 추진력
+        state.birdVx += 18.0;
+        state.birdVy = Math.max(state.birdVy + 8.0, 11.0);
+        spawnShockwave(state.birdX, state.birdY, "#f97316");
+        spawnParticles(state.birdX, state.birdY, "#facc15", 26);
+        updateFeverUI();
+        showToast("🔥 FEVER 100%! 메가 혜성 돌진 발동! (무적 돌파 + 초가속)", true);
+      }
+
+      function updateStaminaUI() {
+        for (let i = 0; i < MAX_FLAP_CHARGES; i++) {
+          const el = document.getElementById(`feather${i}`);
+          if (el) el.classList.toggle("used", i >= state.flapCharges);
+        }
+        midairFlapBtn.textContent = `🪶 공중 날갯짓 대시! (${state.flapCharges}회)`;
+        midairFlapBtn.disabled = state.flapCharges <= 0 || state.phase !== "FLYING";
+        midairAction.classList.toggle("visible", state.phase === "FLYING");
+        altitudeGauge.classList.toggle("visible", state.phase === "FLYING");
+        radarHud.classList.toggle("visible", state.phase === "FLYING");
+      }
+
+      let toastTimer = null;
+      function showToast(msg, isHighlight = false) {
+        toastBanner.textContent = msg;
+        toastBanner.classList.toggle("highlight", isHighlight);
+        toastBanner.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastBanner.classList.remove("show"), 2600);
+      }
+
+      // ==========================================
+      // 6. 65m 간격 전략적 필드 아이템 & 전방 레이더 HUD
+      // ==========================================
+      function generateFieldItemsUpTo(maxMeter) {
+        const step = 65;
+        const startM = state.fieldItems.length === 0 ? 65 : state.fieldItems[state.fieldItems.length - 1].meter + step;
+
+        for (let m = startM; m <= maxMeter; m += step) {
+          const idx = (Math.floor(m / step) - 1) % FIELD_ITEM_TYPES.length;
+          const itemObj = FIELD_ITEM_TYPES[idx];
+
+          let yHeight = 0;
+          let heightM = 2.0;
+          let widthM = 11.0;
+
+          if (itemObj.zone === "AIR") {
+            yHeight = itemObj.type === "STORM_CLOUD" ? 11.5 : 5.5 + (idx % 3) * 3.5;
+            heightM = 3.8;
+          } else if (itemObj.type === "WALL") {
+            yHeight = 0;
+            heightM = 6.2;
+          } else if (itemObj.type === "TORNADO") {
+            yHeight = 0;
+            heightM = 11.5;
+          } else if (itemObj.type === "ICE_SLIDE") {
+            yHeight = 0;
+            widthM = 34.0;
+          } else if (itemObj.type === "GOLDEN_TARGET") {
+            yHeight = 0;
+            widthM = 14.0;
+          }
+
+          state.fieldItems.push({
+            meter: m,
+            itemObj,
+            yHeight,
+            heightM,
+            widthM,
+            triggered: false
+          });
+        }
+      }
+
+      function resetFieldItems() {
+        state.fieldItems = [];
+        generateFieldItemsUpTo(4000);
+      }
+
+      // 클로즈업 중에도 앞의 오브젝트를 미리 파악할 수 있는 전방 레이더 갱신
+      function updateForwardRadar() {
+        if (state.phase !== "FLYING") return;
+
+        const upcoming = state.fieldItems
+          .filter((item) => !item.triggered && item.meter > state.birdX + 4 && item.meter <= state.birdX + 145)
+          .slice(0, 3);
+
+        radarHud.innerHTML = "";
+        upcoming.forEach((item) => {
+          const dist = Math.round(item.meter - state.birdX);
+          const div = document.createElement("div");
+          div.className = `radar-item ${item.itemObj.category}`;
+          div.innerHTML = `<span>${item.itemObj.icon} ${item.itemObj.label}</span> <span>앞 ${dist}m</span>`;
+          radarHud.appendChild(div);
+        });
+      }
+
+      function spawnParticles(wx, wy, color, count = 16, isDebris = false) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+          const speed = isDebris ? 4 + Math.random() * 10 : 2.5 + Math.random() * 7;
+          state.particles.push({
+            x: wx,
+            y: wy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed + (isDebris ? 3.5 : 0),
+            color,
+            life: 0.6 + Math.random() * 0.3,
+            maxLife: 0.9,
+            size: isDebris ? 3.5 + Math.random() * 3.5 : 2.8 + Math.random() * 2.5,
+            isDebris,
+            rot: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function spawnShockwave(wx, wy, color = "#facc15") {
+        state.shockwaves.push({ x: wx, y: wy, radius: 0.3, alpha: 0.95, color });
+      }
+
+      // ==========================================
+      // 7. UI 동기화 (돌 선택기, 도감, 우리 반 Top 5 랭킹)
+      // ==========================================
+      function selectStone(index) {
+        if (!STONES_DATA[index] || !STONES_DATA[index].unlocked) return;
+        if (state.phase !== "READY") resetSimulation();
+        state.selectedStoneIndex = index;
+        equippedStoneText.textContent = `${STONES_DATA[index].weight.toLocaleString()} kg`;
+        renderStoneQuickSelect();
+        updatePhysicsHUD();
+      }
+
+      function renderStoneQuickSelect() {
+        stoneQuickSelect.innerHTML = "";
+        STONES_DATA.forEach((stone, idx) => {
+          if (!stone.unlocked) return;
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = `🪨 ${stone.name}`;
+          if (idx === state.selectedStoneIndex) opt.selected = true;
+          stoneQuickSelect.appendChild(opt);
+        });
+      }
+
+      function renderDexModal() {
+        const grid = document.getElementById("dexGrid");
+        grid.innerHTML = "";
+        STONES_DATA.forEach((stone, idx) => {
+          const card = document.createElement("div");
+          card.className = "dex-card";
+          if (stone.unlocked) {
+            card.classList.add("unlocked");
+            if (idx === state.selectedStoneIndex) card.classList.add("equipped");
+            card.innerHTML = `
+              <div class="dex-card-top"><span>#${idx + 1}</span><span>${idx === state.selectedStoneIndex ? "✅ 장착중" : "클릭 장착"}</span></div>
+              <div class="dex-card-name">🪨 ${stone.name}</div>
+              <div class="dex-card-desc">${stone.desc}</div>
+            `;
+            card.addEventListener("click", () => {
+              selectStone(idx);
+              dexModal.classList.remove("open");
+              showToast(`${stone.name} 장착 완료!`);
+            });
+          } else {
+            card.classList.add("locked");
+            const wTag = stone.worldReq > 0 ? `${stone.worldReq + 1}세계 · ` : "";
+            card.innerHTML = `
+              <div class="dex-card-top"><span>#${idx + 1}</span><span>🔒 미획득</span></div>
+              <div class="dex-card-name">❓ ${stone.weight.toLocaleString()}kg 미지의 돌</div>
+              <div class="dex-card-desc">목표 도달 거리: ${wTag}${stone.unlockDist.toLocaleString()}m 이상 달성 시 해금</div>
+            `;
+          }
+          grid.appendChild(card);
+        });
+      }
+
+      function loadClassRankings() {
+        try {
+          const raw = localStorage.getItem(RANK_STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return [
+          { name: "뉴턴의 사과", dist: 145.5, stone: "30kg 화강암", bird: "레드 버드" },
+          { name: "갈릴레이", dist: 92.0, stone: "18kg 강돌", bird: "옐로우 버드" },
+          { name: "아르키메데스", dist: 58.4, stone: "10kg 조약돌", bird: "블랙 버드" }
+        ];
+      }
+
+      function saveClassRankings(list) {
+        try {
+          localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify(list.slice(0, 5)));
+        } catch (e) {}
+      }
+
+      function renderRankModal() {
+        const container = document.getElementById("rankListContainer");
+        const list = loadClassRankings();
+        container.innerHTML = "";
+        list.forEach((item, i) => {
+          const row = document.createElement("div");
+          row.className = `rank-row ${i === 0 ? "top1" : i === 1 ? "top2" : i === 2 ? "top3" : ""}`;
+          const medal = i === 0 ? "🥇 1위" : i === 1 ? "🥈 2위" : i === 2 ? "🥉 3위" : `${i + 1}위`;
+          row.innerHTML = `
+            <div>${medal} · <strong>${item.name}</strong> <span style="font-size:0.78rem; color:#64748b;">(${item.stone} / ${item.bird})</span></div>
+            <div style="color:#0284c7; font-size:1.05rem;">${Number(item.dist).toFixed(1)} m</div>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function switchWorld(idx) {
+        if (!WORLDS[idx] || !WORLDS[idx].unlocked) return;
+        state.currentWorldIndex = idx;
+        document.querySelectorAll(".header-center .nav-btn").forEach((btn) => {
+          btn.classList.toggle("active", parseInt(btn.dataset.world, 10) === idx);
+        });
+        resetSimulation();
+        showToast(`${WORLDS[idx].shortName} 실험실로 이동했습니다! (중력 g=${WORLDS[idx].gravity})`, true);
+      }
+
+      function updateWorldButtonsUI() {
+        WORLDS.forEach((w, idx) => {
+          if (idx === 0) return;
+          const btn = document.getElementById(`worldBtn${idx}`);
+          if (btn && w.unlocked) {
+            btn.classList.remove("locked");
+            btn.textContent = w.shortName;
+          }
+        });
+      }
+
+      // ==========================================
+      // 8. 시뮬레이션 진행 (낙하 -> 시소 회전 -> 비행 -> 활주 -> 착지 리포트)
+      // ==========================================
+      function startDrop() {
+        if (state.phase !== "READY") return;
+        SoundEngine.playStoneDropSound(getCurrentStone().weight, state.dropHeight);
+        state.phase = "DROPPING";
+        state.stoneCurrentY = state.dropHeight;
+        state.stoneVelY = 0;
+        state.maxAltitudeThisRun = 0.0;
+        state.feverCountThisRun = 0;
+
+        launchBtn.disabled = true;
+        heightSlider.disabled = true;
+        angleSlider.disabled = true;
+        leverSlider.disabled = true;
+      }
+
+      function triggerLeverSwing() {
+        SoundEngine.playSeesawImpactSound(getCurrentStone().weight);
+        state.phase = "LEVER_SWING";
+        state.swingTimer = 0.0;
+        state.screenShake = Math.min(10, 4 + Math.sqrt(getCurrentStone().weight) * 0.2);
+        spawnParticles(-4.5, 4.5, "#fbbf24", 16);
+        spawnShockwave(-4.5, 4.5, "#facc15");
+      }
+
+      function launchBird() {
+        const bird = getCurrentBird();
+        SoundEngine.playBirdLaunchSound(bird.key);
+        const { vx, vy } = calculateInitialPhysics();
+
+        state.phase = "FLYING";
+        state.seesawAngle = LAUNCHED_SEESAW_ANGLE;
+        state.birdX = 4.2;
+        state.birdY = 4.2;
+        state.birdVx = vx;
+        state.birdVy = vy;
+        state.flightTime = 0.0;
+        state.trail = [{ x: state.birdX, y: state.birdY }];
+
+        state.flapCharges = MAX_FLAP_CHARGES + state.bonusFlaps;
+        state.pendingBoost = false;
+        state.pendingSuperBoost = false;
+        if (state.pendingFullFever) {
+          state.feverGauge = 100;
+          state.pendingFullFever = false;
+          updateFeverUI();
+          setTimeout(() => { if (state.phase === "FLYING") activateFeverMode(); }, 250);
+        } else if (state.pendingFeverStart) {
+          state.feverGauge = Math.min(100, state.feverGauge + 50);
+          state.pendingFeverStart = false;
+          updateFeverUI();
+        }
+        state.wingFlapTimer = 0.35;
+        state.boostMoodTimer = 0.4;
+        state.dizzyMoodTimer = 0.0;
+        state.timeScale = 1.0;
+
+        updateStaminaUI();
+        spawnParticles(state.birdX, state.birdY, bird.bodyColor, 14);
+        spawnShockwave(state.birdX, state.birdY, "#38bdf8");
+      }
+
+      function triggerMidairFlap() {
+        if (state.phase !== "FLYING" || state.flapCharges <= 0) return;
+
+        const bird = getCurrentBird();
+        state.flapCharges -= 1;
+        state.wingFlapTimer = 0.42;
+        state.boostMoodTimer = 0.6;
+        SoundEngine.playWingFlapSound(bird.key);
+
+        // 도전적인 난이도에 맞춘 현실적인 날갯짓 대시 추진력
+        state.birdVx += 5.2 * bird.dashMult;
+        state.birdVy = Math.max(state.birdVy + 8.2 * bird.dashMult, 9.8);
+        addFeverGauge(15);
+
+        updateStaminaUI();
+        spawnParticles(state.birdX - 1.0, state.birdY, "#ffffff", 14);
+        spawnParticles(state.birdX - 1.0, state.birdY, bird.bodyColor, 8);
+        spawnShockwave(state.birdX, state.birdY, "#fde047");
+        showToast(`🪶 ${bird.name} 날갯짓 대시! (남은 횟수: ${state.flapCharges}회)`, true);
+      }
+
+      function resetSimulation() {
+        SoundEngine.stopDropSound();
+        SoundEngine.stopWindSound();
+        SoundEngine.stopIceSlideSound();
+
+        state.phase = "READY";
+        state.stoneCurrentY = state.dropHeight;
+        state.stoneVelY = 0;
+        state.seesawAngle = INITIAL_SEESAW_ANGLE;
+        state.screenShake = 0;
+        state.shockwaves = [];
+        state.birdX = 0.0;
+        state.birdY = 0.0;
+        state.birdVx = 0.0;
+        state.birdVy = 0.0;
+        state.flightTime = 0.0;
+        state.trail = [];
+        state.particles = [];
+        state.cameraX = 0.0;
+        state.cameraY = 0.0;
+        state.zoomScale = 13.0;
+        state.flapCharges = MAX_FLAP_CHARGES;
+        state.wingFlapTimer = 0.0;
+        state.boostMoodTimer = 0.0;
+        state.dizzyMoodTimer = 0.0;
+        state.feverGauge = 0;
+        state.feverTimer = 0.0;
+        state.timeScale = 1.0;
+
+        launchBtn.disabled = false;
+        heightSlider.disabled = false;
+        angleSlider.disabled = false;
+        leverSlider.disabled = false;
+
+        resetFieldItems();
+        updateStaminaUI();
+        updateFeverUI();
+        updatePhysicsHUD();
+      }
+
+      function generateScienceTip(dist) {
+        if (state.dropHeight < 4.5) {
+          return `💡 과학 팁: 현재 돌 높이(h)가 ${state.dropHeight.toFixed(1)}m입니다. 슬라이더나 드래그로 5.0m까지 올리면 위치 에너지(Ep = mgh)가 커져 비거리가 크게 늘어납니다!`;
+        }
+        if (state.leverRatio < 1.4) {
+          return `💡 과학 팁: 지렛대 팔 비율을 1.0 : 1.5로 늘리면 작용점의 회전 속도가 빨라져 발사 초기 속력(v₀)을 극대화할 수 있어요!`;
+        }
+        if (state.flapCharges > 0) {
+          return `💡 과학 팁: 공중에서 날갯짓 대시(${state.flapCharges}회 남음)를 최고점 부근에서 사용하면 체공 시간을 길게 늘릴 수 있습니다!`;
+        }
+        return `💡 훌륭한 실험입니다! 우측 전방 레이더를 보며 🎈풍선과 🎯황금 과녁을 노려 FEVER 100% 혜성 돌진을 발동해 보세요!`;
+      }
+
+      function drawTrajectoryReplayGraph() {
+        const rect = trajectoryCanvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        trajectoryCanvas.width = rect.width * dpr;
+        trajectoryCanvas.height = rect.height * dpr;
+        const gCtx = trajectoryCanvas.getContext("2d");
+        gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = rect.width;
+        const h = rect.height;
+        gCtx.clearRect(0, 0, w, h);
+
+        // 축 그리드
+        gCtx.strokeStyle = "#334155";
+        gCtx.lineWidth = 1;
+        gCtx.beginPath();
+        gCtx.moveTo(28, 12);
+        gCtx.lineTo(28, h - 22);
+        gCtx.lineTo(w - 14, h - 22);
+        gCtx.stroke();
+
+        const pts = state.trail;
+        if (pts.length < 2) return;
+
+        const maxX = Math.max(10, state.birdX);
+        const maxY = Math.max(10, state.maxAltitudeThisRun * 1.15);
+
+        gCtx.strokeStyle = "#38bdf8";
+        gCtx.lineWidth = 2.8;
+        gCtx.beginPath();
+        pts.forEach((pt, idx) => {
+          const px = 28 + (pt.x / maxX) * (w - 48);
+          const py = h - 22 - (pt.y / maxY) * (h - 38);
+          if (idx === 0) gCtx.moveTo(px, py);
+          else gCtx.lineTo(px, py);
+        });
+        gCtx.stroke();
+
+        // 착지 지점 마커
+        const endX = 28 + (state.birdX / maxX) * (w - 48);
+        gCtx.fillStyle = "#facc15";
+        gCtx.beginPath();
+        gCtx.arc(endX, h - 22, 5, 0, Math.PI * 2);
+        gCtx.fill();
+
+        gCtx.fillStyle = "#94a3b8";
+        gCtx.font = "bold 10px sans-serif";
+        gCtx.fillText(`${maxY.toFixed(0)}m`, 4, 18);
+        gCtx.fillText("0m", 10, h - 22);
+        gCtx.fillText(`${state.birdX.toFixed(1)}m`, Math.max(40, endX - 18), h - 8);
+      }
+
+      function finalizeLanding() {
+        state.phase = "LANDED";
+        state.birdY = 0.0;
+        state.timeScale = 1.0;
+        state.dizzyMoodTimer = 2.5;
+        state.trail.push({ x: state.birdX, y: 0 });
+        updateStaminaUI();
+
+        const landedDist = Number(state.birdX.toFixed(1));
+        state.lastDistance = landedDist;
+        lastDistText.textContent = `${landedDist.toFixed(1)} m`;
+
+        // 착지 코인 보상 (황금 자석 보유 시 2배)
+        const baseReward = Math.max(10, Math.round(landedDist * 0.15));
+        const reward = state.pendingMagnet ? baseReward * 2 : baseReward;
+        state.pendingMagnet = false;
+        state.coins += reward;
+        updateCoinUI();
+
+        let isNewRecord = false;
+      // 비행 중 앵그리버드 클로즈업 추적 카메라 (줌인 최소화 & 땅에 가까워지면 땅이 잘 보이도록 조정)
+      function updateFollowCamera(dt) {
+        const rect = stageContainer.getBoundingClientRect();
+        const width = rect.width;
+
+        let targetZoom = 12.0;
+        if (state.phase === "FLYING") {
+          if (state.birdY < 10) {
+            targetZoom = 10.5; // 땅에 가까워지면 더 넓게 보여 땅이 한눈에 들어오도록!
+          } else if (state.wingFlapTimer > 0 || state.feverTimer > 0) {
+            targetZoom = 13.0; // 대시/피버 시에만 살짝 줌인
+          } else {
+            targetZoom = 11.5; // 평상시 비행 중 줌인 최소화
+          }
+        } else if (state.phase === "SLIDING") {
+          targetZoom = 11.5;
+        }
+
+        // 줌인/줌아웃 전환을 부드럽게 보간
+        state.zoomScale += (targetZoom - state.zoomScale) * Math.min(1, dt * 4.5);
+
+        const desiredBirdScreenX = width * 0.35;
+        const targetCamX = Math.max(0, state.birdX - desiredBirdScreenX / state.zoomScale);
+        state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 6.5);
+
+        // Y축 수직 추적: 땅에 가까워지면(birdY < 10m) cameraY를 0으로 빠르게 내려 땅이 보이게 함
+        let targetCamY = 0;
+        if (state.phase === "FLYING") {
+          targetCamY = state.birdY < 10 ? 0 : Math.max(0, state.birdY - 8.5);
+        }
+        const yLerpSpeed = state.birdY < 10 ? 7.5 : 4.5;
+        state.cameraY += (targetCamY - state.cameraY) * Math.min(1, dt * yLerpSpeed);
+      }
+
+        SoundEngine.playLandSound(isNewRecord);
+
+        // 20종 돌 해금 체크
+        let newlyUnlockedStone = null;
+        STONES_DATA.forEach((stone, idx) => {
+          if (!stone.unlocked && landedDist >= stone.unlockDist) {
+            stone.unlocked = true;
+            newlyUnlockedStone = stone;
+            state.selectedStoneIndex = idx;
+            equippedStoneText.textContent = `${stone.weight.toLocaleString()} kg`;
+          }
+        });
+        renderStoneQuickSelect();
+
+        // 세계 해금 체크
+        let unlockedWorldName = null;
+        WORLDS.forEach((w) => {
+          if (!w.unlocked && landedDist >= w.unlockDist) {
+            w.unlocked = true;
+            unlockedWorldName = w.shortName;
+          }
+        });
+        updateWorldButtonsUI();
+
+        // 결과 리포트 모달 데이터 채우기
+        document.getElementById("resultModalTitle").textContent = isNewRecord
+          ? "🏆 최고 기록 경신! 실험 결과 리포트"
+          : "🎯 비행 실험 결과 리포트";
+        document.getElementById("resDistVal").textContent = `${landedDist.toFixed(1)} m`;
+        document.getElementById("resMaxAltVal").textContent = `${state.maxAltitudeThisRun.toFixed(1)} m`;
+        document.getElementById("resFeverCountVal").textContent = `${state.feverCountThisRun} 회`;
+        document.getElementById("graphMetaText").textContent = `${getCurrentWorld().name} · ${getCurrentStone().name} · ${getCurrentBird().name}`;
+
+        let tipMsg = generateScienceTip(landedDist);
+        if (unlockedWorldName) {
+          tipMsg = `🎉 축하합니다! ${landedDist}m를 돌파하여 상단에서 [${unlockedWorldName}]을 선택할 수 있습니다!`;
+        } else if (newlyUnlockedStone) {
+          tipMsg = `🪨 새로운 광물 [${newlyUnlockedStone.name}]을 주워 자동 장착했습니다! 다음 실험에서 위력을 시험해 보세요.`;
+        }
+        document.getElementById("scienceTipText").textContent = tipMsg;
+
+        document.getElementById("saveRankBtn").disabled = false;
+        document.getElementById("saveRankBtn").textContent = "🏆 랭킹 등록";
+
+        resultModal.classList.add("open");
+        requestAnimationFrame(drawTrajectoryReplayGraph);
+      }
+
+      // ==========================================
+      // 9. 물리 프레임 업데이트 루프
+      // ==========================================
+      function updatePhysics(rawDt) {
+        const dt = rawDt * state.timeScale;
+        const g = getCurrentWorld().gravity;
+        const bird = getCurrentBird();
+
+        if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - rawDt * 35);
+        if (state.wingFlapTimer > 0) state.wingFlapTimer = Math.max(0, state.wingFlapTimer - dt);
+        if (state.boostMoodTimer > 0) state.boostMoodTimer = Math.max(0, state.boostMoodTimer - dt);
+        if (state.dizzyMoodTimer > 0) state.dizzyMoodTimer = Math.max(0, state.dizzyMoodTimer - dt);
+
+        if (state.feverTimer > 0) {
+          state.feverTimer = Math.max(0, state.feverTimer - dt);
+          if (state.feverTimer === 0) updateFeverUI();
+        }
+
+        for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+          const sw = state.shockwaves[i];
+          sw.radius += dt * 15;
+          sw.alpha -= dt * 2.2;
+          if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
+        }
+
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.isDebris) {
+            p.vy -= g * dt * 0.8;
+            p.rot += dt * 8;
+          }
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (state.phase === "DROPPING") {
+          const dropG = Math.max(g, 6.5);
+          state.stoneVelY += dropG * dt * 1.8;
+          state.stoneCurrentY -= state.stoneVelY * dt * 1.8;
+          if (state.stoneCurrentY <= 0.0) {
+            state.stoneCurrentY = 0.0;
+            triggerLeverSwing();
+          }
+        } else if (state.phase === "LEVER_SWING") {
+          state.swingTimer += dt;
+          const progress = Math.min(state.swingTimer / 0.12, 1.0);
+          state.seesawAngle = INITIAL_SEESAW_ANGLE + (LAUNCHED_SEESAW_ANGLE - INITIAL_SEESAW_ANGLE) * (1 - Math.pow(1 - progress, 2));
+          if (progress >= 1.0) launchBird();
+        } else if (state.phase === "FLYING") {
+          state.flightTime += dt;
+          const prevX = state.birdX;
+          const prevY = state.birdY;
+
+          // 피버 모드 중에는 중력을 거의 무시하고 혜성처럼 전진
+          const effectiveG = state.feverTimer > 0 ? g * 0.25 : g;
+          state.birdX += state.birdVx * dt;
+          state.birdVy -= effectiveG * dt;
+          state.birdY += state.birdVy * dt;
+
+          if (state.birdY > state.maxAltitudeThisRun) {
+            state.maxAltitudeThisRun = state.birdY;
+          }
+
+          // 착지 직전 드라마틱 슬로우 모션 판단 (신기록 부근이나 황금 과녁/얼음 근처)
+          if (state.birdY < 4.5 && state.birdVy < 0 && (state.birdX > state.bestDistance - 15 || isNearSpecialZone(state.birdX))) {
+            state.timeScale = 0.38;
+          } else {
+            state.timeScale = 1.0;
+          }
+
+          // 고도 미니 게이지 갱신
+          altFill.style.height = `${Math.min(100, Math.max(0, (state.birdY / 55) * 100))}%`;
+          altText.textContent = `${Math.max(0, state.birdY).toFixed(0)}m`;
+
+          const speed = Math.hypot(state.birdVx, state.birdVy);
+          SoundEngine.updateWindSound(speed);
+
+          // 피버 혜성 불꽃 꼬리 파티클
+          if (state.feverTimer > 0) {
+            spawnParticles(state.birdX - 1.0, state.birdY, Math.random() < 0.5 ? "#f97316" : "#facc15", 2);
+          }
+
+          if (state.birdX + 800 > (state.fieldItems.length ? state.fieldItems[state.fieldItems.length - 1].meter : 0)) {
+            generateFieldItemsUpTo(state.birdX + 1400);
+          }
+
+          // 필드 아이템 충돌 체크
+          state.fieldItems.forEach((item) => {
+            if (item.triggered || item.itemObj.type === "ICE_SLIDE") return;
+            const info = item.itemObj;
+
+            if (info.zone === "AIR") {
+              if (Math.abs(state.birdX - item.meter) <= 5.5 && Math.abs(state.birdY - item.yHeight) <= 4.8) {
+                item.triggered = true;
+                applyFieldItemEffect(item);
+              }
+            } else if (info.type === "WALL") {
+              if (Math.abs(state.birdX - item.meter) <= 3.4 && state.birdY <= item.heightM) {
+                item.triggered = true;
+                applyFieldItemEffect(item);
+              }
+            } else if (info.type === "TORNADO") {
+              if (Math.abs(state.birdX - item.meter) <= 5.2 && state.birdY <= item.heightM) {
+                item.triggered = true;
+                applyFieldItemEffect(item);
+              }
+            } else if (info.type === "GOLDEN_TARGET") {
+              if (Math.abs(state.birdX - item.meter) <= item.widthM / 2 && state.birdY <= 2.8) {
+                item.triggered = true;
+                applyFieldItemEffect(item);
+              }
+            } else {
+              if (Math.abs(state.birdX - item.meter) <= 5.5 && state.birdY <= 3.0) {
+                item.triggered = true;
+                applyFieldItemEffect(item);
+              }
+            }
+          });
+
+          const lastPt = state.trail[state.trail.length - 1];
+          if (!lastPt || Math.hypot(state.birdX - lastPt.x, state.birdY - lastPt.y) >= 1.5) {
+            state.trail.push({ x: state.birdX, y: Math.max(0, state.birdY) });
+          }
+
+          updateFollowCamera(rawDt);
+          updateForwardRadar();
+
+          // 지면 착지 체크
+          if (state.birdY <= 0 && state.flightTime > 0.08) {
+            if (prevY > 0 && prevY !== state.birdY) {
+              const ratio = prevY / (prevY - state.birdY);
+              state.birdX = prevX + (state.birdX - prevX) * ratio;
+            }
+            state.birdY = 0.0;
+            state.timeScale = 1.0;
+
+            if (isPositionOnIceSlide(state.birdX) && state.birdVx > 1.8) {
+              state.phase = "SLIDING";
+              state.boostMoodTimer = 1.2;
+              updateStaminaUI();
+              SoundEngine.startIceSlideSound();
+              spawnParticles(state.birdX, 0.4, "#bae6fd", 18);
+              showToast("🧊 얼음 슬라이드 착지! 낮은 마찰력으로 빙판 위를 활주합니다!", true);
+            } else {
+              finalizeLanding();
+            }
+          }
+
+          updatePhysicsHUD();
+        } else if (state.phase === "SLIDING") {
+          const onIce = isPositionOnIceSlide(state.birdX);
+          const decel = onIce ? 3.4 : 25.0;
+          state.birdX += state.birdVx * dt;
+          state.birdVx = Math.max(0, state.birdVx - decel * dt);
+
+          SoundEngine.updateIceSlideSound(state.birdVx);
+          if (Math.random() < 0.55) {
+            spawnParticles(state.birdX - 0.7, 0.3, onIce ? "#e0f2fe" : "#bbf7d0", 2);
+          }
+
+          updateFollowCamera(rawDt);
+          updatePhysicsHUD();
+
+          if (state.birdVx <= 0.3) {
+            state.birdVx = 0;
+            finalizeLanding();
+          }
+        }
+      }
+
+      function isPositionOnIceSlide(xM) {
+        return state.fieldItems.some(
+          (item) => item.itemObj.type === "ICE_SLIDE" && Math.abs(xM - item.meter) <= item.widthM / 2 + 1.5
+        );
+      }
+
+      function isNearSpecialZone(xM) {
+        return state.fieldItems.some(
+          (item) => (item.itemObj.type === "ICE_SLIDE" || item.itemObj.type === "GOLDEN_TARGET") && Math.abs(xM - item.meter) <= 22
+        );
+      }
+      // 비행 중 앵그리버드 클로즈업 추적 카메라 (확대는 거의 없이 자연스럽게 + 부드러운 화면 전환)
+      function updateFollowCamera(dt) {
+        const rect = stageContainer.getBoundingClientRect();
+        const width = rect.width;
+
+        let targetZoom = 13.0; // 기본 배율과 거의 동일하게 유지 (과한 확대 제거)
+        if (state.phase === "FLYING") {
+          if (state.wingFlapTimer > 0 || state.feverTimer > 0) {
+            targetZoom = 16.0; // 대시/피버 시에만 아주 살짝 줌인
+          } else {
+            targetZoom = 14.5; // 평상시 비행 중 확대는 거의 없는 수준
+          }
+        } else if (state.phase === "SLIDING") {
+          targetZoom = 13.8;
+        }
+
+        // 줌인/줌아웃 전환을 부드럽게 보간
+        state.zoomScale += (targetZoom - state.zoomScale) * Math.min(1, dt * 4.5);
+
+        const desiredBirdScreenX = width * 0.38;
+        const targetCamX = Math.max(0, state.birdX - desiredBirdScreenX / state.zoomScale);
+        state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 6.5);
+
+        // Y축 수직 추적: 이륙과 착지가 부드럽게 이어지도록 완만하게 추적
+        const targetCamY = state.phase === "FLYING" ? Math.max(0, state.birdY - 3.5) : 0;
+        state.cameraY += (targetCamY - state.cameraY) * Math.min(1, dt * 4.5);
+      }
+
+      function applyFieldItemEffect(item) {
+        const info = item.itemObj;
+        const bird = getCurrentBird();
+        const isInvincible = bird.canSmash || state.feverTimer > 0;
+
+        if (info.type === "BALLOON") {
+          SoundEngine.playItemSound("BALLOON");
+          state.boostMoodTimer = 0.8;
+          addFeverGauge(35);
+          spawnParticles(item.meter, state.birdY, "#ec4899", 20);
+          spawnShockwave(item.meter, state.birdY, "#ec4899");
+          state.birdVy = Math.max(state.birdVy + 9.2, 11.0);
+          state.birdVx *= 1.06;
+          showToast(`🎈 ${item.meter}m 헬륨 풍선 획득! 상승 부력 + FEVER 35%`, true);
+        } else if (info.type === "SKY_RING") {
+          SoundEngine.playItemSound("SKY_RING");
+          state.boostMoodTimer = 0.8;
+          addFeverGauge(35);
+          spawnParticles(item.meter, state.birdY, "#f59e0b", 22);
+          spawnShockwave(item.meter, state.birdY, "#f59e0b");
+          state.birdVx *= 1.16;
+          state.birdVy = Math.max(state.birdVy + 4.5, 8.0);
+          showToast(`⭕ ${item.meter}m 하늘 가속 링 통과! 전방 가속 + FEVER 35%`, true);
+        } else if (info.type === "TRAMPOLINE") {
+          SoundEngine.playItemSound("TRAMPOLINE");
+          state.boostMoodTimer = 0.8;
+          addFeverGauge(30);
+          spawnParticles(item.meter, 1.2, "#06b6d4", 22);
+          spawnShockwave(item.meter, 1.0, "#06b6d4");
+          state.birdY = Math.max(state.birdY, 2.0);
+          state.birdVy = Math.max(Math.abs(state.birdVy) * 0.9, 14.5);
+          showToast(`🌀 ${item.meter}m 바닥 트램펄린 탄성 점프!`, true);
+        } else if (info.type === "GOLDEN_TARGET") {
+          SoundEngine.playItemSound("GOLDEN_TARGET");
+          state.boostMoodTimer = 1.0;
+          addFeverGauge(50);
+          spawnParticles(item.meter, 1.2, "#facc15", 28);
+          spawnShockwave(item.meter, 1.0, "#facc15");
+          state.birdY = Math.max(state.birdY, 2.2);
+          state.birdVy = Math.max(Math.abs(state.birdVy) * 0.95, 16.5);
+          state.birdVx *= 1.14;
+          showToast(`🎯 ${item.meter}m 황금 과녁 명중! 초강력 반동 + FEVER 50%`, true);
+        } else if (info.type === "TORNADO") {
+          SoundEngine.playItemSound("TORNADO");
+          state.boostMoodTimer = 1.0;
+          addFeverGauge(40);
+          spawnParticles(item.meter, state.birdY, "#38bdf8", 24);
+          spawnShockwave(item.meter, state.birdY, "#38bdf8");
+          state.birdVy = Math.max(state.birdVy + 12.5, 15.5);
+          state.birdVx *= 1.08;
+          showToast(`🌪️ ${item.meter}m 상승 회오리 탑승!`, true);
+        } else if (info.type === "STORM_CLOUD") {
+          if (isInvincible || state.wingFlapTimer > 0) {
+            SoundEngine.playItemSound("STORM_CLOUD", true);
+            addFeverGauge(25);
+            spawnParticles(item.meter, state.birdY, "#facc15", 20);
+            showToast(`💥 강한 관성으로 ${item.meter}m 먹구름 역풍을 돌파했습니다!`, true);
+          } else {
+            SoundEngine.playItemSound("STORM_CLOUD", false);
+            state.dizzyMoodTimer = 0.6;
+            spawnParticles(item.meter, state.birdY, "#94a3b8", 20);
+            const resist = state.aeroWingOwned ? Math.min(0.95, bird.stormResistance + 0.18) : bird.stormResistance;
+            state.birdVx *= resist;
+            showToast(`⛈️ ${item.meter}m 먹구름 역풍! 수평 속도가 감소했습니다.`);
+          }
+        } else if (info.type === "WALL") {
+          state.screenShake = 7.0;
+          if (isInvincible) {
+            SoundEngine.playItemSound("WALL", true);
+            addFeverGauge(35);
+            spawnParticles(item.meter, 3.0, "#f97316", 30, true);
+            spawnShockwave(item.meter, 3.0, "#facc15");
+            showToast(`💥 압도적 운동량으로 ${item.meter}m 장애물 벽을 산산조각 냈습니다!`, true);
+          } else {
+            SoundEngine.playItemSound("WALL", false);
+            state.dizzyMoodTimer = 0.6;
+            spawnParticles(item.meter, 3.0, "#d97706", 24, true);
+            state.birdVx *= 0.78;
+            showToast(`🧱 ${item.meter}m 장애물 벽 충돌! 저항으로 속력이 줄었습니다.`);
+          }
+        }
+      }
+
+      // ==========================================
+      // 10. 앵그리버드 표정 및 클로즈업 렌더링
+      // ==========================================
+      function getBirdMoodKey() {
+        if (state.phase === "READY" || state.phase === "DROPPING" || state.phase === "LEVER_SWING") return "READY";
+        if (state.phase === "LANDED" || state.dizzyMoodTimer > 0) return "DIZZY";
+        if (state.boostMoodTimer > 0 || state.phase === "SLIDING" || state.feverTimer > 0) return "BOOST";
+        if (Math.abs(state.birdVy) < 2.8 && state.birdY > 6) return "APEX";
+        if (state.birdVy < -8) return "DIVE";
+        return "FIERCE";
+      }
+
+      function drawDetailedBirdCharacter(c, radius, moodKey, isFlapping, birdCfg) {
+        const s = radius / 14;
+        c.save();
+        c.scale(s, s);
+
+        // 피버 혜성 아우라
+        if (state.feverTimer > 0) {
+          c.save();
+          c.fillStyle = "rgba(249, 115, 22, 0.35)";
+          c.beginPath();
+          c.arc(-3, 0, 21 + Math.sin(performance.now() * 0.03) * 3, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+
+        // 꽁지깃
+        c.fillStyle = "#0f172a";
+        c.beginPath();
+        c.moveTo(-11, 0);
+        c.lineTo(-22, -6);
+        c.lineTo(-19, 0);
+        c.lineTo(-22, 6);
+        c.closePath();
+        c.fill();
+
+        // 몸통
+        c.fillStyle = birdCfg.bodyColor;
+        c.strokeStyle = birdCfg.strokeColor;
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.arc(0, 0, 14, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // 배
+        c.fillStyle = birdCfg.bellyColor;
+        c.beginPath();
+        c.arc(2, 5.5, 9, 0, Math.PI);
+        c.fill();
+
+        // 머리 깃털
+        if (birdCfg.key === "BLACK") {
+          c.strokeStyle = "#f97316";
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.moveTo(0, -14);
+          c.quadraticCurveTo(3, -20, 7, -18);
+          c.stroke();
+          c.fillStyle = "#facc15";
+          c.beginPath();
+          c.arc(7, -18, 2.5, 0, Math.PI * 2);
+          c.fill();
+        } else {
+          c.fillStyle = birdCfg.bodyColor;
+          c.strokeStyle = birdCfg.strokeColor;
+          c.lineWidth = 1.4;
+          c.beginPath();
+          c.ellipse(-2, -15, 3.2, 6, -0.35, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          c.beginPath();
+          c.ellipse(3, -14, 2.8, 5, 0.25, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+        }
+
+        // 상황별 표정 눈 & 눈썹
+        if (moodKey === "BOOST") {
+          c.fillStyle = "#fef08a";
+          c.strokeStyle = "#ca8a04";
+          c.lineWidth = 1.2;
+          drawStar(c, 6, -3, 5, 5.5, 2.5);
+          c.fill();
+          c.stroke();
+        } else if (moodKey === "DIZZY") {
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.arc(6, -3, 4.8, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = "#0f172a";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(3.5, -5.5);
+          c.lineTo(8.5, -0.5);
+          c.moveTo(8.5, -5.5);
+          c.lineTo(3.5, -0.5);
+          c.stroke();
+        } else if (moodKey === "APEX") {
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.arc(6, -3, 5.4, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = "#0f172a";
+          c.beginPath();
+          c.arc(6.8, -3, 1.8, 0, Math.PI * 2);
+          c.fill();
+        } else {
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.arc(6, -3, 4.6, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = "#0f172a";
+          c.beginPath();
+          c.arc(7.6, -3, 2.2, 0, Math.PI * 2);
+          c.fill();
+
+          c.strokeStyle = birdCfg.key === "BLACK" ? "#f8fafc" : "#0f172a";
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.moveTo(1.5, -8.5);
+          c.lineTo(11.5, -5.8);
+          c.stroke();
+        }
+
+        if (moodKey === "DIVE") {
+          c.fillStyle = "#38bdf8";
+          c.beginPath();
+          c.arc(-5, -6, 2.2, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // 노란 부리
+        c.fillStyle = "#facc15";
+        c.strokeStyle = "#ca8a04";
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.moveTo(11.5, -1);
+        c.lineTo(21, 2);
+        c.lineTo(11.5, 6);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // 날개
+        const flapAngle = isFlapping
+          ? Math.sin(performance.now() * 0.045) * 0.95
+          : Math.sin(performance.now() * 0.012) * 0.2;
+        c.save();
+        c.translate(-2, 2);
+        c.rotate(flapAngle);
+        c.fillStyle = birdCfg.wingColor;
+        c.strokeStyle = birdCfg.strokeColor;
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.ellipse(-2, 3, 6.5, 3.8, -0.3, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.restore();
+
+        c.restore();
+      }
+
+      function drawStar(c, cx, cy, spikes, outerR, innerR) {
+        let rot = (Math.PI / 2) * 3;
+        let step = Math.PI / spikes;
+        c.beginPath();
+        c.moveTo(cx, cy - outerR);
+        for (let i = 0; i < spikes; i++) {
+          c.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+          rot += step;
+          c.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+          rot += step;
+        }
+        c.closePath();
+      }
+
+      // ==========================================
+      // 11. 메인 캔버스 렌더링
+      // ==========================================
+      function drawBackground(width, height, groundY) {
+        const world = getCurrentWorld();
+        const camGroundY = groundY + state.cameraY * state.zoomScale;
+        const skyHeight = Math.min(height, Math.max(groundY, camGroundY));
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, skyHeight);
+        skyGrad.addColorStop(0, world.skyTop);
+        skyGrad.addColorStop(1, world.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (world.hasStars) {
+          ctx.fillStyle = "#ffffff";
+          for (let i = 0; i < 45; i++) {
+            const sx = ((i * 173 - state.cameraX * 3.5) % width + width) % width;
+            const sy = ((i * 67 + state.cameraY * 2.5) % (height - 30) + height - 30) % (height - 30) + 15;
+            ctx.beginPath();
+            ctx.arc(sx, sy, i % 3 === 0 ? 2.0 : 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          const cloudYs = [60, 110, 160, 220, 280];
+          [140, 440, 780, 1120, 1400].forEach((cx, i) => {
+            const drawX = (((cx - state.cameraX * 5.0) % (width + 260)) + (width + 260)) % (width + 260) - 130;
+            const drawY = cloudYs[i % cloudYs.length] + state.cameraY * 1.2;
+            if (drawY > height + 40) return;
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, 22, 0, Math.PI * 2);
+            ctx.arc(drawX + 20, drawY - 6, 26, 0, Math.PI * 2);
+            ctx.arc(drawX + 44, drawY, 20, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // 비행 중 속도에 따라 부드럽게 나타나는 속도선
+        if (state.phase === "FLYING") {
+          const speed = Math.hypot(state.birdVx, state.birdVy);
+          if (speed > 10) {
+            ctx.save();
+            ctx.strokeStyle = state.feverTimer > 0 ? "rgba(254, 240, 138, 0.5)" : "rgba(255, 255, 255, 0.35)";
+            ctx.lineWidth = state.feverTimer > 0 ? 2.4 : 1.4;
+            const lineCount = state.feverTimer > 0 ? 20 : 12;
+            for (let i = 0; i < lineCount; i++) {
+              const lx = (((i * 197 - state.cameraX * 26) % (width + 220)) + (width + 220)) % (width + 220) - 110;
+              const ly = (i * 89) % height;
+              const len = 50 + Math.min(140, speed * 2.0);
+              ctx.beginPath();
+              ctx.moveTo(lx, ly);
+              ctx.lineTo(lx - len, ly + state.birdVy * 0.5);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // 땅과 언덕은 카메라 Y축에 따라 화면 아래로 부드럽게 내려가며 사라지도록 처리
+        if (camGroundY < height + 100) {
+          ctx.fillStyle = world.hillColor;
+          for (let i = -1; i < 8; i++) {
+            const hillX = i * 280 - ((state.cameraX * 3.5) % 280);
+            ctx.beginPath();
+            ctx.moveTo(hillX, camGroundY);
+            ctx.quadraticCurveTo(hillX + 140, camGroundY - 80, hillX + 280, camGroundY);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = world.groundTop;
+          ctx.fillRect(0, camGroundY, width, 12);
+          ctx.fillStyle = world.groundBottom;
+          ctx.fillRect(0, camGroundY + 12, width, Math.max(0, height - camGroundY - 12));
+        }
+      }
+
+      function drawFieldObjects(width, groundY, originX) {
+        const pxPerM = state.zoomScale;
+        const camGroundY = groundY + state.cameraY * pxPerM;
+        const startMeter = Math.max(0, Math.floor(state.cameraX / 20) * 20);
+        const endMeter = startMeter + Math.ceil(width / pxPerM) + 50;
+
+        for (let m = startMeter; m <= endMeter; m += 20) {
+          const sx = originX + (m - state.cameraX) * pxPerM;
+          if (sx < -40 || sx > width + 40) continue;
+          const isHundred = m > 0 && m % 100 === 0;
+          ctx.strokeStyle = isHundred ? "#facc15" : "rgba(255,255,255,0.45)";
+          ctx.lineWidth = isHundred ? 3 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, camGroundY);
+          ctx.lineTo(sx, camGroundY + (isHundred ? 15 : 9));
+          ctx.stroke();
+
+          ctx.fillStyle = isHundred ? "#fef08a" : "#ffffff";
+          ctx.font = isHundred ? "bold 12px sans-serif" : "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${m}m`, sx, camGroundY + 27);
+        }
+
+        state.fieldItems.forEach((item) => {
+          const info = item.itemObj;
+          if (item.triggered && info.type !== "ICE_SLIDE") return;
+
+          const sx = originX + (item.meter - state.cameraX) * pxPerM;
+          const halfPix = (item.widthM * pxPerM) / 2;
+          if (sx + halfPix < -80 || sx - halfPix > width + 80) return;
+
+          ctx.save();
+          if (info.type === "ICE_SLIDE") {
+            const slideW = item.widthM * pxPerM;
+            ctx.translate(sx, camGroundY);
+            ctx.fillStyle = "#7dd3fc";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-slideW / 2, -5, slideW, 12, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 11px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`🧊 얼음 슬라이드 (${item.meter}m)`, 0, -11);
+          } else if (info.type === "GOLDEN_TARGET") {
+            const targetW = Math.max(44, item.widthM * pxPerM);
+            ctx.translate(sx, camGroundY);
+            ctx.fillStyle = "#facc15";
+            ctx.strokeStyle = "#78350f";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(-targetW / 2, -9, targetW, 9, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = "16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("🎯", 0, -16);
+          } else if (info.zone === "AIR") {
+            const sy = camGroundY - item.yHeight * pxPerM - 14;
+            ctx.translate(sx, sy);
+            ctx.strokeStyle = info.color;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 20 * (pxPerM / 20), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.font = `${Math.round(20 * (pxPerM / 20))}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(info.icon, 0, 0);
+          } else if (info.type === "WALL") {
+            const wallH = Math.max(44, item.heightM * pxPerM);
+            ctx.translate(sx, camGroundY);
+            ctx.fillStyle = "#b45309";
+            ctx.strokeStyle = "#451a03";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-10, -wallH, 20, wallH, 4);
+            ctx.fill();
+            ctx.stroke();
+          } else if (info.type === "TORNADO") {
+            const torH = Math.max(65, item.heightM * pxPerM);
+            ctx.translate(sx, camGroundY);
+            ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
+            ctx.lineWidth = 2.8;
+            for (let t = 0; t < 4; t++) {
+              ctx.beginPath();
+              ctx.ellipse(0, -10 - (t / 4) * torH, 10 + t * 4, 4, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          } else {
+            ctx.translate(sx, camGroundY);
+            ctx.fillStyle = info.color;
+            ctx.beginPath();
+            ctx.roundRect(-22, -10, 44, 10, 5);
+            ctx.fill();
+            ctx.font = "15px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(info.icon, 0, -15);
+          }
+          ctx.restore();
+        });
+
+        // 20종 돌 해금 깃발 마커
+        STONES_DATA.forEach((stone) => {
+          if (stone.unlockDist === 0) return;
+          const sx = originX + (stone.unlockDist - state.cameraX) * pxPerM;
+          if (sx < -60 || sx > width + 60) return;
+
+          ctx.save();
+          ctx.translate(sx, camGroundY);
+          ctx.strokeStyle = stone.unlocked ? "#22c55e" : "#f59e0b";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -46);
+          ctx.stroke();
+
+          ctx.fillStyle = stone.unlocked ? "#16a34a" : "#d97706";
+          ctx.beginPath();
+          ctx.roundRect(0, -46, 76, 20, 5);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(stone.unlocked ? `✓ ${stone.weight}kg` : `🪨 ${stone.weight}kg`, 5, -32);
+          ctx.restore();
+        });
+      }
+
+      function drawRockShape(x, y, radius, color) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const sides = 8;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2;
+          const r = radius * (i % 2 === 0 ? 1.0 : 0.88);
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLeverCatapult(groundY, originX) {
+        const pxPerM = state.zoomScale;
+        const pivotX = originX - state.cameraX * pxPerM;
+        const pivotY = groundY - 34;
+        if (pivotX < -220) return;
+
+        const leftArmLen = 58;
+        const rightArmLen = 58 * (0.7 + state.leverRatio * 0.35);
+
+        const leftEndX = pivotX - Math.cos(state.seesawAngle) * (leftArmLen - 10);
+        const leftEndY = pivotY - Math.sin(state.seesawAngle) * (leftArmLen - 10);
+        const rightEndX = pivotX + Math.cos(state.seesawAngle) * (rightArmLen - 8);
+        const rightEndY = pivotY + Math.sin(state.seesawAngle) * (rightArmLen - 8);
+
+        ctx.save();
+        // 삼각 받침대
+        ctx.fillStyle = "#b45309";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(pivotX, pivotY);
+        ctx.lineTo(pivotX - 22, groundY);
+        ctx.lineTo(pivotX + 22, groundY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 시소 판
+        ctx.save();
+        ctx.translate(pivotX, pivotY);
+        ctx.rotate(state.seesawAngle);
+        ctx.fillStyle = "#d97706";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-leftArmLen, -5, leftArmLen + rightArmLen, 10, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 공중의 돌
+        const targetImpactY = leftEndY - 15;
+        const stoneScreenY = targetImpactY - state.stoneCurrentY * 32;
+
+        if (state.phase === "READY" || state.phase === "DROPPING") {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "#4f46e5";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(leftEndX, stoneScreenY);
+          ctx.lineTo(leftEndX, targetImpactY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const currentStone = getCurrentStone();
+        const stoneRadius = 13 + Math.min(13, Math.sqrt(currentStone.weight) * 0.35);
+        drawRockShape(leftEndX, stoneScreenY, stoneRadius, currentStone.color);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${currentStone.weight}kg`, leftEndX, stoneScreenY + 3);
+
+        if (state.phase === "READY") {
+          const birdStartX = rightEndX;
+          const birdStartY = rightEndY - 13;
+          const { g, vx, vy } = calculateInitialPhysics();
+
+          ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+          for (let i = 1; i <= 10; i++) {
+            const t = i * 0.1;
+            const simX = vx * t;
+            const simY = vy * t - 0.5 * g * t * t;
+            const dotX = birdStartX + simX * pxPerM;
+            const dotY = birdStartY - simY * pxPerM;
+            if (dotY > groundY - 6) break;
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, Math.max(2, 4 - i * 0.2), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawBirdAndEffects(groundY, originX) {
+        const pxPerM = state.zoomScale;
+        const camGroundY = groundY + state.cameraY * pxPerM;
+        const birdCfg = getCurrentBird();
+        const isFlying = state.phase === "FLYING";
+
+        // 궤적 & 충격파 & 파티클 (모두 동일한 카메라 좌표계 사용으로 부드러운 전환!)
+        state.trail.forEach((pt, idx) => {
+          const sx = originX + (pt.x - state.cameraX) * pxPerM;
+          const sy = camGroundY - pt.y * pxPerM - 14;
+          ctx.fillStyle = state.feverTimer > 0 ? "#f97316" : idx % 2 === 0 ? "#ef4444" : "#f59e0b";
+          ctx.beginPath();
+          ctx.arc(sx, sy, state.feverTimer > 0 ? 5.0 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        state.shockwaves.forEach((sw) => {
+          const sx = originX + (sw.x - state.cameraX) * pxPerM;
+          const sy = camGroundY - sw.y * pxPerM - 14;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sw.alpha);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sw.radius * pxPerM, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        state.particles.forEach((p) => {
+          const sx = originX + (p.x - state.cameraX) * pxPerM;
+          const sy = camGroundY - p.y * pxPerM - 14;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.translate(sx, sy);
+          if (p.isDebris) {
+            ctx.rotate(p.rot);
+            ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+
+        // 앵그리버드 위치 계산 (이륙~비행~착지 모두 끊김 없는 연속 좌표계 사용)
+        let bx, by;
+        if (state.phase === "READY" || state.phase === "DROPPING" || state.phase === "LEVER_SWING") {
+          const pivotX = originX - state.cameraX * pxPerM;
+          const pivotY = camGroundY - 34;
+          const rightArmLen = 58 * (0.7 + state.leverRatio * 0.35);
+          bx = pivotX + Math.cos(state.seesawAngle) * (rightArmLen - 8);
+          by = pivotY + Math.sin(state.seesawAngle) * (rightArmLen - 8) - 13;
+        } else {
+          bx = originX + (state.birdX - state.cameraX) * pxPerM;
+          by = camGroundY - state.birdY * pxPerM - 15;
+
+          // 지면 그림자
+          const sScale = Math.max(0.3, 1 - state.birdY / 40);
+          if (camGroundY < stageContainer.getBoundingClientRect().height + 30) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.32)";
+            ctx.beginPath();
+            ctx.ellipse(bx, camGroundY + 3, 20 * sScale, 5.5 * sScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 확대가 거의 없는 자연스러운 앵그리버드 캐릭터 크기
+        ctx.save();
+        ctx.translate(bx, by);
+        if (isFlying) {
+          ctx.rotate(Math.atan2(-state.birdVy, state.birdVx) * 0.42);
+        }
+        const radius = isFlying ? 22.0 : state.phase === "SLIDING" ? 18.0 : 14.5;
+        drawDetailedBirdCharacter(ctx, radius, getBirdMoodKey(), state.wingFlapTimer > 0, birdCfg);
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 12. 이벤트 리스너 및 메인 루프 초기화
+      // ==========================================
+      function resizeCanvas() {
+        const rect = stageContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // 세계 선택 버튼
+      document.querySelectorAll(".header-center .nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundEngine.init();
+          const idx = parseInt(btn.dataset.world, 10);
+          if (WORLDS[idx].unlocked) switchWorld(idx);
+          else showToast(`🔒 ${WORLDS[idx].unlockDist.toLocaleString()}m 이상 비행 시 해금됩니다!`);
+        });
+      });
+
+      // 새 캐릭터 선택 버튼
+      document.querySelectorAll(".bird-mini-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundEngine.init();
+          const key = btn.dataset.bird;
+          if (state.phase !== "READY") resetSimulation();
+          state.selectedBirdKey = key;
+          document.querySelectorAll(".bird-mini-btn").forEach((b) => b.classList.toggle("active", b.dataset.bird === key));
+          selectedBirdBadge.textContent = `${BIRD_TYPES[key].name} (${BIRD_TYPES[key].mass}kg)`;
+          updatePhysicsHUD();
+        });
+      });
+
+      // 슬라이더 & 드래그 높이 조절
+      heightSlider.addEventListener("input", (e) => {
+        state.dropHeight = parseFloat(e.target.value);
+        state.stoneCurrentY = state.dropHeight;
+        heightValText.textContent = `${state.dropHeight.toFixed(1)} m`;
+        updatePhysicsHUD();
+      });
+
+      leverSlider.addEventListener("input", (e) => {
+        state.leverRatio = parseFloat(e.target.value);
+        leverValText.textContent = `1.0 : ${state.leverRatio.toFixed(1)}`;
+        updatePhysicsHUD();
+      });
+
+      angleSlider.addEventListener("input", (e) => {
+        state.launchAngleDeg = parseInt(e.target.value, 10);
+        angleValText.textContent = `${state.launchAngleDeg}°`;
+        updatePhysicsHUD();
+      });
+
+      stoneQuickSelect.addEventListener("change", (e) => {
+        selectStone(parseInt(e.target.value, 10));
+      });
+
+      // 캔버스 터치/클릭 (비행 중이면 날갯짓 대시, 준비 중이면 돌 높이 드래그)
+      canvas.addEventListener("mousedown", (e) => {
+        if (state.phase === "FLYING") {
+          triggerMidairFlap();
+          return;
+        }
+        if (state.phase === "READY") {
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          if (x < 210) state.isDraggingStone = true;
+        }
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!state.isDraggingStone || state.phase !== "READY") return;
+        const rect = canvas.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const groundY = rect.height - 50;
+        const meters = Math.max(1.0, Math.min(5.0, Math.round(((groundY - 50 - y) / 32) * 5) / 5));
+        state.dropHeight = meters;
+        state.stoneCurrentY = meters;
+        heightSlider.value = meters;
+        heightValText.textContent = `${meters.toFixed(1)} m`;
+        updatePhysicsHUD();
+      });
+
+      window.addEventListener("mouseup", () => { state.isDraggingStone = false; });
+
+      canvas.addEventListener("touchstart", () => {
+        if (state.phase === "FLYING") triggerMidairFlap();
+      }, { passive: true });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          if (state.phase === "FLYING") { e.preventDefault(); triggerMidairFlap(); }
+          else if (state.phase === "READY") { e.preventDefault(); startDrop(); }
+        }
+      });
+
+      launchBtn.addEventListener("click", startDrop);
+      resetBtn.addEventListener("click", resetSimulation);
+      midairFlapBtn.addEventListener("click", (e) => { e.stopPropagation(); triggerMidairFlap(); });
+      staminaHudBtn.addEventListener("click", (e) => { e.stopPropagation(); triggerMidairFlap(); });
+
+      soundToggleBtn.addEventListener("click", () => {
+        const muted = SoundEngine.toggleMute();
+        soundToggleBtn.textContent = muted ? "🔇 소리 OFF" : "🔊 소리 ON";
+        soundToggleBtn.classList.toggle("muted", muted);
+      });
+
+      // 모달 열기/닫기 버튼 연결
+      document.getElementById("openDexBtn").addEventListener("click", () => { renderDexModal(); dexModal.classList.add("open"); });
+      document.getElementById("closeDexBtn").addEventListener("click", () => dexModal.classList.remove("open"));
+
+      document.getElementById("openRankBtn").addEventListener("click", () => { renderRankModal(); rankModal.classList.add("open"); });
+      document.getElementById("closeRankBtn").addEventListener("click", () => rankModal.classList.remove("open"));
+
+      document.getElementById("openScienceBtn").addEventListener("click", () => scienceModal.classList.add("open"));
+      document.getElementById("closeScienceBtn").addEventListener("click", () => scienceModal.classList.remove("open"));
+
+      // 상점 & 과학 퀴즈 UI 로직
+      const shopModal = document.getElementById("shopModal");
+      const coinText = document.getElementById("coinText");
+      const shopCoinText = document.getElementById("shopCoinText");
+      const quizPanel = document.getElementById("quizPanel");
+      const shopPanel = document.getElementById("shopPanel");
+      const tabQuizBtn = document.getElementById("tabQuizBtn");
+      const tabShopBtn = document.getElementById("tabShopBtn");
+
+      function updateCoinUI() {
+        coinText.textContent = state.coins;
+        shopCoinText.textContent = state.coins;
+      }
+
+      function renderQuiz() {
+        const q = SCIENCE_QUIZZES[state.currentQuizIdx % SCIENCE_QUIZZES.length];
+        state.quizAnswered = false;
+        document.getElementById("quizQuestionText").textContent = `Q${(state.currentQuizIdx % SCIENCE_QUIZZES.length) + 1}. ${q.q}`;
+        document.getElementById("quizFeedback").textContent = "";
+        const optWrap = document.getElementById("quizOptions");
+        optWrap.innerHTML = "";
+        q.opts.forEach((txt, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quiz-opt-btn";
+          btn.textContent = `${idx + 1}. ${txt}`;
+          btn.addEventListener("click", () => {
+            if (state.quizAnswered) return;
+            state.quizAnswered = true;
+            const fb = document.getElementById("quizFeedback");
+            if (idx === q.a) {
+              state.coins += 50;
+              updateCoinUI();
+              fb.style.color = "#059669";
+              fb.textContent = "✅ 정답입니다! +50 과학 코인을 획득했습니다!";
+              showToast("🧠 퀴즈 정답! +50 코인 획득!", true);
+            } else {
+              fb.style.color = "#dc2626";
+              fb.textContent = `❌ 아쉽네요! 정답은 '${q.opts[q.a]}' 입니다.`;
+            }
+          });
+          optWrap.appendChild(btn);
+        });
+      }
+
+      function renderShop() {
+        shopPanel.innerHTML = "";
+        SHOP_ITEMS.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "shop-card";
+          const isUpgradeOwned = (item.id === "aero_wing" && state.aeroWingOwned);
+          const canAfford = state.coins >= item.price;
+          card.innerHTML = `
+            <div>
+              <div class="shop-card-title">${item.name}</div>
+              <div class="shop-card-desc">${item.desc}</div>
+            </div>
+            <button type="button" class="btn-buy" ${isUpgradeOwned || !canAfford ? "disabled" : ""}>
+              ${isUpgradeOwned ? "✓ 구매 완료" : `${item.price}💰 구매하기`}
+            </button>
+          `;
+          const buyBtn = card.querySelector("button");
+          buyBtn.addEventListener("click", () => {
+            if (isUpgradeOwned || state.coins < item.price) return;
+            state.coins -= item.price;
+            updateCoinUI();
+            if (item.id === "extra_flap") {
+              state.bonusFlaps += 1;
+              showToast("🪶 공중 날갯짓 대시 최대 횟수 +1 증가!", true);
+            } else if (item.id === "aero_wing") {
+              state.aeroWingOwned = true;
+              showToast("🪽 에어로 날개 장착! 먹구름 역풍 저항이 크게 줄어듭니다!", true);
+            } else if (item.id === "start_boost") {
+              state.pendingBoost = true;
+              updatePhysicsHUD();
+              showToast("🚀 다음 발사 부스터(+15%) 장착 완료!", true);
+            } else if (item.id === "super_boost") {
+              state.pendingSuperBoost = true;
+              updatePhysicsHUD();
+              showToast("🛸 다음 슈퍼 부스터(+30%) 장착 완료!", true);
+            } else if (item.id === "fever_pack") {
+              state.pendingFeverStart = true;
+              showToast("🔥 다음 비행 피버 게이지 +50% 예약!", true);
+            } else if (item.id === "full_fever") {
+              state.pendingFullFever = true;
+              showToast("☄️ 다음 비행 즉시 메가 혜성 돌진 예약!", true);
+            } else if (item.id === "gold_magnet") {
+              state.pendingMagnet = true;
+              showToast("🧲 다음 착지 코인 보상 2배 예약!", true);
+            }
+            renderShop();
+          });
+          shopPanel.appendChild(card);
+        });
+      }
+
+      document.getElementById("openShopBtn").addEventListener("click", () => {
+        updateCoinUI();
+        renderQuiz();
+        renderShop();
+        shopModal.classList.add("open");
+      });
+      document.getElementById("closeShopBtn").addEventListener("click", () => shopModal.classList.remove("open"));
+      tabQuizBtn.addEventListener("click", () => {
+        tabQuizBtn.classList.add("active");
+        tabShopBtn.classList.remove("active");
+        quizPanel.style.display = "flex";
+        shopPanel.style.display = "none";
+      });
+      tabShopBtn.addEventListener("click", () => {
+        tabShopBtn.classList.add("active");
+        tabQuizBtn.classList.remove("active");
+        quizPanel.style.display = "none";
+        shopPanel.style.display = "grid";
+        renderShop();
+      });
+      document.getElementById("nextQuizBtn").addEventListener("click", () => {
+        state.currentQuizIdx += 1;
+        renderQuiz();
+      });
+
+      document.getElementById("saveRankBtn").addEventListener("click", () => {
+        const input = document.getElementById("nicknameInput");
+        const nick = (input.value || "").trim() || "익명의 과학자";
+        const list = loadClassRankings();
+        list.push({
+          name: nick,
+          dist: state.lastDistance,
+          stone: getCurrentStone().name,
+          bird: getCurrentBird().name
+        });
+        list.sort((a, b) => b.dist - a.dist);
+        saveClassRankings(list);
+
+        const btn = document.getElementById("saveRankBtn");
+        btn.disabled = true;
+        btn.textContent = "✅ 등록 완료!";
+        renderRankModal();
+        showToast(`🏆 '${nick}'님의 ${state.lastDistance.toFixed(1)}m 기록이 랭킹에 등록되었습니다!`, true);
+      });
+
+      let lastTs = null;
+      function gameLoop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min((ts - lastTs) / 1000, 0.05);
+        lastTs = ts;
+
+        updatePhysics(dt);
+
+        const rect = stageContainer.getBoundingClientRect();
+        const groundY = rect.height - 50;
+        const originX = 110;
+
+        ctx.save();
+        if (state.screenShake > 0) {
+          ctx.translate((Math.random() - 0.5) * state.screenShake, (Math.random() - 0.5) * state.screenShake);
+        }
+        ctx.clearRect(-20, -20, rect.width + 40, rect.height + 40);
+        drawBackground(rect.width, rect.height, groundY);
+        drawFieldObjects(rect.width, groundY, originX);
+        drawLeverCatapult(groundY + state.cameraY * state.zoomScale, originX);
+        drawBirdAndEffects(groundY, originX);
+        ctx.restore();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        resetFieldItems();
+        renderStoneQuickSelect();
+        updatePhysicsHUD();
+        updateStaminaUI();
+        updateFeverUI();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
