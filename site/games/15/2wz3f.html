@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>유전 연구소 교배 시뮬레이터</title>
+    <style>
+        /* 기본 스타일 초기화 및 폰트 설정 */
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg-color: #F3F4F6;
+            --card-bg: #FFFFFF;
+            --text-main: #1F2937;
+            --text-muted: #6B7280;
+            --male-color: #3B82F6;
+            --female-color: #EC4899;
+            --selected-border: #10B981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 공통 유틸리티 */
+        .hidden { display: none !important; }
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { background-color: #9CA3AF; cursor: not-allowed; }
+
+        /* 시작 화면 */
+        #start-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            text-align: center;
+            padding: 20px;
+        }
+        #start-screen h1 { font-size: 2.5rem; margin-bottom: 10px; color: var(--primary); }
+        #start-screen p { font-size: 1.1rem; color: var(--text-muted); margin-bottom: 30px; max-width: 500px; line-height: 1.5; }
+
+        /* 메인 게임 화면 */
+        #game-screen {
+            width: 100%;
+            max-width: 850px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 상단 헤더 (목표 및 설명) */
+        header {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        header h2 { color: var(--primary); margin-bottom: 8px; font-size: 1.4rem; }
+        header p { color: var(--text-muted); font-size: 0.95rem; }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #E5E7EB;
+            font-weight: bold;
+        }
+        .gene-test-count { color: #D97706; background: #FEF3C7; padding: 5px 12px; border-radius: 20px; font-size: 0.9rem;}
+
+        /* 동물 카드 영역 */
+        #cards-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            min-height: 180px;
+        }
+
+        .animal-card {
+            background: var(--card-bg);
+            border: 3px solid transparent;
+            border-radius: 12px;
+            padding: 15px;
+            width: 140px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .animal-card:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .animal-card.selected { border-color: var(--selected-border); background-color: #ECFDF5; }
+        
+        .emoji-display { font-size: 3rem; margin-bottom: 5px; }
+        .gender-icon.male { color: var(--male-color); font-weight: bold; font-size: 1.2rem; }
+        .gender-icon.female { color: var(--female-color); font-weight: bold; font-size: 1.2rem; }
+        .genotype-display { 
+            margin-top: 8px; 
+            font-size: 1.1rem; 
+            font-weight: bold; 
+            letter-spacing: 2px;
+            min-height: 24px;
+        }
+        .btn-test {
+            margin-top: 8px;
+            background-color: #F59E0B;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            width: 100%;
+        }
+        .btn-test:hover { background-color: #D97706; }
+        .btn-test:disabled { background-color: #D1D5DB; cursor: not-allowed; }
+
+        /* 교배 컨트롤 영역 */
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: #E0E7FF;
+            border-radius: 12px;
+        }
+        .selection-status { font-weight: bold; color: var(--primary-hover); }
+
+        /* 가계도 영역 */
+        #pedigree-section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+            text-align: center;
+        }
+        #pedigree-section h3 { margin-bottom: 10px; color: var(--text-main); }
+        canvas {
+            background-color: #FAFAFA;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            max-width: 100%;
+        }
+        .canvas-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .legend-shape { width: 14px; height: 14px; border: 2px solid #374151; display: inline-block; }
+        .legend-square { }
+        .legend-circle { border-radius: 50%; }
+        .legend-filled { background-color: #374151; }
+        .legend-empty { background-color: white; }
+
+        /* 커스텀 모달 (알림창 대체) */
+        #modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+        #modal-box {
+            background: white; padding: 30px; border-radius: 12px;
+            text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        #modal-box h2 { color: var(--primary); margin-bottom: 15px; font-size: 1.8rem; }
+        #modal-box p { margin-bottom: 20px; font-size: 1.1rem; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <!-- 시작 화면 -->
+    <div id="start-screen">
+        <h1>🧬 유전 연구소 교배 시뮬레이터</h1>
+        <p>멘델의 유전 법칙을 활용하여 목표하는 형질을 가진 자손을 얻어보세요!<br>
+        가계도를 분석하고, 제한된 횟수의 유전자 검사를 활용해 부모의 유전자형을 추리해야 합니다.</p>
+        <button class="btn" onclick="startGame()">연구 시작하기</button>
+    </div>
+
+    <!-- 메인 게임 화면 -->
+    <div id="game-screen" class="hidden">
+        <header>
+            <h2 id="goal-text">목표: 열성 형질을 가진 자손 1마리 얻기</h2>
+            <p>서로 다른 성별의 부모(수컷 1마리, 암컷 1마리)를 선택하여 교배하세요.</p>
+            <div class="status-bar">
+                <span id="theme-info-text">현재 연구 대상: -</span>
+                <span class="gene-test-count" id="test-count-text">남은 유전자 검사: 2/2</span>
+            </div>
+        </header>
+
+        <div id="cards-container">
+            <!-- JS로 동물 카드들이 생성됩니다 -->
+        </div>
+
+        <div class="controls">
+            <span class="selection-status" id="selection-status">부모를 선택해주세요 (0/2)</span>
+            <button class="btn" id="btn-breed" disabled onclick="breedSelected()">교배하기</button>
+        </div>
+
+        <div id="pedigree-section">
+            <h3>📊 가계도</h3>
+            <canvas id="pedigree-canvas" width="800" height="400"></canvas>
+            <div class="canvas-legend">
+                <div class="legend-item"><span class="legend-shape legend-square legend-empty"></span> 수컷 (우성)</div>
+                <div class="legend-item"><span class="legend-shape legend-circle legend-empty"></span> 암컷 (우성)</div>
+                <div class="legend-item"><span class="legend-shape legend-square legend-filled"></span> 수컷 (열성)</div>
+                <div class="legend-item"><span class="legend-shape legend-circle legend-filled"></span> 암컷 (열성)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 모달 (alert 대체) -->
+    <div id="modal-overlay" class="hidden">
+        <div id="modal-box">
+            <h2 id="modal-title">알림</h2>
+            <p id="modal-message">메시지 내용</p>
+            <button class="btn" id="modal-btn" onclick="closeModal()">확인</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- 데이터 및 설정 --- */
+        const THEMES = [
+            { name: "고양이", dom: "검은색 털", rec: "흰색 털", domE: "🐈‍⬛", recE: "🐈", dA: "B", rA: "b" },
+            { name: "초파리", dom: "붉은 눈", rec: "흰 눈", domE: "🪰", recE: "🦟", dA: "R", rA: "r" },
+            { name: "슬라임", dom: "초록색", rec: "파란색", domE: "🟢", recE: "🔵", dA: "G", rA: "g" },
+            { name: "햄스터", dom: "갈색 털", rec: "회색 털", domE: "🐹", recE: "🐭", dA: "H", rA: "h" }
+        ];
+
+        let currentTheme = null;
+        let animals = []; // 개체 목록
+        let selectedIds = []; // 교배를 위해 선택된 개체 ID (최대 2개)
+        let geneTestsRemaining = 2;
+        let animalCounter = 0; // 고유 ID 부여용
+        let maxGeneration = 0; // 캔버스 높이 조절용
+
+        // 캔버스 설정
+        const canvas = document.getElementById('pedigree-canvas');
+        const ctx = canvas.getContext('2d');
+
+        /* --- 유틸리티 함수 --- */
+        
+        // 유전자형(예: Bb)을 받아 표현형(우성/열성) 반환
+        function getPhenotype(genotype) {
+            return genotype.includes(currentTheme.dA) ? 'dominant' : 'recessive';
+        }
+
+        // 유전자형 정렬 (항상 대문자가 앞에 오도록, 예: bB -> Bb)
+        function sortGenotype(g) {
+            if (g[0] === currentTheme.rA && g[1] === currentTheme.dA) {
+                return g[1] + g[0];
+            }
+            return g;
+        }
+
+        // 랜덤 성별 반환
+        function getRandomGender() {
+            return Math.random() < 0.5 ? 'M' : 'F';
+        }
+
+        // 멘델의 법칙 교배 알고리즘 (생식세포 분리 및 무작위 결합)
+        function getOffspringGenotype(p1Geno, p2Geno) {
+            const p1Allele = p1Geno[Math.floor(Math.random() * 2)];
+            const p2Allele = p2Geno[Math.floor(Math.random() * 2)];
+            return sortGenotype(p1Allele + p2Allele);
+        }
+
+        /* --- 게임 루프 및 코어 로직 --- */
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            initGame();
+        }
+
+        function initGame() {
+            // 변수 초기화
+            animals = [];
+            selectedIds = [];
+            geneTestsRemaining = 2;
+            animalCounter = 0;
+            maxGeneration = 0;
+            
+            // 랜덤 테마 선택
+            currentTheme = THEMES[Math.floor(Math.random() * THEMES.length)];
+            
+            // UI 업데이트
+            document.getElementById('goal-text').innerText = `목표: 열성 형질(${currentTheme.rec})을 가진 자손 1마리 얻기`;
+            document.getElementById('theme-info-text').innerText = `연구 대상: ${currentTheme.name} (우성: ${currentTheme.dA}, 열성: ${currentTheme.rA})`;
+            updateTestCountUI();
+            updateSelectionStatus();
+
+            // 초기 부모 개체(Founder) 4마리 생성
+            // 목표 달성이 가능하도록 최소 1개 이상의 열성 유전자(rA)를 집단에 포함시킴
+            const founderGenotypes = [
+                currentTheme.dA + currentTheme.rA, // 이형접합(Bb)
+                currentTheme.dA + currentTheme.rA, // 이형접합(Bb)
+                Math.random() < 0.5 ? (currentTheme.dA + currentTheme.dA) : (currentTheme.rA + currentTheme.rA),
+                currentTheme.dA + currentTheme.rA
+            ];
+            
+            // 섞기
+            founderGenotypes.sort(() => Math.random() - 0.5);
+
+            // M 2마리, F 2마리 고정
+            createAnimal(founderGenotypes[0], 'M', 0, null, null);
+            createAnimal(founderGenotypes[1], 'M', 0, null, null);
+            createAnimal(founderGenotypes[2], 'F', 0, null, null);
+            createAnimal(founderGenotypes[3], 'F', 0, null, null);
+
+            renderCards();
+            drawPedigree();
+        }
+
+        function createAnimal(genotype, gender, generation, parent1Id, parent2Id) {
+            const phenotype = getPhenotype(genotype);
+            const animal = {
+                id: ++animalCounter,
+                genotype: genotype,
+                gender: gender,
+                phenotype: phenotype,
+                emoji: phenotype === 'dominant' ? currentTheme.domE : currentTheme.recE,
+                generation: generation,
+                parent1: parent1Id,
+                parent2: parent2Id,
+                isRevealed: false, // 유전자 검사 여부
+                // 캔버스 렌더링용 좌표 (임시)
+                x: 0, 
+                y: 0
+            };
+            animals.push(animal);
+            if (generation > maxGeneration) maxGeneration = generation;
+            return animal;
+        }
+
+        /* --- UI 렌더링 --- */
+
+        function renderCards() {
+            const container = document.getElementById('cards-container');
+            container.innerHTML = ''; // 초기화
+
+            animals.forEach(animal => {
+                const card = document.createElement('div');
+                card.className = `animal-card ${selectedIds.includes(animal.id) ? 'selected' : ''}`;
+                card.onclick = () => toggleSelectAnimal(animal.id);
+
+                const genderSymbol = animal.gender === 'M' ? '♂ 수컷' : '♀ 암컷';
+                const genderClass = animal.gender === 'M' ? 'male' : 'female';
+                
+                // 유전자형 표시 (검사 전에는 '??', 후에는 실제 유전자형)
+                const genotypeDisplay = animal.isRevealed ? animal.genotype : '??';
+
+                card.innerHTML = `
+                    <div class="emoji-display">${animal.emoji}</div>
+                    <div class="gender-icon ${genderClass}">${genderSymbol}</div>
+                    <div class="genotype-display">${genotypeDisplay}</div>
+                    ${!animal.isRevealed ? `<button class="btn-test" onclick="performGeneTest(event, ${animal.id})" ${geneTestsRemaining === 0 ? 'disabled' : ''}>🔍 유전자 검사</button>` : ''}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function updateTestCountUI() {
+            document.getElementById('test-count-text').innerText = `남은 유전자 검사: ${geneTestsRemaining}/2`;
+        }
+
+        function updateSelectionStatus() {
+            const status = document.getElementById('selection-status');
+            const btnBreed = document.getElementById('btn-breed');
+            
+            if (selectedIds.length === 0) {
+                status.innerText = "부모를 선택해주세요 (0/2)";
+                status.style.color = "var(--text-muted)";
+                btnBreed.disabled = true;
+            } else if (selectedIds.length === 1) {
+                status.innerText = "교배할 짝을 선택해주세요 (1/2)";
+                status.style.color = "var(--text-muted)";
+                btnBreed.disabled = true;
+            } else {
+                status.innerText = "✅ 교배 준비 완료!";
+                status.style.color = "var(--selected-border)";
+                btnBreed.disabled = false;
+            }
+        }
+
+        /* --- 상호작용 로직 --- */
+
+        function toggleSelectAnimal(id) {
+            const index = selectedIds.indexOf(id);
+            const clickedAnimal = animals.find(a => a.id === id);
+
+            if (index > -1) {
+                // 이미 선택된 경우 해제
+                selectedIds.splice(index, 1);
+            } else {
+                // 선택 추가
+                if (selectedIds.length >= 2) {
+                    showModal("안내", "교배는 2마리만 선택할 수 있습니다.");
+                    return;
+                }
+                
+                // 성별 체크 (동성 교배 불가)
+                if (selectedIds.length === 1) {
+                    const firstSelected = animals.find(a => a.id === selectedIds[0]);
+                    if (firstSelected.gender === clickedAnimal.gender) {
+                        showModal("오류", "서로 다른 성별을 선택해야 교배할 수 있습니다.");
+                        return;
+                    }
+                }
+                selectedIds.push(id);
+            }
+            renderCards();
+            updateSelectionStatus();
+        }
+
+        function performGeneTest(event, id) {
+            event.stopPropagation(); // 카드 선택 클릭 이벤트 방지
+            
+            if (geneTestsRemaining > 0) {
+                const animal = animals.find(a => a.id === id);
+                if (!animal.isRevealed) {
+                    animal.isRevealed = true;
+                    geneTestsRemaining--;
+                    updateTestCountUI();
+                    renderCards();
+                }
+            }
+        }
+
+        function breedSelected() {
+            if (selectedIds.length !== 2) return;
+
+            const p1 = animals.find(a => a.id === selectedIds[0]);
+            const p2 = animals.find(a => a.id === selectedIds[1]);
+
+            // 멘델의 법칙 적용
+            const offspringGeno = getOffspringGenotype(p1.genotype, p2.genotype);
+            const offspringGender = getRandomGender();
+            const newGen = Math.max(p1.generation, p2.generation) + 1;
+
+            const offspring = createAnimal(offspringGeno, offspringGender, newGen, p1.id, p2.id);
+
+            // 선택 해제
+            selectedIds = [];
+            renderCards();
+            updateSelectionStatus();
+            drawPedigree();
+
+            // 목표 달성 체크
+            if (offspring.phenotype === 'recessive') {
+                setTimeout(() => {
+                    showModal("🎉 목표 달성! 🎉", 
+                        `축하합니다! 성공적으로 열성 형질(${currentTheme.rec}) 자손을 얻었습니다.<br><br>새로운 목표와 테마로 다시 도전해보세요!`,
+                        true // isWin
+                    );
+                }, 100);
+            }
+        }
+
+        /* --- 가계도 렌더링 (Canvas) --- */
+
+        function drawPedigree() {
+            // 캔버스 크기 자동 조정
+            const containerWidth = document.getElementById('pedigree-section').clientWidth - 40;
+            canvas.width = Math.max(800, containerWidth); 
+            canvas.height = Math.max(300, (maxGeneration + 1) * 120 + 50);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 노드(개체) 좌표 계산
+            calculatePositions();
+
+            // 2. 부모-자식 간의 선 그리기
+            drawLines();
+
+            // 3. 노드(도형) 그리기
+            drawNodes();
+        }
+
+        function calculatePositions() {
+            // 세대별로 개체들을 그룹화
+            const gens = [];
+            for (let i = 0; i <= maxGeneration; i++) {
+                gens[i] = animals.filter(a => a.generation === i);
+            }
+
+            // 가장 넓은 세대를 기준으로 X 간격 계산
+            const paddingX = 80;
+            
+            // 0세대(Founder) 좌표 수동 배치 (보기 좋게)
+            if (gens[0].length === 4) {
+                const startX = canvas.width / 2 - 150;
+                gens[0][0].x = startX;           // M1
+                gens[0][2].x = startX + 100;     // F1
+                gens[0][1].x = startX + 200;     // M2
+                gens[0][3].x = startX + 300;     // F2
+                
+                gens[0].forEach(a => a.y = 60);
+            }
+
+            // 1세대 이상 자손들 좌표 계산 (부모의 중간 X 좌표를 기준으로)
+            for (let i = 1; i <= maxGeneration; i++) {
+                // 부모 쌍별로 자식들을 그룹화하여 겹치지 않게 분산
+                const families = {};
+                gens[i].forEach(child => {
+                    // 키는 작은 ID_큰 ID로 통일
+                    const key = [child.parent1, child.parent2].sort().join('_');
+                    if (!families[key]) families[key] = [];
+                    families[key].push(child);
+                });
+
+                for (const key in families) {
+                    const children = families[key];
+                    const p1Id = parseInt(key.split('_')[0]);
+                    const p2Id = parseInt(key.split('_')[1]);
+                    const p1 = animals.find(a => a.id === p1Id);
+                    const p2 = animals.find(a => a.id === p2Id);
+                    
+                    const midX = (p1.x + p2.x) / 2;
+                    const childY = 60 + (i * 120);
+
+                    // 자식들을 midX를 중심으로 좌우로 배치
+                    const spacing = 50;
+                    const startX = midX - ((children.length - 1) * spacing) / 2;
+                    
+                    children.forEach((child, idx) => {
+                        child.x = startX + (idx * spacing);
+                        child.y = childY;
+                    });
+                }
+            }
+        }
+
+        function drawLines() {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#4B5563';
+
+            // 어떤 부모 쌍이 이미 연결선을 그렸는지 추적
+            const drawnParents = new Set();
+
+            animals.forEach(animal => {
+                if (animal.parent1 && animal.parent2) {
+                    const p1 = animals.find(a => a.id === animal.parent1);
+                    const p2 = animals.find(a => a.id === animal.parent2);
+                    const pairKey = [p1.id, p2.id].sort().join('_');
+
+                    const pMidX = (p1.x + p2.x) / 2;
+                    const pMidY = p1.y; // 부모는 같은 세대이므로 y가 같거나 비슷함
+
+                    // 부모 간 가로선 (한 번만 그림)
+                    if (!drawnParents.has(pairKey)) {
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                        drawnParents.add(pairKey);
+                    }
+
+                    // 부모 가로선 중앙에서 자식으로 내려오는 선
+                    ctx.beginPath();
+                    ctx.moveTo(pMidX, pMidY);
+                    ctx.lineTo(pMidX, animal.y - 30); // 꺾이는 지점
+                    ctx.lineTo(animal.x, animal.y - 30);
+                    ctx.lineTo(animal.x, animal.y - 15); // 도형 경계까지
+                    ctx.stroke();
+                }
+            });
+        }
+
+        function drawNodes() {
+            const size = 16; // 도형 절반 크기
+
+            animals.forEach(animal => {
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#1F2937';
+                
+                // 열성이면 색칠, 우성이면 흰 바탕
+                if (animal.phenotype === 'recessive') {
+                    ctx.fillStyle = '#4B5563'; 
+                } else {
+                    ctx.fillStyle = '#FFFFFF';
+                }
+
+                ctx.beginPath();
+                if (animal.gender === 'M') {
+                    // 수컷: 네모
+                    ctx.rect(animal.x - size, animal.y - size, size * 2, size * 2);
+                } else {
+                    // 암컷: 동그라미
+                    ctx.arc(animal.x, animal.y, size, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.stroke();
+
+                // 노드 근처에 텍스트 표기 (이모지)
+                ctx.font = "14px Arial";
+                ctx.fillStyle = "black";
+                ctx.textAlign = "center";
+                ctx.fillText(animal.emoji, animal.x, animal.y + size + 16);
+            });
+        }
+
+        /* --- 커스텀 모달 (알림창) --- */
+        let isGameWinModal = false;
+
+        function showModal(title, message, isWin = false) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerHTML = message;
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            
+            isGameWinModal = isWin;
+            if (isWin) {
+                document.getElementById('modal-btn').innerText = "새로운 연구 시작하기";
+                document.getElementById('modal-btn').style.backgroundColor = "#10B981"; // 초록색 강조
+            } else {
+                document.getElementById('modal-btn').innerText = "확인";
+                document.getElementById('modal-btn').style.backgroundColor = "var(--primary)";
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            if (isGameWinModal) {
+                initGame(); // 새 게임 시작
+            }
+        }
+
+    </script>
+</body>
+</html>
