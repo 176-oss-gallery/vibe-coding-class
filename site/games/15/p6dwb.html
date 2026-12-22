@@ -1,0 +1,2744 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>운명의 염색체: 나만의 생명 탄생 시뮬레이터</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background-color: #eef4fa;
+    color: #1e293b;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 15px;
+  }
+  #app {
+    width: 100%;
+    max-width: 820px;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 40, 80, 0.12);
+    overflow: hidden;
+    position: relative;
+    border: 2px solid #cbd9e6;
+  }
+
+  /* 공통 버튼 스타일 */
+  .btn-primary {
+    background-color: #2563eb;
+    color: white;
+    border: none;
+    padding: 14px 34px;
+    font-size: 17px;
+    font-weight: bold;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+    transition: transform 0.1s, background-color 0.2s;
+  }
+  .btn-primary:hover {
+    background-color: #1d4ed8;
+    transform: translateY(-2px);
+  }
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+  .btn-action {
+    background-color: #0284c7;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .btn-action:hover:not(:disabled) {
+    background-color: #0369a1;
+  }
+  .btn-action:disabled {
+    background-color: #cbd5e1;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+  .btn-secondary {
+    background-color: #64748b;
+    color: white;
+    border: none;
+    padding: 9px 15px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn-secondary:hover {
+    background-color: #475569;
+  }
+
+  /* 1. 첫 화면: 제목, 시뮬레이터 선택지, 시작 버튼 */
+  #start-screen {
+    padding: 38px 28px;
+    text-align: center;
+    background: linear-gradient(135deg, #f0f7ff 0%, #e1effe 100%);
+  }
+  #start-screen h1 {
+    font-size: 27px;
+    color: #1a4b84;
+    margin-bottom: 10px;
+  }
+  #start-screen p.subtitle {
+    font-size: 15px;
+    color: #475569;
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .mode-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    max-width: 760px;
+    margin: 0 auto 24px auto;
+  }
+  .mode-card {
+    background: #ffffff;
+    border: 2px solid #bfdbfe;
+    border-radius: 14px;
+    padding: 20px 16px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mode-card:hover {
+    border-color: #2563eb;
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.15);
+  }
+  .mode-card.selected {
+    border-color: #2563eb;
+    background-color: #eff6ff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  }
+  .mode-card h3 {
+    color: #1e3a8a;
+    font-size: 16.5px;
+    margin-bottom: 8px;
+  }
+  .mode-card p {
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .mode-tag {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+
+  /* 상단 공통 헤더 (경과 시간 없음, 점수만 표시) */
+  header {
+    background-color: #1e3a8a;
+    color: white;
+    padding: 12px 20px;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-title {
+    font-size: 17px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-home {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn-home:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+  .btn-quiz-open {
+    background: #f59e0b;
+    color: #ffffff;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .btn-quiz-open:hover {
+    background: #d97706;
+  }
+  .stats-bar {
+    display: flex;
+    gap: 12px;
+    font-size: 13px;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 5px 14px;
+    border-radius: 20px;
+  }
+  .step-nav {
+    display: flex;
+    justify-content: space-between;
+    background: #172554;
+    border-radius: 8px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .step-item {
+    flex: 1;
+    text-align: center;
+    padding: 7px 4px;
+    font-size: 12.5px;
+    border-radius: 6px;
+    color: #93c5fd;
+    font-weight: bold;
+  }
+  .step-item.active {
+    background: #3b82f6;
+    color: #ffffff;
+  }
+  .step-item.done {
+    background: #1e40af;
+    color: #dbeafe;
+  }
+  .info-banner {
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13.5px;
+    gap: 10px;
+  }
+  .chromo-badge {
+    background: #dbeafe;
+    color: #1e40af;
+    font-weight: bold;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #93c5fd;
+    white-space: nowrap;
+  }
+
+  /* 메인 영역 */
+  main {
+    padding: 16px 20px;
+    background: #fafcff;
+    position: relative;
+  }
+  .mission-box {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13.5px;
+    color: #78350f;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .feedback-msg {
+    font-weight: bold;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  /* 염색체 그래픽 (CSS) */
+  .chromo-x {
+    position: relative;
+    display: inline-block;
+    transition: transform 0.2s;
+  }
+  .chromo-x.big { width: 22px; height: 40px; }
+  .chromo-x.small { width: 18px; height: 28px; }
+
+  .chromatid {
+    position: absolute;
+    top: 0;
+    width: 6px;
+    height: 100%;
+    border-radius: 4px;
+  }
+  .chromo-x.big .chromatid.left { left: 4px; transform: rotate(-16deg); }
+  .chromo-x.big .chromatid.right { right: 4px; transform: rotate(16deg); }
+  .chromo-x.small .chromatid.left { left: 3px; transform: rotate(-18deg); }
+  .chromo-x.small .chromatid.right { right: 3px; transform: rotate(18deg); }
+
+  .centromere {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    background: #fef08a;
+    border: 1.5px solid #854d0e;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+  }
+
+  .chromo-i {
+    position: relative;
+    display: inline-block;
+    border-radius: 4px;
+    margin: 0 2px;
+  }
+  .chromo-i.big { width: 7px; height: 36px; }
+  .chromo-i.small { width: 7px; height: 25px; }
+  .chromo-i::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    background: #fef08a;
+    border: 1px solid #854d0e;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .paternal { background-color: #2563eb; border: 1px solid #1e40af; }
+  .maternal { background-color: #e11d48; border: 1px solid #9f1239; }
+
+  .gene-tag {
+    font-size: 10px;
+    font-weight: bold;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #f8fafc;
+    border: 1px solid #94a3b8;
+    color: #334155;
+  }
+
+  /* 드래그 앤 드롭 공통 스타일 */
+  .drag-workspace {
+    display: grid;
+    grid-template-columns: 1fr 1.65fr;
+    gap: 14px;
+    margin-bottom: 14px;
+    width: 100%;
+  }
+  .chromo-pool {
+    background: #f1f5f9;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pool-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #334155;
+    margin-bottom: 8px;
+  }
+  .pool-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    align-items: center;
+    min-height: 225px;
+    width: 100%;
+  }
+  .draggable-chromo {
+    background: #ffffff;
+    border: 2px solid #94a3b8;
+    border-radius: 9px;
+    padding: 5px 8px;
+    cursor: grab;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    transition: transform 0.15s, border-color 0.2s;
+  }
+  .draggable-chromo:hover {
+    border-color: #2563eb;
+    transform: scale(1.05);
+  }
+  .draggable-chromo:active {
+    cursor: grabbing;
+  }
+
+  .equator-board {
+    background: radial-gradient(circle, #ffffff 40%, #e0f2fe 100%);
+    border: 3px solid #60a5fa;
+    border-radius: 24px;
+    padding: 10px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 270px;
+  }
+  .equator-center-line {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 50%;
+    border-left: 2px dashed #f59e0b;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .bivalent-slot-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1.5px solid #cbd5e1;
+    border-radius: 9px;
+    padding: 4px 10px;
+    z-index: 2;
+  }
+  .drop-zone {
+    width: 68px;
+    height: 54px;
+    border: 2px dashed #94a3b8;
+    border-radius: 7px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 10px;
+    color: #64748b;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .drop-zone.drag-over {
+    border-color: #2563eb;
+    background: #dbeafe;
+    transform: scale(1.04);
+  }
+  .drop-zone.filled {
+    border-style: solid;
+    border-color: #3b82f6;
+    background: #ffffff;
+    cursor: pointer;
+  }
+
+  /* [모드 1: 염색체 짝 맞추기 & 체세포/감수 1·2분열] */
+  #mode1-screen {
+    display: none;
+    flex-direction: column;
+  }
+
+  /* [모드 2: 생식세포 만들기 & 9가지 유전자 다중 조합] */
+  #mode2-screen {
+    display: none;
+    flex-direction: column;
+  }
+  #cell-board {
+    width: 100%;
+    min-height: 275px;
+    background: #f1f5f9;
+    border: 2px dashed #94a3b8;
+    border-radius: 14px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    margin-bottom: 14px;
+    padding: 10px;
+  }
+  .cell-membrane {
+    border: 4px solid #60a5fa;
+    background: radial-gradient(circle, #ffffff 40%, #e0f2fe 100%);
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.4s ease;
+    box-shadow: inset 0 0 15px rgba(59, 130, 246, 0.15);
+  }
+  .cell-large { width: 360px; height: 240px; }
+  .cell-medium { width: 235px; height: 220px; margin: 0 12px; }
+  .cell-small { width: 155px; height: 155px; margin: 0 5px; }
+
+  .equator-line {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 50%;
+    width: 2px;
+    border-left: 2px dashed #f59e0b;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  /* 9가지 유전자 유형 선택 패널 (유형당 5개 선택지 + 다중 선택) */
+  .gene-builder-box {
+    background: #ffffff;
+    border: 2px solid #93c5fd;
+    border-radius: 12px;
+    padding: 12px;
+    width: 100%;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  .gene-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .gene-type-card {
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .gene-type-card.completed {
+    border-color: #3b82f6;
+    background: #eff6ff;
+  }
+  .gene-type-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #1e3a8a;
+  }
+  .gene-choices {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .gene-choice-btn {
+    padding: 4px 7px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .gene-choice-btn:hover {
+    border-color: #3b82f6;
+    background: #f0f9ff;
+  }
+  .gene-choice-btn.picked {
+    border-color: #16a34a;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: bold;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* 하단: 맞춤형 생식세포 유전자 조합 & 완성된 자손 캐릭터 창 */
+  footer {
+    background-color: #f1f5f9;
+    border-top: 2px solid #cbd9e6;
+    padding: 14px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 16px;
+  }
+  .panel-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .panel-title {
+    font-size: 13.5px;
+    font-weight: bold;
+    color: #1e3a8a;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .custom-gamete-summary {
+    background: #f8fafc;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #334155;
+    min-height: 108px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .custom-gamete-summary.ready {
+    border-style: solid;
+    border-color: #2563eb;
+    background: #eff6ff;
+  }
+
+  /* 자손 캐릭터 결과 영역 */
+  .offspring-area {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .monster-preview {
+    width: 118px;
+    height: 118px;
+    border-radius: 16px;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    flex-shrink: 0;
+  }
+  /* CSS 캐릭터 (9가지 다중 유전자 조합 & 개체 형태 반영) */
+  .slime-body {
+    width: 76px;
+    height: 60px;
+    border-radius: 50% 50% 42% 42%;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18);
+    margin-top: 10px;
+    transition: all 0.3s;
+  }
+  /* 개체 형태(체형) 변형 클래스 */
+  .shape-cloud {
+    border-radius: 36px 36px 24px 24px;
+    width: 82px;
+    height: 54px;
+    box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18), 0 0 0 3px rgba(255,255,255,0.6);
+  }
+  .shape-cube {
+    border-radius: 12px;
+    width: 68px;
+    height: 62px;
+  }
+  .shape-star {
+    border-radius: 26% 74% 26% 74% / 64% 36% 64% 36%;
+    width: 78px;
+    height: 64px;
+  }
+  .shape-heart {
+    border-radius: 50% 50% 18% 18% / 60% 60% 40% 40%;
+    width: 76px;
+    height: 62px;
+  }
+
+  .slime-horn-center {
+    position: absolute;
+    top: -13px;
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-bottom: 14px solid #f59e0b;
+    z-index: 2;
+  }
+  .slime-horn-left {
+    position: absolute;
+    top: -11px;
+    left: 12px;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 12px solid #f97316;
+    transform: rotate(-18deg);
+    z-index: 2;
+  }
+  .slime-horn-right {
+    position: absolute;
+    top: -11px;
+    right: 12px;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 12px solid #f97316;
+    transform: rotate(18deg);
+    z-index: 2;
+  }
+  .slime-crown {
+    position: absolute;
+    top: -18px;
+    font-size: 14px;
+    z-index: 3;
+    white-space: nowrap;
+  }
+  .slime-ear-left, .slime-ear-right {
+    position: absolute;
+    top: -6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: inherit;
+    border: 2px solid rgba(0,0,0,0.18);
+  }
+  .slime-ear-left { left: 3px; }
+  .slime-ear-right { right: 3px; }
+  .slime-ear-pointy-left, .slime-ear-pointy-right {
+    position: absolute;
+    top: -10px;
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-bottom: 13px solid #475569;
+  }
+  .slime-ear-pointy-left { left: 5px; transform: rotate(-20deg); }
+  .slime-ear-pointy-right { right: 5px; transform: rotate(20deg); }
+
+  .slime-pattern-wrap {
+    position: absolute;
+    bottom: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 9px;
+    color: rgba(255,255,255,0.92);
+    font-weight: bold;
+  }
+  .slime-blush-left, .slime-blush-right {
+    position: absolute;
+    top: 27px;
+    width: 11px;
+    height: 6px;
+    border-radius: 50%;
+    opacity: 0.9;
+    background: var(--cheek-color, #fb7185);
+  }
+  .slime-blush-left { left: 8px; }
+  .slime-blush-right { right: 8px; }
+
+  .slime-eyes {
+    display: flex;
+    gap: 12px;
+    margin-top: -5px;
+    z-index: 2;
+  }
+  .slime-eye {
+    width: 13px;
+    height: 13px;
+    background: #fff;
+    border-radius: 50%;
+    position: relative;
+    border: 1px solid #333;
+  }
+  .slime-eye::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    top: 2px;
+    left: 2px;
+    background: var(--pupil-color, #111);
+  }
+  .slime-mouth {
+    position: absolute;
+    top: 33px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #1e293b;
+    z-index: 2;
+  }
+  .trait-desc {
+    font-size: 11.5px;
+    line-height: 1.48;
+    color: #334155;
+  }
+
+  /* 이펙트 오버레이 (정답: 하얀 별 양쪽 분출 / 오답: 검은 구름과 비) */
+  #effect-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 100;
+    overflow: hidden;
+  }
+  .star-particle {
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    background: #ffffff;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    box-shadow: 0 0 8px #ffffff, 0 0 14px #fde047;
+    animation: starBurst 1.15s ease-out forwards;
+  }
+  @keyframes starBurst {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) scale(0.4) rotate(0deg);
+    }
+    50% {
+      opacity: 1;
+      transform: translate(var(--tx), var(--ty)) scale(1.35) rotate(180deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(var(--tx) * 1.45), calc(var(--ty) * 1.45)) scale(0.5) rotate(360deg);
+    }
+  }
+
+  .dark-cloud-container {
+    position: absolute;
+    top: 45px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: cloudFade 1.6s ease-in-out forwards;
+  }
+  .dark-cloud {
+    width: 145px;
+    height: 48px;
+    background: #334155;
+    border-radius: 30px;
+    position: relative;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+  }
+  .dark-cloud::before {
+    content: '';
+    position: absolute;
+    width: 62px;
+    height: 62px;
+    background: #334155;
+    border-radius: 50%;
+    top: -28px;
+    left: 20px;
+  }
+  .dark-cloud::after {
+    content: '';
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: #334155;
+    border-radius: 50%;
+    top: -20px;
+    right: 22px;
+  }
+  .rain-area {
+    display: flex;
+    gap: 14px;
+    margin-top: 4px;
+  }
+  .rain-drop {
+    width: 3px;
+    height: 17px;
+    background: #38bdf8;
+    border-radius: 2px;
+    animation: rainFall 0.6s linear infinite;
+  }
+  @keyframes rainFall {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(45px); opacity: 0; }
+  }
+  @keyframes cloudFade {
+    0% { opacity: 0; transform: translate(-50%, -15px); }
+    15% { opacity: 1; transform: translate(-50%, 0); }
+    80% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -10px); }
+  }
+
+  @media (max-width: 680px) {
+    .mode-cards, .drag-workspace, .gene-grid, footer {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* [중상 난이도 과학 퀴즈창] 스타일 */
+  #quiz-screen {
+    display: none;
+    flex-direction: column;
+  }
+  .quiz-container {
+    background: #ffffff;
+    border: 2px solid #93c5fd;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.06);
+  }
+  .quiz-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: #1e40af;
+    font-weight: bold;
+  }
+  .quiz-badge {
+    background: #dbeafe;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+  }
+  .quiz-question {
+    font-size: 16px;
+    font-weight: bold;
+    color: #0f172a;
+    line-height: 1.55;
+    margin-bottom: 16px;
+    background: #f8fafc;
+    padding: 14px;
+    border-radius: 10px;
+    border-left: 4px solid #2563eb;
+  }
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .quiz-opt-btn {
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 14px;
+    color: #1e293b;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-weight: 500;
+  }
+  .quiz-opt-btn:hover:not(:disabled) {
+    border-color: #3b82f6;
+    background: #eff6ff;
+  }
+  .quiz-opt-btn.correct-opt {
+    border-color: #16a34a;
+    background: #dcfce7;
+    color: #14532d;
+    font-weight: bold;
+  }
+  .quiz-opt-btn.wrong-opt {
+    border-color: #dc2626;
+    background: #fee2e2;
+    color: #7f1d1d;
+    font-weight: bold;
+  }
+  .quiz-explanation {
+    display: none;
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #166534;
+    margin-top: 10px;
+  }
+  .quiz-explanation.wrong-exp {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- 정답/오답 시각 효과 레이어 -->
+  <div id="effect-layer"></div>
+
+  <!-- 1. 첫 화면: 제목, 모드 선택 및 시작 버튼 -->
+  <div id="start-screen">
+    <h1>🧬 운명의 염색체: 나만의 생명 탄생 시뮬레이터</h1>
+    <p class="subtitle">중학교 3학년 과학 교과서의 체세포 분열과 감수 1·2분열을 직접 드래그해 마스터하고,<br>개체 형태와 색상 혼합이 포함된 9가지 유전자 조합으로 생명을 탄생시켜 보세요!</p>
+
+    <div class="mode-cards">
+      <div class="mode-card selected" id="card-mode1">
+        <div>
+          <h3>🧩 1. 염색체 짝 맞추기 &amp; 세포 분열 (난이도: 상)</h3>
+          <p><strong>염색체 8개(4쌍)</strong>를 직접 드래그해 <strong>체세포 분열(8개 일렬 배열)</strong>과 <strong>감수 1·2분열(2가 염색체 4쌍)</strong>의 배열·분리를 연속으로 정복합니다.</p>
+        </div>
+        <div><span class="mode-tag">핵심: 염색체 8개 체세포 분열 vs 감수 1·2분열</span></div>
+      </div>
+
+      <div class="mode-card" id="card-mode2">
+        <div>
+          <h3>🧫 2. 생식세포 만들기 &amp; 9가지 유전자 조합</h3>
+          <p><strong>염색체 6개(3쌍)</strong> 감수 분열 드래그 후, <strong>개체 형태·몸색 등 9가지 유형(각 5개 선택지)</strong>에서 1~2개 이상 골라 색깔과 형태를 조합합니다.</p>
+        </div>
+        <div><span class="mode-tag">핵심: 개체 형태 + 색상 혼합 유전자 조합</span></div>
+      </div>
+
+      <div class="mode-card" id="card-mode3">
+        <div>
+          <h3>📝 3. 중3 과학 세포 분열·발생 퀴즈 (중상)</h3>
+          <p>체세포 분열, 감수 1·2분열의 염색체 수 변화와 생식세포 형성, 수정란의 난할 과정을 다루는 <strong>중3 교과서 핵심 퀴즈 8문항</strong>을 풀어봅니다.</p>
+        </div>
+        <div><span class="mode-tag">핵심: 중3 교과서 시험 대비 개념 정복</span></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="btn-start">선택한 시뮬레이터 시작하기 ▶</button>
+  </div>
+
+  <!-- 2. 모드 1 화면: 염색체 짝 맞추기 + 체세포 분열 + 감수 1·2분열 (난이도 상: 염색체 8개) -->
+  <div id="mode1-screen">
+    <header>
+      <div class="header-top">
+        <div class="header-title">
+          <span>🧩 염색체 짝 맞추기 &amp; 세포 분열 시뮬레이터 (난이도: 상)</span>
+          <button class="btn-home" id="btn-home-1">처음으로</button>
+          <button class="btn-quiz-open" id="btn-open-quiz-1">📝 중3 개념 퀴즈창</button>
+        </div>
+        <div class="stats-bar">
+          <span>점수: <strong id="score-val-1">0</strong>점</span>
+        </div>
+      </div>
+      <div class="step-nav">
+        <div class="step-item active" id="m1-nav-0">1. 체세포 분열 (8개 → 8개)</div>
+        <div class="step-item" id="m1-nav-1">2. 감수 1분열 (2가 염색체 4쌍)</div>
+        <div class="step-item" id="m1-nav-2">3. 감수 2분열 (염색분체 분리)</div>
+      </div>
+    </header>
+
+    <div class="info-banner">
+      <span id="m1-phase-desc"><strong>[체세포 분열 중기]</strong> 상동 염색체가 접합하지 않고 세포 중앙(적도판)에 <strong>8개 일렬로</strong> 배열됩니다.</span>
+      <span class="chromo-badge" id="m1-chromo-status">체세포 분열: 8개 → 8개 (염색체 수 유지)</span>
+    </div>
+
+    <main>
+      <div class="mission-box">
+        <span id="m1-mission-text">💡 <strong>체세포 분열 미션:</strong> 왼쪽 복제 염색체 8개를 오른쪽 세포 중앙 적도판 8칸에 일렬로 드래그해 배치하세요!</span>
+        <span class="feedback-msg" id="m1-feedback"></span>
+      </div>
+
+      <div class="drag-workspace" id="drag-workspace"></div>
+
+      <div class="controls" id="m1-controls"></div>
+    </main>
+  </div>
+
+  <!-- 3. 모드 2 화면: 생식세포 만들기 (염색체 6개) & 9가지 다중 유전자 조합 시뮬레이터 -->
+  <div id="mode2-screen">
+    <header>
+      <div class="header-top">
+        <div class="header-title">
+          <span>🧫 생식세포 만들기 &amp; 개체 탄생 시뮬레이터 (난이도: 상)</span>
+          <button class="btn-home" id="btn-home-2">처음으로</button>
+          <button class="btn-quiz-open" id="btn-open-quiz-2">📝 중3 개념 퀴즈창</button>
+        </div>
+        <div class="stats-bar">
+          <span>점수: <strong id="score-val-2">0</strong>점</span>
+        </div>
+      </div>
+      <div class="step-nav">
+        <div class="step-item active" id="nav-0">1. 간기 (염색체 6개 복제)</div>
+        <div class="step-item" id="nav-1">2. 감수 1분열 (3쌍 드래그)</div>
+        <div class="step-item" id="nav-2">3. 감수 2분열 (드래그)</div>
+        <div class="step-item" id="nav-3">4. 9가지 유전자 선택 &amp; 수정</div>
+      </div>
+    </header>
+
+    <div class="info-banner">
+      <span id="phase-desc"><strong>[간기]</strong> 생식세포 분열 전, 6개의 염색체(유전물질)를 2배로 복제하는 단계입니다.</span>
+      <span class="chromo-badge" id="chromo-status">현재 염색체 수: 6개 (3쌍)</span>
+    </div>
+
+    <main>
+      <div class="mission-box">
+        <span id="mission-text">💡 <strong>미션:</strong> 아래 [유전물질 복제 실행] 버튼을 눌러 6개의 염색체를 복제하세요.</span>
+        <span class="feedback-msg" id="feedback-badge"></span>
+      </div>
+
+      <div id="cell-board"></div>
+
+      <div class="controls" id="control-buttons"></div>
+    </main>
+
+    <!-- 하단: 맞춤형 생식세포 유전자 조합 & 완성된 자손 캐릭터 창 -->
+    <footer>
+      <div class="panel-box">
+        <div class="panel-title">
+          <span>🧬 내가 고른 다중 유전자 조합 (생식세포)</span>
+          <span style="font-size:12px; color:#64748b;" id="gamete-hint">9가지 유형 선택 시 완성</span>
+        </div>
+        <div class="custom-gamete-summary" id="custom-gamete-summary">
+          감수 1·2분열을 완료한 뒤, <strong>개체 형태를 포함한 9가지 유전자 유형(각 5개 선택지)</strong>마다 1~2개 이상 고르면 색깔과 형태가 조합됩니다!
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="panel-title">
+          <span>🐣 수정 결과 (완성된 자손 개체)</span>
+          <span style="font-size:12px; color:#2563eb;">상대 생식세포: 열성 [t, a, e, c, b, r, s, m, w]</span>
+        </div>
+        <div class="offspring-area">
+          <div class="monster-preview" id="monster-preview">
+            <span style="font-size:12px; color:#94a3b8;">수정 전</span>
+          </div>
+          <div class="trait-desc" id="trait-desc">
+            각 유형에서 1~2개 이상의 유전자를 고르고 <strong>[수정하여 개체 탄생시키기]</strong> 버튼을 누르면 개체 형태와 색깔이 조합된 개체가 나타납니다!
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 4. 모드 3 화면: 중3 교과서 세포 분열·감수 1·2분열·생식세포·발생 퀴즈창 (난이도: 중상) -->
+  <div id="quiz-screen">
+    <header>
+      <div class="header-top">
+        <div class="header-title">
+          <span>📝 중3 과학: 세포 분열·생식세포·발생 퀴즈 (난이도: 중상)</span>
+          <button class="btn-home" id="btn-home-3">처음으로</button>
+        </div>
+        <div class="stats-bar">
+          <span>점수: <strong id="score-val-3">0</strong>점</span>
+        </div>
+      </div>
+      <div class="step-nav">
+        <div class="step-item active" id="q-nav-progress">문제 진행: 1 / 8 문항</div>
+        <div class="step-item" id="q-nav-accuracy">정답 수: 0개</div>
+      </div>
+    </header>
+
+    <div class="info-banner">
+      <span><strong>[중3 과학 시험 대비]</strong> 체세포 분열과 감수 분열의 특징, 염색체 수 변화, 수정란의 난할과 개체 발생 과정을 정확히 판별하세요.</span>
+      <span class="chromo-badge">난이도: 중상</span>
+    </div>
+
+    <main>
+      <div class="quiz-container" id="quiz-body">
+        <!-- JS로 퀴즈 문항 렌더링 -->
+      </div>
+
+      <div class="controls" id="quiz-controls">
+        <button class="btn-secondary" id="btn-quiz-back">◀ 이전 화면으로 돌아가기</button>
+        <button class="btn-action" id="btn-quiz-next" disabled>다음 문제 ▶</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // 1. 공통 오디오 및 정답/오답 이펙트 시스템
+  // ==========================================
+  let audioCtx = null;
+  function playTone(type) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      if (type === 'click') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'correct') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      } else if (type === 'wrong') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(150, now + 0.3);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+    } catch (e) {}
+  }
+
+  // 정답: 하얀 작은 별들을 양쪽으로 뿌리며 반짝임 / 오답: 검은 구름에 비가 내림
+  function triggerEffect(isCorrect) {
+    const layer = document.getElementById('effect-layer');
+    if (isCorrect) {
+      playTone('correct');
+      const origins = [
+        { x: 230, y: 260, dirX: -1 },
+        { x: 570, y: 260, dirX: 1 }
+      ];
+      origins.forEach(origin => {
+        for (let i = 0; i < 15; i++) {
+          const star = document.createElement('div');
+          star.className = 'star-particle';
+          star.style.left = origin.x + 'px';
+          star.style.top = origin.y + 'px';
+          const spreadX = origin.dirX * (35 + Math.random() * 145);
+          const spreadY = -65 + (Math.random() * 140 - 40);
+          star.style.setProperty('--tx', spreadX + 'px');
+          star.style.setProperty('--ty', spreadY + 'px');
+          star.style.animationDelay = (Math.random() * 0.15) + 's';
+          layer.appendChild(star);
+          setTimeout(() => star.remove(), 1300);
+        }
+      });
+    } else {
+      playTone('wrong');
+      const container = document.createElement('div');
+      container.className = 'dark-cloud-container';
+      container.innerHTML = `
+        <div class="dark-cloud"></div>
+        <div class="rain-area">
+          <div class="rain-drop" style="animation-delay:0s"></div>
+          <div class="rain-drop" style="animation-delay:0.2s"></div>
+          <div class="rain-drop" style="animation-delay:0.1s"></div>
+          <div class="rain-drop" style="animation-delay:0.3s"></div>
+          <div class="rain-drop" style="animation-delay:0.15s"></div>
+          <div class="rain-drop" style="animation-delay:0.25s"></div>
+        </div>
+      `;
+      layer.appendChild(container);
+      setTimeout(() => container.remove(), 1650);
+    }
+  }
+
+  // 점수 관리
+  let selectedMode = 1;
+  let score = 0;
+
+  function addScore(pts) {
+    score = Math.max(0, score + pts);
+    document.getElementById('score-val-1').textContent = score;
+    document.getElementById('score-val-2').textContent = score;
+    const s3 = document.getElementById('score-val-3');
+    if (s3) s3.textContent = score;
+  }
+
+  // 염색체 그래픽 헬퍼
+  function createChromoX(size, origin, gene) {
+    return `
+      <div style="display:flex; flex-direction:column; align-items:center; gap:1px; pointer-events:none;">
+        <div class="chromo-x ${size}">
+          <div class="chromatid left ${origin}"></div>
+          <div class="chromatid right ${origin}"></div>
+          <div class="centromere"></div>
+        </div>
+        <span class="gene-tag">${gene}${gene}</span>
+      </div>
+    `;
+  }
+
+  function createChromoI(size, origin, gene) {
+    return `
+      <div style="display:flex; flex-direction:column; align-items:center; gap:1px;">
+        <div class="chromo-i ${size} ${origin}"></div>
+        <span class="gene-tag">${gene}</span>
+      </div>
+    `;
+  }
+
+  // ==========================================
+  // 2. 첫 화면 모드 선택 및 화면 전환
+  // ==========================================
+  const cardMode1 = document.getElementById('card-mode1');
+  const cardMode2 = document.getElementById('card-mode2');
+  const cardMode3 = document.getElementById('card-mode3');
+  let previousScreenId = 'start-screen';
+
+  function selectStartCard(modeNum) {
+    playTone('click');
+    selectedMode = modeNum;
+    cardMode1.classList.toggle('selected', modeNum === 1);
+    cardMode2.classList.toggle('selected', modeNum === 2);
+    cardMode3.classList.toggle('selected', modeNum === 3);
+  }
+
+  cardMode1.onclick = () => selectStartCard(1);
+  cardMode2.onclick = () => selectStartCard(2);
+  cardMode3.onclick = () => selectStartCard(3);
+
+  document.getElementById('btn-start').onclick = () => {
+    playTone('click');
+    score = 0;
+    addScore(0);
+    document.getElementById('start-screen').style.display = 'none';
+
+    if (selectedMode === 1) {
+      document.getElementById('mode1-screen').style.display = 'flex';
+      initMode1();
+    } else if (selectedMode === 2) {
+      document.getElementById('mode2-screen').style.display = 'flex';
+      resetMode2();
+    } else {
+      previousScreenId = 'start-screen';
+      document.getElementById('quiz-screen').style.display = 'flex';
+      initQuizMode();
+    }
+  };
+
+  function goHome() {
+    playTone('click');
+    document.getElementById('mode1-screen').style.display = 'none';
+    document.getElementById('mode2-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'none';
+    document.getElementById('start-screen').style.display = 'block';
+  }
+  document.getElementById('btn-home-1').onclick = goHome;
+  document.getElementById('btn-home-2').onclick = goHome;
+  document.getElementById('btn-home-3').onclick = goHome;
+
+  document.getElementById('btn-open-quiz-1').onclick = () => {
+    playTone('click');
+    previousScreenId = 'mode1-screen';
+    document.getElementById('mode1-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'flex';
+    initQuizMode();
+  };
+
+  document.getElementById('btn-open-quiz-2').onclick = () => {
+    playTone('click');
+    previousScreenId = 'mode2-screen';
+    document.getElementById('mode2-screen').style.display = 'none';
+    document.getElementById('quiz-screen').style.display = 'flex';
+    initQuizMode();
+  };
+
+  // ==========================================
+  // 3. [모드 1] 염색체 짝 맞추기 & 체세포 분열 / 감수 1·2분열 시뮬레이터 (난이도 상: 염색체 8개)
+  // ==========================================
+  // 3. [모드 1] 염색체 짝 맞추기 & 체세포 분열 / 감수 1·2분열 시뮬레이터 (난이도 상: 2n = 8)
+  // ==========================================
+  let m1Stage = 0;
+  let m1PlacedMap = {};
+  let draggedM1Id = null;
+
+  const m1BaseChromos = [
+    { id: 'cA', pair: 0, side: 'left', size: 'big', origin: 'paternal', gene: 'A', label: '1쌍 파랑(A)' },
+    { id: 'ca', pair: 0, side: 'right', size: 'big', origin: 'maternal', gene: 'a', label: '1쌍 빨강(a)' },
+    { id: 'cB', pair: 1, side: 'left', size: 'big', origin: 'paternal', gene: 'B', label: '2쌍 파랑(B)' },
+    { id: 'cb', pair: 1, side: 'right', size: 'big', origin: 'maternal', gene: 'b', label: '2쌍 빨강(b)' },
+    { id: 'cD', pair: 2, side: 'left', size: 'small', origin: 'paternal', gene: 'D', label: '3쌍 파랑(D)' },
+    { id: 'cd', pair: 2, side: 'right', size: 'small', origin: 'maternal', gene: 'd', label: '3쌍 빨강(d)' },
+    { id: 'cF', pair: 3, side: 'left', size: 'small', origin: 'paternal', gene: 'F', label: '4쌍 파랑(F)' },
+    { id: 'cf', pair: 3, side: 'right', size: 'small', origin: 'maternal', gene: 'f', label: '4쌍 빨강(f)' }
+  ];
+
+  function showM1Feedback(text, isGood) {
+    const fb = document.getElementById('m1-feedback');
+    fb.textContent = text;
+    fb.style.backgroundColor = isGood ? '#dcfce7' : '#fee2e2';
+    fb.style.color = isGood ? '#166534' : '#991b1b';
+  }
+
+  function updateM1Nav(stepIdx) {
+    for (let i = 0; i < 3; i++) {
+      const el = document.getElementById(`m1-nav-${i}`);
+      el.classList.remove('active', 'done');
+      if (i < stepIdx) el.classList.add('done');
+      if (i === stepIdx) el.classList.add('active');
+    }
+  }
+
+  function initMode1() {
+    m1Stage = 0;
+    renderMode1Stage();
+  }
+
+  function renderMode1Stage() {
+    m1PlacedMap = {};
+    const fb = document.getElementById('m1-feedback');
+    fb.textContent = '';
+    fb.style.backgroundColor = 'transparent';
+
+    const workspace = document.getElementById('drag-workspace');
+    const controls = document.getElementById('m1-controls');
+
+    if (m1Stage === 0) {
+      // 1단계: 체세포 분열 (염색체 8개 일렬 배열)
+      updateM1Nav(0);
+      document.getElementById('m1-phase-desc').innerHTML = '<strong>[1단계: 체세포 분열 중기]</strong> 상동 염색체가 접합하지 않고 세포 중앙(적도판)에 <strong>8개 일렬로</strong> 배열됩니다.';
+      document.getElementById('m1-chromo-status').textContent = '체세포 분열: 8개 → 8개 (염색체 수 유지)';
+      document.getElementById('m1-mission-text').innerHTML = '💡 <strong>체세포 분열 미션:</strong> 왼쪽 복제 염색체 8개를 오른쪽 세포 중앙 적도판 8칸에 일렬로 드래그해 배치하세요!';
+
+      workspace.innerHTML = `
+        <div class="chromo-pool">
+          <div class="pool-title">📦 복제 염색체 8개 (드래그)</div>
+          <div class="pool-items" id="m1-pool"></div>
+        </div>
+        <div class="equator-board" style="padding:10px;">
+          <div class="equator-center-line"></div>
+          <div style="font-size:11px; color:#d97706; font-weight:bold; z-index:2; background:#fff; padding:2px 6px; border-radius:4px;">적도판 (8개 일렬 배열)</div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; z-index:2;">
+            <div class="drop-zone m1-dz" data-slot="mit-0" style="width:80px; height:52px;">1번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-1" style="width:80px; height:52px;">2번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-2" style="width:80px; height:52px;">3번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-3" style="width:80px; height:52px;">4번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-4" style="width:80px; height:52px;">5번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-5" style="width:80px; height:52px;">6번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-6" style="width:80px; height:52px;">7번 칸</div>
+            <div class="drop-zone m1-dz" data-slot="mit-7" style="width:80px; height:52px;">8번 칸</div>
+          </div>
+        </div>
+      `;
+
+      renderM1DragPool(m1BaseChromos);
+
+      controls.innerHTML = `
+        <button class="btn-secondary" id="btn-m1-reset">🔄 배치 초기화</button>
+        <button class="btn-action" id="btn-m1-action">✂️ 염색분체 분리 실행 (체세포 분열 완료)</button>
+      `;
+
+      document.getElementById('btn-m1-reset').onclick = () => {
+        playTone('click');
+        renderMode1Stage();
+      };
+
+      document.getElementById('btn-m1-action').onclick = () => {
+        if (Object.keys(m1PlacedMap).length < 8) {
+          triggerEffect(false);
+          addScore(-5);
+          showM1Feedback('오답! 8개의 염색체를 모두 적도판 칸에 드래그해 배치하세요.', false);
+          return;
+        }
+        triggerEffect(true);
+        addScore(30);
+        showM1Feedback('정답! 체세포 분열은 염색분체가 분리되어 염색체 8개를 가진 딸세포 2개가 만들어집니다! (+30점)', true);
+
+        workspace.innerHTML = `
+          <div style="grid-column: 1 / -1; display:flex; justify-content:center; gap:18px; padding:16px; background:#f1f5f9; border-radius:12px;">
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:8px;">
+              <div style="font-size:12px; font-weight:bold; color:#1e40af;">체세포 딸세포 1 (염색체 8개)</div>
+              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; justify-content:center;">
+                ${createChromoI('big', 'paternal', 'A')}
+                ${createChromoI('big', 'maternal', 'a')}
+                ${createChromoI('big', 'paternal', 'B')}
+                ${createChromoI('big', 'maternal', 'b')}
+                ${createChromoI('small', 'paternal', 'D')}
+                ${createChromoI('small', 'maternal', 'd')}
+                ${createChromoI('small', 'paternal', 'F')}
+                ${createChromoI('small', 'maternal', 'f')}
+              </div>
+            </div>
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:8px;">
+              <div style="font-size:12px; font-weight:bold; color:#1e40af;">체세포 딸세포 2 (염색체 8개)</div>
+              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; justify-content:center;">
+                ${createChromoI('big', 'paternal', 'A')}
+                ${createChromoI('big', 'maternal', 'a')}
+                ${createChromoI('big', 'paternal', 'B')}
+                ${createChromoI('big', 'maternal', 'b')}
+                ${createChromoI('small', 'paternal', 'D')}
+                ${createChromoI('small', 'maternal', 'd')}
+                ${createChromoI('small', 'paternal', 'F')}
+                ${createChromoI('small', 'maternal', 'f')}
+              </div>
+            </div>
+          </div>
+        `;
+        controls.innerHTML = `
+          <button class="btn-action" id="btn-to-meiosis1">➡️ 2단계: 감수 1분열 (상동 염색체 4쌍 짝 맞추기)로 이동</button>
+        `;
+        document.getElementById('btn-to-meiosis1').onclick = () => {
+          playTone('click');
+          m1Stage = 1;
+          renderMode1Stage();
+        };
+      };
+    }
+
+    else if (m1Stage === 1) {
+      // 2단계: 감수 1분열 (상동 염색체 4쌍 짝 맞추기 & 분리)
+      updateM1Nav(1);
+      document.getElementById('m1-phase-desc').innerHTML = '<strong>[2단계: 감수 1분열 중기]</strong> 유전자 대립쌍(<strong>A-a, B-b, D-d, F-f</strong>)이 같은 상동 염색체끼리 짝지어 2가 염색체 4개를 만드세요.';
+      document.getElementById('m1-chromo-status').textContent = '감수 1분열: 8개 → 4개 (염색체 수 반감)';
+      document.getElementById('m1-mission-text').innerHTML = '💡 <strong>드래그 미션:</strong> 상동 염색체(A-a, B-b, D-d, F-f)끼리 같은 줄에 마주보게 드래그해 2가 염색체 4쌍을 만드세요!';
+
+      workspace.innerHTML = `
+        <div class="chromo-pool">
+          <div class="pool-title">📦 복제 염색체 8개 (드래그)</div>
+          <div class="pool-items" id="m1-pool"></div>
+        </div>
+        <div class="equator-board">
+          <div class="equator-center-line"></div>
+          <div class="bivalent-slot-row">
+            <div class="drop-zone m1-dz" data-slot="0-left">A/a 쌍</div>
+            <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 1</span>
+            <div class="drop-zone m1-dz" data-slot="0-right">A/a 쌍</div>
+          </div>
+          <div class="bivalent-slot-row">
+            <div class="drop-zone m1-dz" data-slot="1-left">B/b 쌍</div>
+            <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 2</span>
+            <div class="drop-zone m1-dz" data-slot="1-right">B/b 쌍</div>
+          </div>
+          <div class="bivalent-slot-row">
+            <div class="drop-zone m1-dz" data-slot="2-left">D/d 쌍</div>
+            <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 3</span>
+            <div class="drop-zone m1-dz" data-slot="2-right">D/d 쌍</div>
+          </div>
+          <div class="bivalent-slot-row">
+            <div class="drop-zone m1-dz" data-slot="3-left">F/f 쌍</div>
+            <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 4</span>
+            <div class="drop-zone m1-dz" data-slot="3-right">F/f 쌍</div>
+          </div>
+        </div>
+      `;
+
+      renderM1DragPool(m1BaseChromos);
+
+      controls.innerHTML = `
+        <button class="btn-secondary" id="btn-m1-reset">🔄 배치 초기화</button>
+        <button class="btn-action" id="btn-m1-action">✂️ 상동 염색체 분리 실행 (감수 1분열 완료)</button>
+      `;
+
+      document.getElementById('btn-m1-reset').onclick = () => {
+        playTone('click');
+        renderMode1Stage();
+      };
+
+      document.getElementById('btn-m1-action').onclick = () => {
+        if (Object.keys(m1PlacedMap).length < 8) {
+          triggerEffect(false);
+          addScore(-5);
+          showM1Feedback('오답! 8개의 염색체를 모두 2가 염색체 칸에 드래그해 짝지어 주세요.', false);
+          return;
+        }
+        const pairs = [0, 1, 2, 3].map(r => ({
+          L: m1BaseChromos.find(c => c.id === m1PlacedMap[`${r}-left`]),
+          R: m1BaseChromos.find(c => c.id === m1PlacedMap[`${r}-right`])
+        }));
+
+        if (pairs.some((p, r) => p.L.pair !== r || p.R.pair !== r)) {
+          triggerEffect(false);
+          addScore(-5);
+          showM1Feedback('오답! 대립유전자 쌍(A-a, B-b, D-d, F-f)이 같은 상동 염색체끼리 같은 줄에 짝지어야 합니다.', false);
+          return;
+        }
+
+        triggerEffect(true);
+        addScore(35);
+        showM1Feedback('정답! 상동 염색체 4쌍이 분리되어 염색체 수가 절반(8개 → 4개)이 되었습니다! (+35점)', true);
+
+        workspace.innerHTML = `
+          <div style="grid-column: 1 / -1; display:flex; justify-content:center; gap:24px; padding:16px; background:#f1f5f9; border-radius:12px;">
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:10px;">
+              <div style="font-size:12px; font-weight:bold; color:#1e40af;">감수 1분열 딸세포 1 (염색체 4개)</div>
+              <div style="display:flex; gap:8px; align-items:center;">
+                ${pairs.map(p => createChromoX(p.L.size, p.L.origin, p.L.gene)).join('')}
+              </div>
+            </div>
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:10px;">
+              <div style="font-size:12px; font-weight:bold; color:#be123c;">감수 1분열 딸세포 2 (염색체 4개)</div>
+              <div style="display:flex; gap:8px; align-items:center;">
+                ${pairs.map(p => createChromoX(p.R.size, p.R.origin, p.R.gene)).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+        controls.innerHTML = `
+          <button class="btn-action" id="btn-to-meiosis2">➡️ 3단계: 감수 2분열 (염색분체 분리)로 이동</button>
+        `;
+        document.getElementById('btn-to-meiosis2').onclick = () => {
+          playTone('click');
+          m1Stage = 2;
+          renderMode1Stage();
+        };
+      };
+    }
+
+    else if (m1Stage === 2) {
+      // 3단계: 감수 2분열 (4개 -> 4개)
+      updateM1Nav(2);
+      document.getElementById('m1-phase-desc').innerHTML = '<strong>[3단계: 감수 2분열 중기]</strong> 각 딸세포에 들어간 4개의 염색체를 적도판에 일렬 배열한 후 <strong>염색분체</strong>를 분리합니다.';
+      document.getElementById('m1-chromo-status').textContent = '감수 2분열: 4개 → 4개 (생식세포 4개)';
+      document.getElementById('m1-mission-text').innerHTML = '💡 <strong>드래그 미션:</strong> 왼쪽 8개의 염색체를 세포1과 세포2의 적도판 4칸씩에 알맞게 드래그해 배열하세요!';
+
+      const m2Items = [
+        { id: 's1_A', cell: 0, size: 'big', origin: 'paternal', gene: 'A', label: '세포1 (A)' },
+        { id: 's1_B', cell: 0, size: 'big', origin: 'paternal', gene: 'B', label: '세포1 (B)' },
+        { id: 's1_D', cell: 0, size: 'small', origin: 'paternal', gene: 'D', label: '세포1 (D)' },
+        { id: 's1_F', cell: 0, size: 'small', origin: 'paternal', gene: 'F', label: '세포1 (F)' },
+        { id: 's2_a', cell: 1, size: 'big', origin: 'maternal', gene: 'a', label: '세포2 (a)' },
+        { id: 's2_b', cell: 1, size: 'big', origin: 'maternal', gene: 'b', label: '세포2 (b)' },
+        { id: 's2_d', cell: 1, size: 'small', origin: 'maternal', gene: 'd', label: '세포2 (d)' },
+        { id: 's2_f', cell: 1, size: 'small', origin: 'maternal', gene: 'f', label: '세포2 (f)' }
+      ];
+
+      workspace.innerHTML = `
+        <div class="chromo-pool">
+          <div class="pool-title">📦 딸세포 염색체 8개 (드래그)</div>
+          <div class="pool-items" id="m1-pool"></div>
+        </div>
+        <div class="equator-board" style="flex-direction:row; gap:14px;">
+          <div class="cell-membrane cell-medium" style="flex-direction:column; gap:4px; margin:0; height:255px;">
+            <div class="equator-line"></div>
+            <div class="drop-zone m1-dz" data-slot="c0-0" style="width:66px; height:52px; z-index:2;">세포1 1칸</div>
+            <div class="drop-zone m1-dz" data-slot="c0-1" style="width:66px; height:52px; z-index:2;">세포1 2칸</div>
+            <div class="drop-zone m1-dz" data-slot="c0-2" style="width:66px; height:52px; z-index:2;">세포1 3칸</div>
+            <div class="drop-zone m1-dz" data-slot="c0-3" style="width:66px; height:52px; z-index:2;">세포1 4칸</div>
+          </div>
+          <div class="cell-membrane cell-medium" style="flex-direction:column; gap:4px; margin:0; height:255px;">
+            <div class="equator-line"></div>
+            <div class="drop-zone m1-dz" data-slot="c1-0" style="width:66px; height:52px; z-index:2;">세포2 1칸</div>
+            <div class="drop-zone m1-dz" data-slot="c1-1" style="width:66px; height:52px; z-index:2;">세포2 2칸</div>
+            <div class="drop-zone m1-dz" data-slot="c1-2" style="width:66px; height:52px; z-index:2;">세포2 3칸</div>
+            <div class="drop-zone m1-dz" data-slot="c1-3" style="width:66px; height:52px; z-index:2;">세포2 4칸</div>
+          </div>
+        </div>
+      `;
+
+      renderM1DragPool(m2Items);
+
+      controls.innerHTML = `
+        <button class="btn-secondary" id="btn-m1-reset">🔄 배치 초기화</button>
+        <button class="btn-action" id="btn-m1-action">✂️ 염색분체 분리 실행 (감수 2분열 완료)</button>
+      `;
+
+      document.getElementById('btn-m1-reset').onclick = () => {
+        playTone('click');
+        renderMode1Stage();
+      };
+
+      document.getElementById('btn-m1-action').onclick = () => {
+        if (Object.keys(m1PlacedMap).length < 8) {
+          triggerEffect(false);
+          addScore(-5);
+          showM1Feedback('오답! 8개의 염색체를 모두 각 세포 적도판 칸에 드래그하세요.', false);
+          return;
+        }
+        const c0List = [0, 1, 2, 3].map(i => m2Items.find(c => c.id === m1PlacedMap[`c0-${i}`]));
+        const c1List = [0, 1, 2, 3].map(i => m2Items.find(c => c.id === m1PlacedMap[`c1-${i}`]));
+
+        if (c0List.some(c => c.cell !== 0) || c1List.some(c => c.cell !== 1)) {
+          triggerEffect(false);
+          addScore(-5);
+          showM1Feedback('오답! 세포1 염색체는 세포1 적도판에, 세포2 염색체는 세포2 적도판에 배열해야 합니다.', false);
+          return;
+        }
+
+        triggerEffect(true);
+        addScore(40);
+        showM1Feedback('완벽합니다! 총 4개의 생식세포(각 염색체 4개)가 완성되었습니다! (+40점)', true);
+
+        workspace.innerHTML = `
+          <div style="grid-column: 1 / -1; display:flex; justify-content:center; gap:10px; padding:16px; background:#f1f5f9; border-radius:12px; flex-wrap:wrap;">
+            <div class="cell-membrane cell-small" style="flex-direction:column; gap:6px;">
+              <div style="font-size:11px; font-weight:bold; color:#1e40af;">생식세포 1 (4개)</div>
+              <div style="display:flex; gap:4px;">${createChromoI('big', 'paternal', 'A')}${createChromoI('big', 'paternal', 'B')}${createChromoI('small', 'paternal', 'D')}${createChromoI('small', 'paternal', 'F')}</div>
+            </div>
+            <div class="cell-membrane cell-small" style="flex-direction:column; gap:6px;">
+              <div style="font-size:11px; font-weight:bold; color:#1e40af;">생식세포 2 (4개)</div>
+              <div style="display:flex; gap:4px;">${createChromoI('big', 'paternal', 'A')}${createChromoI('big', 'paternal', 'B')}${createChromoI('small', 'paternal', 'D')}${createChromoI('small', 'paternal', 'F')}</div>
+            </div>
+            <div class="cell-membrane cell-small" style="flex-direction:column; gap:6px;">
+              <div style="font-size:11px; font-weight:bold; color:#be123c;">생식세포 3 (4개)</div>
+              <div style="display:flex; gap:4px;">${createChromoI('big', 'maternal', 'a')}${createChromoI('big', 'maternal', 'b')}${createChromoI('small', 'maternal', 'd')}${createChromoI('small', 'maternal', 'f')}</div>
+            </div>
+            <div class="cell-membrane cell-small" style="flex-direction:column; gap:6px;">
+              <div style="font-size:11px; font-weight:bold; color:#be123c;">생식세포 4 (4개)</div>
+              <div style="display:flex; gap:4px;">${createChromoI('big', 'maternal', 'a')}${createChromoI('big', 'maternal', 'b')}${createChromoI('small', 'maternal', 'd')}${createChromoI('small', 'maternal', 'f')}</div>
+            </div>
+          </div>
+        `;
+        controls.innerHTML = `
+          <button class="btn-secondary" id="btn-m1-restart">🔁 처음부터 다시 복습하기</button>
+          <button class="btn-action" id="btn-go-mode2">🧫 생식세포 만들기 &amp; 개체 탄생으로 이동 ▶</button>
+        `;
+        document.getElementById('btn-m1-restart').onclick = () => {
+          playTone('click');
+          initMode1();
+        };
+        document.getElementById('btn-go-mode2').onclick = () => {
+          playTone('click');
+          document.getElementById('mode1-screen').style.display = 'none';
+          document.getElementById('mode2-screen').style.display = 'flex';
+          resetMode2();
+        };
+      };
+    }
+  }
+
+  function renderM1DragPool(itemList) {
+    const pool = document.getElementById('m1-pool');
+    if (!pool) return;
+
+    const placedIds = Object.values(m1PlacedMap);
+    const unplaced = itemList.filter(c => !placedIds.includes(c.id));
+
+    pool.innerHTML = unplaced.map(c => `
+      <div class="draggable-chromo" draggable="true" data-id="${c.id}">
+        ${createChromoX(c.size, c.origin, c.gene)}
+        <span style="font-size:10px; color:#475569; pointer-events:none;">${c.label}</span>
+      </div>
+    `).join('');
+
+    pool.querySelectorAll('.draggable-chromo').forEach(el => {
+      el.addEventListener('dragstart', (e) => {
+        draggedM1Id = el.dataset.id;
+        e.dataTransfer.setData('text/plain', draggedM1Id);
+      });
+    });
+
+    document.querySelectorAll('.m1-dz').forEach(zone => {
+      const slot = zone.dataset.slot;
+      const cId = m1PlacedMap[slot];
+      if (cId) {
+        const c = itemList.find(item => item.id === cId);
+        zone.classList.add('filled');
+        zone.innerHTML = `${createChromoX(c.size, c.origin, c.gene)}`;
+      } else {
+        zone.classList.remove('filled');
+        if (slot.startsWith('mit-')) zone.innerHTML = `${Number(slot.split('-')[1]) + 1}번 칸`;
+        else if (slot.startsWith('0-')) zone.innerHTML = `A/a 쌍`;
+        else if (slot.startsWith('1-')) zone.innerHTML = `B/b 쌍`;
+        else if (slot.startsWith('2-')) zone.innerHTML = `D/d 쌍`;
+        else if (slot.startsWith('3-')) zone.innerHTML = `F/f 쌍`;
+        else if (slot.startsWith('c0-')) zone.innerHTML = `세포1 칸`;
+        else if (slot.startsWith('c1-')) zone.innerHTML = `세포2 칸`;
+      }
+
+      zone.ondragover = (e) => {
+        e.preventDefault();
+        zone.classList.add('drag-over');
+      };
+      zone.ondragleave = () => zone.classList.remove('drag-over');
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const id = e.dataTransfer.getData('text/plain') || draggedM1Id;
+        if (!id) return;
+        playTone('click');
+        for (const k in m1PlacedMap) {
+          if (m1PlacedMap[k] === id) delete m1PlacedMap[k];
+        }
+        m1PlacedMap[slot] = id;
+        renderM1DragPool(itemList);
+      };
+      zone.onclick = () => {
+        if (m1PlacedMap[slot]) {
+          playTone('click');
+          delete m1PlacedMap[slot];
+          renderM1DragPool(itemList);
+        }
+      };
+    });
+  }
+
+  // ==========================================
+  // 4. [모드 2] 생식세포 만들기 (염색체 6개 드래그) & 9가지 다중 유전자 조합 (개체 형태 포함)
+  // ==========================================
+  let stage = 0;
+  let m2Placed1 = {};
+  const m2ChromoList1 = [
+    { id: 'm1_A', pair: 0, size: 'big', origin: 'paternal', gene: 'A', label: '큰 파랑(A)' },
+    { id: 'm1_a', pair: 0, size: 'big', origin: 'maternal', gene: 'a', label: '큰 빨강(a)' },
+    { id: 'm1_B', pair: 1, size: 'small', origin: 'paternal', gene: 'B', label: '중간 파랑(B)' },
+    { id: 'm1_b', pair: 1, size: 'small', origin: 'maternal', gene: 'b', label: '중간 빨강(b)' },
+    { id: 'm1_D', pair: 2, size: 'small', origin: 'paternal', gene: 'D', label: '작은 파랑(D)' },
+    { id: 'm1_d', pair: 2, size: 'small', origin: 'maternal', gene: 'd', label: '작은 빨강(d)' }
+  ];
+
+  let m2Placed2 = {};
+  let m2Cell1Chromos = [];
+  let m2Cell2Chromos = [];
+  let draggedM2Id = null;
+
+  // 9가지 유전자 유형 (개체 형태 유형 추가 + 각 유형당 5개 선택지 + 1~2개 이상 선택 가능 + 색깔 혼합)
+  const geneTypesConfig = [
+    {
+      key: 'shape',
+      title: '1. 개체 형태 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'T1', label: '둥근 물방울형(T1)' },
+        { val: 'T2', label: '몽실 구름형(T2)' },
+        { val: 'T3', label: '네모 큐브형(T3)' },
+        { val: 'T4', label: '유선형 별빛(T4)' },
+        { val: 't',  label: '하트 체형(t)' }
+      ]
+    },
+    {
+      key: 'body',
+      title: '2. 몸 색깔 유전자 (색 혼합 가능)',
+      isColor: true,
+      options: [
+        { val: 'A1', label: '파랑(A1)', rgb: [59, 130, 246] },
+        { val: 'A2', label: '빨강(A2)', rgb: [239, 68, 68] },
+        { val: 'A3', label: '노랑(A3)', rgb: [250, 204, 21] },
+        { val: 'A4', label: '초록(A4)', rgb: [34, 197, 94] },
+        { val: 'a',  label: '하양(a)',  rgb: [241, 245, 249] }
+      ]
+    },
+    {
+      key: 'eye',
+      title: '3. 눈동자 색 유전자 (색 혼합 가능)',
+      isColor: true,
+      options: [
+        { val: 'E1', label: '파랑(E1)', rgb: [37, 99, 235] },
+        { val: 'E2', label: '빨강(E2)', rgb: [220, 38, 38] },
+        { val: 'E3', label: '노랑(E3)', rgb: [234, 179, 8] },
+        { val: 'E4', label: '초록(E4)', rgb: [22, 163, 74] },
+        { val: 'e',  label: '검정(e)',  rgb: [17, 24, 39] }
+      ]
+    },
+    {
+      key: 'cheek',
+      title: '4. 볼터치 색 유전자 (색 혼합 가능)',
+      isColor: true,
+      options: [
+        { val: 'C1', label: '분홍(C1)', rgb: [244, 114, 182] },
+        { val: 'C2', label: '주황(C2)', rgb: [251, 146, 60] },
+        { val: 'C3', label: '보라(C3)', rgb: [168, 85, 247] },
+        { val: 'C4', label: '하늘(C4)', rgb: [56, 189, 248] },
+        { val: 'c',  label: '없음(c)',  rgb: null }
+      ]
+    },
+    {
+      key: 'horn',
+      title: '5. 뿔 모양 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'B1', label: '가운데 외뿔(B1)' },
+        { val: 'B2', label: '양쪽 쌍뿔(B2)' },
+        { val: 'B3', label: '번개 뿔(B3)' },
+        { val: 'B4', label: '새싹 뿔(B4)' },
+        { val: 'b',  label: '민머리(b)' }
+      ]
+    },
+    {
+      key: 'ear',
+      title: '6. 귀 모양 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'R1', label: '둥근 귀(R1)' },
+        { val: 'R2', label: '뾰족 귀(R2)' },
+        { val: 'R3', label: '날개 귀(R3)' },
+        { val: 'R4', label: '별 귀(R4)' },
+        { val: 'r',  label: '귀 없음(r)' }
+      ]
+    },
+    {
+      key: 'stripe',
+      title: '7. 배 무늬 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'S1', label: '줄무늬(S1)' },
+        { val: 'S2', label: '물방울(S2)' },
+        { val: 'S3', label: '하트(S3)' },
+        { val: 'S4', label: '별무늬(S4)' },
+        { val: 's',  label: '민무늬(s)' }
+      ]
+    },
+    {
+      key: 'mouth',
+      title: '8. 입 표정 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'M1', label: '방긋 웃음(M1)' },
+        { val: 'M2', label: '고양이 입(M2)' },
+        { val: 'M3', label: '놀란 입(M3)' },
+        { val: 'M4', label: '메롱 입(M4)' },
+        { val: 'm',  label: '일자 입(m)' }
+      ]
+    },
+    {
+      key: 'crown',
+      title: '9. 머리 장식 유전자 (1~2개 이상)',
+      isColor: false,
+      options: [
+        { val: 'W1', label: '황금 왕관(W1)' },
+        { val: 'W2', label: '리본(W2)' },
+        { val: 'W3', label: '별빛(W3)' },
+        { val: 'W4', label: '네잎클로버(W4)' },
+        { val: 'w',  label: '장식 없음(w)' }
+      ]
+    }
+  ];
+
+  let chosenGenes = {
+    shape: [],
+    body: [],
+    eye: [],
+    cheek: [],
+    horn: [],
+    ear: [],
+    stripe: [],
+    mouth: [],
+    crown: []
+  };
+
+  function showM2Feedback(text, isGood) {
+    const fb = document.getElementById('feedback-badge');
+    fb.textContent = text;
+    fb.style.backgroundColor = isGood ? '#dcfce7' : '#fee2e2';
+    fb.style.color = isGood ? '#166534' : '#991b1b';
+  }
+
+  function updateM2Nav(stepIdx) {
+    for (let i = 0; i < 4; i++) {
+      const el = document.getElementById(`nav-${i}`);
+      el.classList.remove('active', 'done');
+      if (i < stepIdx) el.classList.add('done');
+      if (i === stepIdx) el.classList.add('active');
+    }
+  }
+
+  function renderMode2() {
+    const cellBoard = document.getElementById('cell-board');
+    const controlButtons = document.getElementById('control-buttons');
+    const missionText = document.getElementById('mission-text');
+    const phaseDesc = document.getElementById('phase-desc');
+    const chromoStatus = document.getElementById('chromo-status');
+    const fb = document.getElementById('feedback-badge');
+    fb.textContent = '';
+    fb.style.backgroundColor = 'transparent';
+
+    if (stage === 0) {
+      updateM2Nav(0);
+      phaseDesc.innerHTML = '<strong>[간기 - 복제 전]</strong> 모세포 안에 부모에게서 물려받은 상동 염색체 3쌍(총 6개)이 있습니다.';
+      chromoStatus.textContent = '현재 염색체 수: 6개 (염색분체 1개씩)';
+      missionText.innerHTML = '💡 <strong>미션:</strong> 감수 분열을 시작하기 전에 먼저 6개의 유전물질을 복제하세요.';
+
+      cellBoard.innerHTML = `
+        <div class="cell-membrane cell-large">
+          <div style="display:flex; gap:18px; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoI('big', 'paternal', 'A')}
+              ${createChromoI('big', 'maternal', 'a')}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoI('small', 'paternal', 'B')}
+              ${createChromoI('small', 'maternal', 'b')}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoI('small', 'paternal', 'D')}
+              ${createChromoI('small', 'maternal', 'd')}
+            </div>
+          </div>
+        </div>
+      `;
+      controlButtons.innerHTML = `
+        <button class="btn-action" id="btn-replicate">🧬 유전물질 복제 실행 (간기 완료)</button>
+      `;
+      document.getElementById('btn-replicate').onclick = () => {
+        addScore(10);
+        triggerEffect(true);
+        stage = 1;
+        renderMode2();
+      };
+    }
+
+    else if (stage === 1) {
+      updateM2Nav(0);
+      phaseDesc.innerHTML = '<strong>[간기 - 복제 완료]</strong> 각 염색체가 복제되어 2개의 염색분체(X자 모양)가 동원체로 연결되었습니다.';
+      chromoStatus.textContent = '현재 염색체 수: 6개 (유전물질 2배 복제 완료)';
+      missionText.innerHTML = '💡 <strong>미션:</strong> 복제가 완료되었습니다! 감수 1분열(3쌍 드래그 배열)을 시작하세요.';
+
+      cellBoard.innerHTML = `
+        <div class="cell-membrane cell-large">
+          <div style="display:flex; gap:20px; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoX('big', 'paternal', 'A')}
+              ${createChromoX('big', 'maternal', 'a')}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoX('small', 'paternal', 'B')}
+              ${createChromoX('small', 'maternal', 'b')}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              ${createChromoX('small', 'paternal', 'D')}
+              ${createChromoX('small', 'maternal', 'd')}
+            </div>
+          </div>
+        </div>
+      `;
+      controlButtons.innerHTML = `
+        <button class="btn-action" id="btn-to-m1">➡️ 감수 1분열 시작 (드래그로 2가 염색체 3쌍 배열)</button>
+      `;
+      document.getElementById('btn-to-m1').onclick = () => {
+        playTone('click');
+        m2Placed1 = {};
+        stage = 2;
+        renderMode2();
+      };
+    }
+
+    else if (stage === 2) {
+      updateM2Nav(1);
+      phaseDesc.innerHTML = '<strong>[감수 1분열 중기]</strong> 염색체 6개를 직접 <strong>드래그</strong>하여 적도판 양쪽에 2가 염색체 3쌍으로 배열하세요.';
+      chromoStatus.textContent = '감수 1분열: 6개 → 3개 (상동 염색체 분리)';
+      missionText.innerHTML = '💡 <strong>드래그 미션:</strong> 왼쪽 염색체들을 오른쪽 적도판의 상동 염색체 쌍(A-a, B-b, D-d) 칸으로 드래그하세요!';
+
+      cellBoard.innerHTML = `
+        <div class="drag-workspace" style="margin-bottom:0;">
+          <div class="chromo-pool">
+            <div class="pool-title">📦 복제 염색체 6개 (드래그)</div>
+            <div class="pool-items" id="m2-pool-1"></div>
+          </div>
+          <div class="equator-board">
+            <div class="equator-center-line"></div>
+            <div class="bivalent-slot-row">
+              <div class="drop-zone m2-dz1" data-slot="0-left">A/a 쌍</div>
+              <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 1</span>
+              <div class="drop-zone m2-dz1" data-slot="0-right">A/a 쌍</div>
+            </div>
+            <div class="bivalent-slot-row">
+              <div class="drop-zone m2-dz1" data-slot="1-left">B/b 쌍</div>
+              <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 2</span>
+              <div class="drop-zone m2-dz1" data-slot="1-right">B/b 쌍</div>
+            </div>
+            <div class="bivalent-slot-row">
+              <div class="drop-zone m2-dz1" data-slot="2-left">D/d 쌍</div>
+              <span style="font-size:11px; font-weight:bold; color:#d97706;">↔ 2가 염색체 3</span>
+              <div class="drop-zone m2-dz1" data-slot="2-right">D/d 쌍</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderM2DragStep1();
+
+      controlButtons.innerHTML = `
+        <button class="btn-secondary" id="btn-m2-reset1">🔄 배치 초기화</button>
+        <button class="btn-action" id="btn-split-1">✂️ 상동 염색체 분리 실행 (감수 1분열 완료)</button>
+      `;
+
+      document.getElementById('btn-m2-reset1').onclick = () => {
+        playTone('click');
+        m2Placed1 = {};
+        renderM2DragStep1();
+      };
+
+      document.getElementById('btn-split-1').onclick = () => {
+        if (Object.keys(m2Placed1).length < 6) {
+          triggerEffect(false);
+          addScore(-5);
+          showM2Feedback('오답! 6개의 염색체를 모두 드래그해 적도판에 배열하세요.', false);
+          return;
+        }
+        const pairs = [0, 1, 2].map(r => ({
+          L: m2ChromoList1.find(c => c.id === m2Placed1[`${r}-left`]),
+          R: m2ChromoList1.find(c => c.id === m2Placed1[`${r}-right`])
+        }));
+
+        if (pairs.some((p, r) => p.L.pair !== r || p.R.pair !== r)) {
+          triggerEffect(false);
+          addScore(-5);
+          showM2Feedback('오답! 각 줄에 같은 크기의 상동 염색체 쌍(A-a, B-b, D-d)을 배치하세요.', false);
+          return;
+        }
+
+        m2Cell1Chromos = pairs.map((p, i) => ({ ...p.L, uid: `s2_c1_${i}`, targetCell: 1 }));
+        m2Cell2Chromos = pairs.map((p, i) => ({ ...p.R, uid: `s2_c2_${i}`, targetCell: 2 }));
+
+        addScore(30);
+        triggerEffect(true);
+        m2Placed2 = {};
+        stage = 3;
+        renderMode2();
+      };
+    }
+
+    else if (stage === 3) {
+      updateM2Nav(2);
+      phaseDesc.innerHTML = '<strong>[감수 2분열 중기]</strong> 반감된 2개의 세포에서 염색체를 적도판에 드래그해 일렬 배열한 후 <strong>염색분체</strong>를 분리하세요.';
+      chromoStatus.textContent = '감수 2분열: 3개 → 3개 (염색분체 분리)';
+      missionText.innerHTML = '💡 <strong>드래그 미션:</strong> 왼쪽의 염색체 6개를 각 딸세포(세포 1, 세포 2)의 적도판 3칸씩에 드래그하세요!';
+
+      cellBoard.innerHTML = `
+        <div class="drag-workspace" style="margin-bottom:0;">
+          <div class="chromo-pool">
+            <div class="pool-title">📦 딸세포 염색체 6개 (드래그)</div>
+            <div class="pool-items" id="m2-pool-2"></div>
+          </div>
+          <div class="equator-board" style="flex-direction:row; gap:16px;">
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:5px; margin:0; height:245px;">
+              <div class="equator-line"></div>
+              <div style="font-size:11px; font-weight:bold; color:#1e40af; z-index:2; background:#fff; padding:1px 5px; border-radius:4px;">딸세포 1 적도판</div>
+              <div class="drop-zone m2-dz2" data-slot="cell1-0" style="width:70px; height:52px; z-index:2;">세포1 1칸</div>
+              <div class="drop-zone m2-dz2" data-slot="cell1-1" style="width:70px; height:52px; z-index:2;">세포1 2칸</div>
+              <div class="drop-zone m2-dz2" data-slot="cell1-2" style="width:70px; height:52px; z-index:2;">세포1 3칸</div>
+            </div>
+            <div class="cell-membrane cell-medium" style="flex-direction:column; gap:5px; margin:0; height:245px;">
+              <div class="equator-line"></div>
+              <div style="font-size:11px; font-weight:bold; color:#be123c; z-index:2; background:#fff; padding:1px 5px; border-radius:4px;">딸세포 2 적도판</div>
+              <div class="drop-zone m2-dz2" data-slot="cell2-0" style="width:70px; height:52px; z-index:2;">세포2 1칸</div>
+              <div class="drop-zone m2-dz2" data-slot="cell2-1" style="width:70px; height:52px; z-index:2;">세포2 2칸</div>
+              <div class="drop-zone m2-dz2" data-slot="cell2-2" style="width:70px; height:52px; z-index:2;">세포2 3칸</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderM2DragStep2();
+
+      controlButtons.innerHTML = `
+        <button class="btn-secondary" id="btn-m2-reset2">🔄 배치 초기화</button>
+        <button class="btn-action" id="btn-split-2">✂️ 염색분체 분리 실행 (감수 2분열 완료)</button>
+      `;
+
+      document.getElementById('btn-m2-reset2').onclick = () => {
+        playTone('click');
+        m2Placed2 = {};
+        renderM2DragStep2();
+      };
+
+      document.getElementById('btn-split-2').onclick = () => {
+        if (Object.keys(m2Placed2).length < 6) {
+          triggerEffect(false);
+          addScore(-5);
+          showM2Feedback('오답! 6개의 염색체를 모두 각 딸세포 적도판 칸으로 드래그하세요.', false);
+          return;
+        }
+        const allItems = [...m2Cell1Chromos, ...m2Cell2Chromos];
+        const c1List = [0, 1, 2].map(i => allItems.find(c => c.uid === m2Placed2[`cell1-${i}`]));
+        const c2List = [0, 1, 2].map(i => allItems.find(c => c.uid === m2Placed2[`cell2-${i}`]));
+
+        if (c1List.some(c => c.targetCell !== 1) || c2List.some(c => c.targetCell !== 2)) {
+          triggerEffect(false);
+          addScore(-5);
+          showM2Feedback('오답! 딸세포 1의 염색체는 딸세포 1 적도판에, 딸세포 2의 염색체는 딸세포 2 적도판에 배치하세요.', false);
+          return;
+        }
+
+        addScore(30);
+        triggerEffect(true);
+        stage = 4;
+        renderMode2();
+      };
+    }
+
+    else if (stage === 4) {
+      updateM2Nav(3);
+      phaseDesc.innerHTML = '<strong>[9가지 유전자 선택 &amp; 수정]</strong> 개체 형태와 색깔 유형 등 9가지 유형마다 <strong>1~2개 이상</strong> 고르세요!';
+      chromoStatus.textContent = '생식세포(3개) + 상대 생식세포(3개) → 수정란(6개)';
+      missionText.innerHTML = '💡 <strong>최종 미션:</strong> 개체 형태·몸색 등 9가지 유형(각 5개 선택지)에서 1~2개 이상 고른 뒤 개체를 탄생시키세요!';
+
+      cellBoard.innerHTML = `
+        <div class="gene-builder-box">
+          <div style="font-size:12.5px; font-weight:bold; color:#1e3a8a; margin-bottom:8px;">
+            🧬 나만의 생식세포 유전자 조합 (개체 형태 포함 9가지 유형 · 1~2개 이상 선택 가능)
+          </div>
+          <div class="gene-grid">
+            ${geneTypesConfig.map(gType => {
+              const pickedList = chosenGenes[gType.key];
+              return `
+              <div class="gene-type-card ${pickedList.length > 0 ? 'completed' : ''}">
+                <div class="gene-type-header">
+                  <span>${gType.title}</span>
+                  <span style="font-size:11px; color:${pickedList.length > 0 ? '#16a34a' : '#64748b'};">
+                    ${pickedList.length > 0 ? pickedList.length + '개 선택됨' : '미선택'}
+                  </span>
+                </div>
+                <div class="gene-choices">
+                  ${gType.options.map(opt => {
+                    const isPicked = pickedList.includes(opt.val);
+                    return `
+                    <button class="gene-choice-btn ${isPicked ? 'picked' : ''}" data-key="${gType.key}" data-val="${opt.val}">
+                      ${opt.label}
+                    </button>
+                  `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      cellBoard.querySelectorAll('.gene-choice-btn').forEach(btn => {
+        btn.onclick = () => {
+          playTone('click');
+          const key = btn.dataset.key;
+          const val = btn.dataset.val;
+          const arr = chosenGenes[key];
+          const idx = arr.indexOf(val);
+          if (idx > -1) {
+            arr.splice(idx, 1);
+          } else {
+            arr.push(val);
+          }
+          updateCustomGameteSummary();
+          renderMode2();
+        };
+      });
+
+      controlButtons.innerHTML = `
+        <button class="btn-secondary" id="btn-restart-cycle">🔁 처음부터 다시 실험하기</button>
+        <button class="btn-action" id="btn-fertilize-now">🐣 수정하여 완성된 개체 탄생시키기</button>
+      `;
+
+      document.getElementById('btn-restart-cycle').onclick = () => {
+        playTone('click');
+        resetMode2();
+      };
+
+      document.getElementById('btn-fertilize-now').onclick = () => {
+        const allPicked = Object.values(chosenGenes).every(arr => arr.length >= 1);
+        if (!allPicked) {
+          triggerEffect(false);
+          addScore(-5);
+          showM2Feedback('오답! 9가지 유전자 유형마다 최소 1개 이상씩 모두 선택해야 합니다.', false);
+          return;
+        }
+        performFertilization();
+      };
+    }
+  }
+
+  function renderM2DragStep1() {
+    const pool = document.getElementById('m2-pool-1');
+    if (!pool) return;
+    const placedIds = Object.values(m2Placed1);
+    const unplaced = m2ChromoList1.filter(c => !placedIds.includes(c.id));
+
+    pool.innerHTML = unplaced.map(c => `
+      <div class="draggable-chromo" draggable="true" data-id="${c.id}">
+        ${createChromoX(c.size, c.origin, c.gene)}
+        <span style="font-size:10px; color:#475569; pointer-events:none;">${c.label}</span>
+      </div>
+    `).join('');
+
+    pool.querySelectorAll('.draggable-chromo').forEach(el => {
+      el.addEventListener('dragstart', (e) => {
+        draggedM2Id = el.dataset.id;
+        e.dataTransfer.setData('text/plain', draggedM2Id);
+      });
+    });
+
+    document.querySelectorAll('.m2-dz1').forEach(zone => {
+      const slot = zone.dataset.slot;
+      const cId = m2Placed1[slot];
+      if (cId) {
+        const c = m2ChromoList1.find(item => item.id === cId);
+        zone.classList.add('filled');
+        zone.innerHTML = `${createChromoX(c.size, c.origin, c.gene)}`;
+      } else {
+        zone.classList.remove('filled');
+        if (slot.startsWith('0')) zone.innerHTML = `A/a 쌍`;
+        else if (slot.startsWith('1')) zone.innerHTML = `B/b 쌍`;
+        else zone.innerHTML = `D/d 쌍`;
+      }
+
+      zone.ondragover = (e) => {
+        e.preventDefault();
+        zone.classList.add('drag-over');
+      };
+      zone.ondragleave = () => zone.classList.remove('drag-over');
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const id = e.dataTransfer.getData('text/plain') || draggedM2Id;
+        if (!id) return;
+        playTone('click');
+        for (const k in m2Placed1) {
+          if (m2Placed1[k] === id) delete m2Placed1[k];
+        }
+        m2Placed1[slot] = id;
+        renderM2DragStep1();
+      };
+      zone.onclick = () => {
+        if (m2Placed1[slot]) {
+          playTone('click');
+          delete m2Placed1[slot];
+          renderM2DragStep1();
+        }
+      };
+    });
+  }
+
+  function renderM2DragStep2() {
+    const pool = document.getElementById('m2-pool-2');
+    if (!pool) return;
+    const allItems = [...m2Cell1Chromos, ...m2Cell2Chromos];
+    const placedIds = Object.values(m2Placed2);
+    const unplaced = allItems.filter(c => !placedIds.includes(c.uid));
+
+    pool.innerHTML = unplaced.map(c => `
+      <div class="draggable-chromo" draggable="true" data-uid="${c.uid}">
+        ${createChromoX(c.size, c.origin, c.gene)}
+        <span style="font-size:10px; color:#475569; pointer-events:none;">세포${c.targetCell} (${c.gene})</span>
+      </div>
+    `).join('');
+
+    pool.querySelectorAll('.draggable-chromo').forEach(el => {
+      el.addEventListener('dragstart', (e) => {
+        draggedM2Id = el.dataset.uid;
+        e.dataTransfer.setData('text/plain', draggedM2Id);
+      });
+    });
+
+    document.querySelectorAll('.m2-dz2').forEach(zone => {
+      const slot = zone.dataset.slot;
+      const uid = m2Placed2[slot];
+      if (uid) {
+        const c = allItems.find(item => item.uid === uid);
+        zone.classList.add('filled');
+        zone.innerHTML = `${createChromoX(c.size, c.origin, c.gene)}`;
+      } else {
+        zone.classList.remove('filled');
+        zone.innerHTML = slot.startsWith('cell1') ? '세포1 칸' : '세포2 칸';
+      }
+
+      zone.ondragover = (e) => {
+        e.preventDefault();
+        zone.classList.add('drag-over');
+      };
+      zone.ondragleave = () => zone.classList.remove('drag-over');
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const id = e.dataTransfer.getData('text/plain') || draggedM2Id;
+        if (!id) return;
+        playTone('click');
+        for (const k in m2Placed2) {
+          if (m2Placed2[k] === id) delete m2Placed2[k];
+        }
+        m2Placed2[slot] = id;
+        renderM2DragStep2();
+      };
+      zone.onclick = () => {
+        if (m2Placed2[slot]) {
+          playTone('click');
+          delete m2Placed2[slot];
+          renderM2DragStep2();
+        }
+      };
+    });
+  }
+
+  // RGB 색상 배열을 평균 내어 새로운 혼합 색상을 만드는 헬퍼
+  function mixRgbColors(rgbList, fallbackHex) {
+    const valid = rgbList.filter(c => Array.isArray(c));
+    if (valid.length === 0) return fallbackHex;
+    const sum = valid.reduce((acc, cur) => [acc[0] + cur[0], acc[1] + cur[1], acc[2] + cur[2]], [0, 0, 0]);
+    const r = Math.round(sum[0] / valid.length);
+    const g = Math.round(sum[1] / valid.length);
+    const b = Math.round(sum[2] / valid.length);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function getMixedColorInfo(typeKey, fallbackHex, defaultName) {
+    const config = geneTypesConfig.find(t => t.key === typeKey);
+    const pickedVals = chosenGenes[typeKey];
+    const pickedOpts = config.options.filter(o => pickedVals.includes(o.val));
+    const validRgbs = pickedOpts.map(o => o.rgb).filter(r => r !== null);
+
+    if (validRgbs.length === 0) {
+      return { cssColor: fallbackHex, desc: defaultName };
+    }
+    const mixedCss = mixRgbColors(validRgbs, fallbackHex);
+    const names = pickedOpts.filter(o => o.rgb !== null).map(o => o.label.split('(')[0]);
+    const desc = names.length >= 2 ? `${names.join('+')} 혼합색` : `${names[0]}색`;
+    return { cssColor: mixedCss, desc };
+  }
+
+  function updateCustomGameteSummary() {
+    const box = document.getElementById('custom-gamete-summary');
+    const hint = document.getElementById('gamete-hint');
+    const completedTypes = Object.values(chosenGenes).filter(arr => arr.length > 0).length;
+
+    hint.textContent = `${completedTypes} / 9 유형 선택 완료`;
+    if (completedTypes === 0) {
+      box.classList.remove('ready');
+      return;
+    }
+
+    box.classList.add('ready');
+    const formatGenes = (arr) => arr.length > 0 ? arr.join('+') : '?';
+
+    box.innerHTML = `
+      <div><strong>생식세포 유전자:</strong> <span style="color:#1d4ed8; font-weight:bold;">[${formatGenes(chosenGenes.shape)}, ${formatGenes(chosenGenes.body)}, ${formatGenes(chosenGenes.eye)}, ${formatGenes(chosenGenes.cheek)}, ${formatGenes(chosenGenes.horn)}, ${formatGenes(chosenGenes.ear)}, ${formatGenes(chosenGenes.stripe)}, ${formatGenes(chosenGenes.mouth)}, ${formatGenes(chosenGenes.crown)}]</span></div>
+      <div style="font-size:11px; color:#475569; margin-top:4px;">
+        • 형태: <strong>${formatGenes(chosenGenes.shape)}</strong> | 몸색: <strong>${formatGenes(chosenGenes.body)}</strong> | 눈색: <strong>${formatGenes(chosenGenes.eye)}</strong><br>
+        • 볼색: <strong>${formatGenes(chosenGenes.cheek)}</strong> | 뿔: <strong>${formatGenes(chosenGenes.horn)}</strong> | 귀: <strong>${formatGenes(chosenGenes.ear)}</strong><br>
+        • 무늬: <strong>${formatGenes(chosenGenes.stripe)}</strong> | 입: <strong>${formatGenes(chosenGenes.mouth)}</strong> | 장식: <strong>${formatGenes(chosenGenes.crown)}</strong>
+      </div>
+    `;
+  }
+
+  function performFertilization() {
+    addScore(50);
+    triggerEffect(true);
+    showM2Feedback('수정 성공! 개체 형태와 색깔이 조합된 나만의 개체가 탄생했습니다! (+50점)', true);
+
+    // 1번: 개체 형태(체형) 조합 처리
+    const shapes = chosenGenes.shape;
+    let shapeClasses = ['slime-body'];
+    let shapeNames = [];
+    if (shapes.includes('T1')) shapeNames.push('둥근 물방울형');
+    if (shapes.includes('T2')) { shapeClasses.push('shape-cloud'); shapeNames.push('몽실 구름형'); }
+    if (shapes.includes('T3')) { shapeClasses.push('shape-cube'); shapeNames.push('네모 큐브형'); }
+    if (shapes.includes('T4')) { shapeClasses.push('shape-star'); shapeNames.push('유선형 별빛'); }
+    if (shapes.includes('t'))  { shapeClasses.push('shape-heart'); shapeNames.push('하트 체형'); }
+    const shapeDesc = shapeNames.length >= 2 ? `${shapeNames.join('+')} 조합` : shapeNames[0];
+
+    // 2~4번: 색깔 유전자 혼합 처리
+    const bodyInfo = getMixedColorInfo('body', '#f1f5f9', '하얀색');
+    const eyeInfo = getMixedColorInfo('eye', '#111827', '검정색');
+    const cheekInfo = getMixedColorInfo('cheek', 'transparent', '없음');
+    const hasCheek = cheekInfo.cssColor !== 'transparent';
+
+    // 5번: 뿔 조합
+    const horns = chosenGenes.horn;
+    let hornHTML = '';
+    if (horns.includes('B1')) hornHTML += '<div class="slime-horn-center"></div>';
+    if (horns.includes('B2')) hornHTML += '<div class="slime-horn-left"></div><div class="slime-horn-right"></div>';
+    if (horns.includes('B3')) hornHTML += '<div style="position:absolute; top:-16px; left:14px; font-size:12px;">⚡</div>';
+    if (horns.includes('B4')) hornHTML += '<div style="position:absolute; top:-16px; right:14px; font-size:12px;">🌱</div>';
+
+    // 6번: 귀 조합
+    const ears = chosenGenes.ear;
+    let earHTML = '';
+    if (ears.includes('R1')) earHTML += '<div class="slime-ear-left"></div><div class="slime-ear-right"></div>';
+    if (ears.includes('R2')) earHTML += '<div class="slime-ear-pointy-left"></div><div class="slime-ear-pointy-right"></div>';
+    if (ears.includes('R3')) earHTML += '<div style="position:absolute; left:-13px; top:14px; font-size:13px;">🪽</div><div style="position:absolute; right:-13px; top:14px; font-size:13px;">🪽</div>';
+    if (ears.includes('R4')) earHTML += '<div style="position:absolute; left:-8px; top:2px; font-size:11px;">⭐</div><div style="position:absolute; right:-8px; top:2px; font-size:11px;">⭐</div>';
+
+    // 7번: 배 무늬 조합
+    const stripes = chosenGenes.stripe;
+    let patternTokens = [];
+    if (stripes.includes('S1')) patternTokens.push('═══');
+    if (stripes.includes('S2')) patternTokens.push('● ● ●');
+    if (stripes.includes('S3')) patternTokens.push('♥ ♥');
+    if (stripes.includes('S4')) patternTokens.push('★ ★');
+    const stripeHTML = patternTokens.length > 0
+      ? `<div class="slime-pattern-wrap">${patternTokens.map(p => `<span>${p}</span>`).join('')}</div>`
+      : '';
+
+    // 8번: 입 표정 조합
+    const mouths = chosenGenes.mouth;
+    let mouthSymbol = '—';
+    if (mouths.includes('M1') && mouths.includes('M2')) mouthSymbol = 'ω';
+    else if (mouths.includes('M1')) mouthSymbol = '◡';
+    else if (mouths.includes('M2')) mouthSymbol = 'ㅅ';
+    else if (mouths.includes('M3')) mouthSymbol = 'o';
+    else if (mouths.includes('M4')) mouthSymbol = '😛';
+
+    // 9번: 머리 장식 조합
+    const crowns = chosenGenes.crown;
+    let crownIcons = [];
+    if (crowns.includes('W1')) crownIcons.push('👑');
+    if (crowns.includes('W2')) crownIcons.push('🎀');
+    if (crowns.includes('W3')) crownIcons.push('✨');
+    if (crowns.includes('W4')) crownIcons.push('🍀');
+    const crownHTML = crownIcons.length > 0 ? `<div class="slime-crown">${crownIcons.join('')}</div>` : '';
+
+    const cheekHTML = hasCheek ? '<div class="slime-blush-left"></div><div class="slime-blush-right"></div>' : '';
+
+    document.getElementById('monster-preview').innerHTML = `
+      <div class="${shapeClasses.join(' ')}" style="background-color: ${bodyInfo.cssColor}; --pupil-color: ${eyeInfo.cssColor}; --cheek-color: ${cheekInfo.cssColor};">
+        ${earHTML}
+        ${hornHTML}
+        ${crownHTML}
+        <div class="slime-eyes">
+          <div class="slime-eye"></div>
+          <div class="slime-eye"></div>
+        </div>
+        ${cheekHTML}
+        <div class="slime-mouth">${mouthSymbol}</div>
+        ${stripeHTML}
+      </div>
+    `;
+
+    document.getElementById('trait-desc').innerHTML = `
+      <div><strong>개체 형태 &amp; 색깔:</strong> <strong>${shapeDesc}</strong> / 몸(<strong>${bodyInfo.desc}</strong>)</div>
+      <div>• 눈/볼 색깔: <strong>${eyeInfo.desc}</strong> / <strong>${cheekInfo.desc}</strong></div>
+      <div>• 뿔/귀/장식: <strong>${chosenGenes.horn.join('+')}</strong> / <strong>${chosenGenes.ear.join('+')}</strong> / <strong>${chosenGenes.crown.join('+')}</strong></div>
+    `;
+  }
+
+  function resetMode2() {
+    stage = 0;
+    m2Placed1 = {};
+    m2Placed2 = {};
+    m2Cell1Chromos = [];
+    m2Cell2Chromos = [];
+    chosenGenes = {
+      shape: [],
+      body: [],
+      eye: [],
+      cheek: [],
+      horn: [],
+      ear: [],
+      stripe: [],
+      mouth: [],
+      crown: []
+    };
+
+    const summaryBox = document.getElementById('custom-gamete-summary');
+    summaryBox.classList.remove('ready');
+    summaryBox.innerHTML = `감수 1·2분열을 완료한 뒤, <strong>개체 형태를 포함한 9가지 유전자 유형(각 5개 선택지)</strong>마다 1~2개 이상 고르면 색깔과 형태가 조합됩니다!`;
+    document.getElementById('gamete-hint').textContent = '9가지 유형 선택 시 완성';
+    document.getElementById('monster-preview').innerHTML = `<span style="font-size:12px; color:#94a3b8;">수정 전</span>`;
+    document.getElementById('trait-desc').innerHTML = `각 유형에서 1~2개 이상의 유전자를 고르고 <strong>[수정하여 개체 탄생시키기]</strong> 버튼을 누르면 개체 형태와 색깔이 조합된 개체가 나타납니다!`;
+
+    renderMode2();
+  }
+
+  // ==========================================
+  // 5. [모드 3] 중3 교과서 세포 분열·감수 1·2분열·생식세포·발생 퀴즈창 (난이도: 중상)
+  // ==========================================
+  const quizQuestions = [
+    {
+      category: '세포 분열 비교 (중3 교과서)',
+      q: '체세포 분열과 감수 분열을 비교한 설명으로 가장 옳은 것은?',
+      options: [
+        '① 체세포 분열은 분열 전 유전물질이 복제되지만, 감수 분열은 복제되지 않는다.',
+        '② 체세포 분열은 2가 염색체가 적도판에 배열되고, 감수 1분열은 염색체가 1줄로 배열된다.',
+        '③ 체세포 분열 결과 딸세포의 염색체 수는 모세포와 같고, 감수 분열 결과 절반으로 줄어든다.',
+        '④ 감수 1분열과 감수 2분열 사이에는 간기가 있어 유전물질이 다시 2배로 복제된다.'
+      ],
+      answer: 2,
+      exp: '중3 교과서 핵심: 체세포 분열은 염색체 수가 변하지 않고 딸세포 2개를 만들며, 감수 분열은 분열 전 1회 복제 후 연속 2회 분열하여 염색체 수가 절반으로 줄어든 생식세포 4개를 만듭니다.'
+    },
+    {
+      category: '감수 1분열과 2가 염색체',
+      q: '체세포의 염색체 수가 8개인 어떤 동물의 생식세포 분열 과정에서 관찰되는 2가 염색체 수와 최종 생성되는 생식세포 1개의 염색체 수를 순서대로 옳게 짝지은 것은?',
+      options: [
+        '① 2가 염색체 4개, 생식세포 염색체 4개',
+        '② 2가 염색체 4개, 생식세포 염색체 8개',
+        '③ 2가 염색체 8개, 생식세포 염색체 4개',
+        '④ 2가 염색체 8개, 생식세포 염색체 2개'
+      ],
+      answer: 0,
+      exp: '염색체 8개는 상동 염색체 4쌍으로 이루어져 있으므로, 감수 1분열 전기~중기에 상동 염색체가 접합해 4개의 2가 염색체를 형성합니다. 분열이 모두 끝나면 염색체 수가 절반인 4개의 염색체를 가진 생식세포가 만들어집니다.'
+    },
+    {
+      category: '감수 1·2분열 분리 과정',
+      q: '감수 1분열 후기와 감수 2분열 후기에 세포 양극으로 각각 분리되는 구조를 순서대로 바르게 짝지은 것은?',
+      options: [
+        '① 감수 1분열: 염색분체 분리 / 감수 2분열: 상동 염색체 분리',
+        '② 감수 1분열: 상동 염색체 분리 / 감수 2분열: 염색분체 분리',
+        '③ 감수 1분열: 2가 염색체 분리 / 감수 2분열: 상동 염색체 분리',
+        '④ 감수 1분열: 상동 염색체 분리 / 감수 2분열: 상동 염색체 분리'
+      ],
+      answer: 1,
+      exp: '감수 1분열 후기에는 접합했던 상동 염색체가 분리되어 염색체 수가 절반으로 줄어들고, 감수 2분열 후기에는 각 염색체를 이루던 염색분체가 분리됩니다.'
+    },
+    {
+      category: '수정란의 난할 특징',
+      q: '정자와 난자가 수정하여 형성된 수정란이 발생 초기에 빠르게 체세포 분열을 거듭하는 과정을 난할이라고 한다. 난할의 특징으로 옳은 것은?',
+      options: [
+        '① 세포가 분열할 때마다 세포 1개의 크기가 점점 커진다.',
+        '② 세포 수가 늘어날수록 각 세포의 염색체 수가 절반씩 줄어든다.',
+        '③ 세포가 충분히 자라는 시기(간기)가 거의 없어 분열할수록 세포 1개의 크기가 작아진다.',
+        '④ 수정란의 전체 크기는 분열이 진행될수록 수십 배로 거대해진다.'
+      ],
+      answer: 2,
+      exp: '중3 교과서 핵심: 난할은 세포가 생장할 틈 없이 빠르게 분열을 반복하므로, 전체 배아의 크기는 거의 변하지 않고 세포 수는 늘어나며 세포 1개의 크기는 점점 작아집니다.'
+    },
+    {
+      category: '체세포 분열 관찰 실험 (양파 뿌리 끝)',
+      q: '중3 과학 실험에서 양파 뿌리 끝을 이용해 체세포 분열을 관찰할 때, 과정과 그 목적을 옳게 연결한 것은?',
+      options: [
+        '① 고정(에탄올·아세트산 혼합액) - 세포벽을 녹여 세포들을 한 겹으로 잘 펴지게 한다.',
+        '② 해리(묽은 염산) - 살아 있는 세포의 분열을 멈추고 생전 모습을 유지시킨다.',
+        '③ 염색(아세트산 카민 용액) - 핵과 염색체를 붉게 물들여 뚜렷하게 관찰한다.',
+        '④ 압착 - 세포의 수분을 완전히 증발시켜 표본을 건조시킨다.'
+      ],
+      answer: 2,
+      exp: '고정은 세포 분열을 멈추어 생전 상태를 유지하는 과정이고, 해리는 묽은 염산으로 세포 조직을 연하게 하여 세포가 잘 분리되게 하는 과정이며, 아세트산 카민 용액은 염색체를 붉게 염색합니다.'
+    },
+    {
+      category: '생식세포 분열과 염색체 수 유지',
+      q: '사람(체세포 염색체 46개)의 정자 형성 과정과 수정에 대한 설명으로 옳은 것은?',
+      options: [
+        '① 정원세포(염색체 46개) 1개가 감수 분열을 마치면 염색체 23개를 가진 정자 4개가 생긴다.',
+        '② 정자와 난자가 수정할 때 감수 분열이 일어나 수정란의 염색체 수는 23개가 된다.',
+        '③ 정상적인 정자 1개에는 부모에게서 물려받은 상동 염색체 쌍이 모두 함께 들어 있다.',
+        '④ 생식세포 분열 덕분에 세대를 거듭할수록 자손의 염색체 수는 2배씩 늘어난다.'
+      ],
+      answer: 0,
+      exp: '사람의 체세포 염색체 수는 46개이므로, 감수 분열로 만들어진 정자와 난자에는 각각 절반인 23개의 염색체가 들어 있습니다. 수정 시 23개 + 23개 = 46개가 되어 자손의 염색체 수가 일정하게 유지됩니다.'
+    },
+    {
+      category: '세포 분열 시기 판별',
+      q: '현미경으로 분열 중인 세포를 관찰했더니, 염색체가 세포 중앙의 적도판에 나란히 배열되어 있었다. 이 시기(중기)가 관찰에 가장 좋은 이유는?',
+      options: [
+        '① 핵막이 뚜렷하게 남아 있어 핵의 크기를 재기 쉽기 때문이다.',
+        '② 염색체가 가장 굵고 짧게 응축되어 있고 중앙에 모여 있어 수와 모양을 관찰하기 쉽기 때문이다.',
+        '③ 염색체가 실처럼 길게 풀어져 있어 유전자의 암호를 직접 읽을 수 있기 때문이다.',
+        '④ 세포질 분열이 완전히 끝나 두 개의 핵을 동시에 비교할 수 있기 때문이다.'
+      ],
+      answer: 1,
+      exp: '분열 중기에는 염색체가 최대로 응축되어 굵고 짧아지며 세포 중앙에 배열되므로 염색체의 수와 모양을 관찰하기에 가장 좋습니다.'
+    },
+    {
+      category: '생물의 발생 과정',
+      q: '수정란에서 시작하여 완전한 개체가 되는 발생 과정에 대한 설명으로 옳지 않은 것은?',
+      options: [
+        '① 수정란은 난할을 거쳐 2세포기, 4세포기, 8세포기, 상실배, 포배 단계로 진행된다.',
+        '② 발생 과정에서 세포 분열을 통해 세포 수가 늘어나고, 세포의 모양과 기능이 다양해지며 조직과 기관이 형성된다.',
+        '③ 발생 과정 중 일어나는 세포 분열은 모두 염색체 수가 절반으로 줄어드는 감수 분열이다.',
+        '④ 사람과 같은 다세포 생물은 수정란이라는 단 하나의 세포에서 출발하여 개체가 된다.'
+      ],
+      answer: 2,
+      exp: '수정란에서 개체로 자라는 발생 과정의 세포 분열(난할 및 체세포 분열)은 염색체 수가 그대로 유지되는 체세포 분열입니다.'
+    }
+  ];
+
+  let currentQuizIdx = 0;
+  let quizCorrectCount = 0;
+  let quizAnswered = false;
+
+  function initQuizMode() {
+    currentQuizIdx = 0;
+    quizCorrectCount = 0;
+    renderQuizQuestion();
+  }
+
+  function renderQuizQuestion() {
+    quizAnswered = false;
+    const item = quizQuestions[currentQuizIdx];
+    document.getElementById('q-nav-progress').textContent = `문제 진행: ${currentQuizIdx + 1} / ${quizQuestions.length} 문항`;
+    document.getElementById('q-nav-accuracy').textContent = `정답 수: ${quizCorrectCount}개`;
+
+    const nextBtn = document.getElementById('btn-quiz-next');
+    nextBtn.disabled = true;
+    nextBtn.textContent = currentQuizIdx === quizQuestions.length - 1 ? '퀴즈 결과 확인 ▶' : '다음 문제 ▶';
+
+    const quizBody = document.getElementById('quiz-body');
+    quizBody.innerHTML = `
+      <div class="quiz-meta">
+        <span class="quiz-badge">단원 영역: ${item.category}</span>
+        <span>문항 ${currentQuizIdx + 1} / ${quizQuestions.length}</span>
+      </div>
+      <div class="quiz-question">Q${currentQuizIdx + 1}. ${item.q}</div>
+      <div class="quiz-options">
+        ${item.options.map((opt, idx) => `
+          <button class="quiz-opt-btn" data-idx="${idx}">${opt}</button>
+        `).join('')}
+      </div>
+      <div class="quiz-explanation" id="quiz-exp-box"></div>
+    `;
+
+    quizBody.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (quizAnswered) return;
+        quizAnswered = true;
+        const pickedIdx = Number(btn.dataset.idx);
+        const isRight = pickedIdx === item.answer;
+        const expBox = document.getElementById('quiz-exp-box');
+
+        quizBody.querySelectorAll('.quiz-opt-btn').forEach((b, i) => {
+          b.disabled = true;
+          if (i === item.answer) b.classList.add('correct-opt');
+          else if (i === pickedIdx && !isRight) b.classList.add('wrong-opt');
+        });
+
+        if (isRight) {
+          quizCorrectCount++;
+          addScore(15);
+          triggerEffect(true);
+          expBox.className = 'quiz-explanation';
+          expBox.innerHTML = `<strong>⭕ 정답입니다! (+15점)</strong><br>${item.exp}`;
+        } else {
+          addScore(-5);
+          triggerEffect(false);
+          expBox.className = 'quiz-explanation wrong-exp';
+          expBox.innerHTML = `<strong>❌ 오답입니다. (-5점)</strong><br>${item.exp}`;
+        }
+        expBox.style.display = 'block';
+        document.getElementById('q-nav-accuracy').textContent = `정답 수: ${quizCorrectCount}개`;
+        nextBtn.disabled = false;
+      };
+    });
+  }
+
+  document.getElementById('btn-quiz-next').onclick = () => {
+    playTone('click');
+    if (currentQuizIdx < quizQuestions.length - 1) {
+      currentQuizIdx++;
+      renderQuizQuestion();
+    } else {
+      const quizBody = document.getElementById('quiz-body');
+      const percent = Math.round((quizCorrectCount / quizQuestions.length) * 100);
+      quizBody.innerHTML = `
+        <div style="text-align:center; padding:24px 12px;">
+          <h2 style="color:#1e3a8a; margin-bottom:10px;">🎓 세포 분열·생식세포 퀴즈 완료!</h2>
+          <p style="font-size:16px; margin-bottom:8px;">총 <strong>${quizQuestions.length}문항</strong> 중 <strong>${quizCorrectCount}문항</strong> 정답 (정답률 <strong>${percent}%</strong>)</p>
+          <p style="font-size:14px; color:#475569; margin-bottom:18px;">현재 누적 점수: <strong>${score}점</strong></p>
+          <button class="btn-action" id="btn-quiz-retry">🔁 퀴즈 다시 풀기</button>
+        </div>
+      `;
+      document.getElementById('btn-quiz-next').disabled = true;
+      document.getElementById('btn-quiz-retry').onclick = () => {
+        playTone('click');
+        initQuizMode();
+      };
+    }
+  };
+
+  document.getElementById('btn-quiz-back').onclick = () => {
+    playTone('click');
+    document.getElementById('quiz-screen').style.display = 'none';
+    if (previousScreenId === 'start-screen') {
+      document.getElementById('start-screen').style.display = 'block';
+    } else {
+      document.getElementById(previousScreenId).style.display = 'flex';
+    }
+  };
+</script>
+</body>
+</html>
