@@ -1,0 +1,3180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>화학반응 시뮬레이션</title>
+<style>
+  /* 모든 CSS @keyframes 및 CSS transition 완전 제거 - 100% 정적/수동 제어 */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 38%, #bae6fd 62%, #bbf7d0 78%, #4ade80 100%);
+    color: #0f172a;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* 순수 정적 자연 풍경 배경 캔버스 (애니메이션 루프 없음) */
+  #natureBgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+  }
+
+  /* 메인 앱 컨테이너 */
+  .app-container {
+    width: 100%;
+    max-width: 980px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 2px solid #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 상단 내비게이션 헤더 */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: linear-gradient(90deg, #f0f9ff, #ecfdf5);
+    border-bottom: 1.5px solid #bae6fd;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-icon {
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  .brand-text-group {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .brand-main-title {
+    font-weight: 900;
+    font-size: 1.06rem;
+    color: #0369a1;
+  }
+
+  .brand-mode-badge {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #15803d;
+  }
+
+  .brand-mode-badge.ms-mode {
+    color: #6d28d9;
+  }
+
+  .nav-actions, .status-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* 자동 업데이트 상태 배지 및 즉시 동기화 버튼 */
+  .sync-badge-btn {
+    background: #ecfdf5;
+    border: 1.5px solid #22c55e;
+    color: #15803d;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .sync-badge-btn:hover {
+    background: #dcfce7;
+  }
+
+  .mode-switch-btn {
+    background: linear-gradient(135deg, #6d28d9, #4f46e5);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 6px 11px;
+    font-size: 0.79rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .mode-switch-btn.to-basic {
+    background: linear-gradient(135deg, #0284c7, #0d9488);
+  }
+
+  .tool-btn {
+    background: #ffffff;
+    border: 1.5px solid #86efac;
+    color: #15803d;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 0.79rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .tool-btn.blue {
+    border-color: #7dd3fc;
+    color: #0369a1;
+  }
+
+  .tool-btn:hover {
+    background: #f0f9ff;
+  }
+
+  .pill {
+    background: #ffffff;
+    border: 1.5px solid #bae6fd;
+    color: #0f172a;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+  }
+
+  .pill.score {
+    color: #b45309;
+    background: #fefce8;
+    border-color: #fde047;
+  }
+
+  /* 동기화 안내 알림 바 */
+  .sync-toast {
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 6px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* 첫 시작 화면 */
+  .start-screen {
+    padding: 26px 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(240, 253, 244, 0.86));
+  }
+
+  .hero-badge {
+    background: linear-gradient(90deg, #e0f2fe, #dcfce7);
+    color: #0369a1;
+    border: 1.5px solid #7dd3fc;
+    padding: 5px 15px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+
+  .start-title {
+    font-size: 2.15rem;
+    font-weight: 900;
+    margin-bottom: 8px;
+    color: #0f172a;
+  }
+
+  .start-desc {
+    color: #1e293b;
+    max-width: 700px;
+    line-height: 1.55;
+    font-size: 0.93rem;
+    font-weight: 600;
+    margin-bottom: 18px;
+  }
+
+  .mode-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    width: 100%;
+    max-width: 820px;
+    margin-bottom: 16px;
+  }
+
+  .mode-card {
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 16px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mode-card.basic-card {
+    border-color: #38bdf8;
+  }
+
+  .mode-card.ms-card {
+    border-color: #a78bfa;
+    background: #faf5ff;
+  }
+
+  .mode-card-tag {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+
+  .mode-card.ms-card .mode-card-tag {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
+
+  .mode-card-title {
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: #0f172a;
+    margin-top: 4px;
+  }
+
+  .mode-card-list {
+    list-style: none;
+    font-size: 0.82rem;
+    color: #334155;
+    line-height: 1.54;
+    font-weight: 600;
+    margin-top: 6px;
+  }
+
+  .mode-card-list li::before {
+    content: "• ";
+    color: #0284c7;
+    font-weight: 900;
+  }
+
+  .mode-card.ms-card .mode-card-list li::before {
+    color: #7c3aed;
+  }
+
+  .primary-btn {
+    background: linear-gradient(135deg, #0284c7, #16a34a);
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 20px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .primary-btn.ms-btn {
+    background: linear-gradient(135deg, #6d28d9, #4f46e5);
+  }
+
+  .start-btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .secondary-btn {
+    background: #ffffff;
+    color: #0369a1;
+    border: 2px solid #0284c7;
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .secondary-btn:hover {
+    background: #e0f2fe;
+  }
+
+  /* 메인 게임 영역 */
+  .game-screen {
+    display: none;
+    flex-direction: column;
+    padding: 12px 16px 16px;
+    gap: 10px;
+  }
+
+  .reaction-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ffffff;
+    border: 1.5px solid #bae6fd;
+    border-radius: 12px;
+    padding: 8px 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .stage-title-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stage-badge {
+    background: linear-gradient(135deg, #0284c7, #16a34a);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .stage-badge.ms-badge {
+    background: linear-gradient(135deg, #6d28d9, #4f46e5);
+  }
+
+  .stage-name {
+    font-size: 1.04rem;
+    font-weight: 900;
+    color: #0f172a;
+  }
+
+  /* 수동 조작 컨트롤 바 */
+  .manual-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 11px;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .mini-btn {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1.5px solid #94a3b8;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .mini-btn.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+  }
+
+  .mini-btn.move-active {
+    background: #d97706;
+    color: #ffffff;
+    border-color: #d97706;
+  }
+
+  /* 3D 캔버스 무대 (고정 논리 좌표계 900x520) */
+  .canvas-wrapper {
+    position: relative;
+    width: 100%;
+    background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #dcfce7 88%, #bbf7d0 100%);
+    border: 2px solid #7dd3fc;
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: grab;
+  }
+
+  .canvas-wrapper.move-cursor {
+    cursor: move;
+  }
+
+  canvas#molCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 900 / 410;
+    touch-action: none;
+  }
+
+  .canvas-hint {
+    position: absolute;
+    bottom: 8px;
+    left: 10px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #0f172a;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #7dd3fc;
+    padding: 3px 9px;
+    border-radius: 7px;
+    pointer-events: none;
+  }
+
+  /* 캔버스 외부 독립 전용 화학 반응식 패널 (#equationBar) - 분자와 절대 겹치지 않음 */
+  #equationBar {
+    background: linear-gradient(90deg, #f0f9ff, #f8fafc);
+    border: 2px solid #38bdf8;
+    border-radius: 12px;
+    padding: 10px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .eq-label {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #0369a1;
+  }
+
+  .eq-formula-text {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 1.12rem;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: 0.02em;
+  }
+
+  .eq-formula-text .arrow {
+    color: #d97706;
+    margin: 0 8px;
+  }
+
+  /* 원자 개수 보존 & 남은 원자 분석 패널 */
+  .atom-summary-bar {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 10px;
+  }
+
+  .info-box {
+    background: #ffffff;
+    border: 1.5px solid #bae6fd;
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .info-box-title {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #334155;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .atom-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .atom-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .atom-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+    border: 1px solid rgba(15, 23, 42, 0.4);
+  }
+
+  .leftover-status {
+    font-size: 0.81rem;
+    font-weight: 800;
+    color: #15803d;
+  }
+
+  .leftover-status.has-extra {
+    color: #b45309;
+  }
+
+  .excess-toggle-btn {
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1.5px solid #38bdf8;
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* 하단 인터랙션 퀴즈 패널 */
+  .quiz-panel {
+    background: #ffffff;
+    border: 1.5px solid #bae6fd;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+
+  .step-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 9px;
+    gap: 8px;
+  }
+
+  .step-question {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .step-points-tag {
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fef9c3;
+    color: #a16207;
+    border: 1px solid #facc15;
+    white-space: nowrap;
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .option-btn {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    color: #0f172a;
+    border-radius: 11px;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .option-btn.eq-option {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.95rem;
+    font-weight: 800;
+  }
+
+  .option-btn:hover:not(:disabled) {
+    border-color: #0284c7;
+    background: #e0f2fe;
+  }
+
+  .option-btn:disabled {
+    cursor: default;
+  }
+
+  .option-btn.correct {
+    border-color: #16a34a;
+    background: #dcfce7;
+    color: #14532d;
+  }
+
+  .option-btn.wrong {
+    border-color: #dc2626;
+    background: #fee2e2;
+    color: #7f1d1d;
+  }
+
+  .thermo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .thermo-btn {
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.94rem;
+    font-weight: 800;
+    cursor: pointer;
+    border: 2px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .thermo-btn.exo {
+    background: #ffedd5;
+    border-color: #fb923c;
+    color: #9a3412;
+  }
+
+  .thermo-btn.endo {
+    background: #cffafe;
+    border-color: #22d3ee;
+    color: #155e75;
+  }
+
+  .thermo-sub {
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .feedback-bar {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    border-left: 4px solid #0284c7;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .feedback-text {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: #0f172a;
+    flex: 1;
+  }
+
+  .next-btn {
+    background: linear-gradient(135deg, #16a34a, #0284c7);
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 16px;
+    font-size: 0.86rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* 모달 오버레이 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    z-index: 50;
+  }
+
+  .modal-card {
+    background: #ffffff;
+    border: 2px solid #7dd3fc;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 780px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid #e2e8f0;
+    padding-bottom: 10px;
+  }
+
+  .modal-title {
+    font-size: 1.12rem;
+    font-weight: 900;
+    color: #0369a1;
+  }
+
+  .close-modal-btn {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+  }
+
+  .mol-select-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .mol-choice-card {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    position: relative;
+  }
+
+  .mol-choice-card:hover {
+    border-color: #0284c7;
+    background: #f0f9ff;
+  }
+
+  .mol-choice-card.active-stage {
+    border-color: #16a34a;
+    background: #f0fdf4;
+  }
+
+  .grade-tag {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+
+  .done-badge {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .mini-preview-canvas {
+    width: 110px;
+    height: 76px;
+    background: #e0f2fe;
+    border-radius: 10px;
+    border: 1px solid #bae6fd;
+    margin-top: 14px;
+  }
+
+  /* 튜토리얼 UI */
+  .tut-step-box {
+    background: #f0f9ff;
+    border: 1.5px solid #bae6fd;
+    border-radius: 14px;
+    padding: 18px;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .tut-step-badge {
+    display: inline-block;
+    align-self: flex-start;
+    background: #0284c7;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .tut-step-title {
+    font-size: 1.08rem;
+    font-weight: 900;
+    color: #0f172a;
+  }
+
+  .tut-step-desc {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: #1e293b;
+  }
+
+  .tut-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .tut-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .tut-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #cbd5e1;
+  }
+
+  .tut-dot.active {
+    background: #0284c7;
+    width: 22px;
+    border-radius: 999px;
+  }
+
+  /* 결과 화면 */
+  .result-screen {
+    display: none;
+    padding: 26px 22px;
+    text-align: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    background: #f8fafc;
+  }
+
+  .final-score-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e0f2fe, #dcfce7);
+    border: 3px solid #0284c7;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 12px 0;
+  }
+
+  .final-score-num {
+    font-size: 2rem;
+    font-weight: 900;
+    color: #0369a1;
+  }
+
+  .result-table {
+    width: 100%;
+    max-width: 780px;
+    border-collapse: collapse;
+    margin: 14px 0 20px;
+    font-size: 0.82rem;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+
+  .result-table th, .result-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+  }
+
+  .result-table th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 800;
+  }
+
+  @media (max-width: 740px) {
+    .mode-cards-grid { grid-template-columns: 1fr; }
+    .mol-select-grid { grid-template-columns: repeat(2, 1fr); }
+    .atom-summary-bar { grid-template-columns: 1fr; }
+    .options-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="natureBgCanvas" width="1280" height="720" aria-hidden="true"></canvas>
+
+<div class="app-container" id="appContainer">
+  <!-- 상단 공통 내비게이션 헤더 -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-icon">🌿⚛️</span>
+      <div class="brand-text-group">
+        <span class="brand-main-title">화학반응 시뮬레이션</span>
+        <span class="brand-mode-badge" id="headerModeLabel">기본 버전 · 반응 조건 &amp; 발열·흡열 탐구</span>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <!-- 자동 업데이트 상태 배지 & 즉시 동기화 버튼 -->
+      <button class="sync-badge-btn" id="manualSyncBtn" type="button" title="클릭하여 최신 엔진 상태를 즉시 동기화합니다">🔄 자동 업데이트: ON (v3.1 · 완전 수동 고정판)</button>
+      <!-- 양방향 즉시 전환 버튼 -->
+      <button class="mode-switch-btn" id="topModeSwitchBtn" type="button">🏫 중학교 과정 게임으로 바로가기 ➔</button>
+      <button class="tool-btn blue" id="openMolSelectTopBtn" type="button">🧪 분자 선택</button>
+      <button class="tool-btn" id="openTutorialTopBtn" type="button">📖 튜토리얼</button>
+      <button class="tool-btn blue" id="soundToggleBtn" type="button">🔊 소리 켜짐</button>
+    </div>
+
+    <div class="status-pills" id="statusPills" style="display: none;">
+      <div class="pill" id="stageCounterPill">실험 1 / 6</div>
+      <div class="pill score" id="scorePill">⭐ 0점</div>
+    </div>
+  </header>
+
+  <div class="sync-toast" id="syncToast">
+    <span>✅ 최신 엔진(v3.1 · 완전 수동 고정판) 동기화 완료 — 자동 회전/이동 루프 0% · 스틱 없는 3D 공간 채움 입자 적용</span>
+    <span id="syncVersionTag">BUILD 2026.12</span>
+  </div>
+
+  <!-- 1. 첫 시작 화면 -->
+  <section class="start-screen" id="startScreen">
+    <div class="hero-badge">스틱 없는 교과서 3D 공간 채움 입자 &amp; 100% 수동 정밀 조작</div>
+    <h1 class="start-title">화학반응 시뮬레이션</h1>
+    <p class="start-desc">
+      원소기호(<b>H, O, C, N, Cl, Cu, Ca, Na, Mg</b>)가 새겨진 교과서 3D 구형 입자를 직접 회전하고 이동해 보세요.<br>
+      아래에서 <b>기본 버전</b> 또는 <b>중학교 과정</b> 중 원하는 학습 모드를 선택하여 바로 시작할 수 있습니다!
+    </p>
+
+    <div class="mode-cards-grid">
+      <div class="mode-card basic-card">
+        <div>
+          <span class="mode-card-tag">🔬 기본 버전 (6종 대표 반응 · 최대 60점)</span>
+          <h2 class="mode-card-title">반응 조건 &amp; 발열·흡열 2단계 탐구</h2>
+          <ul class="mode-card-list">
+            <li><b>1단계 (+5점):</b> 점화·가열·촉매·빛 등 반응 조건 선택</li>
+            <li><b>2단계 (+5점):</b> 발열 반응(🔥) · 흡열 반응(❄️) 에너지 판별</li>
+            <li><b>스포일러 차단:</b> 정답 선택 전까지 조건·에너지 결과 비공개</li>
+          </ul>
+        </div>
+        <button class="primary-btn" id="startBasicBtn" type="button">🔬 기본 버전 게임 시작하기 ➔</button>
+      </div>
+
+      <div class="mode-card ms-card">
+        <div>
+          <span class="mode-card-tag">🏫 중학교 과정 (8종 교과 반응 · 최대 80점)</span>
+          <h2 class="mode-card-title">화학 반응식 완성 퀴즈 전용 모드</h2>
+          <ul class="mode-card-list">
+            <li><b>핵심 집중:</b> 반응 조건 및 발열·흡열 요소 완전 제외</li>
+            <li><b>반응식 퀴즈 (+10점):</b> 3D 입자 관찰 후 화학 반응식 맞히기</li>
+            <li><b>질량 보존 해설:</b> 반응 전·후 원자의 종류와 개수 보존 비교</li>
+          </ul>
+        </div>
+        <button class="primary-btn ms-btn" id="startMiddleSchoolBtn" type="button">🏫 중학교 과정 게임으로 바로가기 ➔</button>
+      </div>
+    </div>
+
+    <div class="start-btn-row">
+      <button class="secondary-btn" id="openMolSelectStartBtn" type="button">🧪 분자 선택 (현재 모드)</button>
+      <button class="secondary-btn" id="openTutorialStartBtn" type="button">📖 4단계 튜토리얼 보기</button>
+    </div>
+  </section>
+
+  <!-- 2. 메인 3D 시뮬레이션 & 퀴즈 화면 -->
+  <main class="game-screen" id="gameScreen">
+    <div class="reaction-header">
+      <div class="stage-title-box">
+        <span class="stage-badge" id="stageBadge">실험 1</span>
+        <h2 class="stage-name" id="stageName">물 생성 반응</h2>
+      </div>
+      <div style="font-size:0.78rem; font-weight:800; color:#475569;" id="interactionModeStatus">
+        현재 조작: 🔄 3D 회전 모드 (드래그 회전 / Shift+드래그 분자 이동)
+      </div>
+    </div>
+
+    <!-- 100% 수동 조작 툴바 -->
+    <div class="manual-toolbar">
+      <div class="toolbar-group">
+        <button class="mini-btn active" id="modeRotateBtn" type="button">🔄 3D 회전</button>
+        <button class="mini-btn" id="modeMoveBtn" type="button">✋ 분자 이동</button>
+        <button class="mini-btn" id="zoomInBtn" type="button">➕ 확대</button>
+        <button class="mini-btn" id="zoomOutBtn" type="button">➖ 축소</button>
+        <button class="mini-btn" id="resetTransformBtn" type="button">🎯 각도·위치 초기화</button>
+      </div>
+      <div class="toolbar-group">
+        <button class="mini-btn active" id="viewCompareBtn" type="button">반응 전·후 비교</button>
+        <button class="mini-btn" id="viewReactantOnlyBtn" type="button">반응 전만 보기</button>
+        <button class="mini-btn" id="viewProductOnlyBtn" type="button">반응 후만 보기</button>
+      </div>
+    </div>
+
+    <!-- 고정 논리 좌표계(900x520) 3D 분자 시뮬레이션 캔버스 -->
+    <div class="canvas-wrapper" id="canvasWrapper">
+      <canvas id="molCanvas" width="900" height="520"></canvas>
+      <div class="canvas-hint" id="canvasHint">🖱️ 왼쪽 버튼 드래그: 3D 회전 | Shift+드래그(또는 ✋ 분자 이동): 개별 분자 이동 | 방향키(←↑↓→): 미세 회전</div>
+    </div>
+
+    <!-- 캔버스 외부 독립 전용 화학 반응식 패널 (#equationBar) -->
+    <div id="equationBar">
+      <span class="eq-label" id="equationLabel">📋 화학 반응식 (현재 단계)</span>
+      <div class="eq-formula-text" id="equationDisplay">2H₂ + O₂ <span class="arrow">➔</span> ?</div>
+    </div>
+
+    <!-- 원자 개수 보존 & 남은 원자 요약 바 -->
+    <div class="atom-summary-bar">
+      <div class="info-box">
+        <div class="info-box-title">
+          <span>📊 반응 전·후 원소별 원자 개수 비교</span>
+          <span style="color:#0284c7;">원자 개수 보존 (질량 보존 법칙)</span>
+        </div>
+        <div class="atom-badges" id="atomCountsContainer"></div>
+      </div>
+
+      <div class="info-box">
+        <div class="info-box-title">
+          <span>🧩 반응 후 남는 원자 개수</span>
+          <button class="excess-toggle-btn" id="excessModeBtn" type="button">과잉 반응물 실험: OFF</button>
+        </div>
+        <div class="leftover-status" id="leftoverSummary">✅ 남는 원자: 0개 (모든 원자가 생성물에 결합)</div>
+      </div>
+    </div>
+
+    <!-- 단계별 퀴즈 인터랙션 패널 -->
+    <section class="quiz-panel">
+      <div class="step-header">
+        <div class="step-question" id="quizQuestion">질문 로딩 중...</div>
+        <div class="step-points-tag" id="quizPointsTag">정답 시 +5점</div>
+      </div>
+      <div id="quizOptionsArea"></div>
+      <div class="feedback-bar" id="feedbackBar" style="display: none;">
+        <div class="feedback-text" id="feedbackText"></div>
+        <button class="next-btn" id="nextActionBtn" type="button">다음 단계 ➔</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3. 최종 결과 리포트 화면 -->
+  <section class="result-screen" id="resultScreen">
+    <div class="hero-badge" id="resultHeroBadge">화학반응 시뮬레이션 탐구 완료!</div>
+    <h2 style="font-size:1.72rem; font-weight:900; color:#0f172a;">🎓 화학반응 시뮬레이션 결과 리포트</h2>
+    <div style="font-size:0.9rem; font-weight:800; color:#0369a1; margin-top:4px;" id="resultModeSubtitle">기본 버전 완료</div>
+    <div class="final-score-circle">
+      <div style="font-size:0.78rem; color:#334155; font-weight:800;">획득 점수</div>
+      <div class="final-score-num" id="finalScoreText">60점</div>
+    </div>
+    <p id="finalComment" style="color:#1e293b; font-size:0.93rem; font-weight:600; max-width:600px;"></p>
+
+    <table class="result-table">
+      <thead id="resultTableHead"></thead>
+      <tbody id="resultTableBody"></tbody>
+    </table>
+
+    <div class="start-btn-row">
+      <button class="primary-btn" style="width:auto;" id="restartGameBtn" type="button">🔁 현재 버전 다시 실험하기</button>
+      <button class="mode-switch-btn" style="padding:11px 18px; font-size:0.92rem;" id="resultModeSwitchBtn" type="button">🏫 중학교 과정 게임으로 바로가기 ➔</button>
+      <button class="secondary-btn" id="openMolSelectResultBtn" type="button">🧪 분자 선택</button>
+    </div>
+  </section>
+</div>
+
+<!-- 모달 1: 목표 분자 선택 창 -->
+<div class="modal-backdrop" id="molSelectModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="molSelectModalTitle">🧪 목표 분자 선택하기</div>
+      <button class="close-modal-btn" id="closeMolSelectBtn" type="button">✕ 닫기</button>
+    </div>
+    <p style="font-size:0.86rem; color:#334155; font-weight:600;">
+      탐구하고 싶은 분자 또는 화학 반응을 선택하면 해당 3D 실험실로 즉시 이동합니다!
+    </p>
+    <div class="mol-select-grid" id="molSelectGrid"></div>
+  </div>
+</div>
+
+<!-- 모달 2: 4단계 인터랙티브 튜토리얼 창 -->
+<div class="modal-backdrop" id="tutorialModal">
+  <div class="modal-card" style="max-width: 620px;">
+    <div class="modal-header">
+      <div class="modal-title">📖 화학반응 시뮬레이션 4단계 튜토리얼</div>
+      <button class="close-modal-btn" id="closeTutorialBtn" type="button">✕ 닫기</button>
+    </div>
+    <div class="tut-step-box" id="tutStepBox"></div>
+    <div class="tut-footer">
+      <button class="close-modal-btn" id="prevTutBtn" type="button">◀ 이전</button>
+      <div class="tut-dots" id="tutDots"></div>
+      <button class="next-btn" id="nextTutBtn" type="button">다음 ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const APP_VERSION = "v3.1 · 완전 수동 고정판";
+
+  // =========================================================
+  // 1. 순수 정적 낮 자연 풍경 배경 (1회만 그리며 애니메이션 루프 없음)
+  // =========================================================
+  function drawStaticNatureBackground() {
+    const bg = document.getElementById("natureBgCanvas");
+    if (!bg) return;
+    const c = bg.getContext("2d");
+    const w = bg.width;
+    const h = bg.height;
+
+    const skyGrad = c.createLinearGradient(0, 0, 0, h * 0.72);
+    skyGrad.addColorStop(0, "#38bdf8");
+    skyGrad.addColorStop(0.55, "#7dd3fc");
+    skyGrad.addColorStop(1, "#e0f2fe");
+    c.fillStyle = skyGrad;
+    c.fillRect(0, 0, w, h);
+
+    // 햇살
+    const sunX = w * 0.86;
+    const sunY = h * 0.15;
+    const sunHalo = c.createRadialGradient(sunX, sunY, 14, sunX, sunY, 135);
+    sunHalo.addColorStop(0, "rgba(254, 249, 195, 0.95)");
+    sunHalo.addColorStop(0.35, "rgba(253, 224, 71, 0.42)");
+    sunHalo.addColorStop(1, "rgba(253, 224, 71, 0)");
+    c.fillStyle = sunHalo;
+    c.beginPath();
+    c.arc(sunX, sunY, 135, 0, Math.PI * 2);
+    c.fill();
+
+    c.fillStyle = "#fef08a";
+    c.beginPath();
+    c.arc(sunX, sunY, 34, 0, Math.PI * 2);
+    c.fill();
+
+    // 구름 3개
+    function paintCloud(cx, cy, s) {
+      c.save();
+      c.translate(cx, cy);
+      c.scale(s, s);
+      c.fillStyle = "rgba(255, 255, 255, 0.90)";
+      c.beginPath();
+      c.arc(0, 0, 26, 0, Math.PI * 2);
+      c.arc(24, -8, 32, 0, Math.PI * 2);
+      c.arc(54, -2, 26, 0, Math.PI * 2);
+      c.arc(76, 8, 19, 0, Math.PI * 2);
+      c.arc(-22, 8, 20, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    paintCloud(w * 0.14, h * 0.14, 1.05);
+    paintCloud(w * 0.46, h * 0.10, 0.88);
+    paintCloud(w * 0.72, h * 0.19, 0.95);
+
+    // 원경 산맥
+    c.fillStyle = "#5eead4";
+    c.beginPath();
+    c.moveTo(0, h * 0.68);
+    c.lineTo(w * 0.20, h * 0.48);
+    c.lineTo(w * 0.38, h * 0.62);
+    c.lineTo(w * 0.58, h * 0.45);
+    c.lineTo(w * 0.80, h * 0.60);
+    c.lineTo(w, h * 0.52);
+    c.lineTo(w, h);
+    c.lineTo(0, h);
+    c.closePath();
+    c.fill();
+
+    // 초록 언덕
+    const hillGrad = c.createLinearGradient(0, h * 0.55, 0, h * 0.84);
+    hillGrad.addColorStop(0, "#4ade80");
+    hillGrad.addColorStop(1, "#22c55e");
+    c.fillStyle = hillGrad;
+    c.beginPath();
+    c.moveTo(0, h * 0.68);
+    c.quadraticCurveTo(w * 0.30, h * 0.54, w * 0.62, h * 0.68);
+    c.quadraticCurveTo(w * 0.85, h * 0.76, w, h * 0.64);
+    c.lineTo(w, h);
+    c.lineTo(0, h);
+    c.closePath();
+    c.fill();
+
+    // 앞쪽 초원
+    const meadowGrad = c.createLinearGradient(0, h * 0.74, 0, h);
+    meadowGrad.addColorStop(0, "#86efac");
+    meadowGrad.addColorStop(1, "#16a34a");
+    c.fillStyle = meadowGrad;
+    c.beginPath();
+    c.moveTo(0, h * 0.76);
+    c.quadraticCurveTo(w * 0.5, h * 0.70, w, h * 0.78);
+    c.lineTo(w, h);
+    c.lineTo(0, h);
+    c.closePath();
+    c.fill();
+
+    // 나무 실루엣
+    function paintTree(tx, ty, scale) {
+      c.save();
+      c.translate(tx, ty);
+      c.scale(scale, scale);
+      c.fillStyle = "#78350f";
+      c.fillRect(-5, 0, 10, 26);
+      c.fillStyle = "#15803d";
+      c.beginPath();
+      c.arc(0, -10, 22, 0, Math.PI * 2);
+      c.arc(-14, 0, 16, 0, Math.PI * 2);
+      c.arc(14, 0, 16, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    paintTree(w * 0.08, h * 0.73, 1.15);
+    paintTree(w * 0.14, h * 0.75, 0.9);
+    paintTree(w * 0.89, h * 0.73, 1.2);
+    paintTree(w * 0.94, h * 0.76, 0.95);
+  }
+
+  // =========================================================
+  // 2. Web Audio API 효과음 (사용자 클릭 시 1회 재생, 루프 없음)
+  // =========================================================
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function playTone(type) {
+    if (!soundEnabled) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "click") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.06);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (type === "correct") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.09);
+      osc.frequency.setValueAtTime(783.99, now + 0.18);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.34);
+    } else if (type === "wrong") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(165, now + 0.24);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    }
+  }
+
+  // =========================================================
+  // 3. CPK 표준 색상 원소 속성 & 스틱 없는 교과서 공간 채움 3D 입자 모형
+  // =========================================================
+  const ELEMENT_PROPS = {
+    H:  { name: "수소",   color: "#ffffff", textColor: "#0f172a", radius: 14 },
+    O:  { name: "산소",   color: "#ef4444", textColor: "#ffffff", radius: 20 },
+    C:  { name: "탄소",   color: "#334155", textColor: "#ffffff", radius: 21 },
+    N:  { name: "질소",   color: "#2563eb", textColor: "#ffffff", radius: 20 },
+    Cl: { name: "염소",   color: "#16a34a", textColor: "#ffffff", radius: 22 },
+    Cu: { name: "구리",   color: "#d97706", textColor: "#ffffff", radius: 23 },
+    Ca: { name: "칼슘",   color: "#9333ea", textColor: "#ffffff", radius: 24 },
+    Na: { name: "나트륨", color: "#ec4899", textColor: "#ffffff", radius: 23 },
+    Mg: { name: "마그네슘", color: "#0d9488", textColor: "#ffffff", radius: 22 }
+  };
+
+  // 스틱(결합 막대) 없이 원소기호가 새겨진 3D 구형 입자들만 표준 기하 각도로 맞닿아 배치
+  const MOLECULE_TEMPLATES = {
+    H2: {
+      formula: "H₂",
+      atoms: [
+        { el: "H", x: -11, y: 0, z: 0 },
+        { el: "H", x:  11, y: 0, z: 0 }
+      ]
+    },
+    O2: {
+      formula: "O₂",
+      atoms: [
+        { el: "O", x: -16, y: 0, z: 0 },
+        { el: "O", x:  16, y: 0, z: 0 }
+      ]
+    },
+    H2O: {
+      formula: "H₂O", // 굽은형 104.5도
+      atoms: [
+        { el: "O", x: 0, y: -6, z: 0 },
+        { el: "H", x: -18, y: 10, z: 5 },
+        { el: "H", x:  18, y: 10, z: -5 }
+      ]
+    },
+    H2O2: {
+      formula: "H₂O₂", // 과산화 수소 입체 구조
+      atoms: [
+        { el: "O", x: -15, y: 0, z: 0 },
+        { el: "O", x:  15, y: 0, z: 0 },
+        { el: "H", x: -24, y: -15, z: 10 },
+        { el: "H", x:  24, y:  15, z: -10 }
+      ]
+    },
+    N2: {
+      formula: "N₂",
+      atoms: [
+        { el: "N", x: -16, y: 0, z: 0 },
+        { el: "N", x:  16, y: 0, z: 0 }
+      ]
+    },
+    NH3: {
+      formula: "NH₃", // 삼각뿔형 107도
+      atoms: [
+        { el: "N", x: 0, y: -9, z: 0 },
+        { el: "H", x: 0, y: 11, z: 18 },
+        { el: "H", x: -16, y: 11, z: -9 },
+        { el: "H", x:  16, y: 11, z: -9 }
+      ]
+    },
+    Cl2: {
+      formula: "Cl₂",
+      atoms: [
+        { el: "Cl", x: -18, y: 0, z: 0 },
+        { el: "Cl", x:  18, y: 0, z: 0 }
+      ]
+    },
+    HCl: {
+      formula: "HCl",
+      atoms: [
+        { el: "Cl", x: -10, y: 0, z: 0 },
+        { el: "H",  x:  16, y: 0, z: 0 }
+      ]
+    },
+    NH4Cl: {
+      formula: "NH₄Cl",
+      atoms: [
+        { el: "N",  x: -14, y: 0, z: 0 },
+        { el: "H",  x: -14, y: -19, z: 0 },
+        { el: "H",  x: -29, y: 9, z: 10 },
+        { el: "H",  x: -29, y: 9, z: -10 },
+        { el: "H",  x:   1, y: 11, z: 0 },
+        { el: "Cl", x:  22, y: 0, z: 0 }
+      ]
+    },
+    CH4: {
+      formula: "CH₄", // 정사면체 109.5도
+      atoms: [
+        { el: "C", x: 0, y: 0, z: 0 },
+        { el: "H", x:  15, y:  15, z:  15 },
+        { el: "H", x: -15, y: -15, z:  15 },
+        { el: "H", x: -15, y:  15, z: -15 },
+        { el: "H", x:  15, y: -15, z: -15 }
+      ]
+    },
+    C_atom: {
+      formula: "C",
+      atoms: [{ el: "C", x: 0, y: 0, z: 0 }]
+    },
+    CO2: {
+      formula: "CO₂", // 직선형 180도
+      atoms: [
+        { el: "C", x: 0, y: 0, z: 0 },
+        { el: "O", x: -27, y: 0, z: 0 },
+        { el: "O", x:  27, y: 0, z: 0 }
+      ]
+    },
+    CuO: {
+      formula: "CuO",
+      atoms: [
+        { el: "Cu", x: -16, y: 0, z: 0 },
+        { el: "O",  x:  16, y: 0, z: 0 }
+      ]
+    },
+    Cu_atom: {
+      formula: "Cu",
+      atoms: [{ el: "Cu", x: 0, y: 0, z: 0 }]
+    },
+    Mg_atom: {
+      formula: "Mg",
+      atoms: [{ el: "Mg", x: 0, y: 0, z: 0 }]
+    },
+    MgO: {
+      formula: "MgO",
+      atoms: [
+        { el: "Mg", x: -16, y: 0, z: 0 },
+        { el: "O",  x:  16, y: 0, z: 0 }
+      ]
+    },
+    CaCO3: {
+      formula: "CaCO₃",
+      atoms: [
+        { el: "Ca", x: -27, y: 0, z: 0 },
+        { el: "C",  x:  10, y: 0, z: 0 },
+        { el: "O",  x:  10, y: -20, z: 6 },
+        { el: "O",  x:  25, y:  12, z: -8 },
+        { el: "O",  x:  -5, y:  15, z: -8 }
+      ]
+    },
+    CaCl2: {
+      formula: "CaCl₂",
+      atoms: [
+        { el: "Ca", x: 0, y: 0, z: 0 },
+        { el: "Cl", x: -28, y: 4, z: 6 },
+        { el: "Cl", x:  28, y: 4, z: -6 }
+      ]
+    },
+    NaHCO3: {
+      formula: "NaHCO₃",
+      atoms: [
+        { el: "Na", x: -26, y: -6, z: 0 },
+        { el: "C",  x:   8, y: 0,  z: 0 },
+        { el: "O",  x:   8, y: -19, z: 6 },
+        { el: "O",  x:  23, y:  11, z: -7 },
+        { el: "O",  x:  -6, y:  14, z: -7 },
+        { el: "H",  x:  33, y:  18, z: -5 }
+      ]
+    },
+    Na2CO3: {
+      formula: "Na₂CO₃",
+      atoms: [
+        { el: "Na", x: -24, y: -15, z: 6 },
+        { el: "Na", x: -24, y:  15, z: -6 },
+        { el: "C",  x:  10, y: 0,   z: 0 },
+        { el: "O",  x:  10, y: -19, z: 6 },
+        { el: "O",  x:  25, y:  11, z: -7 },
+        { el: "O",  x:  -4, y:  14, z: -7 }
+      ]
+    }
+  };
+
+  // =========================================================
+  // 4. 기본 버전 (6종 대표 반응 · 최대 60점)
+  // =========================================================
+  const BASIC_REACTIONS = [
+    {
+      id: "b1",
+      badgeText: "기본 실험 1",
+      title: "수소 + 산소 ➔ 물 생성 반응",
+      targetPreviewType: "H2O",
+      reactantsFormula: "2H₂ + O₂",
+      productsFormula: "2H₂O",
+      fullEquation: "2H₂ + O₂ ➔ 2H₂O",
+      reactants: [
+        { type: "H2", offset: [-260, -70, 12] },
+        { type: "H2", offset: [-260,  70, -12] },
+        { type: "O2", offset: [-145,   0, 0] }
+      ],
+      excessReactant: { type: "H2", offset: [-200, -145, 16], leftoverText: "H₂ 분자 1개 (H 원자 2개) 남음" },
+      products: [
+        { type: "H2O", offset: [195, -70, 12] },
+        { type: "H2O", offset: [195,  70, -12] }
+      ],
+      conditionQuestion: "1단계: 수소(H₂)와 산소(O₂) 기체가 반응하여 물(H₂O)이 생성되기 위한 조건은?",
+      conditionOptions: [
+        "⚡ 불꽃 / 전기 스파크로 점화",
+        "❄️ 영하 50°C 이하로 급격히 냉각",
+        "🔋 직류 전류를 계속 흘려보냄",
+        "🌑 빛을 완전히 차단하고 진공 유지"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "수소와 산소 혼합 기체에 불꽃(전기 스파크)을 가하면 반응이 일어나 물(H₂O) 분자가 생성됩니다.",
+      thermoType: "exo",
+      thermoQuestion: "2단계: 수소와 산소가 반응하여 물(2H₂O)을 생성하는 반응은 발열 반응과 흡열 반응 중 무엇일까요?",
+      thermoExplanation: "수소의 연소(물 생성) 반응은 주변으로 많은 열과 빛 에너지를 방출하는 대표적인 '발열 반응'입니다."
+    },
+    {
+      id: "b2",
+      badgeText: "기본 실험 2",
+      title: "탄소 + 산소 ➔ 이산화 탄소 생성 반응",
+      targetPreviewType: "CO2",
+      reactantsFormula: "C + O₂",
+      productsFormula: "CO₂",
+      fullEquation: "C + O₂ ➔ CO₂",
+      reactants: [
+        { type: "C_atom", offset: [-255, 0, 0] },
+        { type: "O2",     offset: [-155, 0, 0] }
+      ],
+      excessReactant: { type: "O2", offset: [-205, -120, 10], leftoverText: "O₂ 분자 1개 (O 원자 2개) 남음" },
+      products: [
+        { type: "CO2", offset: [200, 0, 0] }
+      ],
+      conditionQuestion: "1단계: 탄소(C)가 공기 중의 산소(O₂)와 반응하여 이산화 탄소(CO₂)가 생성되기 위한 조건은?",
+      conditionOptions: [
+        "🔥 높은 온도로 가열(점화)",
+        "❄️ 액체 질소로 극저온 냉각",
+        "💧 차가운 물속에 가라앉힘",
+        "🌑 진공 용기 속에 밀봉"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "탄소(C)를 높은 온도로 가열(점화)하면 산소(O₂)와 결합하여 이산화 탄소(CO₂) 기체가 생성됩니다.",
+      thermoType: "exo",
+      thermoQuestion: "2단계: 탄소(C)가 산소와 결합하여 이산화 탄소(CO₂)가 생성되는 반응은 어떤 반응일까요?",
+      thermoExplanation: "탄소의 연소(이산화 탄소 생성) 반응은 주변으로 많은 열에너지를 방출하는 '발열 반응'입니다."
+    },
+    {
+      id: "b3",
+      badgeText: "기본 실험 3",
+      title: "질소 + 수소 ➔ 암모니아 생성 반응",
+      targetPreviewType: "NH3",
+      reactantsFormula: "N₂ + 3H₂",
+      productsFormula: "2NH₃",
+      fullEquation: "N₂ + 3H₂ ➔ 2NH₃",
+      reactants: [
+        { type: "N2", offset: [-270,   0, 0] },
+        { type: "H2", offset: [-155, -85, 14] },
+        { type: "H2", offset: [-155,   0, -14] },
+        { type: "H2", offset: [-155,  85, 14] }
+      ],
+      excessReactant: { type: "H2", offset: [-215, 145, 0], leftoverText: "H₂ 분자 1개 (H 원자 2개) 남음" },
+      products: [
+        { type: "NH3", offset: [200, -70, 12] },
+        { type: "NH3", offset: [200,  70, -12] }
+      ],
+      conditionQuestion: "1단계: 질소(N₂)와 수소(H₂)가 반응하여 암모니아(NH₃)가 생성되기 위한 조건은?",
+      conditionOptions: [
+        "⚙️ 고온 · 고압 및 철(Fe) 촉매 사용",
+        "🧊 상온·상압에서 물에 녹여 방치",
+        "🔦 약한 손전등 빛만 비춤",
+        "🔋 건전지로 직류 전기 분해"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "질소(N₂)는 매우 안정한 분자이므로 고온·고압 조건과 철(Fe) 촉매를 이용해 암모니아(NH₃)를 합성합니다.",
+      thermoType: "exo",
+      thermoQuestion: "2단계: 질소와 수소가 결합하여 암모니아(2NH₃)가 합성되는 반응은 발열 반응과 흡열 반응 중 무엇일까요?",
+      thermoExplanation: "암모니아 합성 반응은 주변으로 열을 방출하는 '발열 반응'입니다."
+    },
+    {
+      id: "b4",
+      badgeText: "기본 실험 4",
+      title: "메테인 + 산소 ➔ 이산화 탄소 + 물",
+      targetPreviewType: "CH4",
+      reactantsFormula: "CH₄ + 2O₂",
+      productsFormula: "CO₂ + 2H₂O",
+      fullEquation: "CH₄ + 2O₂ ➔ CO₂ + 2H₂O",
+      reactants: [
+        { type: "CH4", offset: [-270,   0, 0] },
+        { type: "O2",  offset: [-155, -75, 14] },
+        { type: "O2",  offset: [-155,  75, -14] }
+      ],
+      excessReactant: { type: "O2", offset: [-210, 145, 16], leftoverText: "O₂ 분자 1개 (O 원자 2개) 남음" },
+      products: [
+        { type: "CO2", offset: [155,   0, 0] },
+        { type: "H2O", offset: [275, -75, 12] },
+        { type: "H2O", offset: [275,  75, -12] }
+      ],
+      conditionQuestion: "1단계: 메테인(CH₄)이 산소(O₂)와 완전 연소하여 이산화 탄소와 물이 되기 위한 조건은?",
+      conditionOptions: [
+        "🔥 점화(불꽃) 및 충분한 산소 공급",
+        "🧊 얼음물 속에서 촉매 없이 방치",
+        "⚡ 고전압 직류 전기 분해",
+        "🧪 차가운 증류수에 용해"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "메테인(CH₄)은 점화(불꽃)를 만나 충분한 산소(O₂)와 반응하면 이산화 탄소(CO₂)와 물(H₂O)을 만듭니다.",
+      thermoType: "exo",
+      thermoQuestion: "2단계: 메테인(CH₄)이 산소와 반응하여 이산화 탄소와 물이 되는 연소 반응은 어떤 반응일까요?",
+      thermoExplanation: "메테인의 연소 반응은 열과 빛 에너지를 방출하여 주변 온도를 높이는 대표적인 '발열 반응'입니다."
+    },
+    {
+      id: "b5",
+      badgeText: "기본 실험 5",
+      title: "탄산수소 나트륨 열분해 반응",
+      targetPreviewType: "NaHCO3",
+      reactantsFormula: "2NaHCO₃",
+      productsFormula: "Na₂CO₃ + H₂O + CO₂",
+      fullEquation: "2NaHCO₃ ➔ Na₂CO₃ + H₂O + CO₂",
+      reactants: [
+        { type: "NaHCO3", offset: [-215, -75, 10] },
+        { type: "NaHCO3", offset: [-215,  75, -10] }
+      ],
+      excessReactant: { type: "NaHCO3", offset: [-215, -155, 0], leftoverText: "NaHCO₃ 단위 1개 (Na 1, H 1, C 1, O 3) 남음" },
+      products: [
+        { type: "Na2CO3", offset: [155, -70, 10] },
+        { type: "H2O",    offset: [275, -70, -10] },
+        { type: "CO2",    offset: [215,  78, 0] }
+      ],
+      conditionQuestion: "1단계: 탄산수소 나트륨(NaHCO₃)이 탄산 나트륨, 물, 이산화 탄소로 분해되기 위한 조건은?",
+      conditionOptions: [
+        "🔥 가열 (열에너지 공급)",
+        "❄️ 영하 30°C 이하로 냉각",
+        "🌑 어두운 곳에 밀봉 보관",
+        "🧲 자석을 가까이 대어줌"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "탄산수소 나트륨(베이킹파우더)을 가열하면 열분해되어 탄산 나트륨(Na₂CO₃), 물(H₂O), 이산화 탄소(CO₂)가 생성됩니다.",
+      thermoType: "endo",
+      thermoQuestion: "2단계: 탄산수소 나트륨(2NaHCO₃)이 가열에 의해 분해되는 반응은 발열 반응과 흡열 반응 중 무엇일까요?",
+      thermoExplanation: "탄산수소 나트륨의 열분해는 외부에서 열에너지를 흡수해야 일어나는 대표적인 '흡열 반응'입니다."
+    },
+    {
+      id: "b6",
+      badgeText: "기본 실험 6",
+      title: "염화 수소 + 암모니아 ➔ 염화 암모늄",
+      targetPreviewType: "NH4Cl",
+      reactantsFormula: "HCl + NH₃",
+      productsFormula: "NH₄Cl",
+      fullEquation: "HCl + NH₃ ➔ NH₄Cl",
+      reactants: [
+        { type: "HCl", offset: [-255, 0, 10] },
+        { type: "NH3", offset: [-150, 0, -10] }
+      ],
+      excessReactant: { type: "NH3", offset: [-205, 130, 0], leftoverText: "NH₃ 분자 1개 (N 1개, H 3개) 남음" },
+      products: [
+        { type: "NH4Cl", offset: [200, 0, 0] }
+      ],
+      conditionQuestion: "1단계: 염화 수소(HCl) 기체와 암모니아(NH₃) 기체가 만나 흰 연기(염화 암모늄)를 만드는 조건은?",
+      conditionOptions: [
+        "🧪 상온에서 두 기체를 접촉·혼합",
+        "🔥 2000°C 이상의 초고온 용광로 가열",
+        "⚡ 고압 직류 전류로 전기 분해",
+        "❄️ 액체 헬륨으로 절대영도 냉각"
+      ],
+      correctConditionIndex: 0,
+      conditionExplanation: "염화 수소 기체와 암모니아 기체는 상온에서 서로 만나기만 해도 즉시 반응하여 흰색 고체 입자인 염화 암모늄(NH₄Cl)을 생성합니다.",
+      thermoType: "exo",
+      thermoQuestion: "2단계: 염화 수소와 암모니아 기체가 결합하여 염화 암모늄(NH₄Cl)이 생성되는 반응은 어떤 반응일까요?",
+      thermoExplanation: "염화 수소와 암모니아의 중화·결합 반응은 주변으로 열에너지를 방출하는 '발열 반응'입니다."
+    }
+  ];
+
+  // =========================================================
+  // 5. 중학교 과정 (8종 교과 핵심 반응 · 최대 80점, 화학 반응식 맞히기 전용)
+  //    * 반응 조건 퀴즈 및 발열·흡열 요소 완전 제외!
+  // =========================================================
+  const MIDDLE_SCHOOL_REACTIONS = [
+    {
+      id: "ms1",
+      badgeText: "중학교 교과 1",
+      title: "물의 생성 반응",
+      targetPreviewType: "H2O",
+      reactantsFormula: "2H₂ + O₂",
+      productsFormula: "2H₂O",
+      fullEquation: "2H₂ + O₂ ➔ 2H₂O",
+      reactants: [
+        { type: "H2", offset: [-260, -70, 12] },
+        { type: "H2", offset: [-260,  70, -12] },
+        { type: "O2", offset: [-145,   0, 0] }
+      ],
+      excessReactant: { type: "H2", offset: [-200, -145, 16], leftoverText: "H₂ 분자 1개 (H 원자 2개) 남음" },
+      products: [
+        { type: "H2O", offset: [195, -70, 12] },
+        { type: "H2O", offset: [195,  70, -12] }
+      ],
+      equationQuestion: "3D 입자 모형(수소 분자 2개 + 산소 분자 1개 ➔ 물 분자 2개)을 바르게 나타낸 화학 반응식은?",
+      equationOptions: [
+        "2H₂ + O₂ ➔ 2H₂O",
+        "H₂ + O₂ ➔ H₂O",
+        "H₂ + 2O₂ ➔ 2H₂O",
+        "2H₂ + 2O₂ ➔ 2H₂O"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 수소(H) 원자 4개·산소(O) 원자 2개가 재배열되어 반응 후 물(H₂O) 분자 2개(H 4개, O 2개)가 되므로 원자의 종류와 개수가 보존됩니다."
+    },
+    {
+      id: "ms2",
+      badgeText: "중학교 교과 2",
+      title: "암모니아 생성 반응",
+      targetPreviewType: "NH3",
+      reactantsFormula: "N₂ + 3H₂",
+      productsFormula: "2NH₃",
+      fullEquation: "N₂ + 3H₂ ➔ 2NH₃",
+      reactants: [
+        { type: "N2", offset: [-270,   0, 0] },
+        { type: "H2", offset: [-155, -85, 14] },
+        { type: "H2", offset: [-155,   0, -14] },
+        { type: "H2", offset: [-155,  85, 14] }
+      ],
+      excessReactant: { type: "H2", offset: [-215, 145, 0], leftoverText: "H₂ 분자 1개 (H 원자 2개) 남음" },
+      products: [
+        { type: "NH3", offset: [200, -70, 12] },
+        { type: "NH3", offset: [200,  70, -12] }
+      ],
+      equationQuestion: "질소 분자 1개와 수소 분자 3개가 반응하여 암모니아 분자 2개를 만드는 화학 반응식은?",
+      equationOptions: [
+        "N₂ + 3H₂ ➔ 2NH₃",
+        "N₂ + H₂ ➔ NH₃",
+        "2N₂ + 3H₂ ➔ 2NH₃",
+        "N₂ + 2H₂ ➔ 2NH₃"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 질소(N) 원자 2개·수소(H) 원자 6개가 결합해 반응 후 암모니아(NH₃) 2분자(N 2개, H 6개)를 이루므로 질량 보존 법칙이 성립합니다."
+    },
+    {
+      id: "ms3",
+      badgeText: "중학교 교과 3",
+      title: "메테인의 연소 반응",
+      targetPreviewType: "CH4",
+      reactantsFormula: "CH₄ + 2O₂",
+      productsFormula: "CO₂ + 2H₂O",
+      fullEquation: "CH₄ + 2O₂ ➔ CO₂ + 2H₂O",
+      reactants: [
+        { type: "CH4", offset: [-270,   0, 0] },
+        { type: "O2",  offset: [-155, -75, 14] },
+        { type: "O2",  offset: [-155,  75, -14] }
+      ],
+      excessReactant: { type: "O2", offset: [-210, 145, 16], leftoverText: "O₂ 분자 1개 (O 원자 2개) 남음" },
+      products: [
+        { type: "CO2", offset: [155,   0, 0] },
+        { type: "H2O", offset: [275, -75, 12] },
+        { type: "H2O", offset: [275,  75, -12] }
+      ],
+      equationQuestion: "메테인 분자 1개와 산소 분자 2개가 반응해 이산화 탄소 1개와 물 분자 2개를 만드는 화학 반응식은?",
+      equationOptions: [
+        "CH₄ + 2O₂ ➔ CO₂ + 2H₂O",
+        "CH₄ + O₂ ➔ CO₂ + H₂O",
+        "CH₄ + 3O₂ ➔ CO₂ + 2H₂O",
+        "2CH₄ + 2O₂ ➔ 2CO₂ + 2H₂O"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 C 1개, H 4개, O 4개가 재배열되어 반응 후 CO₂(C 1, O 2) 1분자와 H₂O(H 2, O 1) 2분자로 원자의 종류와 개수가 일치합니다."
+    },
+    {
+      id: "ms4",
+      badgeText: "중학교 교과 4",
+      title: "산화 구리(II)와 탄소의 반응",
+      targetPreviewType: "CuO",
+      reactantsFormula: "2CuO + C",
+      productsFormula: "2Cu + CO₂",
+      fullEquation: "2CuO + C ➔ 2Cu + CO₂",
+      reactants: [
+        { type: "CuO",    offset: [-260, -70, 12] },
+        { type: "CuO",    offset: [-260,  70, -12] },
+        { type: "C_atom", offset: [-145,   0, 0] }
+      ],
+      excessReactant: { type: "C_atom", offset: [-200, -140, 0], leftoverText: "C 원자 1개 남음" },
+      products: [
+        { type: "Cu_atom", offset: [155, -70, 12] },
+        { type: "Cu_atom", offset: [155,  70, -12] },
+        { type: "CO2",     offset: [260,   0, 0] }
+      ],
+      equationQuestion: "산화 구리(II) 2단위와 탄소 원자 1개가 반응해 구리 원자 2개와 이산화 탄소 분자 1개를 만드는 화학 반응식은?",
+      equationOptions: [
+        "2CuO + C ➔ 2Cu + CO₂",
+        "CuO + C ➔ Cu + CO₂",
+        "2CuO + 2C ➔ 2Cu + CO₂",
+        "CuO + 2C ➔ Cu + 2CO₂"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 Cu 2개, O 2개, C 1개가 재배열되어 반응 후 구리 원자(Cu) 2개와 이산화 탄소(CO₂) 1분자(C 1개, O 2개)로 보존됩니다."
+    },
+    {
+      id: "ms5",
+      badgeText: "중학교 교과 5",
+      title: "탄산 칼슘과 묽은 염산의 반응",
+      targetPreviewType: "CaCl2",
+      reactantsFormula: "CaCO₃ + 2HCl",
+      productsFormula: "CaCl₂ + H₂O + CO₂",
+      fullEquation: "CaCO₃ + 2HCl ➔ CaCl₂ + H₂O + CO₂",
+      reactants: [
+        { type: "CaCO3", offset: [-265,   0, 0] },
+        { type: "HCl",   offset: [-145, -70, 12] },
+        { type: "HCl",   offset: [-145,  70, -12] }
+      ],
+      excessReactant: { type: "HCl", offset: [-200, 145, 0], leftoverText: "HCl 분자 1개 (H 1개, Cl 1개) 남음" },
+      products: [
+        { type: "CaCl2", offset: [155, -70, 10] },
+        { type: "H2O",   offset: [275, -70, -10] },
+        { type: "CO2",   offset: [215,  78, 0] }
+      ],
+      equationQuestion: "탄산 칼슘 1단위와 염화 수소 2분자가 반응해 염화 칼슘, 물, 이산화 탄소를 만드는 화학 반응식은?",
+      equationOptions: [
+        "CaCO₃ + 2HCl ➔ CaCl₂ + H₂O + CO₂",
+        "CaCO₃ + HCl ➔ CaCl₂ + H₂O + CO₂",
+        "CaCO₃ + 2HCl ➔ CaCl + H₂O + CO₂",
+        "2CaCO₃ + 2HCl ➔ 2CaCl₂ + H₂O + CO₂"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 Ca 1, C 1, O 3, H 2, Cl 2개가 재배열되어 CaCl₂(Ca 1, Cl 2), H₂O(H 2, O 1), CO₂(C 1, O 2)가 되므로 모든 원자의 개수가 보존됩니다."
+    },
+    {
+      id: "ms6",
+      badgeText: "중학교 교과 6",
+      title: "과산화 수소의 분해 반응",
+      targetPreviewType: "H2O2",
+      reactantsFormula: "2H₂O₂",
+      productsFormula: "2H₂O + O₂",
+      fullEquation: "2H₂O₂ ➔ 2H₂O + O₂",
+      reactants: [
+        { type: "H2O2", offset: [-210, -70, 12] },
+        { type: "H2O2", offset: [-210,  70, -12] }
+      ],
+      excessReactant: { type: "H2O2", offset: [-210, -150, 0], leftoverText: "H₂O₂ 분자 1개 (H 2개, O 2개) 남음" },
+      products: [
+        { type: "H2O", offset: [155, -72, 12] },
+        { type: "H2O", offset: [155,  72, -12] },
+        { type: "O2",  offset: [270,   0, 0] }
+      ],
+      equationQuestion: "과산화 수소 분자 2개가 분해되어 물 분자 2개와 산소 분자 1개가 생성되는 화학 반응식은?",
+      equationOptions: [
+        "2H₂O₂ ➔ 2H₂O + O₂",
+        "H₂O₂ ➔ H₂O + O₂",
+        "2H₂O₂ ➔ H₂O + 2O₂",
+        "H₂O₂ ➔ 2H₂O + O₂"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 H₂O₂ 2분자(H 4개, O 4개)가 분해되어 반응 후 H₂O 2분자(H 4개, O 2개)와 O₂ 1분자(O 2개)가 되므로 원자 개수가 보존됩니다."
+    },
+    {
+      id: "ms7",
+      badgeText: "중학교 교과 7",
+      title: "염화 수소 생성 반응",
+      targetPreviewType: "HCl",
+      reactantsFormula: "H₂ + Cl₂",
+      productsFormula: "2HCl",
+      fullEquation: "H₂ + Cl₂ ➔ 2HCl",
+      reactants: [
+        { type: "H2",  offset: [-255, 0, 10] },
+        { type: "Cl2", offset: [-150, 0, -10] }
+      ],
+      excessReactant: { type: "Cl2", offset: [-205, 125, 0], leftoverText: "Cl₂ 분자 1개 (Cl 원자 2개) 남음" },
+      products: [
+        { type: "HCl", offset: [200, -68, 12] },
+        { type: "HCl", offset: [200,  68, -12] }
+      ],
+      equationQuestion: "수소 분자 1개와 염소 분자 1개가 반응하여 염화 수소 분자 2개가 되는 화학 반응식은?",
+      equationOptions: [
+        "H₂ + Cl₂ ➔ 2HCl",
+        "H₂ + Cl₂ ➔ HCl",
+        "2H₂ + Cl₂ ➔ 2HCl",
+        "H₂ + 2Cl₂ ➔ 2HCl"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 H 원자 2개와 Cl 원자 2개가 1개씩 짝을 이루어 반응 후 염화 수소(HCl) 분자 2개(H 2개, Cl 2개)가 됩니다."
+    },
+    {
+      id: "ms8",
+      badgeText: "중학교 교과 8",
+      title: "마그네슘의 연소 반응",
+      targetPreviewType: "MgO",
+      reactantsFormula: "2Mg + O₂",
+      productsFormula: "2MgO",
+      fullEquation: "2Mg + O₂ ➔ 2MgO",
+      reactants: [
+        { type: "Mg_atom", offset: [-255, -70, 12] },
+        { type: "Mg_atom", offset: [-255,  70, -12] },
+        { type: "O2",      offset: [-145,   0, 0] }
+      ],
+      excessReactant: { type: "O2", offset: [-200, -140, 0], leftoverText: "O₂ 분자 1개 (O 원자 2개) 남음" },
+      products: [
+        { type: "MgO", offset: [200, -70, 12] },
+        { type: "MgO", offset: [200,  70, -12] }
+      ],
+      equationQuestion: "마그네슘 원자 2개와 산소 분자 1개가 반응하여 산화 마그네슘 2단위를 만드는 화학 반응식은?",
+      equationOptions: [
+        "2Mg + O₂ ➔ 2MgO",
+        "Mg + O₂ ➔ MgO",
+        "Mg + 2O₂ ➔ 2MgO",
+        "2Mg + 2O₂ ➔ 2MgO"
+      ],
+      correctEquationIndex: 0,
+      conservationExplanation: "반응 전 Mg 원자 2개와 O 원자 2개가 결합해 반응 후 산화 마그네슘(MgO) 2단위(Mg 2개, O 2개)가 되므로 질량 보존 법칙이 성립합니다."
+    }
+  ];
+
+  // =========================================================
+  // 6. 게임 상태 관리 (타이머/애니메이션 루프 변수 0개)
+  // =========================================================
+  const state = {
+    mode: "basic", // "basic" | "middleSchool"
+    currentStageIndex: 0,
+    score: 0,
+    phase: "condition", // basic: "condition" | "thermo" | "complete", middleSchool: "equation" | "complete"
+    thermoRevealed: false,
+    showProducts: false,
+    excessMode: false,
+    viewMode: "compare", // "compare" | "reactantOnly" | "productOnly"
+    interactionMode: "rotate", // "rotate" | "move"
+    zoom: 1.0,
+    rotX: 0.20,
+    rotY: 0.30,
+    isDragging: false,
+    dragTargetMol: null, // 분자 이동 모드일 때 드래그 중인 분자 인스턴스
+    lastClientX: 0,
+    lastClientY: 0,
+    activeMolecules: [], // 현재 무대에 배치된 수동 이동 가능한 분자 객체 배열
+    stageResults: [],
+    completedIds: {
+      basic: new Set(),
+      middleSchool: new Set()
+    },
+    tutIndex: 0
+  };
+
+  function getActiveReactions() {
+    return state.mode === "basic" ? BASIC_REACTIONS : MIDDLE_SCHOOL_REACTIONS;
+  }
+
+  // =========================================================
+  // 7. DOM 요소 참조
+  // =========================================================
+  const startScreen = document.getElementById("startScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const resultScreen = document.getElementById("resultScreen");
+  const statusPills = document.getElementById("statusPills");
+  const stageCounterPill = document.getElementById("stageCounterPill");
+  const scorePill = document.getElementById("scorePill");
+  const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+  const headerModeLabel = document.getElementById("headerModeLabel");
+  const topModeSwitchBtn = document.getElementById("topModeSwitchBtn");
+  const resultModeSwitchBtn = document.getElementById("resultModeSwitchBtn");
+  const interactionModeStatus = document.getElementById("interactionModeStatus");
+
+  const stageBadge = document.getElementById("stageBadge");
+  const stageName = document.getElementById("stageName");
+  const equationLabel = document.getElementById("equationLabel");
+  const equationDisplay = document.getElementById("equationDisplay");
+
+  const canvasWrapper = document.getElementById("canvasWrapper");
+  const canvas = document.getElementById("molCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const modeRotateBtn = document.getElementById("modeRotateBtn");
+  const modeMoveBtn = document.getElementById("modeMoveBtn");
+  const zoomInBtn = document.getElementById("zoomInBtn");
+  const zoomOutBtn = document.getElementById("zoomOutBtn");
+  const resetTransformBtn = document.getElementById("resetTransformBtn");
+
+  const viewCompareBtn = document.getElementById("viewCompareBtn");
+  const viewReactantOnlyBtn = document.getElementById("viewReactantOnlyBtn");
+  const viewProductOnlyBtn = document.getElementById("viewProductOnlyBtn");
+
+  const atomCountsContainer = document.getElementById("atomCountsContainer");
+  const leftoverSummary = document.getElementById("leftoverSummary");
+  const excessModeBtn = document.getElementById("excessModeBtn");
+
+  const quizQuestion = document.getElementById("quizQuestion");
+  const quizPointsTag = document.getElementById("quizPointsTag");
+  const quizOptionsArea = document.getElementById("quizOptionsArea");
+  const feedbackBar = document.getElementById("feedbackBar");
+  const feedbackText = document.getElementById("feedbackText");
+  const nextActionBtn = document.getElementById("nextActionBtn");
+
+  const molSelectModal = document.getElementById("molSelectModal");
+  const molSelectGrid = document.getElementById("molSelectGrid");
+  const tutorialModal = document.getElementById("tutorialModal");
+  const tutStepBox = document.getElementById("tutStepBox");
+  const tutDots = document.getElementById("tutDots");
+
+  // =========================================================
+  // 8. 분자 배치 초기화 및 수동 좌표 관리
+  // =========================================================
+  function buildStageMolecules() {
+    const rxn = getActiveReactions()[state.currentStageIndex];
+    const list = [];
+
+    rxn.reactants.forEach(m => {
+      list.push({
+        role: "reactant",
+        type: m.type,
+        x: m.offset[0],
+        y: m.offset[1],
+        z: m.offset[2],
+        isLeftover: false
+      });
+    });
+
+    if (state.excessMode && rxn.excessReactant) {
+      list.push({
+        role: "excess",
+        type: rxn.excessReactant.type,
+        x: rxn.excessReactant.offset[0],
+        y: rxn.excessReactant.offset[1],
+        z: rxn.excessReactant.offset[2],
+        isLeftover: true
+      });
+    }
+
+    rxn.products.forEach(m => {
+      list.push({
+        role: "product",
+        type: m.type,
+        x: m.offset[0],
+        y: m.offset[1],
+        z: m.offset[2],
+        isLeftover: false
+      });
+    });
+
+    state.activeMolecules = list;
+  }
+
+  function resetManualTransform() {
+    state.rotX = 0.20;
+    state.rotY = 0.30;
+    state.zoom = 1.0;
+    buildStageMolecules();
+    drawScene();
+  }
+
+  function setInteractionMode(newMode) {
+    state.interactionMode = newMode;
+    modeRotateBtn.classList.toggle("active", newMode === "rotate");
+    modeMoveBtn.classList.toggle("move-active", newMode === "move");
+    canvasWrapper.classList.toggle("move-cursor", newMode === "move");
+    interactionModeStatus.textContent = newMode === "rotate"
+      ? "현재 조작: 🔄 3D 회전 모드 (드래그 회전 / Shift+드래그 분자 이동)"
+      : "현재 조작: ✋ 분자 이동 모드 (개별 분자를 클릭·드래그하여 원하는 위치로 이동)";
+  }
+
+  function updateModeChrome() {
+    if (state.mode === "basic") {
+      headerModeLabel.textContent = "기본 버전 · 반응 조건(+5점) & 발열·흡열(+5점)";
+      headerModeLabel.classList.remove("ms-mode");
+      topModeSwitchBtn.textContent = "🏫 중학교 과정 게임으로 바로가기 ➔";
+      topModeSwitchBtn.classList.remove("to-basic");
+      resultModeSwitchBtn.textContent = "🏫 중학교 과정 게임으로 바로가기 ➔";
+      resultModeSwitchBtn.classList.remove("to-basic");
+    } else {
+      headerModeLabel.textContent = "중학교 과정 · 화학 반응식 완성 퀴즈 (+10점)";
+      headerModeLabel.classList.add("ms-mode");
+      topModeSwitchBtn.textContent = "🔬 기본 버전 게임으로 바로가기 ➔";
+      topModeSwitchBtn.classList.add("to-basic");
+      resultModeSwitchBtn.textContent = "🔬 기본 버전 게임으로 바로가기 ➔";
+      resultModeSwitchBtn.classList.add("to-basic");
+    }
+  }
+
+  function countAtomsInMoleculeList(molList) {
+    const counts = {};
+    molList.forEach(item => {
+      const tpl = MOLECULE_TEMPLATES[item.type];
+      tpl.atoms.forEach(a => {
+        counts[a.el] = (counts[a.el] || 0) + 1;
+      });
+    });
+    return counts;
+  }
+
+  function updateAtomSummaryUI() {
+    const rxn = getActiveReactions()[state.currentStageIndex];
+    const activeReactants = state.excessMode
+      ? [...rxn.reactants, rxn.excessReactant]
+      : rxn.reactants;
+
+    const beforeCounts = countAtomsInMoleculeList(activeReactants);
+    const productCounts = countAtomsInMoleculeList(rxn.products);
+
+    atomCountsContainer.innerHTML = "";
+    Object.keys(beforeCounts).forEach(el => {
+      const prop = ELEMENT_PROPS[el];
+      const beforeN = beforeCounts[el];
+      const prodN = productCounts[el] || 0;
+      const chip = document.createElement("div");
+      chip.className = "atom-chip";
+      chip.innerHTML = `
+        <span class="atom-dot" style="background:${prop.color};"></span>
+        <span>${el}(${prop.name}): 반응 전 <b>${beforeN}</b>개 ➔ 생성물 <b>${prodN}</b>개</span>
+      `;
+      atomCountsContainer.appendChild(chip);
+    });
+
+    if (state.excessMode) {
+      leftoverSummary.className = "leftover-status has-extra";
+      leftoverSummary.textContent = `⚠️ ${rxn.excessReactant.leftoverText}`;
+      excessModeBtn.textContent = "과잉 반응물 실험: ON";
+    } else {
+      leftoverSummary.className = "leftover-status";
+      leftoverSummary.textContent = "✅ 남는 원자: 0개 (모든 원자가 생성물에 결합)";
+      excessModeBtn.textContent = "과잉 반응물 실험: OFF";
+    }
+  }
+
+  function updateHeaderStats() {
+    const rxns = getActiveReactions();
+    stageCounterPill.textContent = `실험 ${state.currentStageIndex + 1} / ${rxns.length}`;
+    scorePill.textContent = `⭐ ${state.score}점`;
+  }
+
+  // =========================================================
+  // 9. 스테이지 진입 및 듀얼 모드 퀴즈 로직
+  // =========================================================
+  function switchModeAndStart(targetMode, stageIndex) {
+    state.mode = targetMode;
+    state.score = 0;
+    state.stageResults = [];
+    updateModeChrome();
+    enterGameAtStage(stageIndex || 0);
+  }
+
+  function enterGameAtStage(index) {
+    startScreen.style.display = "none";
+    resultScreen.style.display = "none";
+    gameScreen.style.display = "flex";
+    statusPills.style.display = "flex";
+    loadStage(index);
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    viewCompareBtn.classList.toggle("active", mode === "compare");
+    viewReactantOnlyBtn.classList.toggle("active", mode === "reactantOnly");
+    viewProductOnlyBtn.classList.toggle("active", mode === "productOnly");
+    drawScene();
+  }
+
+  function loadStage(index) {
+    state.currentStageIndex = index;
+    state.thermoRevealed = false;
+    state.rotX = 0.20;
+    state.rotY = 0.30;
+    state.zoom = 1.0;
+    setInteractionMode("rotate");
+    state.viewMode = "compare";
+    viewCompareBtn.classList.add("active");
+    viewReactantOnlyBtn.classList.remove("active");
+    viewProductOnlyBtn.classList.remove("active");
+
+    const rxn = getActiveReactions()[index];
+    updateHeaderStats();
+
+    stageBadge.textContent = rxn.badgeText;
+    stageBadge.classList.toggle("ms-badge", state.mode === "middleSchool");
+    stageName.textContent = rxn.title;
+
+    updateAtomSummaryUI();
+
+    if (state.mode === "basic") {
+      state.phase = "condition";
+      state.showProducts = false;
+      buildStageMolecules();
+      equationLabel.textContent = "📋 화학 반응식 (1단계 조건 선택 후 생성물 공개)";
+      equationDisplay.innerHTML = `${rxn.reactantsFormula} <span class="arrow">➔</span> ?`;
+      renderBasicConditionStep();
+    } else {
+      state.phase = "equation";
+      state.showProducts = true;
+      buildStageMolecules();
+      equationLabel.textContent = "📋 화학 반응식 (3D 입자를 관찰해 알맞은 반응식을 고르세요)";
+      equationDisplay.innerHTML = `? <span class="arrow">➔</span> ?`;
+      renderMiddleSchoolEquationStep();
+    }
+
+    drawScene();
+  }
+
+  // [기본 버전 - 1단계: 반응 조건 선택 (+5점 / +0점)]
+  function renderBasicConditionStep() {
+    const rxn = BASIC_REACTIONS[state.currentStageIndex];
+    quizQuestion.textContent = rxn.conditionQuestion;
+    quizPointsTag.textContent = "조건 맞추기 (+5점)";
+    feedbackBar.style.display = "none";
+
+    quizOptionsArea.innerHTML = "";
+    const grid = document.createElement("div");
+    grid.className = "options-grid";
+
+    rxn.conditionOptions.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "option-btn";
+      btn.innerHTML = `<span style="color:#0284c7; font-weight:900;">${idx + 1}.</span> <span>${optText}</span>`;
+      btn.addEventListener("click", () => handleBasicConditionAnswer(idx, grid));
+      grid.appendChild(btn);
+    });
+
+    quizOptionsArea.appendChild(grid);
+  }
+
+  function handleBasicConditionAnswer(selectedIdx, grid) {
+    if (state.phase !== "condition") return;
+
+    const rxn = BASIC_REACTIONS[state.currentStageIndex];
+    const isCorrect = selectedIdx === rxn.correctConditionIndex;
+    const earned = isCorrect ? 5 : 0;
+
+    state.score += earned;
+    updateHeaderStats();
+    playTone(isCorrect ? "correct" : "wrong");
+
+    const allBtns = grid.querySelectorAll(".option-btn");
+    allBtns.forEach((b, i) => {
+      b.disabled = true;
+      if (i === rxn.correctConditionIndex) b.classList.add("correct");
+      else if (i === selectedIdx && !isCorrect) b.classList.add("wrong");
+    });
+
+    state.phase = "thermo";
+    state.thermoRevealed = false;
+    state.showProducts = true;
+    drawScene();
+
+    equationLabel.textContent = "📋 화학 반응식 (2단계 발열·흡열 판별 대기)";
+    equationDisplay.innerHTML = `${rxn.reactantsFormula} <span class="arrow">➔</span> <span style="color:#16a34a;">${rxn.productsFormula}</span>`;
+
+    feedbackBar.style.display = "flex";
+    feedbackBar.style.borderLeftColor = isCorrect ? "#16a34a" : "#dc2626";
+    feedbackText.innerHTML = isCorrect
+      ? `<b style="color:#15803d;">정답! (+5점)</b> ${rxn.conditionExplanation}`
+      : `<b style="color:#b91c1c;">아쉬워요! (+0점)</b> ${rxn.conditionExplanation}`;
+
+    nextActionBtn.textContent = "2단계: 발열·흡열 판별하기 ➔";
+    nextActionBtn.onclick = () => {
+      playTone("click");
+      renderBasicThermoStep(earned);
+    };
+  }
+
+  // [기본 버전 - 2단계: 발열·흡열 판별 (+5점 / +0점)]
+  function renderBasicThermoStep(condPts) {
+    const rxn = BASIC_REACTIONS[state.currentStageIndex];
+    quizQuestion.textContent = rxn.thermoQuestion;
+    quizPointsTag.textContent = "발열/흡열 (+5점)";
+    feedbackBar.style.display = "none";
+
+    quizOptionsArea.innerHTML = `
+      <div class="thermo-grid">
+        <button type="button" class="thermo-btn exo" id="chooseExoBtn">
+          <span>🔥 발열 반응 (Exothermic)</span>
+          <span class="thermo-sub">반응이 일어날 때 주변으로 열에너지를 방출함</span>
+        </button>
+        <button type="button" class="thermo-btn endo" id="chooseEndoBtn">
+          <span>❄️ 흡열 반응 (Endothermic)</span>
+          <span class="thermo-sub">반응이 일어날 때 주변에서 열에너지를 흡수함</span>
+        </button>
+      </div>
+    `;
+
+    const exoBtn = document.getElementById("chooseExoBtn");
+    const endoBtn = document.getElementById("chooseEndoBtn");
+
+    exoBtn.addEventListener("click", () => handleBasicThermoAnswer("exo", condPts, exoBtn, endoBtn));
+    endoBtn.addEventListener("click", () => handleBasicThermoAnswer("endo", condPts, exoBtn, endoBtn));
+  }
+
+  function handleBasicThermoAnswer(choice, condPts, exoBtn, endoBtn) {
+    if (state.phase !== "thermo") return;
+
+    const rxn = BASIC_REACTIONS[state.currentStageIndex];
+    const isCorrect = choice === rxn.thermoType;
+    const earned = isCorrect ? 5 : 0;
+
+    state.score += earned;
+    state.phase = "complete";
+    state.thermoRevealed = true;
+    state.completedIds.basic.add(rxn.id);
+    drawScene();
+
+    updateHeaderStats();
+    playTone(isCorrect ? "correct" : "wrong");
+
+    exoBtn.disabled = true;
+    endoBtn.disabled = true;
+
+    if (rxn.thermoType === "exo") {
+      exoBtn.style.borderColor = "#16a34a";
+      if (!isCorrect) endoBtn.style.borderColor = "#dc2626";
+    } else {
+      endoBtn.style.borderColor = "#16a34a";
+      if (!isCorrect) exoBtn.style.borderColor = "#dc2626";
+    }
+
+    const thermoText = rxn.thermoType === "exo" ? "🔥 발열 반응" : "❄️ 흡열 반응";
+    equationLabel.textContent = `📋 완성된 화학 반응식 (${thermoText})`;
+    equationDisplay.innerHTML = `${rxn.reactantsFormula} <span class="arrow">➔</span> <span style="color:#16a34a;">${rxn.productsFormula}</span>`;
+
+    state.stageResults[state.currentStageIndex] = {
+      title: rxn.title,
+      eq: rxn.fullEquation,
+      condPts: condPts,
+      thermoPts: earned,
+      thermoLabel: thermoText
+    };
+
+    feedbackBar.style.display = "flex";
+    feedbackBar.style.borderLeftColor = isCorrect ? "#16a34a" : "#dc2626";
+    feedbackText.innerHTML = isCorrect
+      ? `<b style="color:#15803d;">정답! (+5점)</b> ${rxn.thermoExplanation}`
+      : `<b style="color:#b91c1c;">오답! (+0점)</b> ${rxn.thermoExplanation}`;
+
+    const isLast = state.currentStageIndex >= BASIC_REACTIONS.length - 1;
+    nextActionBtn.textContent = isLast ? "🏆 최종 결과 보기" : "다음 기본 실험 ➔";
+    nextActionBtn.onclick = () => {
+      playTone("click");
+      if (isLast) {
+        showFinalResults();
+      } else {
+        loadStage(state.currentStageIndex + 1);
+      }
+    };
+  }
+
+  // [중학교 과정 - 화학 반응식 맞히기 전용 (+10점 / +0점), 조건 및 발열·흡열 완전 제외]
+  function renderMiddleSchoolEquationStep() {
+    const rxn = MIDDLE_SCHOOL_REACTIONS[state.currentStageIndex];
+    quizQuestion.textContent = rxn.equationQuestion;
+    quizPointsTag.textContent = "화학 반응식 맞히기 (+10점)";
+    feedbackBar.style.display = "none";
+
+    const indexedOptions = rxn.equationOptions.map((text, idx) => ({
+      text,
+      isCorrect: idx === rxn.correctEquationIndex
+    }));
+
+    for (let i = indexedOptions.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = indexedOptions[i];
+      indexedOptions[i] = indexedOptions[j];
+      indexedOptions[j] = tmp;
+    }
+
+    quizOptionsArea.innerHTML = "";
+    const grid = document.createElement("div");
+    grid.className = "options-grid";
+
+    indexedOptions.forEach((optObj, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "option-btn eq-option";
+      btn.innerHTML = `<span style="color:#6d28d9; font-weight:900;">${idx + 1}.</span> <span>${optObj.text}</span>`;
+      btn.addEventListener("click", () => handleMiddleSchoolEquationAnswer(optObj.isCorrect, btn, grid, indexedOptions));
+      grid.appendChild(btn);
+    });
+
+    quizOptionsArea.appendChild(grid);
+  }
+
+  function handleMiddleSchoolEquationAnswer(isCorrect, clickedBtn, grid, indexedOptions) {
+    if (state.phase !== "equation") return;
+
+    const rxn = MIDDLE_SCHOOL_REACTIONS[state.currentStageIndex];
+    const earned = isCorrect ? 10 : 0;
+
+    state.score += earned;
+    state.phase = "complete";
+    state.completedIds.middleSchool.add(rxn.id);
+    drawScene();
+
+    updateHeaderStats();
+    playTone(isCorrect ? "correct" : "wrong");
+
+    const allBtns = grid.querySelectorAll(".option-btn");
+    allBtns.forEach((b, i) => {
+      b.disabled = true;
+      if (indexedOptions[i].isCorrect) b.classList.add("correct");
+      else if (b === clickedBtn && !isCorrect) b.classList.add("wrong");
+    });
+
+    equationLabel.textContent = "📋 정답 화학 반응식 (원자의 종류와 개수 보존)";
+    equationDisplay.innerHTML = `<span style="color:#16a34a;">${rxn.fullEquation}</span>`;
+
+    state.stageResults[state.currentStageIndex] = {
+      title: rxn.title,
+      eq: rxn.fullEquation,
+      earnedPts: earned,
+      isCorrect: isCorrect
+    };
+
+    feedbackBar.style.display = "flex";
+    feedbackBar.style.borderLeftColor = isCorrect ? "#16a34a" : "#dc2626";
+    feedbackText.innerHTML = isCorrect
+      ? `<b style="color:#15803d;">정답! (+10점)</b> ${rxn.conservationExplanation}`
+      : `<b style="color:#b91c1c;">오답! (+0점)</b> 정답은 <b>${rxn.fullEquation}</b>입니다. ${rxn.conservationExplanation}`;
+
+    const isLast = state.currentStageIndex >= MIDDLE_SCHOOL_REACTIONS.length - 1;
+    nextActionBtn.textContent = isLast ? "🏆 중학교 과정 결과 보기" : "다음 교과 반응 ➔";
+    nextActionBtn.onclick = () => {
+      playTone("click");
+      if (isLast) {
+        showFinalResults();
+      } else {
+        loadStage(state.currentStageIndex + 1);
+      }
+    };
+  }
+
+  function showFinalResults() {
+    gameScreen.style.display = "none";
+    resultScreen.style.display = "flex";
+
+    const completedCount = state.stageResults.filter(Boolean).length;
+    const maxScore = Math.max(10, completedCount * 10);
+    document.getElementById("finalScoreText").textContent = `${state.score}점`;
+
+    const thead = document.getElementById("resultTableHead");
+    const tbody = document.getElementById("resultTableBody");
+    tbody.innerHTML = "";
+
+    if (state.mode === "basic") {
+      document.getElementById("resultHeroBadge").textContent = "기본 버전 화학반응 탐구 완료!";
+      document.getElementById("resultModeSubtitle").textContent = "기본 버전 (반응 조건 +5점 & 발열·흡열 판별 +5점)";
+      document.getElementById("finalComment").textContent =
+        state.score >= maxScore
+          ? "완벽합니다! 모든 화학 반응 조건과 발열·흡열 에너지 변화를 정확히 이해했습니다!"
+          : "수고했어요! 3D 분자 모형과 반응 조건·에너지 출입을 다시 확인하며 도전해 보세요.";
+
+      thead.innerHTML = `
+        <tr>
+          <th>실험</th>
+          <th>화학 반응식</th>
+          <th>반응 조건 (+5)</th>
+          <th>발열/흡열 (+5)</th>
+          <th>에너지 출입</th>
+        </tr>
+      `;
+
+      state.stageResults.forEach((r, idx) => {
+        if (!r) return;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}. ${r.title}</td>
+          <td style="font-family:monospace; color:#0369a1; font-weight:800;">${r.eq}</td>
+          <td style="color:${r.condPts > 0 ? '#16a34a' : '#dc2626'}; font-weight:800;">+${r.condPts}점</td>
+          <td style="color:${r.thermoPts > 0 ? '#16a34a' : '#dc2626'}; font-weight:800;">+${r.thermoPts}점</td>
+          <td>${r.thermoLabel}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } else {
+      document.getElementById("resultHeroBadge").textContent = "중학교 과학 화학 반응식 탐구 완료!";
+      document.getElementById("resultModeSubtitle").textContent = "중학교 과정 (화학 반응식 완성 퀴즈 · 문항당 +10점)";
+      document.getElementById("finalComment").textContent =
+        state.score >= maxScore
+          ? "대단해요! 중학교 과학의 8가지 핵심 화학 반응식과 원자 개수 보존 원리를 완벽히 마스터했습니다!"
+          : "수고했어요! 3D 입자의 원소기호와 개수를 세어 보며 화학 반응식을 다시 연습해 보세요.";
+
+      thead.innerHTML = `
+        <tr>
+          <th>교과 반응</th>
+          <th>정답 화학 반응식</th>
+          <th>채점 결과</th>
+          <th>획득 점수</th>
+        </tr>
+      `;
+
+      state.stageResults.forEach((r, idx) => {
+        if (!r) return;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}. ${r.title}</td>
+          <td style="font-family:monospace; color:#6d28d9; font-weight:800;">${r.eq}</td>
+          <td style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-weight:800;">${r.isCorrect ? "⭕ 정답" : "❌ 오답"}</td>
+          <td style="color:${r.earnedPts > 0 ? '#16a34a' : '#dc2626'}; font-weight:800;">+${r.earnedPts}점</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
+  // =========================================================
+  // 10. 목표 분자 선택 모달 & 4단계 튜토리얼 모달 (정적 1회 렌더링)
+  // =========================================================
+  function openMolSelectModal() {
+    playTone("click");
+    molSelectGrid.innerHTML = "";
+
+    const rxns = getActiveReactions();
+    const completedSet = state.mode === "basic" ? state.completedIds.basic : state.completedIds.middleSchool;
+
+    document.getElementById("molSelectModalTitle").textContent =
+      state.mode === "basic"
+        ? "🧪 목표 분자 선택 (기본 버전 6종 반응)"
+        : "🧪 목표 분자 선택 (중학교 과정 8종 교과 반응)";
+
+    rxns.forEach((rxn, idx) => {
+      const card = document.createElement("div");
+      card.className = "mol-choice-card" + (gameScreen.style.display !== "none" && state.currentStageIndex === idx ? " active-stage" : "");
+
+      const doneHtml = completedSet.has(rxn.id) ? `<span class="done-badge">✓ 완료</span>` : "";
+      const eqSub = state.mode === "basic" ? rxn.fullEquation : `${rxn.reactantsFormula} ➔ ?`;
+
+      card.innerHTML = `
+        <span class="grade-tag">${rxn.badgeText}</span>
+        ${doneHtml}
+        <canvas class="mini-preview-canvas" width="220" height="152"></canvas>
+        <div style="font-weight:900; font-size:0.86rem; color:#0f172a;">${rxn.title}</div>
+        <div style="font-size:0.74rem; color:#0369a1; font-family:monospace; font-weight:800;">${eqSub}</div>
+      `;
+
+      const miniCvs = card.querySelector("canvas");
+      const mCtx = miniCvs.getContext("2d");
+      renderMoleculeOnContext(mCtx, { type: rxn.targetPreviewType, x: 0, y: 0, z: 0 }, 110, 76, 320, 1.35, 0.22, 0.35, false, false);
+
+      card.addEventListener("click", () => {
+        playTone("click");
+        molSelectModal.style.display = "none";
+        enterGameAtStage(idx);
+      });
+
+      molSelectGrid.appendChild(card);
+    });
+
+    molSelectModal.style.display = "flex";
+  }
+
+  const TUTORIAL_STEPS = [
+    {
+      badge: "STEP 1 / 4 · 스틱 없는 교과서 3D 공간 채움 입자",
+      title: "🔵 100% 정지 상태에서 원소기호와 입체 구조를 관찰하세요",
+      desc: "모든 분자는 결합 막대(스틱) 없이 <b>원소기호(H, O, C, N, Cl, Cu, Ca, Na, Mg)</b>가 표기된 3D 구형 입자들이 교과서 표준 기하 각도로 맞닿아 있습니다.<br>자동 회전이나 흔들림 없이 완전히 정지해 있어 원자의 개수를 정확히 셀 수 있습니다."
+    },
+    {
+      badge: "STEP 2 / 4 · 100% 수동 조작 (3D 회전 & 개별 분자 이동)",
+      title: "🖱️ 마우스 드래그 회전과 개별 분자 위치 이동을 지원합니다",
+      desc: "• <b>🔄 3D 회전 모드:</b> 왼쪽 마우스 버튼을 누른 채 드래그(또는 방향키 ←↑↓→)하면 입체가 360° 회전합니다.<br>• <b>✋ 분자 이동 모드 (또는 Shift+드래그):</b> 화면 속 개별 분자를 클릭해 드래그하면 원하는 위치로 직접 옮겨 배열해 볼 수 있습니다."
+    },
+    {
+      badge: "STEP 3 / 4 · 기본 버전 vs 중학교 과정 듀얼 모드",
+      title: "🏫 상단 버튼 한 번으로 두 모드를 즉시 오갈 수 있습니다",
+      desc: "• <b>기본 버전 (6종 대표 반응 · 최대 60점):</b> 1단계 반응 조건 선택(<b>+5점</b>) 후 2단계 발열·흡열 반응 판별(<b>+5점</b>)을 탐구합니다.<br>• <b>중학교 과정 (8종 교과 반응 · 최대 80점):</b> 반응 조건 및 발열·흡열을 제외하고, 3D 입자를 보고 <b>화학 반응식만 맞히는 퀴즈(문항당 +10점)</b>로 진행됩니다."
+    },
+    {
+      badge: "STEP 4 / 4 · 과잉 반응물 실험 & 목표 분자 선택 창",
+      title: "🧩 남는 원자 개수를 비교하고 원하는 분자로 이동하세요",
+      desc: "<b>[과잉 반응물 실험: OFF/ON]</b> 버튼을 켜면 반응물 1단위를 추가로 투입해 반응 후 남는 분자(주황색 테두리)와 남는 원자 개수를 비교할 수 있습니다.<br>상단 <b>[🧪 분자 선택]</b> 버튼으로 원하는 반응에 바로 이동할 수도 있습니다."
+    }
+  ];
+
+  function openTutorialModal() {
+    playTone("click");
+    state.tutIndex = 0;
+    renderTutorialStep();
+    tutorialModal.style.display = "flex";
+  }
+
+  function renderTutorialStep() {
+    const step = TUTORIAL_STEPS[state.tutIndex];
+    tutStepBox.innerHTML = `
+      <span class="tut-step-badge">${step.badge}</span>
+      <div class="tut-step-title">${step.title}</div>
+      <div class="tut-step-desc">${step.desc}</div>
+    `;
+
+    tutDots.innerHTML = "";
+    TUTORIAL_STEPS.forEach((_, i) => {
+      const d = document.createElement("div");
+      d.className = "tut-dot" + (i === state.tutIndex ? " active" : "");
+      tutDots.appendChild(d);
+    });
+
+    document.getElementById("prevTutBtn").disabled = state.tutIndex === 0;
+    const nextBtn = document.getElementById("nextTutBtn");
+    nextBtn.textContent = state.tutIndex === TUTORIAL_STEPS.length - 1 ? "✓ 확인 완료" : "다음 ▶";
+  }
+
+  // =========================================================
+  // 11. 순수 수동 이벤트 기반 3D 렌더링 엔진 (고정 논리 좌표계 900x520)
+  //     * 스틱(결합 막대) 완전 제거, Z-sorting 구형 입자만 렌더링
+  // =========================================================
+  function rotate3D(x, y, z, rx, ry) {
+    const cosY = Math.cos(ry);
+    const sinY = Math.sin(ry);
+    const x1 = x * cosY - z * sinY;
+    const z1 = x * sinY + z * cosY;
+
+    const cosX = Math.cos(rx);
+    const sinX = Math.sin(rx);
+    const y2 = y * cosX - z1 * sinX;
+    const z2 = y * sinX + z1 * cosX;
+
+    return { x: x1, y: y2, z: z2 };
+  }
+
+  function project3D(x, y, z, centerX, centerY, fov) {
+    const scale = fov / (fov + z);
+    return {
+      px: centerX + x * scale,
+      py: centerY + y * scale,
+      scale: scale,
+      z: z
+    };
+  }
+
+  function drawAtomSphere(targetCtx, proj, elementSymbol, isLeftover) {
+    const prop = ELEMENT_PROPS[elementSymbol];
+    const r = prop.radius * proj.scale;
+
+    targetCtx.save();
+
+    // 스틱(결합 막대) 없이 CPK 표준 색상의 입체 3D 구체만 그리기
+    const grad = targetCtx.createRadialGradient(
+      proj.px - r * 0.34,
+      proj.py - r * 0.34,
+      r * 0.12,
+      proj.px,
+      proj.py,
+      r
+    );
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.35, prop.color);
+    grad.addColorStop(1, elementSymbol === "H" ? "#94a3b8" : "#0f172a");
+
+    targetCtx.beginPath();
+    targetCtx.arc(proj.px, proj.py, r, 0, Math.PI * 2);
+    targetCtx.fillStyle = grad;
+    targetCtx.fill();
+
+    if (isLeftover) {
+      targetCtx.lineWidth = 3;
+      targetCtx.strokeStyle = "#f59e0b";
+      targetCtx.stroke();
+    } else {
+      targetCtx.lineWidth = 1.3;
+      targetCtx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+      targetCtx.stroke();
+    }
+
+    targetCtx.fillStyle = prop.textColor;
+    targetCtx.font = `900 ${Math.max(11, Math.round(r * 0.84))}px sans-serif`;
+    targetCtx.textAlign = "center";
+    targetCtx.textBaseline = "middle";
+    targetCtx.fillText(elementSymbol, proj.px, proj.py + 0.5);
+
+    targetCtx.restore();
+  }
+
+  function renderMoleculeOnContext(targetCtx, molObj, centerX, centerY, fov, scaleMultiplier, rx, ry, showLabel, isSelected) {
+    const tpl = MOLECULE_TEMPLATES[molObj.type];
+
+    const projectedAtoms = tpl.atoms.map(atom => {
+      const rot = rotate3D(atom.x * scaleMultiplier, atom.y * scaleMultiplier, atom.z * scaleMultiplier, rx, ry);
+      return {
+        el: atom.el,
+        proj: project3D(molObj.x + rot.x, molObj.y + rot.y, molObj.z + rot.z, centerX, centerY, fov)
+      };
+    });
+
+    // Z-sorting 깊이 정렬 후 구체만 렌더링 (스틱/결합선 없음)
+    projectedAtoms.sort((a, b) => b.proj.z - a.proj.z);
+    projectedAtoms.forEach(item => {
+      drawAtomSphere(targetCtx, item.proj, item.el, molObj.isLeftover);
+    });
+
+    if (isSelected) {
+      const centerProj = project3D(molObj.x, molObj.y, molObj.z, centerX, centerY, fov);
+      targetCtx.save();
+      targetCtx.strokeStyle = "#d97706";
+      targetCtx.lineWidth = 2;
+      targetCtx.setLineDash([4, 4]);
+      targetCtx.beginPath();
+      targetCtx.arc(centerProj.px, centerProj.py, 44 * scaleMultiplier, 0, Math.PI * 2);
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    if (showLabel) {
+      const labelProj = project3D(molObj.x, molObj.y + 42 * scaleMultiplier, molObj.z, centerX, centerY, fov);
+      targetCtx.save();
+      targetCtx.font = "900 14px sans-serif";
+      targetCtx.textAlign = "center";
+      targetCtx.fillStyle = molObj.isLeftover ? "#b45309" : "#0f172a";
+      targetCtx.fillText(molObj.isLeftover ? `${tpl.formula} (남음)` : tpl.formula, labelProj.px, labelProj.py);
+      targetCtx.restore();
+    }
+  }
+
+  function drawScene() {
+    if (gameScreen.style.display === "none") return;
+
+    const w = canvas.width;   // 고정 논리 너비 900
+    const h = canvas.height;  // 고정 논리 높이 520
+    ctx.clearRect(0, 0, w, h);
+
+    // 밝은 낮 자연 배경 그라데이션
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#bae6fd");
+    sky.addColorStop(0.68, "#f0f9ff");
+    sky.addColorStop(0.85, "#dcfce7");
+    sky.addColorStop(1, "#bbf7d0");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // 초록 언덕 실루엣
+    ctx.fillStyle = "rgba(74, 222, 128, 0.35)";
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.86);
+    ctx.quadraticCurveTo(w * 0.3, h * 0.78, w * 0.62, h * 0.87);
+    ctx.quadraticCurveTo(w * 0.85, h * 0.92, w, h * 0.83);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    const centerX = w * 0.5;
+    const centerY = h * 0.5;
+    const fov = 560;
+    const rxn = getActiveReactions()[state.currentStageIndex];
+
+    // 중학교 과정에서는 화학 반응식 퀴즈를 맞히기 전까지 분자 화학식 라벨을 숨겨 직접 입자 개수를 세어보게 함
+    const showLabels = state.mode === "basic" || state.phase === "complete";
+
+    // 1. 반응 전만 단독 확대 보기
+    if (state.viewMode === "reactantOnly") {
+      ctx.fillStyle = "#0369a1";
+      ctx.font = "900 16px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("🔍 반응 전 분자 (Reactants) 3D 단독 관찰", 20, 32);
+
+      state.activeMolecules
+        .filter(m => m.role === "reactant" || m.role === "excess")
+        .forEach(m => {
+          const tempMol = { ...m, x: m.x + 210 };
+          renderMoleculeOnContext(ctx, tempMol, centerX, centerY, fov, 1.35 * state.zoom, state.rotX, state.rotY, showLabels, m === state.dragTargetMol);
+        });
+      return;
+    }
+
+    // 2. 반응 후만 단독 확대 보기
+    if (state.viewMode === "productOnly") {
+      if (!state.showProducts) {
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "900 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("먼저 1단계 반응 조건을 선택하면 반응 후 생성물을 관찰할 수 있습니다!", centerX, centerY);
+        return;
+      }
+
+      ctx.fillStyle = "#15803d";
+      ctx.font = "900 16px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("🔍 반응 후 분자 (Products) 3D 단독 관찰", 20, 32);
+
+      state.activeMolecules
+        .filter(m => m.role === "product")
+        .forEach(m => {
+          const tempMol = { ...m, x: m.x - 210 };
+          renderMoleculeOnContext(ctx, tempMol, centerX, centerY, fov, 1.38 * state.zoom, state.rotX, state.rotY, showLabels, m === state.dragTargetMol);
+        });
+
+      if (state.excessMode) {
+        const excessMol = state.activeMolecules.find(m => m.role === "excess");
+        if (excessMol) {
+          const tempExcess = { ...excessMol, x: 0, y: 145 };
+          renderMoleculeOnContext(ctx, tempExcess, centerX, centerY, fov, 1.15 * state.zoom, state.rotX, state.rotY, showLabels, excessMol === state.dragTargetMol);
+        }
+      }
+      return;
+    }
+
+    // 3. 기본 비교 뷰: 좌측(반응 전) ➔ 우측(반응 후)
+    ctx.save();
+    ctx.strokeStyle = "rgba(2, 132, 199, 0.30)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(centerX, 42);
+    ctx.lineTo(centerX, h - 42);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = "900 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#0369a1";
+    ctx.fillText("반응 전 (Reactants)", w * 0.24, 32);
+    ctx.fillStyle = "#15803d";
+    ctx.fillText("반응 후 (Products)", w * 0.76, 32);
+
+    // 반응 전 & 과잉 반응물 렌더링
+    state.activeMolecules
+      .filter(m => m.role === "reactant" || m.role === "excess")
+      .forEach(m => {
+        renderMoleculeOnContext(ctx, m, centerX, centerY, fov, 1.05 * state.zoom, state.rotX, state.rotY, showLabels, m === state.dragTargetMol);
+      });
+
+    // 중앙 반응 화살표
+    ctx.save();
+    ctx.fillStyle = state.showProducts ? "#d97706" : "#64748b";
+    ctx.font = "900 28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("➔", centerX, centerY + 8);
+    ctx.restore();
+
+    // 반응 후 생성물 렌더링
+    if (state.showProducts) {
+      state.activeMolecules
+        .filter(m => m.role === "product")
+        .forEach(m => {
+          renderMoleculeOnContext(ctx, m, centerX, centerY, fov, 1.08 * state.zoom, state.rotX, state.rotY, showLabels, m === state.dragTargetMol);
+        });
+
+      if (state.excessMode) {
+        const excessMol = state.activeMolecules.find(m => m.role === "excess");
+        if (excessMol) {
+          const rightExcess = { ...excessMol, x: 215, y: 145 };
+          renderMoleculeOnContext(ctx, rightExcess, centerX, centerY, fov, 0.95 * state.zoom, state.rotX, state.rotY, showLabels, false);
+        }
+      }
+
+      // 기본 버전에서 2단계 정답 공개 후 에너지 출입 정적 안내
+      if (state.mode === "basic" && state.thermoRevealed) {
+        const isExo = rxn.thermoType === "exo";
+        ctx.save();
+        ctx.font = "900 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isExo ? "#c2410c" : "#0369a1";
+        ctx.fillText(
+          isExo ? "🔥 발열 반응: 열에너지 방출" : "❄️ 흡열 반응: 열에너지 흡수",
+          w * 0.76,
+          h - 38
+        );
+        ctx.restore();
+      }
+    } else {
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillRect(w * 0.62, centerY - 46, w * 0.28, 92);
+      ctx.strokeRect(w * 0.62, centerY - 46, w * 0.28, 92);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("1단계 반응 조건을 선택하면", w * 0.76, centerY - 8);
+      ctx.fillText("생성물 3D 입자가 나타납니다", w * 0.76, centerY + 16);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================
+  // 12. 100% 수동 입력 이벤트 핸들러 (마우스 드래그, 터치, 방향키, 버튼)
+  // =========================================================
+  function getLogicalCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      lx: (clientX - rect.left) * scaleX,
+      ly: (clientY - rect.top) * scaleY,
+      scaleX,
+      scaleY
+    };
+  }
+
+  function findHitMolecule(logicalX, logicalY) {
+    const centerX = canvas.width * 0.5;
+    const centerY = canvas.height * 0.5;
+    const fov = 560;
+
+    let closest = null;
+    let minDist = 68 * state.zoom;
+
+    state.activeMolecules.forEach(m => {
+      if (m.role === "product" && !state.showProducts) return;
+      if (state.viewMode === "reactantOnly" && m.role === "product") return;
+      if (state.viewMode === "productOnly" && m.role !== "product") return;
+
+      let displayX = m.x;
+      if (state.viewMode === "reactantOnly") displayX += 210;
+      if (state.viewMode === "productOnly") displayX -= 210;
+
+      const proj = project3D(displayX, m.y, m.z, centerX, centerY, fov);
+      const dist = Math.hypot(logicalX - proj.px, logicalY - proj.py);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = m;
+      }
+    });
+
+    return closest;
+  }
+
+  // 마우스 다운: 왼쪽 버튼(e.button === 0)이 눌릴 때만 드래그 시작
+  canvas.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    state.isDragging = true;
+    state.lastClientX = e.clientX;
+    state.lastClientY = e.clientY;
+
+    const useMove = state.interactionMode === "move" || e.shiftKey;
+    if (useMove) {
+      const { lx, ly } = getLogicalCoords(e.clientX, e.clientY);
+      state.dragTargetMol = findHitMolecule(lx, ly);
+      drawScene();
+    } else {
+      state.dragTargetMol = null;
+    }
+  });
+
+  // 마우스 이동: 오직 state.isDragging === true && e.buttons === 1 일 때만 1회 갱신
+  window.addEventListener("mousemove", e => {
+    if (!state.isDragging) return;
+    if (e.buttons !== 1) {
+      state.isDragging = false;
+      state.dragTargetMol = null;
+      return;
+    }
+
+    const dx = e.clientX - state.lastClientX;
+    const dy = e.clientY - state.lastClientY;
+    state.lastClientX = e.clientX;
+    state.lastClientY = e.clientY;
+
+    const useMove = state.interactionMode === "move" || e.shiftKey;
+    if (useMove && state.dragTargetMol) {
+      const rect = canvas.getBoundingClientRect();
+      const ratioX = canvas.width / rect.width;
+      const ratioY = canvas.height / rect.height;
+      state.dragTargetMol.x += dx * ratioX;
+      state.dragTargetMol.y += dy * ratioY;
+    } else {
+      state.rotY += dx * 0.011;
+      state.rotX += dy * 0.011;
+    }
+
+    drawScene();
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (state.isDragging) {
+      state.isDragging = false;
+      state.dragTargetMol = null;
+      drawScene();
+    }
+  });
+
+  // 터치 수동 조작 지원
+  canvas.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    state.isDragging = true;
+    state.lastClientX = t.clientX;
+    state.lastClientY = t.clientY;
+
+    if (state.interactionMode === "move") {
+      const { lx, ly } = getLogicalCoords(t.clientX, t.clientY);
+      state.dragTargetMol = findHitMolecule(lx, ly);
+      drawScene();
+    } else {
+      state.dragTargetMol = null;
+    }
+  }, { passive: true });
+
+  canvas.addEventListener("touchmove", e => {
+    if (!state.isDragging || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - state.lastClientX;
+    const dy = t.clientY - state.lastClientY;
+    state.lastClientX = t.clientX;
+    state.lastClientY = t.clientY;
+
+    if (state.interactionMode === "move" && state.dragTargetMol) {
+      const rect = canvas.getBoundingClientRect();
+      const ratioX = canvas.width / rect.width;
+      const ratioY = canvas.height / rect.height;
+      state.dragTargetMol.x += dx * ratioX;
+      state.dragTargetMol.y += dy * ratioY;
+    } else {
+      state.rotY += dx * 0.012;
+      state.rotX += dy * 0.012;
+    }
+
+    drawScene();
+  }, { passive: true });
+
+  canvas.addEventListener("touchend", () => {
+    state.isDragging = false;
+    state.dragTargetMol = null;
+    drawScene();
+  });
+
+  // 키보드 방향키 수동 미세 회전
+  window.addEventListener("keydown", e => {
+    if (gameScreen.style.display === "none") return;
+    const step = 0.08;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      state.rotY -= step;
+      drawScene();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      state.rotY += step;
+      drawScene();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      state.rotX -= step;
+      drawScene();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      state.rotX += step;
+      drawScene();
+    }
+  });
+
+  // 수동 툴바 버튼 바인딩
+  modeRotateBtn.addEventListener("click", () => {
+    playTone("click");
+    setInteractionMode("rotate");
+  });
+
+  modeMoveBtn.addEventListener("click", () => {
+    playTone("click");
+    setInteractionMode("move");
+  });
+
+  zoomInBtn.addEventListener("click", () => {
+    playTone("click");
+    state.zoom = Math.min(1.6, +(state.zoom + 0.12).toFixed(2));
+    drawScene();
+  });
+
+  zoomOutBtn.addEventListener("click", () => {
+    playTone("click");
+    state.zoom = Math.max(0.65, +(state.zoom - 0.12).toFixed(2));
+    drawScene();
+  });
+
+  resetTransformBtn.addEventListener("click", () => {
+    playTone("click");
+    resetManualTransform();
+  });
+
+  viewCompareBtn.addEventListener("click", () => {
+    playTone("click");
+    setViewMode("compare");
+  });
+
+  viewReactantOnlyBtn.addEventListener("click", () => {
+    playTone("click");
+    setViewMode("reactantOnly");
+  });
+
+  viewProductOnlyBtn.addEventListener("click", () => {
+    playTone("click");
+    setViewMode("productOnly");
+  });
+
+  excessModeBtn.addEventListener("click", () => {
+    playTone("click");
+    state.excessMode = !state.excessMode;
+    buildStageMolecules();
+    updateAtomSummaryUI();
+    drawScene();
+  });
+
+  // 모드 전환 & 모달 버튼 바인딩
+  document.getElementById("startBasicBtn").addEventListener("click", () => {
+    playTone("click");
+    switchModeAndStart("basic", 0);
+  });
+
+  document.getElementById("startMiddleSchoolBtn").addEventListener("click", () => {
+    playTone("click");
+    switchModeAndStart("middleSchool", 0);
+  });
+
+  topModeSwitchBtn.addEventListener("click", () => {
+    playTone("click");
+    const nextMode = state.mode === "basic" ? "middleSchool" : "basic";
+    switchModeAndStart(nextMode, 0);
+  });
+
+  resultModeSwitchBtn.addEventListener("click", () => {
+    playTone("click");
+    const nextMode = state.mode === "basic" ? "middleSchool" : "basic";
+    switchModeAndStart(nextMode, 0);
+  });
+
+  document.getElementById("restartGameBtn").addEventListener("click", () => {
+    playTone("click");
+    switchModeAndStart(state.mode, 0);
+  });
+
+  document.getElementById("manualSyncBtn").addEventListener("click", () => {
+    playTone("click");
+    document.getElementById("syncToast").firstElementChild.textContent =
+      `✅ 최신 엔진(${APP_VERSION}) 즉시 동기화 완료 — 현재 화면 좌표 및 데이터 최신화됨`;
+    if (gameScreen.style.display !== "none") {
+      drawScene();
+    }
+  });
+
+  document.getElementById("openMolSelectTopBtn").addEventListener("click", openMolSelectModal);
+  document.getElementById("openMolSelectStartBtn").addEventListener("click", openMolSelectModal);
+  document.getElementById("openMolSelectResultBtn").addEventListener("click", openMolSelectModal);
+  document.getElementById("closeMolSelectBtn").addEventListener("click", () => {
+    playTone("click");
+    molSelectModal.style.display = "none";
+  });
+
+  document.getElementById("openTutorialTopBtn").addEventListener("click", openTutorialModal);
+  document.getElementById("openTutorialStartBtn").addEventListener("click", openTutorialModal);
+  document.getElementById("closeTutorialBtn").addEventListener("click", () => {
+    playTone("click");
+    tutorialModal.style.display = "none";
+  });
+
+  document.getElementById("prevTutBtn").addEventListener("click", () => {
+    if (state.tutIndex > 0) {
+      playTone("click");
+      state.tutIndex -= 1;
+      renderTutorialStep();
+    }
+  });
+
+  document.getElementById("nextTutBtn").addEventListener("click", () => {
+    playTone("click");
+    if (state.tutIndex < TUTORIAL_STEPS.length - 1) {
+      state.tutIndex += 1;
+      renderTutorialStep();
+    } else {
+      tutorialModal.style.display = "none";
+    }
+  });
+
+  soundToggleBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.textContent = soundEnabled ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+    if (soundEnabled) playTone("click");
+  });
+
+  // 초기 1회 정적 세팅 (애니메이션 루프 없음)
+  updateModeChrome();
+  drawStaticNatureBackground();
+})();
+</script>
+</body>
+</html>
