@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>과학자의 심야 식당</title>
+<style>
+  /* 기본 리셋 및 다크 네온 테마 설정 */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    background-color: #090b14;
+    color: #e2e8f0;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  /* 메인 게임 컨테이너 (가로 800px 기준 최적화 및 반응형) */
+  #game-container {
+    width: 100%;
+    max-width: 820px;
+    height: 600px;
+    background: radial-gradient(circle at 50% 20%, #1a1f3a 0%, #0d1021 70%, #070812 100%);
+    border: 2px solid #2e3a67;
+    border-radius: 16px;
+    box-shadow: 0 0 30px rgba(0, 240, 255, 0.15), inset 0 0 40px rgba(0, 0, 0, 0.8);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 화면 전환용 공통 클래스 */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    z-index: 10;
+  }
+  .screen.active {
+    display: flex;
+  }
+
+  /* 1. 타이틀 화면 */
+  #title-screen {
+    justify-content: center;
+    align-items: center;
+    background: radial-gradient(circle at center, rgba(24, 30, 62, 0.95), rgba(7, 8, 18, 0.98));
+    text-align: center;
+    padding: 20px;
+    z-index: 30;
+  }
+
+  .neon-title {
+    font-size: 42px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 10px #00f3ff, 0 0 25px #00f3ff, 0 0 50px #0088ff;
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+    animation: flicker 3s infinite alternate;
+  }
+
+  .subtitle {
+    font-size: 16px;
+    color: #a5b4fc;
+    margin-bottom: 30px;
+  }
+
+  @keyframes flicker {
+    0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+      text-shadow: 0 0 10px #00f3ff, 0 0 25px #00f3ff, 0 0 50px #0088ff;
+    }
+    20%, 24%, 55% {
+      text-shadow: 0 0 5px #00f3ff;
+    }
+  }
+
+  .difficulty-box {
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 15px 25px;
+    margin-bottom: 25px;
+  }
+  .difficulty-box p {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-bottom: 10px;
+  }
+  .diff-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 2px solid #475569;
+    padding: 8px 16px;
+    margin: 0 5px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .diff-btn:hover {
+    border-color: #00f3ff;
+    color: #fff;
+  }
+  .diff-btn.selected {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+  }
+
+  .start-btn {
+    background: linear-gradient(135deg, #00f3ff, #7c3aed);
+    color: #090b14;
+    border: none;
+    padding: 14px 42px;
+    font-size: 20px;
+    font-weight: 900;
+    border-radius: 30px;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .start-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 30px rgba(124, 58, 237, 0.8);
+  }
+
+  /* 2. 상단 HUD */
+  #hud {
+    height: 46px;
+    background: rgba(11, 15, 30, 0.92);
+    border-bottom: 1px solid #2e3a67;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 16px;
+    font-size: 14px;
+    z-index: 20;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hud-badge {
+    background: #172038;
+    border: 1px solid #334155;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-weight: bold;
+  }
+  .hud-score { color: #fde047; }
+  .hud-timer { color: #38bdf8; }
+  .hud-life { color: #fb7185; }
+
+  .icon-btn {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  .icon-btn:hover {
+    background: #334155;
+    border-color: #00f3ff;
+  }
+
+  /* 3. 상단 식당 카운터 (손님 영역) */
+  #customer-area {
+    height: 210px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    background:
+      linear-gradient(180deg, rgba(16, 20, 42, 0.85) 0%, rgba(28, 18, 48, 0.6) 100%);
+    border-bottom: 6px solid #1e1b2e;
+    overflow: hidden;
+  }
+  /* 심야 식당 네온 사인 장식 */
+  .diner-neon {
+    position: absolute;
+    top: 10px;
+    left: 16px;
+    font-size: 11px;
+    color: #f472b6;
+    text-shadow: 0 0 8px #ec4899;
+    border: 1px solid #f472b6;
+    padding: 2px 8px;
+    border-radius: 6px;
+    opacity: 0.8;
+  }
+  .diner-type-badge {
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 12px;
+  }
+  .badge-normal {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    border: 1px solid #10b981;
+  }
+  .badge-rude {
+    background: rgba(244, 63, 94, 0.2);
+    color: #fb7185;
+    border: 1px solid #f43f5e;
+  }
+
+  #customer-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    max-width: 720px;
+    width: 100%;
+    z-index: 2;
+  }
+  #customer-avatar {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #312e81, #0f172a);
+    border: 3px solid #38bdf8;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 56px;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+    transition: transform 0.3s, filter 0.3s, border-color 0.3s;
+    position: relative;
+    flex-shrink: 0;
+  }
+  #customer-avatar.react-happy {
+    animation: bounceHappy 0.6s infinite alternate;
+    border-color: #34d399;
+    box-shadow: 0 0 25px rgba(52, 211, 153, 0.8);
+  }
+  #customer-avatar.react-shock {
+    animation: shakeShock 0.15s infinite;
+    border-color: #fb7185;
+    filter: hue-rotate(90deg) contrast(1.4);
+  }
+  @keyframes bounceHappy {
+    from { transform: translateY(0) scale(1); }
+    to { transform: translateY(-10px) scale(1.08); }
+  }
+  @keyframes shakeShock {
+    0% { transform: translate(-4px, 2px) rotate(-3deg); }
+    50% { transform: translate(4px, -2px) rotate(3deg); }
+    100% { transform: translate(-3px, -3px) rotate(-2deg); }
+  }
+
+  #speech-bubble {
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid #475569;
+    border-radius: 16px;
+    padding: 14px 18px;
+    flex: 1;
+    position: relative;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  #speech-bubble::before {
+    content: '';
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-width: 8px 12px 8px 0;
+    border-style: solid;
+    border-color: transparent #475569 transparent transparent;
+  }
+  #customer-name {
+    font-size: 13px;
+    color: #93c5fd;
+    font-weight: bold;
+    margin-bottom: 4px;
+  }
+  #customer-dialogue {
+    font-size: 15px;
+    line-height: 1.5;
+    color: #f8fafc;
+    margin-bottom: 8px;
+  }
+  #customer-hint {
+    font-size: 12px;
+    color: #fde047;
+    background: rgba(253, 224, 71, 0.1);
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+
+  /* 4. 하단 1인칭 작업대 영역 */
+  #workbench {
+    flex: 1;
+    background: linear-gradient(180deg, #161b2e 0%, #0d111f 100%);
+    display: grid;
+    grid-template-columns: 240px 1fr 220px;
+    gap: 10px;
+    padding: 12px;
+    position: relative;
+  }
+
+  .panel {
+    background: rgba(10, 14, 26, 0.85);
+    border: 1px solid #2e3a67;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: bold;
+    color: #38bdf8;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 4px;
+  }
+
+  /* 왼쪽: 재료 선반 */
+  #ingredient-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    overflow-y: auto;
+  }
+  .ingredient {
+    background: #172038;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 7px 6px;
+    text-align: center;
+    cursor: grab;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .ingredient:active {
+    cursor: grabbing;
+    transform: scale(0.95);
+  }
+  .ingredient:hover {
+    border-color: #00f3ff;
+    box-shadow: 0 0 10px rgba(0, 243, 255, 0.35);
+    transform: translateY(-2px);
+  }
+  .ing-icon {
+    font-size: 22px;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .ing-name {
+    font-size: 11px;
+    font-weight: bold;
+    color: #f1f5f9;
+    display: block;
+  }
+  .ing-formula {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+
+  /* 중앙: 비커 실험대 */
+  #lab-center {
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  #status-readout {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    background: #0f172a;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+  #temp-display { color: #38bdf8; font-weight: bold; }
+  #mix-state { color: #a78bfa; font-weight: bold; }
+
+  #beaker-dropzone {
+    width: 170px;
+    height: 170px;
+    border: 3px dashed #334155;
+    border-radius: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  #beaker-dropzone.drag-over {
+    border-color: #00f3ff;
+    background: rgba(0, 243, 255, 0.08);
+  }
+
+  /* 비커 CSS 그래픽 */
+  #beaker {
+    width: 116px;
+    height: 136px;
+    border: 4px solid rgba(226, 232, 240, 0.75);
+    border-top: none;
+    border-radius: 0 0 24px 24px;
+    position: relative;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.1), 0 0 20px rgba(0, 243, 255, 0.15);
+    transition: transform 0.1s;
+  }
+  #beaker.shaking {
+    animation: beakerShake 0.12s infinite;
+  }
+  @keyframes beakerShake {
+    0% { transform: rotate(-5deg) translateX(-3px); }
+    50% { transform: rotate(5deg) translateX(3px); }
+    100% { transform: rotate(-5deg) translateX(-3px); }
+  }
+  #beaker-rim {
+    position: absolute;
+    top: 13px;
+    width: 128px;
+    height: 8px;
+    border: 3px solid rgba(226, 232, 240, 0.8);
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  #beaker-liquid {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 0%;
+    background: #38bdf8;
+    transition: height 0.4s ease, background-color 0.5s ease, box-shadow 0.5s ease;
+  }
+  /* 비커 눈금 */
+  .beaker-mark {
+    position: absolute;
+    right: 6px;
+    width: 14px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.4);
+    z-index: 3;
+  }
+  /* 거품 파티클 */
+  .bubble {
+    position: absolute;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: rise 1.4s ease-in forwards;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) scale(0.5); opacity: 0.9; }
+    100% { transform: translateY(-130px) scale(1.2); opacity: 0; }
+  }
+
+  #current-mixture-info {
+    font-size: 12px;
+    color: #e2e8f0;
+    text-align: center;
+    min-height: 32px;
+  }
+  #mixture-tags {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+
+  /* 오른쪽: 실험 도구 & 서빙 */
+  #tools-panel {
+    justify-content: space-between;
+  }
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .tool-btn {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 9px 4px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .tool-btn:hover { transform: translateY(-2px); }
+  .tool-heat:hover { border-color: #f97316; box-shadow: 0 0 10px rgba(249, 115, 22, 0.4); }
+  .tool-cool:hover { border-color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.4); }
+  .tool-shake:hover { border-color: #a855f7; box-shadow: 0 0 10px rgba(168, 85, 247, 0.4); }
+  .tool-clear:hover { border-color: #94a3b8; }
+
+  #serve-btn {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  #serve-btn:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0 22px rgba(16, 185, 129, 0.7);
+  }
+  #serve-btn:disabled {
+    background: #334155;
+    color: #64748b;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* 폭발 / 피드백 이펙트 오버레이 */
+  #fx-toast {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #00f3ff;
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s, top 0.3s;
+    text-align: center;
+    max-width: 90%;
+  }
+  #fx-toast.show {
+    opacity: 1;
+    top: 66px;
+  }
+
+  /* 모달 (실험 일지 & 게임 결과) */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 8, 18, 0.9);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  .modal-overlay.open {
+    display: flex;
+  }
+  .modal-card {
+    background: #111827;
+    border: 2px solid #38bdf8;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 500px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 0 35px rgba(56, 189, 248, 0.3);
+  }
+  .modal-header {
+    background: #1e293b;
+    padding: 12px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #334155;
+  }
+  .modal-body {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .journal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .journal-item {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .journal-item.discovered {
+    border-color: #34d399;
+    background: rgba(16, 185, 129, 0.08);
+  }
+  .j-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #38bdf8;
+    margin-bottom: 4px;
+  }
+  .j-recipe {
+    font-size: 11px;
+    color: #fde047;
+    margin-bottom: 4px;
+  }
+  .j-desc {
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- 토스트 알림 -->
+  <div id="fx-toast"></div>
+
+  <!-- 1. 시작 화면 -->
+  <div id="title-screen" class="screen active">
+    <div style="font-size: 54px; margin-bottom: 10px;">🧪✨🌙</div>
+    <h1 class="neon-title">과학자의 심야 식당</h1>
+    <p class="subtitle">네온빛 화학 반응으로 손님의 고민을 해결하거나, 진상 손님을 과학적으로 응징하세요!</p>
+
+    <div class="difficulty-box">
+      <p>난이도 선택</p>
+      <button class="diff-btn selected" data-diff="easy">초급 (90초 · 힌트 많음)</button>
+      <button class="diff-btn" data-diff="normal">중급 (75초 · 표준)</button>
+      <button class="diff-btn" data-diff="hard">고급 (60초 · 힌트 최소)</button>
+    </div>
+
+    <button id="start-btn" class="start-btn">식당 오픈하기</button>
+  </div>
+
+  <!-- 2. 메인 게임 화면 -->
+  <div id="play-screen" class="screen">
+    <!-- 상단 HUD -->
+    <div id="hud">
+      <div class="hud-group">
+        <span class="hud-badge hud-score">점수: <span id="score-val">0</span></span>
+        <span class="hud-badge hud-timer">남은 시간: <span id="timer-val">90</span>s</span>
+        <span class="hud-badge hud-life">신뢰도: <span id="life-val">❤️❤️❤️</span></span>
+      </div>
+      <div class="hud-group">
+        <button id="journal-btn" class="icon-btn">📖 실험 일지 (<span id="journal-count">0</span>/6)</button>
+        <button id="sound-btn" class="icon-btn">🔊 소리 ON</button>
+      </div>
+    </div>
+
+    <!-- 손님 영역 -->
+    <div id="customer-area">
+      <div class="diner-neon">OPEN 24:00 · CHEM DINER</div>
+      <div id="customer-badge" class="diner-type-badge badge-normal">일반 손님</div>
+
+      <div id="customer-card">
+        <div id="customer-avatar">🧑‍💼</div>
+        <div id="speech-bubble">
+          <div id="customer-name">손님</div>
+          <div id="customer-dialogue">어서오세요!</div>
+          <div id="customer-hint">힌트</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 1인칭 작업대 -->
+    <div id="workbench">
+      <!-- 왼쪽: 재료 선반 -->
+      <div class="panel">
+        <div class="panel-title">재료 선반 (드래그/클릭)</div>
+        <div id="ingredient-grid">
+          <!-- JS로 재료 카드 생성 -->
+        </div>
+      </div>
+
+      <!-- 중앙: 비커 -->
+      <div class="panel" id="lab-center">
+        <div id="status-readout">
+          <span id="temp-display">🌡️ 20°C</span>
+          <span id="mix-state">대기 중</span>
+        </div>
+
+        <div id="beaker-dropzone">
+          <div id="beaker-rim"></div>
+          <div id="beaker">
+            <div id="beaker-liquid"></div>
+            <div class="beaker-mark" style="bottom: 30%;"></div>
+            <div class="beaker-mark" style="bottom: 60%;"></div>
+            <div class="beaker-mark" style="bottom: 85%;"></div>
+          </div>
+        </div>
+
+        <div id="current-mixture-info">
+          <div id="result-name" style="font-weight:bold; color:#00f3ff;">비커가 비어 있습니다</div>
+          <div id="mixture-tags">재료를 비커로 끌어다 놓거나 클릭하세요</div>
+        </div>
+      </div>
+
+      <!-- 오른쪽: 도구 및 서빙 -->
+      <div class="panel" id="tools-panel">
+        <div>
+          <div class="panel-title">반응 제어 도구</div>
+          <div class="tool-grid">
+            <button id="heat-btn" class="tool-btn tool-heat">🔥<span>가열 (+25°C)</span></button>
+            <button id="cool-btn" class="tool-btn tool-cool">❄️<span>냉각 (-20°C)</span></button>
+            <button id="shake-btn" class="tool-btn tool-shake">🌀<span>교반 (흔들기)</span></button>
+            <button id="clear-btn" class="tool-btn tool-clear">🗑️<span>비커 비우기</span></button>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-title">판정 및 서빙</div>
+          <button id="serve-btn" disabled>🧪 손님에게 서빙하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 실험 일지 모달 -->
+  <div id="journal-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 style="color:#00f3ff;">📖 매드 사이언티스트의 자동 실험 일지</h3>
+        <button id="close-journal-btn" class="icon-btn">닫기 ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="journal-grid" class="journal-grid">
+          <!-- JS로 채움 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 모달 -->
+  <div id="gameover-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 440px; text-align:center;">
+      <div class="modal-header">
+        <h3 id="go-title" style="color:#fde047;">영업 종료!</h3>
+      </div>
+      <div class="modal-body">
+        <div style="font-size: 48px; margin: 10px 0;">🏆</div>
+        <p style="font-size: 20px; font-weight: bold; margin-bottom: 8px;">최종 점수: <span id="go-score" style="color:#00f3ff;">0</span>점</p>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 20px;">
+          발견한 화학 반응: <span id="go-journal">0</span> / 6개
+        </p>
+        <button id="restart-btn" class="start-btn" style="font-size: 16px; padding: 10px 30px;">다시 영업하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   과학자의 심야 식당 - 순수 JavaScript (Web Audio API 효과음 포함)
+   ===================================================================== */
+
+// 1. 사운드 매니저 (버튼 클릭 후에만 AudioContext 활성화)
+const SoundFX = {
+  ctx: null,
+  enabled: true,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  },
+  playTone(freq, type, duration, vol = 0.12) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  drop() { this.playTone(420, 'sine', 0.12); setTimeout(() => this.playTone(620, 'sine', 0.1), 60); },
+  heat() { this.playTone(180, 'sawtooth', 0.25, 0.08); },
+  cool() { this.playTone(880, 'triangle', 0.2, 0.08); },
+  shake() {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => this.playTone(300 + i * 110, 'square', 0.06, 0.06), i * 70);
+    }
+  },
+  success() {
+    this.playTone(523, 'triangle', 0.15);
+    setTimeout(() => this.playTone(659, 'triangle', 0.15), 110);
+    setTimeout(() => this.playTone(784, 'triangle', 0.28), 220);
+  },
+  boom() {
+    this.playTone(110, 'sawtooth', 0.4, 0.18);
+    setTimeout(() => this.playTone(70, 'square', 0.35, 0.15), 80);
+  }
+};
+
+// 2. 과학 재료 데이터
+const INGREDIENTS = [
+  { id: 'water', name: '정제수', formula: 'H₂O', icon: '💧', color: '#38bdf8' },
+  { id: 'soda', name: '탄산수', formula: 'H₂CO₃', icon: '🫧', color: '#67e8f9' },
+  { id: 'baking', name: '탄산수소나트륨', formula: 'NaHCO₃', icon: '🧂', color: '#e2e8f0' },
+  { id: 'acid', name: '구연산(산)', formula: 'C₆H₈O₇', icon: '🍋', color: '#facc15' },
+  { id: 'iron', name: '산화철 가루', formula: 'Fe₂O₃', icon: '🧲', color: '#f97316' },
+  { id: 'caffeine', name: '카페인 추출물', formula: 'C₈H₁₀N₄O₂', icon: '☕', color: '#a855f7' },
+  { id: 'salt', name: '염화나트륨', formula: 'NaCl', icon: '🧊', color: '#94a3b8' },
+  { id: 'capsaicin', name: '캡사이신', formula: 'C₁₈H₂₇NO₃', icon: '🌶️', color: '#ef4444' }
+];
+
+// 3. 실제 화학 원리에 기반한 6가지 레시피
+const RECIPES = [
+  {
+    id: 'neutralize',
+    name: '시원한 중화 탄산 음료',
+    color: '#34d399',
+    check: (s) => hasAll(s.items, ['baking', 'acid']) && s.shaken,
+    formulaText: '탄산수소나트륨 + 구연산 + 교반',
+    principle: '산(구연산)과 염기(탄산수소나트륨)가 중화 반응을 일으키며 이산화탄소(CO₂) 기체를 발생시켜 톡 쏘는 청량감을 만듭니다.',
+    effectType: 'heal'
+  },
+  {
+    id: 'super_cool',
+    name: '과냉각 이온 진정수',
+    color: '#00f3ff',
+    check: (s) => hasAll(s.items, ['water', 'salt']) && s.temp <= 0,
+    formulaText: '정제수 + 염화나트륨 + 냉각(0°C 이하)',
+    principle: '물에 소금(NaCl)을 녹이면 어는점이 내려가는 "어는점 내림" 현상이 발생해 0°C 이하에서도 얼지 않고 차갑게 유지됩니다.',
+    effectType: 'cool'
+  },
+  {
+    id: 'energy_burst',
+    name: '열혈 각성 포션',
+    color: '#c084fc',
+    check: (s) => hasAll(s.items, ['soda', 'caffeine']) && s.temp >= 45,
+    formulaText: '탄산수 + 카페인 + 가열(45°C 이상)',
+    principle: '가열하면 분자 운동이 활발해져 용해된 물질의 확산이 빨라집니다. 카페인은 뇌의 아데노신 수용체를 차단해 졸음을 쫓습니다.',
+    effectType: 'awake'
+  },
+  {
+    id: 'volcano_foam',
+    name: 'CO₂ 거품 폭탄 (응징용)',
+    color: '#fb7185',
+    check: (s) => hasAll(s.items, ['soda', 'baking', 'acid']),
+    formulaText: '탄산수 + 탄산수소나트륨 + 구연산',
+    principle: '강한 산-염기 반응과 탄산수의 용해 기체가 합쳐져 다량의 이산화탄소(CO₂) 거품이 폭발적으로 뿜어져 나옵니다.',
+    effectType: 'punish_foam'
+  },
+  {
+    id: 'thermite_spicy',
+    name: '초고열 매운맛 폭주제 (응징용)',
+    color: '#ef4444',
+    check: (s) => hasAll(s.items, ['capsaicin', 'iron']) && s.temp >= 45,
+    formulaText: '캡사이신 + 산화철 + 가열(45°C 이상)',
+    principle: '캡사이신은 혀의 열감 수용체(TRPV1)를 자극해 실제로 뜨겁지 않아도 강한 열통증을 느끼게 합니다.',
+    effectType: 'punish_hot'
+  },
+  {
+    id: 'salted_spark',
+    name: '철분 이온 짠맛 쇼크 (응징용)',
+    color: '#f59e0b',
+    check: (s) => hasAll(s.items, ['salt', 'iron']) && s.shaken,
+    formulaText: '염화나트륨 + 산화철 + 교반',
+    principle: '이온 결합 물질인 소금이 녹으면 전해질이 되어 특유의 떫고 짠 금속성 미각 자극을 일으킵니다.',
+    effectType: 'punish_shock'
+  }
+];
+
+function hasAll(list, required) {
+  return required.every(r => list.includes(r));
+}
+
+// 4. 손님 데이터베이스 (일반 손님 vs 진상 손님)
+const CUSTOMERS = [
+  {
+    name: '밤샘 연구원 지민',
+    type: 'normal',
+    avatar: '🧑‍🔬',
+    dialogue: '속이 너무 쓰리고 답답해요... 산을 중화시켜 톡 쏘는 시원한 음료를 만들어 주세요!',
+    hintEasy: '힌트: 탄산수소나트륨(NaHCO₃) + 구연산 + 교반(흔들기)',
+    hintNormal: '힌트: 산과 염기의 중화 반응으로 CO₂ 기포를 만들어보세요!',
+    targetRecipe: 'neutralize',
+    successMsg: '크으~ 중화 반응 덕분에 속이 뻥 뚫리네요! 최고예요!'
+  },
+  {
+    name: '열받은 마라톤 선수',
+    type: 'normal',
+    avatar: '🏃',
+    dialogue: '몸에 열이 너무 올라서 어지러워요! 0°C 이하인데도 얼지 않는 아주 차가운 물이 필요해요.',
+    hintEasy: '힌트: 정제수(H₂O) + 염화나트륨(NaCl) + 냉각(0°C 이하)',
+    hintNormal: '힌트: 소금의 "어는점 내림" 현상을 이용해 보세요!',
+    targetRecipe: 'super_cool',
+    successMsg: '와! 얼지도 않았는데 엄청 시원해요! 정신이 맑아졌어요!'
+  },
+  {
+    name: '시험 전날 학생',
+    type: 'normal',
+    avatar: '📚',
+    dialogue: '내일 화학 시험인데 눈이 감겨요! 따뜻하고 톡 쏘는 각성 포션 한 잔 부탁드려요.',
+    hintEasy: '힌트: 탄산수 + 카페인 추출물 + 가열(45°C 이상)',
+    hintNormal: '힌트: 탄산수와 각성 성분을 섞고 따뜻하게 가열하세요!',
+    targetRecipe: 'energy_burst',
+    successMsg: '오오! 눈이 번쩍 뜨이네요! 만점 받을 수 있을 것 같아요!'
+  },
+  {
+    name: '새치기 진상 손님',
+    type: 'rude',
+    avatar: '😤',
+    dialogue: '야! 내가 누군지 알아? 줄 설 시간 없으니까 당장 거품 뿜어져 나오는 제일 자극적인 거 내놔!',
+    hintEasy: '응징 힌트: 탄산수 + 탄산수소나트륨 + 구연산',
+    hintNormal: '응징 힌트: 이산화탄소(CO₂) 거품이 폭발하도록 조합하세요!',
+    targetRecipe: 'volcano_foam',
+    successMsg: '으악! 거품 폭탄이잖아!! 잘못했어요, 줄 설게요!!'
+  },
+  {
+    name: '갑질 음식 평론가',
+    type: 'rude',
+    avatar: '🧐',
+    dialogue: '흥, 이 식당 음식은 다 밋밋하군. 혀가 타들어 갈 정도로 뜨거운 맛 좀 보여줄 수 있나?',
+    hintEasy: '응징 힌트: 캡사이신 + 산화철 + 가열(45°C 이상)',
+    hintNormal: '응징 힌트: 캡사이신과 가열로 열감 수용체를 자극하세요!',
+    targetRecipe: 'thermite_spicy',
+    successMsg: '헉!! 불이 나는 것 같아! 물 좀 줘요!!'
+  },
+  {
+    name: '무전취식 단골',
+    type: 'rude',
+    avatar: '😒',
+    dialogue: '오늘은 지갑을 두고 왔으니 공짜로 줘. 쇠맛 나고 짠 특제 칵테일로 한 잔 말아봐.',
+    hintEasy: '응징 힌트: 염화나트륨 + 산화철 + 교반(흔들기)',
+    hintNormal: '응징 힌트: 소금과 산화철을 섞어 교반해 보세요!',
+    targetRecipe: 'salted_spark',
+    successMsg: '우웨엑! 엄청 짜고 쇠맛 나! 당장 계산하고 도망쳐야지!'
+  }
+];
+
+// 5. 게임 상태 변수
+let state = {
+  difficulty: 'easy',
+  score: 0,
+  timeLeft: 90,
+  lives: 3,
+  timerId: null,
+  currentCustomer: null,
+  beaker: {
+    items: [],
+    temp: 20,
+    shaken: false
+  },
+  discovered: new Set()
+};
+
+// DOM 요소 캐시
+const el = {
+  titleScreen: document.getElementById('title-screen'),
+  playScreen: document.getElementById('play-screen'),
+  scoreVal: document.getElementById('score-val'),
+  timerVal: document.getElementById('timer-val'),
+  lifeVal: document.getElementById('life-val'),
+  journalCount: document.getElementById('journal-count'),
+  ingredientGrid: document.getElementById('ingredient-grid'),
+  beakerDropzone: document.getElementById('beaker-dropzone'),
+  beaker: document.getElementById('beaker'),
+  beakerLiquid: document.getElementById('beaker-liquid'),
+  tempDisplay: document.getElementById('temp-display'),
+  mixState: document.getElementById('mix-state'),
+  resultName: document.getElementById('result-name'),
+  mixtureTags: document.getElementById('mixture-tags'),
+  serveBtn: document.getElementById('serve-btn'),
+  customerAvatar: document.getElementById('customer-avatar'),
+  customerBadge: document.getElementById('customer-badge'),
+  customerName: document.getElementById('customer-name'),
+  customerDialogue: document.getElementById('customer-dialogue'),
+  customerHint: document.getElementById('customer-hint'),
+  fxToast: document.getElementById('fx-toast'),
+  journalModal: document.getElementById('journal-modal'),
+  journalGrid: document.getElementById('journal-grid'),
+  gameoverModal: document.getElementById('gameover-modal')
+};
+
+// 6. 초기화 및 이벤트 바인딩
+function initIngredients() {
+  el.ingredientGrid.innerHTML = '';
+  INGREDIENTS.forEach(ing => {
+    const div = document.createElement('div');
+    div.className = 'ingredient';
+    div.draggable = true;
+    div.innerHTML = `
+      <span class="ing-icon">${ing.icon}</span>
+      <span class="ing-name">${ing.name}</span>
+      <span class="ing-formula">${ing.formula}</span>
+    `;
+    // 클릭으로도 간편하게 투입 가능
+    div.addEventListener('click', () => addIngredient(ing.id));
+    // 드래그 시작
+    div.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', ing.id);
+    });
+    el.ingredientGrid.appendChild(div);
+  });
+}
+
+// 드래그 앤 드롭 영역
+el.beakerDropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  el.beakerDropzone.classList.add('drag-over');
+});
+el.beakerDropzone.addEventListener('dragleave', () => {
+  el.beakerDropzone.classList.remove('drag-over');
+});
+el.beakerDropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  el.beakerDropzone.classList.remove('drag-over');
+  const id = e.dataTransfer.getData('text/plain');
+  if (id) addIngredient(id);
+});
+
+// 난이도 버튼
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    state.difficulty = btn.dataset.diff;
+  });
+});
+
+// 시작 / 재시작 버튼
+document.getElementById('start-btn').addEventListener('click', () => {
+  SoundFX.init();
+  startGame();
+});
+document.getElementById('restart-btn').addEventListener('click', () => {
+  el.gameoverModal.classList.remove('open');
+  startGame();
+});
+
+// 소리 토글
+document.getElementById('sound-btn').addEventListener('click', (e) => {
+  SoundFX.enabled = !SoundFX.enabled;
+  e.target.textContent = SoundFX.enabled ? '🔊 소리 ON' : '🔇 소리 OFF';
+});
+
+// 도구 버튼들
+document.getElementById('heat-btn').addEventListener('click', () => {
+  state.beaker.temp = Math.min(100, state.beaker.temp + 25);
+  SoundFX.heat();
+  spawnBubbles(6, '#f97316');
+  updateBeakerUI();
+});
+document.getElementById('cool-btn').addEventListener('click', () => {
+  state.beaker.temp = Math.max(-20, state.beaker.temp - 20);
+  SoundFX.cool();
+  spawnBubbles(4, '#38bdf8');
+  updateBeakerUI();
+});
+document.getElementById('shake-btn').addEventListener('click', () => {
+  if (state.beaker.items.length === 0) {
+    showToast('먼저 비커에 재료를 넣어주세요!');
+    return;
+  }
+  state.beaker.shaken = true;
+  SoundFX.shake();
+  el.beaker.classList.add('shaking');
+  spawnBubbles(10, '#c084fc');
+  setTimeout(() => el.beaker.classList.remove('shaking'), 420);
+  updateBeakerUI();
+});
+document.getElementById('clear-btn').addEventListener('click', () => {
+  resetBeaker();
+  showToast('비커를 깨끗하게 비웠습니다.');
+});
+
+// 서빙 버튼
+el.serveBtn.addEventListener('click', servePotion);
+
+// 일지 모달
+document.getElementById('journal-btn').addEventListener('click', () => {
+  renderJournal();
+  el.journalModal.classList.add('open');
+});
+document.getElementById('close-journal-btn').addEventListener('click', () => {
+  el.journalModal.classList.remove('open');
+});
+
+// 7. 핵심 게임 로직
+function startGame() {
+  state.score = 0;
+  state.lives = 3;
+  state.timeLeft = state.difficulty === 'easy' ? 90 : (state.difficulty === 'normal' ? 75 : 60);
+  state.discovered.clear();
+  resetBeaker();
+  updateHUD();
+
+  el.titleScreen.classList.remove('active');
+  el.playScreen.classList.add('active');
+
+  nextCustomer();
+
+  if (state.timerId) clearInterval(state.timerId);
+  state.timerId = setInterval(() => {
+    state.timeLeft--;
+    updateHUD();
+    if (state.timeLeft <= 0) {
+      endGame('영업 시간이 종료되었습니다!');
+    }
+  }, 1000);
+}
+
+function endGame(title) {
+  clearInterval(state.timerId);
+  document.getElementById('go-title').textContent = title;
+  document.getElementById('go-score').textContent = state.score;
+  document.getElementById('go-journal').textContent = state.discovered.size;
+  el.gameoverModal.classList.add('open');
+}
+
+function updateHUD() {
+  el.scoreVal.textContent = state.score;
+  el.timerVal.textContent = state.timeLeft;
+  el.lifeVal.textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+  el.journalCount.textContent = state.discovered.size;
+}
+
+function nextCustomer() {
+  const c = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+  state.currentCustomer = c;
+
+  el.customerAvatar.className = '';
+  el.customerAvatar.textContent = c.avatar;
+  el.customerName.textContent = c.name;
+  el.customerDialogue.textContent = c.dialogue;
+
+  if (c.type === 'normal') {
+    el.customerBadge.textContent = '일반 손님 (치유/각성)';
+    el.customerBadge.className = 'diner-type-badge badge-normal';
+  } else {
+    el.customerBadge.textContent = '진상 손님 (응징 대상)';
+    el.customerBadge.className = 'diner-type-badge badge-rude';
+  }
+
+  if (state.difficulty === 'easy') {
+    el.customerHint.textContent = c.hintEasy;
+    el.customerHint.style.display = 'inline-block';
+  } else if (state.difficulty === 'normal') {
+    el.customerHint.textContent = c.hintNormal;
+    el.customerHint.style.display = 'inline-block';
+  } else {
+    el.customerHint.style.display = 'none';
+  }
+}
+
+function addIngredient(id) {
+  if (state.beaker.items.length >= 4) {
+    showToast('비커가 가득 찼습니다! (최대 4개 재료)');
+    return;
+  }
+  state.beaker.items.push(id);
+  SoundFX.drop();
+  spawnBubbles(5, '#ffffff');
+  updateBeakerUI();
+}
+
+function resetBeaker() {
+  state.beaker = { items: [], temp: 20, shaken: false };
+  updateBeakerUI();
+}
+
+function detectRecipe() {
+  for (const r of RECIPES) {
+    if (r.check(state.beaker)) {
+      return r;
+    }
+  }
+  return null;
+}
+
+function updateBeakerUI() {
+  const count = state.beaker.items.length;
+  el.beakerLiquid.style.height = Math.min(92, count * 23) + '%';
+  el.tempDisplay.textContent = `🌡️ ${state.beaker.temp}°C`;
+  el.mixState.textContent = state.beaker.shaken ? '교반 완료' : '미교반';
+
+  const matched = detectRecipe();
+  if (count === 0) {
+    el.beakerLiquid.style.backgroundColor = '#38bdf8';
+    el.beakerLiquid.style.boxShadow = 'none';
+    el.resultName.textContent = '비커가 비어 있습니다';
+    el.resultName.style.color = '#00f3ff';
+    el.mixtureTags.textContent = '재료를 비커로 끌어다 놓거나 클릭하세요';
+    el.serveBtn.disabled = true;
+    return;
+  }
+
+  const names = state.beaker.items.map(id => INGREDIENTS.find(i => i.id === id).name);
+  el.mixtureTags.textContent = names.join(' + ');
+  el.serveBtn.disabled = false;
+
+  if (matched) {
+    el.beakerLiquid.style.backgroundColor = matched.color;
+    el.beakerLiquid.style.boxShadow = `0 0 22px ${matched.color}`;
+    el.resultName.textContent = `✨ ${matched.name}`;
+    el.resultName.style.color = matched.color;
+
+    if (!state.discovered.has(matched.id)) {
+      state.discovered.add(matched.id);
+      updateHUD();
+      showToast(`📖 실험 일지 등록! [${matched.name}] 발견!`);
+    }
+  } else {
+    const lastIng = INGREDIENTS.find(i => i.id === state.beaker.items[count - 1]);
+    el.beakerLiquid.style.backgroundColor = lastIng.color;
+    el.beakerLiquid.style.boxShadow = `0 0 12px ${lastIng.color}`;
+    el.resultName.textContent = '미완성 혼합물';
+    el.resultName.style.color = '#e2e8f0';
+  }
+}
+
+function spawnBubbles(num, color) {
+  for (let i = 0; i < num; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = 4 + Math.random() * 8;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = (10 + Math.random() * 80) + '%';
+    b.style.backgroundColor = color;
+    el.beaker.appendChild(b);
+    setTimeout(() => b.remove(), 1400);
+  }
+}
+
+function servePotion() {
+  const matched = detectRecipe();
+  const c = state.currentCustomer;
+
+  if (matched && matched.id === c.targetRecipe) {
+    const bonus = state.difficulty === 'hard' ? 200 : (state.difficulty === 'normal' ? 150 : 100);
+    state.score += bonus;
+    if (c.type === 'normal') {
+      SoundFX.success();
+      el.customerAvatar.classList.add('react-happy');
+    } else {
+      SoundFX.boom();
+      el.customerAvatar.classList.add('react-shock');
+    }
+    el.customerDialogue.textContent = c.successMsg;
+    showToast(`정답! +${bonus}점! (${matched.name})`);
+    updateHUD();
+    resetBeaker();
+    setTimeout(nextCustomer, 1600);
+  } else {
+    state.lives--;
+    SoundFX.boom();
+    el.customerAvatar.classList.add('react-shock');
+    el.customerDialogue.textContent = '으악! 이게 뭐야?! 내가 원한 반응이 아니잖아!';
+    showToast('실패! 신뢰도 -1 (원하는 화학 반응과 다릅니다)');
+    updateHUD();
+    resetBeaker();
+
+    if (state.lives <= 0) {
+      setTimeout(() => endGame('신뢰도를 모두 잃어 식당이 문을 닫았습니다...'), 900);
+    } else {
+      setTimeout(() => el.customerAvatar.classList.remove('react-shock'), 1000);
+    }
+  }
+}
+
+function showToast(msg) {
+  el.fxToast.textContent = msg;
+  el.fxToast.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => el.fxToast.classList.remove('show'), 2300);
+}
+
+function renderJournal() {
+  el.journalGrid.innerHTML = '';
+  RECIPES.forEach(r => {
+    const unlocked = state.discovered.has(r.id);
+    const card = document.createElement('div');
+    card.className = 'journal-item' + (unlocked ? ' discovered' : '');
+    if (unlocked) {
+      card.innerHTML = `
+        <div class="j-title">✅ ${r.name}</div>
+        <div class="j-recipe">조합: ${r.formulaText}</div>
+        <div class="j-desc">${r.principle}</div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div class="j-title" style="color:#64748b;">🔒 미발견 반응</div>
+        <div class="j-recipe" style="color:#475569;">조합: ???</div>
+        <div class="j-desc" style="color:#64748b;">다양한 재료와 가열·냉각·교반 도구를 조합해 발견해 보세요!</div>
+      `;
+    }
+    el.journalGrid.appendChild(card);
+  });
+}
+
+// 앱 시작 시 재료 선반 생성
+initIngredients();
+</script>
+</body>
+</html>

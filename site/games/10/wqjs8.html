@@ -1,0 +1,3418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ELEMENTAL DUEL: 원소 융합 카드 배틀</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 스타일 & 프로토스/사이버 화학 테마 변수
+       ========================================================================== */
+    :root {
+      --bg-dark: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #162038;
+      --border-gold: #d4af37;
+      --border-cyan: #38bdf8;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+
+      --fire-color: #ef4444;
+      --fire-glow: rgba(239, 68, 68, 0.45);
+      --water-color: #3b82f6;
+      --water-glow: rgba(59, 130, 246, 0.45);
+      --grass-color: #10b981;
+      --grass-glow: rgba(16, 185, 129, 0.45);
+      --elec-color: #eab308;
+      --elec-glow: rgba(234, 179, 8, 0.45);
+      --fusion-color: #a855f7;
+      --fusion-glow: rgba(168, 85, 247, 0.55);
+      --spell-color: #06b6d4;
+      --trap-color: #ec4899;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #111c33 0%, #05080f 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* 가로 800px~1060px 최적화 메인 컨테이너 */
+    #app-container {
+      width: 100%;
+      max-width: 1040px;
+      min-height: 700px;
+      background: linear-gradient(180deg, #0b1120 0%, #090d16 100%);
+      border: 2px solid #1e293b;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(56, 189, 248, 0.15);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       2. 타이틀 및 설정 화면 (Start Screen)
+       ========================================================================== */
+    #start-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 28px 20px;
+      background: 
+        radial-gradient(circle at 20% 20%, rgba(239, 68, 68, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 20%, rgba(59, 130, 246, 0.12), transparent 40%),
+        radial-gradient(circle at 50% 80%, rgba(168, 85, 247, 0.14), transparent 50%);
+      z-index: 10;
+    }
+
+    .game-badge {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid var(--border-cyan);
+      color: var(--border-cyan);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .game-title {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 20px rgba(56, 189, 248, 0.25);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .game-subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      width: 100%;
+      max-width: 780px;
+      margin-bottom: 22px;
+    }
+
+    .setup-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .setup-card h3 {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .opt-btn {
+      flex: 1;
+      min-width: 72px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: center;
+    }
+
+    .opt-btn:hover {
+      border-color: #64748b;
+      transform: translateY(-1px);
+    }
+
+    .opt-btn.active {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border-color: #60a5fa;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+    }
+
+    .opt-btn[data-theme="FIRE"].active {
+      background: linear-gradient(135deg, #dc2626, #991b1b);
+      border-color: #f87171;
+      box-shadow: 0 0 12px var(--fire-glow);
+    }
+    .opt-btn[data-theme="WATER"].active {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      border-color: #60a5fa;
+      box-shadow: 0 0 12px var(--water-glow);
+    }
+    .opt-btn[data-theme="GRASS"].active {
+      background: linear-gradient(135deg, #059669, #065f46);
+      border-color: #34d399;
+      box-shadow: 0 0 12px var(--grass-glow);
+    }
+    .opt-btn[data-theme="ELEC"].active {
+      background: linear-gradient(135deg, #ca8a04, #854d0e);
+      border-color: #facc15;
+      box-shadow: 0 0 12px var(--elec-glow);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .btn-primary-start {
+      padding: 14px 40px;
+      font-size: 17px;
+      font-weight: 800;
+      border-radius: 12px;
+      border: 2px solid #fde047;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.45);
+      transition: all 0.2s;
+    }
+
+    .btn-primary-start:hover {
+      transform: scale(1.03);
+      filter: brightness(1.08);
+    }
+
+    .btn-guide {
+      padding: 14px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(14, 165, 233, 0.15);
+      color: #7dd3fc;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-guide:hover {
+      background: rgba(14, 165, 233, 0.28);
+    }
+
+    /* ==========================================================================
+       3. 배틀 필드 레이아웃 (상단 AI / 중앙 필드 / 하단 플레이어)
+       ========================================================================== */
+    #battle-screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      min-height: 700px;
+      padding: 8px 12px;
+      gap: 6px;
+    }
+
+    /* 상단 정보 바 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .relation-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #1e293b;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .top-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: #334155;
+      color: #fff;
+    }
+
+    .mini-btn.highlight {
+      border-color: #a855f7;
+      color: #e9d5ff;
+      background: rgba(168, 85, 247, 0.2);
+    }
+
+    /* AI 손패 영역 */
+    .ai-hand-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+    }
+
+    .card-back-mini {
+      width: 26px;
+      height: 34px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #1e1b4b, #312e81);
+      border: 1px solid #6366f1;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 10px;
+      color: #a5b4fc;
+    }
+
+    /* 메인 보드 그리드 (좌측 상태/LP - 중앙 필드 - 우측 덱/묘지) */
+    .board-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 165px 1fr 135px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    /* 좌측 패널: AI LP / 턴 타이머 / 플레이어 LP */
+    .left-status-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .lp-box {
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    .lp-box.player-lp {
+      border-color: #38bdf8;
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.15);
+    }
+
+    .lp-box.ai-lp {
+      border-color: #f43f5e;
+      box-shadow: inset 0 0 12px rgba(244, 63, 94, 0.15);
+    }
+
+    .lp-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .lp-value {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+    }
+
+    .player-lp .lp-value { color: #38bdf8; }
+    .ai-lp .lp-value { color: #fb7185; }
+
+    .lp-bar-bg {
+      width: 100%;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .lp-bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .player-lp .lp-bar-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .ai-lp .lp-bar-fill { background: linear-gradient(90deg, #e11d48, #fb7185); }
+
+    .deck-tag-badge {
+      margin-top: 6px;
+      font-size: 11px;
+      background: #1e293b;
+      padding: 3px 6px;
+      border-radius: 5px;
+      text-align: center;
+      color: #e2e8f0;
+      font-weight: 700;
+    }
+
+    /* 중앙 턴 & 타이머 박스 */
+    .turn-timer-box {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .turn-indicator {
+      font-size: 12px;
+      font-weight: 800;
+      color: #facc15;
+      margin-bottom: 2px;
+    }
+
+    .phase-indicator {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .timer-circle {
+      font-size: 20px;
+      font-weight: 900;
+      color: #4ade80;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 0;
+      margin-bottom: 6px;
+    }
+
+    .timer-circle.warning {
+      color: #f87171;
+      border-color: #ef4444;
+      animation: pulse 0.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .turn-action-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .btn-phase {
+      width: 100%;
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .btn-fusion-open {
+      background: linear-gradient(135deg, #9333ea, #6b21a8);
+      color: #fff;
+      border: 1px solid #c084fc;
+    }
+
+    .btn-fusion-open:hover:not(:disabled) {
+      filter: brightness(1.15);
+    }
+
+    .btn-end-turn {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      color: #fff;
+    }
+
+    .btn-end-turn:hover:not(:disabled) {
+      filter: brightness(1.15);
+    }
+
+    .btn-phase:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* ==========================================================================
+       4. 중앙 듀얼 필드 (AI 마함/몬스터 - 엑스트라 존 - 플레이어 몬스터/마함)
+       ========================================================================== */
+    .center-field {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at center, rgba(30, 41, 59, 0.65) 0%, rgba(15, 23, 42, 0.9) 100%);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 8px 10px;
+      position: relative;
+    }
+
+    .field-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 중앙 경계선 & 엑스트라 존 (각자 1칸씩 공유 라인에 배치) */
+    .extra-zone-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 16px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.25);
+      background: rgba(168, 85, 247, 0.05);
+      border-radius: 8px;
+    }
+
+    .extra-slot-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .extra-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #c084fc;
+      writing-mode: horizontal-tb;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .battle-log-banner {
+      flex: 1;
+      margin: 0 12px;
+      background: rgba(9, 13, 22, 0.85);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #e2e8f0;
+      text-align: center;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+    }
+
+    /* 개별 카드 슬롯 */
+    .zone-slot {
+      width: 96px;
+      height: 102px;
+      border: 1.5px dashed #334155;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      transition: all 0.2s;
+    }
+
+    .zone-slot.spell-slot {
+      height: 54px;
+      width: 96px;
+    }
+
+    .zone-slot.extra-slot {
+      border-color: rgba(168, 85, 247, 0.6);
+      background: rgba(88, 28, 135, 0.15);
+    }
+
+    .zone-slot-hint {
+      font-size: 10px;
+      color: #475569;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .zone-slot.targetable {
+      border: 2px solid #facc15;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.65);
+      cursor: pointer;
+      animation: targetGlow 1s infinite;
+    }
+
+    @keyframes targetGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    /* ==========================================================================
+       5. 필드 위 미니 카드 & 프로토스풍 원소 아트워크
+       ========================================================================== */
+    .field-card {
+      width: 90px;
+      height: 96px;
+      border-radius: 7px;
+      background: #162038;
+      border: 2px solid #64748b;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .field-card:hover {
+      transform: translateY(-2px);
+      z-index: 5;
+    }
+
+    .field-card.selected {
+      border-color: #fde047 !important;
+      box-shadow: 0 0 15px rgba(253, 224, 71, 0.85) !important;
+    }
+
+    .field-card.defense-pos {
+      transform: rotate(90deg);
+      width: 82px;
+      height: 86px;
+    }
+
+    .field-card.attr-FIRE { border-color: var(--fire-color); box-shadow: 0 0 8px var(--fire-glow); }
+    .field-card.attr-WATER { border-color: var(--water-color); box-shadow: 0 0 8px var(--water-glow); }
+    .field-card.attr-GRASS { border-color: var(--grass-color); box-shadow: 0 0 8px var(--grass-glow); }
+    .field-card.attr-ELEC { border-color: var(--elec-color); box-shadow: 0 0 8px var(--elec-glow); }
+    .field-card.attr-FUSION {
+      border-color: var(--fusion-color);
+      background: linear-gradient(135deg, #2e1065, #1e1b4b);
+      box-shadow: 0 0 12px var(--fusion-glow);
+    }
+    .field-card.attr-CROSS_FUSION {
+      border: 2px solid #f472b6;
+      background: linear-gradient(135deg, #3b0764 0%, #1e1b4b 50%, #0f766e 100%);
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.7), inset 0 0 10px rgba(56, 189, 248, 0.4);
+    }
+
+    .fc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .fc-lv {
+      background: #0f172a;
+      color: #facc15;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .fc-art {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      margin: 2px 0;
+      border-radius: 4px;
+      background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, transparent 75%);
+    }
+
+    /* 프로토스풍 기하학 오라 링 (CSS 아트워크 - 사람 이미지 배제) */
+    .protoss-core {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 18px;
+      position: relative;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .protoss-core::before {
+      content: "";
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      border: 1px solid currentColor;
+      transform: rotate(45deg);
+      opacity: 0.6;
+    }
+
+    .protoss-core.dual-core {
+      box-shadow: -4px 0 10px #f472b6, 4px 0 10px #38bdf8;
+      border-width: 2.5px;
+    }
+    .protoss-core.dual-core::after {
+      content: "";
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px dashed #fde047;
+      animation: spinSlow 6s linear infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .fc-name {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #fff;
+    }
+
+    .fc-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 900;
+      background: rgba(9, 13, 22, 0.85);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .stat-atk { color: #fca5a5; }
+    .stat-def { color: #93c5fd; }
+
+    .fc-badge-status {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 999px;
+      border: 1px solid #fff;
+    }
+
+    .fc-badge-lvup {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, #f59e0b, #eab308);
+      color: #000;
+      font-size: 8.5px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      animation: pulse 1s infinite;
+    }
+
+    /* 마법/함정 필드 카드 */
+    .spell-field-card {
+      width: 88px;
+      height: 46px;
+      border-radius: 6px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .spell-field-card.SPELL {
+      background: linear-gradient(135deg, #0e7490, #155e75);
+      border: 1.5px solid #22d3ee;
+      color: #cffafe;
+    }
+
+    .spell-field-card.TRAP {
+      background: linear-gradient(135deg, #831843, #500724);
+      border: 1.5px solid #f472b6;
+      color: #fce7f3;
+    }
+
+    /* ==========================================================================
+       6. 우측 덱 & 묘지 패널 (오른쪽에 덮어져 있는 덱 형태)
+       ========================================================================== */
+    .right-deck-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .deck-grave-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .deck-pile {
+      width: 84px;
+      height: 98px;
+      border-radius: 8px;
+      background: repeating-linear-gradient(
+        45deg,
+        #1e1b4b,
+        #1e1b4b 8px,
+        #312e81 8px,
+        #312e81 16px
+      );
+      border: 2px solid #818cf8;
+      box-shadow: 4px 4px 0 #1e1b4b, 6px 6px 0 #4f46e5;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 4px;
+    }
+
+    .deck-pile .deck-title {
+      font-size: 10px;
+      font-weight: 800;
+      color: #c7d2fe;
+    }
+
+    .deck-pile .deck-count {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .grave-box {
+      width: 96px;
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* ==========================================================================
+       7. 하단 플레이어 손패 (Hand) & 액션 팝업 메뉴
+       ========================================================================== */
+    .player-hand-area {
+      height: 132px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hand-cards-scroll {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px;
+    }
+
+    .hand-card {
+      width: 112px;
+      height: 118px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 2px solid #64748b;
+      padding: 4px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      position: relative;
+    }
+
+    .hand-card:hover {
+      transform: translateY(-10px) scale(1.04);
+      z-index: 20;
+    }
+
+    .hand-card.attr-FIRE { border-color: var(--fire-color); }
+    .hand-card.attr-WATER { border-color: var(--water-color); }
+    .hand-card.attr-GRASS { border-color: var(--grass-color); }
+    .hand-card.attr-ELEC { border-color: var(--elec-color); }
+    .hand-card.type-SPELL { border-color: var(--spell-color); background: #0c2d3a; }
+    .hand-card.type-TRAP { border-color: var(--trap-color); background: #381126; }
+
+    .hc-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .hc-symbol {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 1px 4px;
+      border-radius: 4px;
+      color: #fde047;
+    }
+
+    .hc-art {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 30px;
+    }
+
+    .hc-name {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hc-mini-desc {
+      font-size: 8px;
+      color: #cbd5e1;
+      line-height: 1.2;
+      height: 20px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 3px;
+      padding: 1px 2px;
+    }
+
+    .hc-footer {
+      font-size: 8.5px;
+      text-align: center;
+      background: rgba(9, 13, 22, 0.85);
+      border-radius: 4px;
+      padding: 1.5px;
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    /* ==========================================================================
+       8. 카드 상세 및 액션 모달 / 융합 도감 / 결과 오버레이
+       ========================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.82);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: #0f172a;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #38bdf8;
+    }
+
+    .close-modal-btn {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    /* 융합 레시피 그리드 */
+    .recipe-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .recipe-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .recipe-item.ready {
+      border-color: #c084fc;
+      background: linear-gradient(135deg, #2e1065, #1e293b);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+    }
+    .recipe-item.cross-ready {
+      border-color: #f472b6;
+      background: linear-gradient(135deg, #4a044e, #1e1b4b, #115e59);
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.45);
+    }
+    .recipe-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 4px;
+      width: fit-content;
+    }
+    .recipe-badge.same {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid #38bdf8;
+    }
+    .recipe-badge.cross {
+      background: rgba(244, 114, 182, 0.25);
+      color: #fbcfe8;
+      border: 1px solid #f472b6;
+    }
+    .fusion-tab-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .fusion-tab-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .fusion-tab-btn.active {
+      background: linear-gradient(135deg, #7e22ce, #be185d);
+      border-color: #f472b6;
+      color: #fff;
+    }
+
+    .recipe-formula {
+      font-size: 12px;
+      font-weight: 800;
+      color: #facc15;
+    }
+
+    .recipe-result {
+      font-size: 14px;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .recipe-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .btn-do-fusion {
+      margin-top: 4px;
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      background: linear-gradient(90deg, #9333ea, #c026d3);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-do-fusion:disabled {
+      background: #334155;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    /* 플로팅 카드 액션 바 (소환/레벨업/공격/표시변경 선택) */
+    #card-action-bar {
+      position: absolute;
+      bottom: 145px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 2px solid #facc15;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 35;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+      min-width: 320px;
+      max-width: 540px;
+    }
+
+    .cab-info {
+      text-align: center;
+    }
+
+    .cab-title {
+      font-size: 14px;
+      font-weight: 900;
+      color: #fde047;
+    }
+
+    .cab-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+      white-space: pre-line;
+    }
+
+    .cab-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .cab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: none;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    .cab-btn.summon-atk { background: #dc2626; }
+    .cab-btn.summon-def { background: #2563eb; }
+    .cab-btn.lvup { background: linear-gradient(90deg, #d97706, #eab308); color: #000; }
+    .cab-btn.attack { background: #e11d48; }
+    .cab-btn.pos { background: #0284c7; }
+    .cab-btn.spell { background: #0891b2; }
+    .cab-btn.cancel { background: #475569; }
+
+    /* 데미지/이벤트 플로팅 텍스트 애니메이션 */
+    .floating-fx {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 26px;
+      font-weight: 900;
+      color: #fde047;
+      text-shadow: 0 4px 15px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+      z-index: 45;
+      animation: floatUpFade 1.2s ease-out forwards;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+      80% { opacity: 1; transform: translate(-50%, -65%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -90%) scale(0.95); }
+    }
+
+    /* 상성 안내 테이블 */
+    .chem-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    .chem-table th, .chem-table td {
+      border: 1px solid #334155;
+      padding: 7px;
+      text-align: center;
+    }
+    .chem-table th {
+      background: #1e293b;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <!-- ======================================================================
+         1. 첫 화면 (타이틀, 모드/덱/난이도/선후공 설정)
+         ====================================================================== -->
+    <div id="start-screen">
+      <div class="game-badge">⚗️ 화학 원소 × 전략 카드 배틀 학습 게임</div>
+      <h1 class="game-title">ELEMENTAL DUEL</h1>
+      <p class="game-subtitle">원소의 반응성과 화합물을 카드 배틀로 익히는 1:1 & 2:2 원소 융합 듀얼!</p>
+
+      <div class="setup-grid">
+        <!-- 대전 모드 선택 -->
+        <div class="setup-card">
+          <h3>⚔️ 1. 대전 방식 선택</h3>
+          <div class="btn-group" id="mode-group">
+            <button class="opt-btn active" data-val="1v1">1:1 단일 속성전</button>
+            <button class="opt-btn" data-val="2v2">2:2 태그 크로스융합</button>
+          </div>
+          <p style="font-size:11px; color:#94a3b8; margin-top:6px;">
+            * <strong>1:1</strong>: 같은 속성끼리만 동소체·합금 융합 / <strong>2:2</strong>: 파트너 속성 결합 이종 화합물 합성!
+          </p>
+        </div>
+
+        <!-- AI 난이도 선택 -->
+        <div class="setup-card">
+          <h3>🤖 2. AI 듀얼리스트 난이도</h3>
+          <div class="btn-group" id="diff-group">
+            <button class="opt-btn" data-val="EASY">쉬움</button>
+            <button class="opt-btn active" data-val="NORMAL">보통</button>
+            <button class="opt-btn" data-val="HARD">어려움</button>
+          </div>
+          <p style="font-size:11px; color:#94a3b8; margin-top:6px;">
+            * 어려움 AI는 원소 상성, 호루스식 LV업, 엑스트라 존 융합을 적극 사용합니다.
+          </p>
+        </div>
+
+        <!-- 내 원소 테마 덱 선택 (단일 테마 40장) -->
+        <div class="setup-card">
+          <h3>🧪 3. 내 원소 테마 덱 (2:2 시 파트너 속성 선택)</h3>
+          <div class="btn-group" id="theme-group">
+            <button class="opt-btn active" data-theme="FIRE" data-val="FIRE">🔥 불 (H·Li·Na)</button>
+            <button class="opt-btn" data-theme="WATER" data-val="WATER">💧 물 (O·Cl·Br)</button>
+            <button class="opt-btn" data-theme="GRASS" data-val="GRASS">🌿 풀 (C·N·P·S)</button>
+            <button class="opt-btn" data-theme="ELEC" data-val="ELEC">⚡ 전기 (Cu·Fe·Au)</button>
+          </div>
+          <div id="partner-theme-wrap" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #334155;">
+            <div style="font-size:11px; color:#f472b6; font-weight:800; margin-bottom:5px;">🤝 2:2 태그 파트너 원소 속성 (크로스 융합용):</div>
+            <div class="btn-group" id="partner-theme-group">
+              <button class="opt-btn" data-theme="FIRE" data-val="FIRE">🔥 불</button>
+              <button class="opt-btn active" data-theme="WATER" data-val="WATER">💧 물</button>
+              <button class="opt-btn" data-theme="GRASS" data-val="GRASS">🌿 풀</button>
+              <button class="opt-btn" data-theme="ELEC" data-val="ELEC">⚡ 전기</button>
+            </div>
+          </div>
+          <p id="theme-help-text" style="font-size:11px; color:#94a3b8; margin-top:6px;">
+            * 물 &gt; 불 &gt; 풀 &gt; 물 (유리한 쪽만 ATK +300 / 불리한 쪽 보정 없음) | ⚡전기: 무상성(노말)
+          </p>
+        </div>
+
+        <!-- 선공 / 후공 선택 -->
+        <div class="setup-card">
+          <h3>🎲 4. 선공 / 후공 결정</h3>
+          <div class="btn-group" id="order-group">
+            <button class="opt-btn active" data-val="FIRST">선공 (먼저 전개)</button>
+            <button class="opt-btn" data-val="SECOND">후공 (패 +1장 혜택)</button>
+            <button class="opt-btn" data-val="RANDOM">랜덤 결정</button>
+          </div>
+          <p style="font-size:11px; color:#94a3b8; margin-top:6px;">
+            * 선공은 첫 턴 공격 불가, 후공은 시작 시 카드를 1장 더 뽑습니다(6장 시작).
+          </p>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-guide" id="btn-open-guide-start">📖 원소 상성 & 융합 레시피 도감</button>
+        <button class="btn-primary-start" id="btn-start-game">⚡ 듀얼 개시!</button>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         2. 배틀 필드 화면
+         ====================================================================== -->
+    <div id="battle-screen">
+      <!-- 상단 정보 바 -->
+      <div class="top-bar">
+        <div class="relation-pill">
+          <span>상성: 💧물 &gt; 🔥불 &gt; 🌿풀 &gt; 💧물 (유리한 쪽 ATK +300) | ⚡전기: 무상성</span>
+        </div>
+        <div class="top-controls">
+          <button class="mini-btn highlight" id="btn-open-fusion-top">⚗️ 원소 융합 / 레시피 도감</button>
+          <button class="mini-btn" id="btn-toggle-sound">🔊 효과음 ON</button>
+          <button class="mini-btn" id="btn-quit-match">🏠 나가기</button>
+        </div>
+      </div>
+
+      <!-- AI 손패 (상단) -->
+      <div class="ai-hand-bar" id="ai-hand-bar"></div>
+
+      <!-- 메인 3단 보드 -->
+      <div class="board-main">
+        <!-- 좌측: AI LP / 턴 타이머 / 플레이어 LP -->
+        <div class="left-status-panel">
+          <!-- AI 라이프 -->
+          <div class="lp-box ai-lp">
+            <div class="lp-header">
+              <span>🤖 AI 상대 (<span id="ai-diff-label">보통</span>)</span>
+              <span>LP</span>
+            </div>
+            <div class="lp-value" id="ai-lp-text">4000</div>
+            <div class="lp-bar-bg"><div class="lp-bar-fill" id="ai-lp-bar"></div></div>
+            <div class="deck-tag-badge" id="ai-deck-label">💧 물 테마 덱</div>
+          </div>
+
+          <!-- 턴 & 제한시간 타이머 -->
+          <div class="turn-timer-box">
+            <div class="turn-indicator" id="turn-owner-text">TURN 1 - 나의 턴</div>
+            <div class="phase-indicator" id="turn-rule-hint">일반 소환 가능 (1회)</div>
+            <div style="font-size:10px; color:#94a3b8; margin-bottom:2px;">내 남은 총시간 (턴마다 +1분)</div>
+            <div class="timer-circle" id="turn-timer-text">05:00</div>
+            <div style="font-size:10px; color:#64748b; margin-bottom:5px;">AI 남은 총시간: <span id="ai-timer-text">05:00</span></div>
+            <div class="turn-action-btns">
+              <button class="btn-phase btn-fusion-open" id="btn-field-fusion">⚗️ 화합물 융합 소환</button>
+              <button class="btn-phase btn-end-turn" id="btn-end-turn">⏭️ 턴 종료</button>
+            </div>
+          </div>
+
+          <!-- 플레이어 라이프 -->
+          <div class="lp-box player-lp">
+            <div class="lp-header">
+              <span>🧑‍🔬 나 (아래쪽 플레이어)</span>
+              <span>LP</span>
+            </div>
+            <div class="lp-value" id="player-lp-text">4000</div>
+            <div class="lp-bar-bg"><div class="lp-bar-fill" id="player-lp-bar"></div></div>
+            <div class="deck-tag-badge" id="player-deck-label">🔥 불 테마 덱</div>
+          </div>
+        </div>
+
+        <!-- 중앙: 듀얼 필드 (AI 마함/몬스터 - 엑스트라 존 - 플레이어 몬스터/마함) -->
+        <div class="center-field">
+          <!-- AI 마법/함정 존 (3칸) -->
+          <div class="field-row" id="ai-spell-row"></div>
+
+          <!-- AI 몬스터 존 (최대 3칸) -->
+          <div class="field-row" id="ai-monster-row"></div>
+
+          <!-- 중앙 엑스트라 존 (각자 나누어 1칸씩 사용) & 배틀 로그 -->
+          <div class="extra-zone-row">
+            <div class="extra-slot-wrapper">
+              <div class="zone-slot extra-slot" id="player-extra-slot"></div>
+              <div class="extra-label">내<br>엑스트라<br>존</div>
+            </div>
+
+            <div class="battle-log-banner" id="battle-log-text">
+              듀얼 시작! 카드를 클릭해 소환하거나 효과를 발동하세요.
+            </div>
+
+            <div class="extra-slot-wrapper">
+              <div class="extra-label">상대<br>엑스트라<br>존</div>
+              <div class="zone-slot extra-slot" id="ai-extra-slot"></div>
+            </div>
+          </div>
+
+          <!-- 플레이어 몬스터 존 (최대 3칸) -->
+          <div class="field-row" id="player-monster-row"></div>
+
+          <!-- 플레이어 마법/함정 존 (3칸) -->
+          <div class="field-row" id="player-spell-row"></div>
+        </div>
+
+        <!-- 우측: AI 덱(덮어짐) & 플레이어 덱(덮어짐) -->
+        <div class="right-deck-panel">
+          <div class="deck-grave-group">
+            <div class="deck-pile">
+              <div class="deck-title">AI DECK</div>
+              <div class="deck-count" id="ai-deck-count">40</div>
+            </div>
+            <div class="grave-box">묘지(잔여물): <strong id="ai-grave-count">0</strong>장</div>
+          </div>
+
+          <div style="text-align:center; font-size:10px; color:#64748b; line-height:1.4;">
+            • 몬스터 최대 3장<br>
+            • 엑스트라존 각 1장<br>
+            • LV3→LV5→LV7 진화
+          </div>
+
+          <div class="deck-grave-group">
+            <div class="grave-box">묘지(잔여물): <strong id="player-grave-count">0</strong>장</div>
+            <div class="deck-pile" style="border-color:#38bdf8;">
+              <div class="deck-title" style="color:#7dd3fc;">MY DECK</div>
+              <div class="deck-count" id="player-deck-count">40</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단: 플레이어 손패 -->
+      <div class="player-hand-area">
+        <div class="hand-cards-scroll" id="player-hand-container"></div>
+      </div>
+
+      <!-- 선택 카드 액션 바 -->
+      <div id="card-action-bar">
+        <div class="cab-info">
+          <div class="cab-title" id="cab-title">카드 이름</div>
+          <div class="cab-desc" id="cab-desc">카드 설명</div>
+        </div>
+        <div class="cab-buttons" id="cab-buttons"></div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         3. 융합 소환 & 화학 반응 도감 모달
+         ====================================================================== -->
+    <div class="modal-backdrop" id="fusion-modal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-title" id="fusion-modal-title">⚗️ 원소 화합물 융합 소환 & 화학 반응 도감</div>
+          <button class="close-modal-btn" id="btn-close-fusion">닫기 ✕</button>
+        </div>
+
+        <p id="fusion-modal-guide" style="font-size:12px; color:#cbd5e1; margin-bottom:10px; line-height:1.5;">
+          재료 원소 2장을 사용해 <strong>엑스트라 존</strong>에 강력한 융합 몬스터를 소환합니다.
+        </p>
+
+        <div class="fusion-tab-bar">
+          <button class="fusion-tab-btn active" id="tab-same-fusion">🔷 1:1 동일 속성 합성</button>
+          <button class="fusion-tab-btn" id="tab-cross-fusion">🌈 2:2 크로스 합성</button>
+          <button class="fusion-tab-btn" id="tab-card-dex">🃏 전체 카드 & 효과 설명</button>
+        </div>
+
+        <div class="recipe-list" id="fusion-recipe-list"></div>
+
+        <h4 style="margin-top:16px; margin-bottom:6px; color:#38bdf8; font-size:14px;">📊 원소 속성 상성 및 호루스식 레벨업(LV) 규칙</h4>
+        <table class="chem-table">
+          <thead>
+            <tr>
+              <th>원소 테마</th>
+              <th>주요 원소 기호</th>
+              <th>상성 (유리한 쪽만 ATK +300)</th>
+              <th>특징</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:#f87171; font-weight:800;">🔥 불 (연소/알칼리)</td>
+              <td>H(수소), Li(리튬), Na(나트륨), Mg</td>
+              <td>🌿풀에게 유리(+300) / 💧물에게 불리(보정 없음)</td>
+              <td>높은 공격력과 폭발적 레벨업</td>
+            </tr>
+            <tr>
+              <td style="color:#60a5fa; font-weight:800;">💧 물 (수용액/할로겐)</td>
+              <td>O(산소), Cl(염소), Br(브로민), Hg</td>
+              <td>🔥불에게 유리(+300) / 🌿풀에게 불리(보정 없음)</td>
+              <td>균형 잡힌 공수 및 방해 함정 특화</td>
+            </tr>
+            <tr>
+              <td style="color:#34d399; font-weight:800;">🌿 풀 (유기/비금속)</td>
+              <td>C(탄소), N(질소), P(인), S(황)</td>
+              <td>💧물에게 유리(+300) / 🔥불에게 불리(보정 없음)</td>
+              <td>견고한 수비력과 촉매 지원 마법</td>
+            </tr>
+            <tr>
+              <td style="color:#facc15; font-weight:800;">⚡ 전기 (금속/플라즈마)</td>
+              <td>Cu(구리), Fe(철), Au(금), Ne(네온)</td>
+              <td>없음 (무상성 노말, 항상 1.0배)</td>
+              <td>약점이 없는 안정적인 전도체 병기</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         4. 게임 종료 결과 모달
+         ====================================================================== -->
+    <div class="modal-backdrop" id="result-modal">
+      <div class="modal-box" style="max-width:440px; text-align:center;">
+        <h2 id="result-title" style="font-size:28px; font-weight:900; margin-bottom:8px; color:#fde047;">VICTORY!</h2>
+        <p id="result-desc" style="font-size:14px; color:#cbd5e1; margin-bottom:18px; line-height:1.5;">
+          상대의 라이프를 0으로 만들었습니다!
+        </p>
+        <button class="btn-primary-start" id="btn-restart-game" style="width:100%;">🔄 메인 화면으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. Web Audio API 합성 효과음 (외부 사운드 URL 미사용, 버튼 클릭 후 작동)
+       ========================================================================== */
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+      play(type) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === "click") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === "summon") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else if (type === "lvup" || type === "fusion") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.setValueAtTime(440, now + 0.1);
+          osc.frequency.setValueAtTime(660, now + 0.2);
+          osc.frequency.exponentialRampToValueAtTime(990, now + 0.42);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (type === "attack") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (type === "spell") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(600, now);
+          osc.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        }
+      }
+    };
+
+    /* ==========================================================================
+       2. 원소 테마 및 프로토스풍 원소 카드 데이터베이스 (사람 이미지 배제)
+       ========================================================================== */
+    const THEME_INFO = {
+      FIRE: { name: "🔥 불 테마 덱", color: "#ef4444", beats: "GRASS" },
+      WATER: { name: "💧 물 테마 덱", color: "#3b82f6", beats: "FIRE" },
+      GRASS: { name: "🌿 풀 테마 덱", color: "#10b981", beats: "WATER" },
+      ELEC: { name: "⚡ 전기 테마 덱", color: "#eab308", beats: null }
+    };
+
+    const CARD_CATALOG = {
+      // ---------------- 🔥 불 테마 (H, Li, Na, Mg) ----------------
+      F_H_LV3: {
+        id: "F_H_LV3", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "H", lv: 3, name: "수소 스파크 LV3", icon: "🔥",
+        atk: 1200, def: 800, nextLv: "F_H_LV5",
+        desc: "[원자번호 1 H] 가연성 기체 원소. 필드에서 1턴 경과 또는 전투 승리 시 '플라즈마 수소 LV5'로 진화!"
+      },
+      F_H_LV5: {
+        id: "F_H_LV5", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "H₂", lv: 5, name: "플라즈마 수소 LV5", icon: "☄️",
+        atk: 1950, def: 1400, nextLv: "F_H_LV7",
+        desc: "[이원자 분자 H₂] 폭발적 연소 에너지를 방출. 1턴 경과 시 '핵융합 항성 코어 LV7'로 진화!"
+      },
+      F_H_LV7: {
+        id: "F_H_LV7", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "He*", lv: 7, name: "핵융합 항성 코어 LV7", icon: "☀️",
+        atk: 2700, def: 2100, nextLv: null,
+        desc: "[수소 핵융합 반응] 태양과 같은 고열 플라즈마를 내뿜는 불 테마 최종 진화체."
+      },
+      F_NA_LV3: {
+        id: "F_NA_LV3", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "Na", lv: 3, name: "나트륨 이온 LV3", icon: "🧨",
+        atk: 1300, def: 700, nextLv: "F_NA_LV5",
+        desc: "[알칼리 금속 Na] 반응성이 매우 큰 금속 원소. 1턴 경과 시 '알칼리 버서커 LV5'로 진화!"
+      },
+      F_NA_LV5: {
+        id: "F_NA_LV5", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "Na⁺", lv: 5, name: "알칼리 버서커 LV5", icon: "💥",
+        atk: 2050, def: 1300, nextLv: null,
+        desc: "[격렬한 발열 반응] 염소(Cl)와 융합하면 이온 결합 결정체(NaCl)로 변화합니다."
+      },
+      F_MG_LV3: {
+        id: "F_MG_LV3", theme: "FIRE", attr: "FIRE", type: "MONSTER",
+        symbol: "Mg", lv: 3, name: "마그네슘 섬광", icon: "✨",
+        atk: 1400, def: 600, nextLv: null,
+        desc: "[연소 섬광 금속 Mg] 산소와 격렬히 결합해 눈부신 백색광을 내는 돌격형 원소체."
+      },
+
+      // ---------------- 💧 물 테마 (O, Cl, Br, Hg) ----------------
+      W_O_LV3: {
+        id: "W_O_LV3", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "O", lv: 3, name: "산소 코어 LV3", icon: "💧",
+        atk: 1100, def: 1100, nextLv: "W_O_LV5",
+        desc: "[원자번호 8 O] 산화와 호흡의 핵심 원소. 1턴 경과 시 '오존 아콘 LV5'로 진화!"
+      },
+      W_O_LV5: {
+        id: "W_O_LV5", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "O₃", lv: 5, name: "오존 아콘 LV5", icon: "🌊",
+        atk: 1850, def: 1750, nextLv: "W_O_LV7",
+        desc: "[동소체 O₃] 강력한 산화력과 보호막을 겸비한 프로토스풍 에너지 결정체. 조건 달성 시 LV7 진화!"
+      },
+      W_O_LV7: {
+        id: "W_O_LV7", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "H₂O*", lv: 7, name: "심해 해일 리바이어던 LV7", icon: "🌀",
+        atk: 2600, def: 2400, nextLv: null,
+        desc: "[고압 초임계 유체] 불 속성을 완벽히 제압하는 물 테마의 궁극 원소체."
+      },
+      W_CL_LV3: {
+        id: "W_CL_LV3", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "Cl", lv: 3, name: "염소 미스트 LV3", icon: "🧪",
+        atk: 1150, def: 1050, nextLv: "W_CL_LV5",
+        desc: "[할로겐 원소 Cl] 살균 및 표백 작용을 하는 반응성 기체. 1턴 경과 시 '할로겐 템플러 LV5'로 진화!"
+      },
+      W_CL_LV5: {
+        id: "W_CL_LV5", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "Cl⁻", lv: 5, name: "할로겐 템플러 LV5", icon: "💠",
+        atk: 1900, def: 1650, nextLv: null,
+        desc: "[음전하 이온 Cl⁻] 나트륨(Na)과 융합 시 염화나트륨(NaCl)을 형성합니다."
+      },
+      W_HG_LV3: {
+        id: "W_HG_LV3", theme: "WATER", attr: "WATER", type: "MONSTER",
+        symbol: "Hg", lv: 3, name: "액체금속 수은", icon: "🫧",
+        atk: 1000, def: 1450, nextLv: null,
+        desc: "[상온 액체 금속 Hg] 유일하게 상온에서 액체로 존재하는 중금속 방어 유닛."
+      },
+
+      // ---------------- 🌿 풀 테마 (C, N, P, S) ----------------
+      G_C_LV3: {
+        id: "G_C_LV3", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "C", lv: 3, name: "탄소 골격 LV3", icon: "🌿",
+        atk: 1050, def: 1200, nextLv: "G_C_LV5",
+        desc: "[유기물의 중심 C] 생명체와 화합물의 뼈대를 이루는 원소. 1턴 경과 시 '그래핀 가디언 LV5'로 진화!"
+      },
+      G_C_LV5: {
+        id: "G_C_LV5", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "C₆₀", lv: 5, name: "그래핀 가디언 LV5", icon: "🍃",
+        atk: 1800, def: 1950, nextLv: "G_C_LV7",
+        desc: "[육각형 벌집 구조] 강철보다 200배 강한 결합력을 지닌 탄소 신소재 전사. 조건 달성 시 LV7 진화!"
+      },
+      G_C_LV7: {
+        id: "G_C_LV7", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "C(Dia)", lv: 7, name: "다이아몬드 콜로서스 LV7", icon: "💎",
+        atk: 2550, def: 2650, nextLv: null,
+        desc: "[공유 결합 결정] 지구상 최고 경도의 결정 구조를 가진 풀 테마 최종 수호신."
+      },
+      G_N_LV3: {
+        id: "G_N_LV3", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "N", lv: 3, name: "질소 포자 LV3", icon: "🌱",
+        atk: 1150, def: 1100, nextLv: "G_N_LV5",
+        desc: "[공기의 78% N] 식물 생장의 필수 원소. 1턴 경과 시 '질소 모노리스 LV5' 진화!"
+      },
+      G_N_LV5: {
+        id: "G_N_LV5", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "NH₃", lv: 5, name: "질소 모노리스 LV5", icon: "🌿",
+        atk: 1900, def: 1750, nextLv: null,
+        desc: "[삼중 결합 N₂] 안정적인 결합력을 바탕으로 필드를 지탱하는 중급 원소체."
+      },
+      G_S_LV3: {
+        id: "G_S_LV3", theme: "GRASS", attr: "GRASS", type: "MONSTER",
+        symbol: "S", lv: 3, name: "황 결정체", icon: "🟨",
+        atk: 1300, def: 900, nextLv: null,
+        desc: "[비금속 원소 S] 금속 원소와 융합하면 황화물 반도체를 생성할 수 있습니다."
+      },
+
+      // ---------------- ⚡ 전기 테마 (Cu, Fe, Au, Ne - 무상성 노말) ----------------
+      E_CU_LV3: {
+        id: "E_CU_LV3", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "Cu", lv: 3, name: "구리 코일 LV3", icon: "🔌",
+        atk: 1200, def: 1000, nextLv: "E_CU_LV5",
+        desc: "[고전도성 금속 Cu] 무상성(노말) 속성. 1턴 경과 시 '초전도 템페스트 LV5'로 진화!"
+      },
+      E_CU_LV5: {
+        id: "E_CU_LV5", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "Cu²⁺", lv: 5, name: "초전도 템페스트 LV5", icon: "⚡",
+        atk: 1900, def: 1600, nextLv: "E_CU_LV7",
+        desc: "[자유 전자 이동] 약점 상성이 없는 전도체 병기. 조건 달성 시 LV7 최종 진화!"
+      },
+      E_CU_LV7: {
+        id: "E_CU_LV7", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "e⁻*", lv: 7, name: "플라즈마 캐리어 LV7", icon: "🌩️",
+        atk: 2650, def: 2300, nextLv: null,
+        desc: "[제4의 물질 플라즈마] 어떤 속성에도 불리하지 않은 무상성 최종 병기."
+      },
+      E_FE_LV3: {
+        id: "E_FE_LV3", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "Fe", lv: 3, name: "철 자성체 LV3", icon: "🧲",
+        atk: 1150, def: 1250, nextLv: "E_FE_LV5",
+        desc: "[강자성 금속 Fe] 자기장을 형성하는 금속 유닛. 1턴 경과 시 LV5로 진화!"
+      },
+      E_FE_LV5: {
+        id: "E_FE_LV5", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "Fe₃O₄", lv: 5, name: "전자기 드라군 LV5", icon: "🛡️",
+        atk: 1950, def: 1850, nextLv: null,
+        desc: "[자철석 코어] 공수가 조화로운 무상성 중장갑 프로토스풍 전도체."
+      },
+      E_NE_LV3: {
+        id: "E_NE_LV3", theme: "ELEC", attr: "ELEC", type: "MONSTER",
+        symbol: "Ne", lv: 3, name: "네온 방전관", icon: "💡",
+        atk: 1250, def: 1050, nextLv: null,
+        desc: "[비활성 기체 Ne] 전기 방전 시 붉은빛을 내는 안정적인 노말 속성 원소체."
+      },
+
+      // ---------------- 🧪 공통 마법 & 함정 카드 (화학 반응 지원/방해) ----------------
+      SPELL_CATALYST: {
+        id: "SPELL_CATALYST", theme: "COMMON", attr: "SPELL", type: "SPELL",
+        symbol: "촉매", lv: 0, name: "마법: 촉매 투입", icon: "⚗️",
+        atk: 0, def: 0,
+        desc: "[반응 속도 증가] 내 필드의 진화 가능 몬스터 1장을 즉시 다음 LV로 진화! ▶ 진화 대상: 🔥수소 LV3·LV5, 나트륨 LV3 / 💧산소 LV3·LV5, 염소 LV3 / 🌿탄소 LV3·LV5, 질소 LV3 / ⚡구리 LV3·LV5, 철 LV3"
+      },
+      SPELL_OXIDATION: {
+        id: "SPELL_OXIDATION", theme: "COMMON", attr: "SPELL", type: "SPELL",
+        symbol: "산화", lv: 0, name: "마법: 산화 촉진", icon: "🔥",
+        atk: 0, def: 0,
+        desc: "[발열 반응] 내 필드 위 모든 몬스터(일반 존 + 엑스트라 존)의 공격력(ATK)을 영구적으로 +400 상승시킵니다."
+      },
+      SPELL_DRAW: {
+        id: "SPELL_DRAW", theme: "COMMON", attr: "SPELL", type: "SPELL",
+        symbol: "증류", lv: 0, name: "마법: 분별 증류", icon: "🧪",
+        atk: 0, def: 0,
+        desc: "[끓는점 차이 분리] 내 덱 맨 위에서 카드를 2장 드로우하여 패를 보충합니다."
+      },
+      TRAP_NEUTRALIZE: {
+        id: "TRAP_NEUTRALIZE", theme: "COMMON", attr: "TRAP", type: "TRAP",
+        symbol: "중화", lv: 0, name: "함정: 산·염기 중화", icon: "🛡️",
+        atk: 0, def: 0,
+        desc: "[중화 반응] 함정 존에 세트 시 상대 공격 선언에 자동 발동! 상대의 공격을 1회 무효화하고 내 LP를 400 회복합니다."
+      },
+      TRAP_ENDOTHERMIC: {
+        id: "TRAP_ENDOTHERMIC", theme: "COMMON", attr: "TRAP", type: "TRAP",
+        symbol: "흡열", lv: 0, name: "함정: 흡열 냉각", icon: "❄️",
+        atk: 0, def: 0,
+        desc: "[주변 열에너지 흡수] 함정 존에 세트 시 상대 공격 선언에 자동 발동! 공격해 오는 상대 몬스터의 ATK를 600 영구 감소시킵니다."
+      }
+    };
+
+    /* ==========================================================================
+       3. 원소 융합 레시피 (1:1 동일 속성 동소체·합금 vs 2:2 이종 속성 크로스 화합물)
+       ========================================================================== */
+    const SAME_ATTR_FUSION_RECIPES = [
+      {
+        id: "SAME_FIRE_ALLOTROPE",
+        fusionType: "SAME",
+        name: "불꽃의 동소체 아콘 (H₂·Li-Mg 합금)",
+        formula: "🔥 불 속성 원소 + 🔥 불 속성 원소 (동일 속성 2장)",
+        reqAttrs: ["FIRE", "FIRE"],
+        resultAttr: "FIRE",
+        symbol: "H₂/Mg*",
+        icon: "☄️",
+        atk: 2450,
+        def: 1950,
+        desc: "[1:1 동일 속성 합성] 수소 분자 결합과 알칼리 합금 코어! 소환 시 상대 LP에 300 열에너지 피해."
+      },
+      {
+        id: "SAME_WATER_PEROXIDE",
+        fusionType: "SAME",
+        name: "과산화 해일 드래곤 (H₂O₂·Cl₂)",
+        formula: "💧 물 속성 원소 + 💧 물 속성 원소 (동일 속성 2장)",
+        reqAttrs: ["WATER", "WATER"],
+        resultAttr: "WATER",
+        symbol: "H₂O₂",
+        icon: "🌊",
+        atk: 2350,
+        def: 2250,
+        desc: "[1:1 동일 속성 합성] 과산화수소 및 염소 이원자 결합체! 불 속성 상대 공격 시 ATK +300 위력."
+      },
+      {
+        id: "SAME_GRASS_FULLERENE",
+        fusionType: "SAME",
+        name: "풀러렌·백린 결정 수호자 (C₆₀·P₄)",
+        formula: "🌿 풀 속성 원소 + 🌿 풀 속성 원소 (동일 속성 2장)",
+        reqAttrs: ["GRASS", "GRASS"],
+        resultAttr: "GRASS",
+        symbol: "C₆₀/P₄",
+        icon: "💠",
+        atk: 2250,
+        def: 2500,
+        desc: "[1:1 동일 속성 합성] 탄소 동소체 C₆₀와 동소체 인의 초경도 결합! 소환 시 내 LP +400 회복."
+      },
+      {
+        id: "SAME_ELEC_SUPERALLOY",
+        fusionType: "SAME",
+        name: "초전도 네온 오버로드 (Cu-Fe 합금)",
+        formula: "⚡ 전기 속성 원소 + ⚡ 전기 속성 원소 (동일 속성 2장)",
+        reqAttrs: ["ELEC", "ELEC"],
+        resultAttr: "ELEC",
+        symbol: "CuFe*",
+        icon: "⚡",
+        atk: 2400,
+        def: 2150,
+        desc: "[1:1 동일 속성 합성] 금속 전도체 합금과 플라즈마 방전 코어! 약점 상성이 없는 안정적 융합체."
+      }
+    ];
+
+    const CROSS_ATTR_FUSION_RECIPES = [
+      {
+        id: "CROSS_H2O",
+        fusionType: "CROSS",
+        name: "H₂O 과열 증기 아콘",
+        formula: "🔥 불 속성 + 💧 물 속성 (이종 크로스 합성)",
+        reqAttrs: ["FIRE", "WATER"],
+        resultAttr: "WATER",
+        symbol: "H₂O",
+        icon: "☁️",
+        atk: 2750,
+        def: 2400,
+        desc: "[2:2 크로스 합성] 수소(불)와 산소(물)의 격렬한 결합! 소환 시 상대 LP에 500 증기 압력 데미지."
+      },
+      {
+        id: "CROSS_NACL",
+        fusionType: "CROSS",
+        name: "NaCl 이온 결정 골렘",
+        formula: "🔥 불 속성 + 💧 물 속성 (이종 크로스 합성)",
+        reqAttrs: ["FIRE", "WATER"],
+        resultAttr: "ELEC",
+        symbol: "NaCl",
+        icon: "🧊",
+        atk: 2600,
+        def: 2750,
+        desc: "[2:2 크로스 합성] 나트륨 양이온과 염화 이온의 정전기적 결합! 전해질 배리어로 철벽 방어."
+      },
+      {
+        id: "CROSS_CH4",
+        fusionType: "CROSS",
+        name: "CH₄ 메탄 플레어 와이번",
+        formula: "🔥 불 속성 + 🌿 풀 속성 (이종 크로스 합성)",
+        reqAttrs: ["FIRE", "GRASS"],
+        resultAttr: "FIRE",
+        symbol: "CH₄",
+        icon: "🔥",
+        atk: 2900,
+        def: 2100,
+        desc: "[2:2 크로스 합성] 탄소(풀)와 수소(불)의 공유 결합! 풀 속성을 연소시키는 초고화력 화합물."
+      },
+      {
+        id: "CROSS_MGS",
+        fusionType: "CROSS",
+        name: "MgS 황화마그네슘 타이탄",
+        formula: "🔥 불 속성 + 🌿 풀 속성 (이종 크로스 합성)",
+        reqAttrs: ["FIRE", "GRASS"],
+        resultAttr: "GRASS",
+        symbol: "MgS",
+        icon: "🌋",
+        atk: 2700,
+        def: 2450,
+        desc: "[2:2 크로스 합성] 금속 마그네슘과 비금속 황의 발열 합성 결정체!"
+      },
+      {
+        id: "CROSS_CO2",
+        fusionType: "CROSS",
+        name: "CO₂ 드라이아이스 드래곤",
+        formula: "💧 물 속성 + 🌿 풀 속성 (이종 크로스 합성)",
+        reqAttrs: ["WATER", "GRASS"],
+        resultAttr: "GRASS",
+        symbol: "CO₂",
+        icon: "❄️",
+        atk: 2700,
+        def: 2550,
+        desc: "[2:2 크로스 합성] 산소(물)와 탄소(풀)의 이중 결합! 승화 냉기로 상대를 제압합니다."
+      },
+      {
+        id: "CROSS_NO2",
+        fusionType: "CROSS",
+        name: "NO₂ 산성안개 리바이어던",
+        formula: "💧 물 속성 + 🌿 풀 속성 (이종 크로스 합성)",
+        reqAttrs: ["WATER", "GRASS"],
+        resultAttr: "WATER",
+        symbol: "NO₂",
+        icon: "🌫️",
+        atk: 2800,
+        def: 2300,
+        desc: "[2:2 크로스 합성] 질소(풀)와 산소(물)의 산화물! 소환 시 상대 필드 몬스터의 ATK -300."
+      },
+      {
+        id: "CROSS_LIFEPO4",
+        fusionType: "CROSS",
+        name: "LiFePO₄ 리튬-철 배터리 코어",
+        formula: "⚡ 전기 속성 + 🔥 불 속성 (이종 크로스 합성)",
+        reqAttrs: ["ELEC", "FIRE"],
+        resultAttr: "ELEC",
+        symbol: "LiFe*",
+        icon: "🔋",
+        atk: 2850,
+        def: 2400,
+        desc: "[2:2 크로스 합성] 전이금속(전기)과 알칼리(불)의 고밀도 에너지 저장 코어! 무상성 초고출력."
+      },
+      {
+        id: "CROSS_FEO",
+        fusionType: "CROSS",
+        name: "Fe₂O₃ 산화철 마그네틱 기갑",
+        formula: "⚡ 전기 속성 + 💧 물 속성 (이종 크로스 합성)",
+        reqAttrs: ["ELEC", "WATER"],
+        resultAttr: "ELEC",
+        symbol: "Fe₂O₃",
+        icon: "🛡️",
+        atk: 2650,
+        def: 2900,
+        desc: "[2:2 크로스 합성] 철(전기)과 산소(물)의 산화 결합! 난공불락의 자성 방어력을 자랑합니다."
+      },
+      {
+        id: "CROSS_FES",
+        fusionType: "CROSS",
+        name: "FeS 황화철 전도 골렘",
+        formula: "⚡ 전기 속성 + 🌿 풀 속성 (이종 크로스 합성)",
+        reqAttrs: ["ELEC", "GRASS"],
+        resultAttr: "ELEC",
+        symbol: "FeS",
+        icon: "🧲",
+        atk: 2800,
+        def: 2500,
+        desc: "[2:2 크로스 합성] 금속(전기)과 황·탄소(풀)의 합금 반도체! 약점 없이 모든 속성과 대등하게 격돌."
+      }
+    ];
+
+    /* ==========================================================================
+       4. 게임 전역 상태 관리 (localStorage 미사용 - 순수 메모리 상태)
+       ========================================================================== */
+    const GameState = {
+      mode: "1v1",          // "1v1" (동일 속성 합성만) | "2v2" (이종 크로스 합성 포함)
+      difficulty: "NORMAL", // "EASY" | "NORMAL" | "HARD"
+      playerTheme: "FIRE",
+      playerPartnerTheme: "WATER",
+      aiTheme: "WATER",
+      aiPartnerTheme: "GRASS",
+      turnOrder: "FIRST",
+      activeFusionTab: "SAME",
+
+      turnCount: 1,
+      isPlayerTurn: true,
+      playerTimeLeft: 300, // 총합 5분(300초)
+      aiTimeLeft: 300,     // AI 총합 5분(300초)
+      timerInterval: null,
+      gameOver: false,
+
+      normalSummonedThisTurn: false,
+      selectedContext: null,
+      attackingCardInfo: null,
+
+      player: {
+        lp: 4000,
+        deck: [],
+        hand: [],
+        monsters: [null, null, null],
+        extra: null,
+        spells: [null, null, null],
+        grave: []
+      },
+      ai: {
+        lp: 4000,
+        deck: [],
+        hand: [],
+        monsters: [null, null, null],
+        extra: null,
+        spells: [null, null, null],
+        grave: []
+      }
+    };
+
+    /* ==========================================================================
+       5. 40장 단일 테마 덱 생성기 & 셔플
+       ========================================================================== */
+    function build40CardDeck(theme) {
+      const deck = [];
+      const addCopies = (cardId, count) => {
+        for (let i = 0; i < count; i++) {
+          deck.push({ ...CARD_CATALOG[cardId], uid: `${cardId}_${Math.random().toString(36).slice(2, 8)}` });
+        }
+      };
+
+      // 단일 테마 원칙: 선택한 원소 몬스터 28장 + 공통 화학 마법/함정 12장 = 정확히 40장
+      if (theme === "FIRE") {
+        addCopies("F_H_LV3", 6);
+        addCopies("F_H_LV5", 4);
+        addCopies("F_H_LV7", 3);
+        addCopies("F_NA_LV3", 6);
+        addCopies("F_NA_LV5", 4);
+        addCopies("F_MG_LV3", 5);
+      } else if (theme === "WATER") {
+        addCopies("W_O_LV3", 6);
+        addCopies("W_O_LV5", 4);
+        addCopies("W_O_LV7", 3);
+        addCopies("W_CL_LV3", 6);
+        addCopies("W_CL_LV5", 4);
+        addCopies("W_HG_LV3", 5);
+      } else if (theme === "GRASS") {
+        addCopies("G_C_LV3", 6);
+        addCopies("G_C_LV5", 4);
+        addCopies("G_C_LV7", 3);
+        addCopies("G_N_LV3", 6);
+        addCopies("G_N_LV5", 4);
+        addCopies("G_S_LV3", 5);
+      } else {
+        addCopies("E_CU_LV3", 6);
+        addCopies("E_CU_LV5", 4);
+        addCopies("E_CU_LV7", 3);
+        addCopies("E_FE_LV3", 6);
+        addCopies("E_FE_LV5", 4);
+        addCopies("E_NE_LV3", 5);
+      }
+
+      // 화학 반응 지원 마법 & 함정 12장
+      addCopies("SPELL_CATALYST", 3);
+      addCopies("SPELL_OXIDATION", 3);
+      addCopies("SPELL_DRAW", 2);
+      addCopies("TRAP_NEUTRALIZE", 2);
+      addCopies("TRAP_ENDOTHERMIC", 2);
+
+      // 피셔-예이츠 셔플
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    // 2:2 모드 시 메인 원소 덱(24장) + 파트너 원소 덱(16장) = 40장 듀얼 태그 덱 생성
+    function build2v2TagDeck(mainTheme, partnerTheme) {
+      const mDeck = build40CardDeck(mainTheme).slice(0, 24);
+      const pDeck = build40CardDeck(partnerTheme).slice(0, 16);
+      const combined = [...mDeck, ...pDeck];
+      for (let i = combined.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [combined[i], combined[j]] = [combined[j], combined[i]];
+      }
+      return combined;
+    }
+
+    // 2:2 모드 시작 시 이종 크로스 융합이 즉시 가능하도록 파트너 원소 카드 1장 손패 지원
+    function createPartnerSupportCard(partnerTheme) {
+      const starterMap = { FIRE: "F_H_LV3", WATER: "W_O_LV3", GRASS: "G_C_LV3", ELEC: "E_CU_LV3" };
+      const cid = starterMap[partnerTheme];
+      return { ...CARD_CATALOG[cid], uid: `PARTNER_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+    }
+
+    /* ==========================================================================
+       6. 원소 상성 계산 로직 (합체 몬스터는 상성 +/- 없음, 일반은 유리한 쪽만 ATK +300)
+       ========================================================================== */
+    function getElementMatchup(attacker, defender) {
+      // 합체(융합) 몬스터가 관여하는 전투는 서로 간에 상성 +, - 보정 없음
+      if (attacker.isFusion || defender.isFusion || attacker.type === "FUSION" || defender.type === "FUSION") {
+        return { atkBonus: 0, defBonus: 0, state: "FUSION_NEUTRAL" };
+      }
+
+      const attackerAttr = attacker.attr;
+      const defenderAttr = defender.attr;
+
+      if (attackerAttr === "ELEC" || defenderAttr === "ELEC") {
+        return { atkBonus: 0, defBonus: 0, state: "NORMAL" };
+      }
+      // 유리한 상성: 공격측만 +300 보너스
+      if (
+        (attackerAttr === "WATER" && defenderAttr === "FIRE") ||
+        (attackerAttr === "FIRE" && defenderAttr === "GRASS") ||
+        (attackerAttr === "GRASS" && defenderAttr === "WATER")
+      ) {
+        return { atkBonus: 300, defBonus: 0, state: "ADVANTAGE" };
+      }
+      // 불리한 상성: 방어력 보너스 없음 (원래 스탯으로만 대결)
+      if (
+        (attackerAttr === "FIRE" && defenderAttr === "WATER") ||
+        (attackerAttr === "GRASS" && defenderAttr === "FIRE") ||
+        (attackerAttr === "WATER" && defenderAttr === "GRASS")
+      ) {
+        return { atkBonus: 0, defBonus: 0, state: "RESIST" };
+      }
+      return { atkBonus: 0, defBonus: 0, state: "NORMAL" };
+    }
+
+    function calcBattleStats(attacker, defender) {
+      const m = getElementMatchup(attacker, defender);
+      const effectiveAtk = attacker.atk + m.atkBonus;
+      const baseDefVal = defender.position === "ATK" ? defender.atk : defender.def;
+      const effectiveDefVal = baseDefVal + m.defBonus;
+      return { effectiveAtk, effectiveDefVal, matchup: m };
+    }
+
+    function getAttrBadgeText(attr) {
+      if (attr === "FIRE") return "🔥불";
+      if (attr === "WATER") return "💧물";
+      if (attr === "GRASS") return "🌿풀";
+      if (attr === "ELEC") return "⚡전기";
+      return "⚗️특수";
+    }
+
+    /* ==========================================================================
+       7. 초기화 및 게임 시작 흐름
+       ========================================================================== */
+    function setupOptionButtons() {
+      const bindGroup = (groupId, stateKey, onAfterClick) => {
+        const btns = document.querySelectorAll(`#${groupId} .opt-btn`);
+        btns.forEach(btn => {
+          btn.addEventListener("click", () => {
+            SoundFX.play("click");
+            btns.forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            GameState[stateKey] = btn.dataset.val;
+            if (onAfterClick) onAfterClick(btn.dataset.val);
+          });
+        });
+      };
+
+      const syncPartnerVisibility = () => {
+        const wrap = document.getElementById("partner-theme-wrap");
+        wrap.style.display = GameState.mode === "2v2" ? "block" : "none";
+        // 메인 테마와 파트너 테마가 같으면 자동으로 다른 속성 선택
+        if (GameState.mode === "2v2" && GameState.playerPartnerTheme === GameState.playerTheme) {
+          const alt = ["FIRE", "WATER", "GRASS", "ELEC"].find(t => t !== GameState.playerTheme);
+          GameState.playerPartnerTheme = alt;
+          document.querySelectorAll("#partner-theme-group .opt-btn").forEach(b => {
+            b.classList.toggle("active", b.dataset.val === alt);
+          });
+        }
+      };
+
+      bindGroup("mode-group", "mode", syncPartnerVisibility);
+      bindGroup("diff-group", "difficulty");
+      bindGroup("theme-group", "playerTheme", syncPartnerVisibility);
+      bindGroup("partner-theme-group", "playerPartnerTheme", (val) => {
+        if (val === GameState.playerTheme) {
+          const alt = ["FIRE", "WATER", "GRASS", "ELEC"].find(t => t !== val);
+          GameState.playerTheme = alt;
+          document.querySelectorAll("#theme-group .opt-btn").forEach(b => {
+            b.classList.toggle("active", b.dataset.val === alt);
+          });
+        }
+      });
+      bindGroup("order-group", "turnOrder");
+    }
+
+    function startDuel() {
+      SoundFX.play("summon");
+      GameState.gameOver = false;
+      GameState.turnCount = 1;
+      GameState.playerTimeLeft = 300; // 시작 시 각자 총합 5분(300초) 부여
+      GameState.aiTimeLeft = 300;
+      GameState.selectedContext = null;
+      GameState.attackingCardInfo = null;
+      hideActionBar();
+
+      // AI 테마 자동 배정
+      const allThemes = ["FIRE", "WATER", "GRASS", "ELEC"];
+      const otherThemes = allThemes.filter(t => t !== GameState.playerTheme);
+      GameState.aiTheme = otherThemes[Math.floor(Math.random() * otherThemes.length)];
+      const aiPartnerPool = allThemes.filter(t => t !== GameState.aiTheme);
+      GameState.aiPartnerTheme = aiPartnerPool[Math.floor(Math.random() * aiPartnerPool.length)];
+
+      // 선공/후공 결정
+      let playerFirst = true;
+      if (GameState.turnOrder === "SECOND") playerFirst = false;
+      else if (GameState.turnOrder === "RANDOM") playerFirst = Math.random() < 0.5;
+      GameState.isPlayerTurn = playerFirst;
+
+      // 1:1은 단일 속성 40장 덱 / 2:2는 메인+파트너 2속성 40장 태그 덱
+      const pDeck = GameState.mode === "2v2"
+        ? build2v2TagDeck(GameState.playerTheme, GameState.playerPartnerTheme)
+        : build40CardDeck(GameState.playerTheme);
+      const aDeck = GameState.mode === "2v2"
+        ? build2v2TagDeck(GameState.aiTheme, GameState.aiPartnerTheme)
+        : build40CardDeck(GameState.aiTheme);
+
+      GameState.player = {
+        lp: 4000,
+        deck: pDeck,
+        hand: [],
+        monsters: [null, null, null],
+        extra: null,
+        spells: [null, null, null],
+        grave: []
+      };
+      GameState.ai = {
+        lp: 4000,
+        deck: aDeck,
+        hand: [],
+        monsters: [null, null, null],
+        extra: null,
+        spells: [null, null, null],
+        grave: []
+      };
+
+      // 기본 5장 드로우 + 후공자는 1장 추가 혜택 (총 6장)
+      const pInitialDraw = playerFirst ? 5 : 6;
+      const aiInitialDraw = playerFirst ? 6 : 5;
+      for (let i = 0; i < pInitialDraw; i++) drawCard("player", true);
+      for (let i = 0; i < aiInitialDraw; i++) drawCard("ai", true);
+
+      // 2:2 융합전 모드일 경우 파트너 원소 카드 1장씩 추가 지원
+      if (GameState.mode === "2v2") {
+        GameState.player.hand.push(createPartnerSupportCard(GameState.playerPartnerTheme));
+        GameState.ai.hand.push(createPartnerSupportCard(GameState.aiPartnerTheme));
+      }
+
+      // UI 라벨 갱신
+      const diffText = { EASY: "쉬움", NORMAL: "보통", HARD: "어려움" }[GameState.difficulty];
+      document.getElementById("ai-diff-label").textContent = diffText;
+
+      if (GameState.mode === "2v2") {
+        document.getElementById("player-deck-label").textContent =
+          `2:2 [${getAttrBadgeText(GameState.playerTheme)}+${getAttrBadgeText(GameState.playerPartnerTheme)}]`;
+        document.getElementById("ai-deck-label").textContent =
+          `2:2 [${getAttrBadgeText(GameState.aiTheme)}+${getAttrBadgeText(GameState.aiPartnerTheme)}]`;
+      } else {
+        document.getElementById("player-deck-label").textContent =
+          `1:1 ${THEME_INFO[GameState.playerTheme].name}`;
+        document.getElementById("ai-deck-label").textContent =
+          `1:1 ${THEME_INFO[GameState.aiTheme].name}`;
+      }
+
+      document.getElementById("start-screen").style.display = "none";
+      document.getElementById("battle-screen").style.display = "flex";
+
+      beginTurn();
+    }
+
+    function drawCard(who, silent = false) {
+      const side = GameState[who];
+      if (side.deck.length === 0) {
+        endGame(who === "player" ? "ai" : "player", "덱의 카드가 모두 소진(덱사)되었습니다!");
+        return null;
+      }
+      const card = side.deck.pop();
+      if (side.hand.length < 8) {
+        side.hand.push(card);
+      } else {
+        side.grave.push(card);
+      }
+      if (!silent) SoundFX.play("click");
+      return card;
+    }
+
+    /* ==========================================================================
+       8. 턴 진행 및 총합 5분 + 턴 개시마다 +1분 충전 타이머 시스템
+       ========================================================================== */
+    function formatSecondsToMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const min = String(Math.floor(s / 60)).padStart(2, "0");
+      const rem = String(s % 60).padStart(2, "0");
+      return `${min}:${rem}`;
+    }
+
+    function beginTurn() {
+      if (GameState.gameOver) return;
+      GameState.normalSummonedThisTurn = false;
+      GameState.selectedContext = null;
+      GameState.attackingCardInfo = null;
+      hideActionBar();
+
+      // 첫 자기 턴 이후 다시 자신의 턴이 돌아왔을 때 +1분(60초) 추가 충전 (최대 5분 상한)
+      let addedTimeNotice = "";
+      if (GameState.turnCount > 2) {
+        if (GameState.isPlayerTurn) {
+          GameState.playerTimeLeft = Math.min(300, GameState.playerTimeLeft + 60);
+          addedTimeNotice = " (⏱️ 제한시간 +1분 충전!)";
+        } else {
+          GameState.aiTimeLeft = Math.min(300, GameState.aiTimeLeft + 60);
+        }
+      }
+
+      const activeSide = GameState.isPlayerTurn ? GameState.player : GameState.ai;
+
+      // 필드 위 몬스터들의 턴 경과 기록(레벨업 조건 충족) & 공격 횟수 초기화
+      activeSide.monsters.forEach(m => {
+        if (m) {
+          m.turnsOnField = (m.turnsOnField || 0) + 1;
+          m.hasAttacked = false;
+          if (m.nextLv && m.turnsOnField >= 1) m.canLevelUp = true;
+        }
+      });
+      if (activeSide.extra) {
+        activeSide.extra.turnsOnField = (activeSide.extra.turnsOnField || 0) + 1;
+        activeSide.extra.hasAttacked = false;
+        if (activeSide.extra.nextLv && activeSide.extra.turnsOnField >= 1) activeSide.extra.canLevelUp = true;
+      }
+
+      // 2턴부터 턴 개시 드로우 1장
+      if (GameState.turnCount > 1) {
+        drawCard(GameState.isPlayerTurn ? "player" : "ai", true);
+      }
+
+      startTurnTimer();
+      renderAll();
+
+      if (GameState.isPlayerTurn) {
+        const firstTurnNotice = GameState.turnCount === 1 ? " (선공 첫 턴은 공격 불가)" : "";
+        setBattleLog(`TURN ${GameState.turnCount}: 나의 턴입니다!${addedTimeNotice} 카드를 전개하세요.${firstTurnNotice}`);
+      } else {
+        setBattleLog(`TURN ${GameState.turnCount}: AI 상대가 사고 중입니다...`);
+        setTimeout(runAITurn, 950);
+      }
+    }
+
+    function startTurnTimer() {
+      clearInterval(GameState.timerInterval);
+      updateTimerUI();
+
+      GameState.timerInterval = setInterval(() => {
+        if (GameState.gameOver) {
+          clearInterval(GameState.timerInterval);
+          return;
+        }
+
+        if (GameState.isPlayerTurn) {
+          GameState.playerTimeLeft--;
+          updateTimerUI();
+          if (GameState.playerTimeLeft <= 0) {
+            clearInterval(GameState.timerInterval);
+            endGame("ai", "나의 총 제한시간(5분)이 모두 소진되어 시간 초과 패배했습니다!");
+          }
+        } else {
+          GameState.aiTimeLeft--;
+          updateTimerUI();
+          if (GameState.aiTimeLeft <= 0) {
+            clearInterval(GameState.timerInterval);
+            endGame("player", "AI 상대의 총 제한시간(5분)이 모두 소진되어 승리했습니다!");
+          }
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const pEl = document.getElementById("turn-timer-text");
+      const aEl = document.getElementById("ai-timer-text");
+      pEl.textContent = formatSecondsToMMSS(GameState.playerTimeLeft);
+      if (aEl) aEl.textContent = formatSecondsToMMSS(GameState.aiTimeLeft);
+
+      if (GameState.playerTimeLeft <= 30) pEl.classList.add("warning");
+      else pEl.classList.remove("warning");
+    }
+
+    function switchTurn() {
+      if (GameState.gameOver) return;
+      clearInterval(GameState.timerInterval);
+      GameState.turnCount++;
+      GameState.isPlayerTurn = !GameState.isPlayerTurn;
+      beginTurn();
+    }
+
+    /* ==========================================================================
+       9. 플레이어 카드 인터랙션 (소환 / 호루스식 레벨업 / 마법·함정 / 공격)
+       ========================================================================== */
+    function onHandCardClick(index) {
+      if (!GameState.isPlayerTurn || GameState.gameOver) return;
+      SoundFX.play("click");
+
+      const card = GameState.player.hand[index];
+      if (!card) return;
+
+      GameState.attackingCardInfo = null;
+      GameState.selectedContext = { zone: "HAND", index };
+
+      const btns = [];
+      if (card.type === "MONSTER") {
+        const emptySlot = GameState.player.monsters.findIndex(m => m === null);
+        if (card.lv <= 3) {
+          if (!GameState.normalSummonedThisTurn && emptySlot !== -1) {
+            btns.push({ label: "⚔️ 공격 표시 소환", cls: "summon-atk", fn: () => summonFromHand(index, "ATK") });
+            btns.push({ label: "🛡️ 수비 표시 소환", cls: "summon-def", fn: () => summonFromHand(index, "DEF") });
+          } else {
+            btns.push({ label: "소환 불가 (1턴 1회 또는 필드 가득 참)", cls: "cancel", fn: hideActionBar });
+          }
+        } else {
+          // 상급 몬스터(LV5/LV7)는 필드 몬스터 1장 릴리스로 어드밴스 소환 가능
+          const hasTribute = GameState.player.monsters.some(m => m !== null);
+          if (!GameState.normalSummonedThisTurn && hasTribute) {
+            btns.push({ label: "🔥 필드 1장 릴리스 후 상급 소환", cls: "lvup", fn: () => advanceSummonFromHand(index) });
+          } else {
+            btns.push({ label: "하위 LV 진화 또는 필드 릴리스 필요", cls: "cancel", fn: hideActionBar });
+          }
+        }
+      } else if (card.type === "SPELL") {
+        btns.push({ label: "✨ 마법 카드 즉시 발동", cls: "spell", fn: () => activateSpellFromHand(index) });
+      } else if (card.type === "TRAP") {
+        const emptySpell = GameState.player.spells.findIndex(s => s === null);
+        if (emptySpell !== -1) {
+          btns.push({ label: "🛡️ 함정 존에 세트", cls: "spell", fn: () => setTrapFromHand(index) });
+        }
+      }
+
+      btns.push({ label: "취소", cls: "cancel", fn: hideActionBar });
+
+      // 촉매 투입 마법 클릭 시 현재 내 필드에서 진화 가능한 대상을 실시간으로 함께 표시
+      let displayDesc = card.desc;
+      if (card.id === "SPELL_CATALYST") {
+        const evolvableOnField = GameState.player.monsters
+          .filter(m => m && m.nextLv)
+          .map(m => `${m.name} → ${CARD_CATALOG[m.nextLv].name}`);
+        const fieldStatus = evolvableOnField.length > 0
+          ? `✅ 현재 내 필드 진화 가능: ${evolvableOnField.join(", ")}`
+          : `⚠️ 현재 내 필드에 진화 가능한 몬스터가 없습니다 (LV3 또는 LV5 몬스터를 먼저 소환하세요)`;
+        displayDesc = `${card.desc}\n[${fieldStatus}]`;
+      }
+
+      showActionBar(`${card.name} (${card.symbol})`, displayDesc, btns);
+    }
+
+    function summonFromHand(handIndex, pos) {
+      const emptyIdx = GameState.player.monsters.findIndex(m => m === null);
+      if (emptyIdx === -1 || GameState.normalSummonedThisTurn) return;
+
+      const card = GameState.player.hand.splice(handIndex, 1)[0];
+      card.position = pos;
+      card.turnsOnField = 0;
+      card.hasAttacked = false;
+      card.canLevelUp = false;
+
+      GameState.player.monsters[emptyIdx] = card;
+      GameState.normalSummonedThisTurn = true;
+      SoundFX.play("summon");
+      showFloatingFX(`소환! ${card.name}`);
+      setBattleLog(`🧑‍🔬 [${card.name}]을(를) ${pos === "ATK" ? "공격" : "수비"} 표시로 소환했습니다!`);
+      hideActionBar();
+      renderAll();
+    }
+
+    function advanceSummonFromHand(handIndex) {
+      const tribIdx = GameState.player.monsters.findIndex(m => m !== null);
+      if (tribIdx === -1) return;
+
+      const tributed = GameState.player.monsters[tribIdx];
+      GameState.player.grave.push(tributed);
+
+      const card = GameState.player.hand.splice(handIndex, 1)[0];
+      card.position = "ATK";
+      card.turnsOnField = 0;
+      card.hasAttacked = false;
+      card.canLevelUp = false;
+
+      GameState.player.monsters[tribIdx] = card;
+      GameState.normalSummonedThisTurn = true;
+      SoundFX.play("summon");
+      showFloatingFX(`상급 소환! ${card.name}`);
+      setBattleLog(`🔥 [${tributed.name}]을(를) 릴리스하고 [${card.name}]을(를) 소환!`);
+      hideActionBar();
+      renderAll();
+    }
+
+    function activateSpellFromHand(handIndex) {
+      const card = GameState.player.hand[handIndex];
+      if (card.id === "SPELL_CATALYST") {
+        // 레벨업 가능한 몬스터 탐색
+        const targetIdx = GameState.player.monsters.findIndex(m => m && m.nextLv);
+        if (targetIdx === -1) {
+          setBattleLog("⚠️ 촉매를 적용할 레벨업 가능 몬스터(LV3/LV5)가 필드에 없습니다!");
+          hideActionBar();
+          return;
+        }
+        GameState.player.hand.splice(handIndex, 1);
+        GameState.player.grave.push(card);
+        SoundFX.play("spell");
+        levelUpMonster("player", "FIELD", targetIdx, true);
+        hideActionBar();
+        renderAll();
+        return;
+      }
+
+      if (card.id === "SPELL_OXIDATION") {
+        GameState.player.hand.splice(handIndex, 1);
+        GameState.player.grave.push(card);
+        GameState.player.monsters.forEach(m => { if (m) m.atk += 400; });
+        if (GameState.player.extra) GameState.player.extra.atk += 400;
+        SoundFX.play("spell");
+        showFloatingFX("산화 촉진! ATK +400");
+        setBattleLog("🔥 마법 [산화 촉진] 발동! 내 필드 모든 몬스터의 공격력이 +400 상승했습니다!");
+        hideActionBar();
+        renderAll();
+        return;
+      }
+
+      if (card.id === "SPELL_DRAW") {
+        GameState.player.hand.splice(handIndex, 1);
+        GameState.player.grave.push(card);
+        drawCard("player", true);
+        drawCard("player", true);
+        SoundFX.play("spell");
+        showFloatingFX("분별 증류! +2 DRAW");
+        setBattleLog("🧪 마법 [분별 증류] 발동! 덱에서 카드를 2장 드로우했습니다!");
+        hideActionBar();
+        renderAll();
+      }
+    }
+
+    function setTrapFromHand(handIndex) {
+      const slotIdx = GameState.player.spells.findIndex(s => s === null);
+      if (slotIdx === -1) return;
+      const card = GameState.player.hand.splice(handIndex, 1)[0];
+      GameState.player.spells[slotIdx] = card;
+      SoundFX.play("click");
+      setBattleLog(`🛡️ 함정 카드 [${card.name}]을(를) 필드에 세트했습니다. 상대 공격 시 자동 발동!`);
+      hideActionBar();
+      renderAll();
+    }
+
+    /* ==========================================================================
+       10. 호루스식 레벨업(LV3 -> LV5 -> LV7) 시스템
+       ========================================================================== */
+    function levelUpMonster(who, zone, index, byCatalyst = false) {
+      const side = GameState[who];
+      const current = zone === "EXTRA" ? side.extra : side.monsters[index];
+      if (!current || !current.nextLv) return false;
+
+      const nextTemplate = CARD_CATALOG[current.nextLv];
+      if (!nextTemplate) return false;
+
+      side.grave.push(current);
+      const evolved = {
+        ...nextTemplate,
+        uid: `${nextTemplate.id}_${Date.now()}`,
+        position: "ATK",
+        turnsOnField: 0,
+        hasAttacked: false,
+        canLevelUp: false
+      };
+
+      // LV7 최종 진화체는 엑스트라 존이 비어있으면 엑스트라 존으로 승격 가능
+      if (evolved.lv >= 7 && !side.extra && zone === "FIELD") {
+        side.monsters[index] = null;
+        side.extra = evolved;
+      } else if (zone === "EXTRA") {
+        side.extra = evolved;
+      } else {
+        side.monsters[index] = evolved;
+      }
+
+      SoundFX.play("lvup");
+      showFloatingFX(`⬆️ 진화! ${evolved.name}`);
+      setBattleLog(`✨ [${current.name}]이(가) ${byCatalyst ? "촉매 반응으로 " : ""}[${evolved.name}]으로 레벨업 진화했습니다!`);
+      return true;
+    }
+
+    /* ==========================================================================
+       11. 필드 몬스터 클릭 & 전투 해결 로직
+       ========================================================================== */
+    function onPlayerFieldMonsterClick(zone, idx) {
+      if (!GameState.isPlayerTurn || GameState.gameOver) return;
+      SoundFX.play("click");
+
+      const mon = zone === "EXTRA" ? GameState.player.extra : GameState.player.monsters[idx];
+      if (!mon) return;
+
+      const btns = [];
+
+      // 호루스식 레벨업 가능 여부
+      if (mon.nextLv && mon.canLevelUp) {
+        btns.push({
+          label: `⬆️ 진화 (${CARD_CATALOG[mon.nextLv].name})`,
+          cls: "lvup",
+          fn: () => {
+            levelUpMonster("player", zone, idx, false);
+            hideActionBar();
+            renderAll();
+          }
+        });
+      }
+
+      // 공격 선언 (선공 1턴 제외, 공격 표시이고 이번 턴 미공격 시)
+      if (GameState.turnCount > 1 && mon.position === "ATK" && !mon.hasAttacked) {
+        btns.push({
+          label: "⚔️ 공격 선언",
+          cls: "attack",
+          fn: () => {
+            GameState.attackingCardInfo = { zone, idx };
+            hideActionBar();
+            renderAll();
+
+            const aiHasMonster = GameState.ai.monsters.some(m => m !== null) || GameState.ai.extra !== null;
+            if (!aiHasMonster) {
+              // 상대 필드가 비어있으면 직접 공격 실행
+              resolveBattle("player", zone, idx, "ai", "DIRECT", 0);
+            } else {
+              setBattleLog(`⚔️ [${mon.name}] 공격 준비! 공격할 상대 몬스터(노란 테두리)를 클릭하세요.`);
+            }
+          }
+        });
+      }
+
+      // 표시 형식 변경 (일반 몬스터 존만)
+      if (zone === "FIELD") {
+        btns.push({
+          label: mon.position === "ATK" ? "🛡️ 수비 표시로 변경" : "⚔️ 공격 표시로 변경",
+          cls: "pos",
+          fn: () => {
+            mon.position = mon.position === "ATK" ? "DEF" : "ATK";
+            SoundFX.play("click");
+            setBattleLog(`🔄 [${mon.name}]을(를) ${mon.position === "ATK" ? "공격" : "수비"} 표시로 변경했습니다.`);
+            hideActionBar();
+            renderAll();
+          }
+        });
+      }
+
+      btns.push({ label: "닫기", cls: "cancel", fn: hideActionBar });
+      showActionBar(`${mon.name} (${mon.symbol})`, `ATK ${mon.atk} / DEF ${mon.def} — ${mon.desc}`, btns);
+    }
+
+    function onAIMonsterTargetClick(defZone, defIdx) {
+      if (!GameState.attackingCardInfo || !GameState.isPlayerTurn || GameState.gameOver) return;
+      const { zone: atkZone, idx: atkIdx } = GameState.attackingCardInfo;
+      GameState.attackingCardInfo = null;
+      resolveBattle("player", atkZone, atkIdx, "ai", defZone, defIdx);
+    }
+
+    function resolveBattle(atkOwner, atkZone, atkIdx, defOwner, defZone, defIdx) {
+      const atkSide = GameState[atkOwner];
+      const defSide = GameState[defOwner];
+      const attacker = atkZone === "EXTRA" ? atkSide.extra : atkSide.monsters[atkIdx];
+      if (!attacker) return;
+
+      attacker.hasAttacked = true;
+      SoundFX.play("attack");
+
+      // 방어측 함정 발동 체크
+      const trapIdx = defSide.spells.findIndex(s => s && s.type === "TRAP");
+      if (trapIdx !== -1) {
+        const trap = defSide.spells[trapIdx];
+        defSide.spells[trapIdx] = null;
+        defSide.grave.push(trap);
+        SoundFX.play("spell");
+
+        if (trap.id === "TRAP_NEUTRALIZE") {
+          defSide.lp = Math.min(4000, defSide.lp + 400);
+          showFloatingFX("🛡️ 산·염기 중화! 공격 무효");
+          setBattleLog(`🛡️ 함정 [${trap.name}] 발동! [${attacker.name}]의 공격을 무효화하고 LP를 400 회복했습니다!`);
+          renderAll();
+          return;
+        } else if (trap.id === "TRAP_ENDOTHERMIC") {
+          attacker.atk = Math.max(0, attacker.atk - 600);
+          showFloatingFX("❄️ 흡열 냉각! ATK -600");
+          setBattleLog(`❄️ 함정 [${trap.name}] 발동! [${attacker.name}]의 공격력이 600 감소했습니다!`);
+        }
+      }
+
+      // 직접 공격 처리
+      if (defZone === "DIRECT") {
+        const dmg = attacker.atk;
+        defSide.lp = Math.max(0, defSide.lp - dmg);
+        if (attacker.nextLv) attacker.canLevelUp = true;
+        showFloatingFX(`직접 공격! -${dmg} LP`);
+        setBattleLog(`💥 [${attacker.name}]의 직접 공격! ${defOwner === "ai" ? "상대" : "나"}에게 ${dmg} 데미지!`);
+        checkWinCondition();
+        renderAll();
+        return;
+      }
+
+      const defender = defZone === "EXTRA" ? defSide.extra : defSide.monsters[defIdx];
+      // 원소 상성 보정 계산 (합체 카드는 +/- 없음, 일반은 유리한 쪽만 +300)
+      const { effectiveAtk, effectiveDefVal, matchup } = calcBattleStats(attacker, defender);
+      let bonusMsg = "";
+      if (matchup.state === "FUSION_NEUTRAL") {
+        bonusMsg = " (합체 몬스터 전투: 상성 +/- 없음)";
+      } else if (matchup.state === "ADVANTAGE") {
+        bonusMsg = ` (상성 우위 공격 +300 → ${effectiveAtk}!)`;
+      } else if (matchup.state === "RESIST") {
+        bonusMsg = ` (상성 불리: 추가 보정 없음)`;
+      }
+
+      if (defender.position === "ATK") {
+        if (effectiveAtk > effectiveDefVal) {
+          const dmg = effectiveAtk - effectiveDefVal;
+          destroyMonster(defOwner, defZone, defIdx);
+          defSide.lp = Math.max(0, defSide.lp - dmg);
+          if (attacker.nextLv) attacker.canLevelUp = true;
+          showFloatingFX(`격파! -${dmg} LP`);
+          setBattleLog(`⚔️ [${attacker.name}]이(가) [${defender.name}]을(를) 격파${bonusMsg}! ${dmg} 전투 데미지!`);
+        } else if (effectiveAtk < effectiveDefVal) {
+          const dmg = effectiveDefVal - effectiveAtk;
+          destroyMonster(atkOwner, atkZone, atkIdx);
+          atkSide.lp = Math.max(0, atkSide.lp - dmg);
+          showFloatingFX(`반격 패배! -${dmg} LP`);
+          setBattleLog(`💥 [${attacker.name}]이(가) [${defender.name}]에게 반격당해 파괴되고${bonusMsg} ${dmg} 데미지를 입었습니다!`);
+        } else {
+          destroyMonster(atkOwner, atkZone, atkIdx);
+          destroyMonster(defOwner, defZone, defIdx);
+          showFloatingFX("동시 파괴!");
+          setBattleLog(`⚔️ 최종 수치가 같아 [${attacker.name}]과(와) [${defender.name}]이(가) 동시 파괴되었습니다!`);
+        }
+      } else {
+        // 수비 표시 몬스터 공격 (수비 표시 몬스터가 파괴되어도 LP 전투 데미지는 발생하지 않음)
+        if (effectiveAtk > effectiveDefVal) {
+          destroyMonster(defOwner, defZone, defIdx);
+          if (attacker.nextLv) attacker.canLevelUp = true;
+          showFloatingFX(`수비 격파! (LP 피해 0)`);
+          setBattleLog(`⚔️ [${attacker.name}]이(가) 수비 표시의 [${defender.name}]을(를) 파괴${bonusMsg}! (수비 표시 격파는 LP에 반영되지 않음)`);
+        } else if (effectiveAtk < effectiveDefVal) {
+          const diff = effectiveDefVal - effectiveAtk;
+          atkSide.lp = Math.max(0, atkSide.lp - diff);
+          showFloatingFX(`수비 반사! -${diff} LP`);
+          setBattleLog(`🛡️ [${defender.name}]의 견고한 수비벽(${effectiveDefVal})${bonusMsg}에 막혀 공격측이 ${diff} 반사 데미지를 입었습니다!`);
+        } else {
+          setBattleLog(`🛡️ 공격력과 수비력이 같아 양측 몬스터 모두 유지됩니다.`);
+        }
+      }
+
+      checkWinCondition();
+      renderAll();
+    }
+
+    function destroyMonster(who, zone, index) {
+      const side = GameState[who];
+      if (zone === "EXTRA" && side.extra) {
+        side.grave.push(side.extra);
+        side.extra = null;
+      } else if (side.monsters[index]) {
+        side.grave.push(side.monsters[index]);
+        side.monsters[index] = null;
+      }
+    }
+
+    function checkWinCondition() {
+      if (GameState.player.lp <= 0) {
+        endGame("ai", "나의 라이프 포인트(LP)가 0이 되었습니다.");
+      } else if (GameState.ai.lp <= 0) {
+        endGame("player", "상대의 라이프 포인트(LP)를 0으로 만들었습니다!");
+      }
+    }
+
+    function endGame(winner, reason) {
+      GameState.gameOver = true;
+      clearInterval(GameState.timerInterval);
+      const modal = document.getElementById("result-modal");
+      const title = document.getElementById("result-title");
+      const desc = document.getElementById("result-desc");
+
+      if (winner === "player") {
+        SoundFX.play("fusion");
+        title.textContent = "🏆 DUEL VICTORY!";
+        title.style.color = "#fde047";
+      } else {
+        SoundFX.play("attack");
+        title.textContent = "💀 DEFEAT...";
+        title.style.color = "#fb7185";
+      }
+      desc.textContent = `${reason} (최종 LP - 나: ${GameState.player.lp} / AI: ${GameState.ai.lp})`;
+      modal.style.display = "flex";
+    }
+
+    /* ==========================================================================
+       13. 원소 융합 소환 시스템 (1:1 동일 속성 전용 vs 2:2 이종 크로스 합성)
+       ========================================================================== */
+    function isRecipeAllowedInCurrentMode(recipe) {
+      if (GameState.mode === "1v1") {
+        // 1:1 모드에서는 같은 속성끼리만 합성 가능!
+        return recipe.fusionType === "SAME";
+      }
+      // 2:2 모드에서는 이종 속성 크로스 합성 및 동일 속성 합성 모두 가능
+      return true;
+    }
+
+    function getAvailableMaterials(who) {
+      const side = GameState[who];
+      const mats = [];
+      side.monsters.forEach((m, idx) => {
+        if (m) mats.push({ source: "FIELD", index: idx, card: m });
+      });
+      side.hand.forEach((c, idx) => {
+        if (c && c.type === "MONSTER") mats.push({ source: "HAND", index: idx, card: c });
+      });
+      return mats;
+    }
+
+    function findMatchingMaterialsForRecipe(who, recipe) {
+      const mats = getAvailableMaterials(who);
+      const [reqA, reqB] = recipe.reqAttrs;
+
+      for (let i = 0; i < mats.length; i++) {
+        for (let j = i + 1; j < mats.length; j++) {
+          const a = mats[i].card.attr;
+          const b = mats[j].card.attr;
+          if ((a === reqA && b === reqB) || (a === reqB && b === reqA)) {
+            return [mats[i], mats[j]];
+          }
+        }
+      }
+      return null;
+    }
+
+    function canSummonFusionMonster(who) {
+      const side = GameState[who];
+      // 엑스트라 존 1칸이 비어있거나, 일반 몬스터 존(3칸)에 빈 슬롯이 있으면 합체 카드 소환 가능
+      return side.extra === null || side.monsters.some(m => m === null);
+    }
+
+    function performFusionSummon(who, recipe) {
+      if (!isRecipeAllowedInCurrentMode(recipe)) {
+        if (who === "player") setBattleLog("⚠️ 현재 1:1 모드에서는 같은 속성 원소끼리만 융합할 수 있습니다!");
+        return false;
+      }
+
+      const side = GameState[who];
+      const pair = findMatchingMaterialsForRecipe(who, recipe);
+      if (!pair) return false;
+
+      // 재료 소비 후 비게 될 일반 몬스터 존까지 고려해 소환 가능 여부 확인
+      const willFreeFieldSlot = pair.some(item => item.source === "FIELD");
+      const hasSpaceAfterMaterials = side.extra === null || willFreeFieldSlot || side.monsters.some(m => m === null);
+      if (!hasSpaceAfterMaterials) {
+        if (who === "player") setBattleLog("⚠️ 엑스트라 존(1장)과 일반 몬스터 존(3칸)이 모두 가득 찼습니다!");
+        return false;
+      }
+
+      // 재료 2장을 묘지로 보내기 (인덱스 역순 처리 주의)
+      const handIndices = [];
+      pair.forEach(item => {
+        if (item.source === "FIELD") {
+          side.grave.push(side.monsters[item.index]);
+          side.monsters[item.index] = null;
+        } else {
+          handIndices.push(item.index);
+        }
+      });
+      handIndices.sort((a, b) => b - a).forEach(hIdx => {
+        side.grave.push(side.hand.splice(hIdx, 1)[0]);
+      });
+
+      const isCross = recipe.fusionType === "CROSS";
+
+      const fusionMonster = {
+        id: recipe.id,
+        attr: recipe.resultAttr,
+        type: "FUSION",
+        symbol: recipe.symbol,
+        lv: isCross ? 9 : 8,
+        name: recipe.name,
+        icon: recipe.icon,
+        atk: recipe.atk,
+        def: recipe.def,
+        desc: `${recipe.desc} (합체 몬스터: 상성 +/- 보정 없음)`,
+        position: "ATK",
+        turnsOnField: 0,
+        hasAttacked: false,
+        isFusion: true,
+        isCrossFusion: isCross
+      };
+
+      // 엑스트라 존에는 1장만 배치 가능, 이미 사용 중이면 일반 몬스터 존 빈 칸에 다중 소환
+      let zoneNotice = "";
+      if (side.extra === null) {
+        side.extra = fusionMonster;
+        zoneNotice = "엑스트라 존";
+      } else {
+        const emptyFieldIdx = side.monsters.findIndex(m => m === null);
+        side.monsters[emptyFieldIdx] = fusionMonster;
+        zoneNotice = `일반 몬스터 존 ${emptyFieldIdx + 1}`;
+      }
+
+      // 특수 소환 보너스 효과 적용
+      const opp = who === "player" ? GameState.ai : GameState.player;
+      if (recipe.id === "SAME_FIRE_ALLOTROPE") {
+        opp.lp = Math.max(0, opp.lp - 300);
+      } else if (recipe.id === "SAME_GRASS_FULLERENE") {
+        side.lp = Math.min(4000, side.lp + 400);
+      } else if (recipe.id === "CROSS_H2O") {
+        opp.lp = Math.max(0, opp.lp - 500);
+      } else if (recipe.id === "CROSS_NO2") {
+        opp.monsters.forEach(m => { if (m) m.atk = Math.max(0, m.atk - 300); });
+        if (opp.extra) opp.extra.atk = Math.max(0, opp.extra.atk - 300);
+      }
+
+      SoundFX.play("fusion");
+      const tagLabel = isCross ? "🌈 2:2 크로스 합성!" : "🔷 동일 속성 합성!";
+      showFloatingFX(`${tagLabel} ${recipe.symbol}`);
+      setBattleLog(`${tagLabel} ${pair[0].card.name} + ${pair[1].card.name} → [${recipe.name}] (${zoneNotice} 소환!)`);
+
+      closeFusionModal();
+      checkWinCondition();
+      renderAll();
+      return true;
+    }
+
+    function closeFusionModal() {
+      document.getElementById("fusion-modal").style.display = "none";
+    }
+
+    function openFusionModal(inBattle = true) {
+      SoundFX.play("click");
+      // 2:2 모드 중에는 크로스 합성 탭을 기본 표시, 1:1 모드에서는 동일 속성 합성 탭 기본 표시
+      GameState.activeFusionTab = (inBattle && GameState.mode === "2v2") ? "CROSS" : "SAME";
+      renderFusionModalContent(inBattle);
+      document.getElementById("fusion-modal").style.display = "flex";
+    }
+
+    function renderFusionModalContent(inBattle) {
+      const tabSame = document.getElementById("tab-same-fusion");
+      const tabCross = document.getElementById("tab-cross-fusion");
+      const tabDex = document.getElementById("tab-card-dex");
+      tabSame.classList.toggle("active", GameState.activeFusionTab === "SAME");
+      tabCross.classList.toggle("active", GameState.activeFusionTab === "CROSS");
+      tabDex.classList.toggle("active", GameState.activeFusionTab === "DEX");
+
+      const guideEl = document.getElementById("fusion-modal-guide");
+      const listEl = document.getElementById("fusion-recipe-list");
+      listEl.innerHTML = "";
+
+      // 탭 이벤트 연결
+      tabSame.onclick = () => {
+        SoundFX.play("click");
+        GameState.activeFusionTab = "SAME";
+        renderFusionModalContent(inBattle);
+      };
+      tabCross.onclick = () => {
+        SoundFX.play("click");
+        GameState.activeFusionTab = "CROSS";
+        renderFusionModalContent(inBattle);
+      };
+      tabDex.onclick = () => {
+        SoundFX.play("click");
+        GameState.activeFusionTab = "DEX";
+        renderFusionModalContent(inBattle);
+      };
+
+      // 3번째 탭: 전체 원소 몬스터·진화 단계·마법·함정 카드 설명 도감
+      if (GameState.activeFusionTab === "DEX") {
+        guideEl.innerHTML = `모든 원소 몬스터의 <strong>호루스식 진화 트리(LV3→LV5→LV7)</strong>와 <strong>마법·함정 카드 상세 효과</strong>를 확인할 수 있습니다. (수비 표시 몬스터 격파 시에는 LP 피해 없음)`;
+        Object.values(CARD_CATALOG).forEach(card => {
+          const nextInfo = card.nextLv ? ` ➔ 진화체: ${CARD_CATALOG[card.nextLv].name}` : "";
+          const statInfo = card.type === "MONSTER"
+            ? `ATK ${card.atk} / DEF ${card.def}${nextInfo}`
+            : (card.type === "SPELL" ? "일반 마법 카드" : "반응형 함정 카드");
+          const badgeClass = card.type === "MONSTER" ? "same" : "cross";
+          const item = document.createElement("div");
+          item.className = "recipe-item";
+          item.innerHTML = `
+            <span class="recipe-badge ${badgeClass}">
+              ${card.type === "MONSTER" ? `${getAttrBadgeText(card.attr)} · LV${card.lv}` : `${card.symbol} 카드`}
+            </span>
+            <div class="recipe-result">${card.icon} ${card.name} (${card.symbol})</div>
+            <div class="recipe-formula">${statInfo}</div>
+            <div class="recipe-desc">${card.desc}</div>
+          `;
+          listEl.appendChild(item);
+        });
+        return;
+      }
+
+      if (inBattle) {
+        guideEl.innerHTML = GameState.mode === "1v1"
+          ? `현재 <strong>[1:1 단일 속성전]</strong>입니다. <strong>같은 속성 원소 2장끼리만</strong> 합성할 수 있으며, 엑스트라 존(1장) 외에 <strong>일반 몬스터 존에도 여러 장 추가 소환</strong> 가능합니다! (합체 카드는 상성 +/- 없음)`
+          : `현재 <strong>[2:2 태그 크로스융합전]</strong>입니다. 두 속성이 결합한 <strong>이종 화합물(크로스 합성)</strong>을 엑스트라 존(1장) 및 <strong>일반 몬스터 존에 여러 장 소환</strong>할 수 있습니다! (합체 카드는 상성 +/- 없음)`;
+      } else {
+        guideEl.innerHTML = `합체(융합) 카드는 <strong>엑스트라 존에 1장</strong>, 이후 <strong>일반 몬스터 존에 여러 장</strong> 소환할 수 있으며, 합체 몬스터끼리 또는 일반 몬스터와의 전투에서 <strong>상성 +, - 보정이 적용되지 않습니다.</strong>`;
+      }
+
+      const recipes = GameState.activeFusionTab === "SAME"
+        ? SAME_ATTR_FUSION_RECIPES
+        : CROSS_ATTR_FUSION_RECIPES;
+
+      recipes.forEach(recipe => {
+        const allowedInMode = !inBattle || isRecipeAllowedInCurrentMode(recipe);
+        const matchedPair = inBattle ? findMatchingMaterialsForRecipe("player", recipe) : null;
+        const canFuse = inBattle && allowedInMode && GameState.isPlayerTurn && !GameState.gameOver &&
+                        matchedPair !== null &&
+                        (GameState.player.extra === null || matchedPair.some(m => m.source === "FIELD") || GameState.player.monsters.some(m => m === null));
+
+        const isCross = recipe.fusionType === "CROSS";
+        const item = document.createElement("div");
+        item.className = `recipe-item ${canFuse ? (isCross ? "cross-ready" : "ready") : ""}`;
+        item.innerHTML = `
+          <span class="recipe-badge ${isCross ? "cross" : "same"}">
+            ${isCross ? "🌈 2:2 전용 이종 크로스 합성 (상성 +/- 없음)" : "🔷 1:1 / 공용 동일 속성 합성 (상성 +/- 없음)"}
+          </span>
+          <div class="recipe-formula">${recipe.formula}</div>
+          <div class="recipe-result">${recipe.icon} ${recipe.name} (ATK ${recipe.atk} / DEF ${recipe.def})</div>
+          <div class="recipe-desc">${recipe.desc}</div>
+        `;
+
+        if (inBattle) {
+          const btn = document.createElement("button");
+          btn.className = "btn-do-fusion";
+          btn.disabled = !canFuse;
+          if (!allowedInMode) {
+            btn.textContent = "🔒 2:2 태그 모드 전용 합성 카드";
+          } else if (canFuse) {
+            const targetText = GameState.player.extra === null ? "엑스트라 존 소환" : "일반 몬스터 존 추가 소환";
+            btn.textContent = isCross ? `🌈 크로스 융합 (${targetText})` : `⚡ 동일 속성 융합 (${targetText})`;
+          } else {
+            btn.textContent = "재료 원소 부족 (또는 필드 전체 가득 참)";
+          }
+          btn.addEventListener("click", () => performFusionSummon("player", recipe));
+          item.appendChild(btn);
+        }
+
+        listEl.appendChild(item);
+      });
+    }
+
+    /* ==========================================================================
+       14. AI 듀얼리스트 인공지능 (쉬움 / 보통 / 어려움)
+       ========================================================================== */
+    function runAITurn() {
+      if (GameState.isPlayerTurn || GameState.gameOver) return;
+
+      const ai = GameState.ai;
+      const diff = GameState.difficulty;
+
+      // 1) 호루스식 레벨업 실행 (보통/어려움 AI 적극 활용)
+      if (diff !== "EASY") {
+        ai.monsters.forEach((m, idx) => {
+          if (m && m.nextLv && m.canLevelUp) {
+            levelUpMonster("ai", "FIELD", idx, false);
+          }
+        });
+      }
+
+      // 2) 마법 카드 사용 (증류 / 촉매 / 산화)
+      const spellIdx = ai.hand.findIndex(c => c.type === "SPELL");
+      if (spellIdx !== -1 && (diff === "HARD" || Math.random() < 0.6)) {
+        const sp = ai.hand[spellIdx];
+        if (sp.id === "SPELL_DRAW") {
+          ai.hand.splice(spellIdx, 1);
+          ai.grave.push(sp);
+          drawCard("ai", true);
+          drawCard("ai", true);
+          setBattleLog("🤖 AI가 마법 [분별 증류]를 발동해 2장을 드로우했습니다!");
+        } else if (sp.id === "SPELL_CATALYST") {
+          const evoTarget = ai.monsters.findIndex(m => m && m.nextLv);
+          if (evoTarget !== -1) {
+            ai.hand.splice(spellIdx, 1);
+            ai.grave.push(sp);
+            levelUpMonster("ai", "FIELD", evoTarget, true);
+          }
+        } else if (sp.id === "SPELL_OXIDATION" && (ai.monsters.some(m => m) || ai.extra)) {
+          ai.hand.splice(spellIdx, 1);
+          ai.grave.push(sp);
+          ai.monsters.forEach(m => { if (m) m.atk += 400; });
+          if (ai.extra) ai.extra.atk += 400;
+          setBattleLog("🤖 AI가 마법 [산화 촉진]을 발동해 모든 몬스터 ATK +400!");
+        }
+      }
+
+      // 3) 몬스터 일반 소환 (최대 3칸)
+      const emptyMonIdx = ai.monsters.findIndex(m => m === null);
+      if (emptyMonIdx !== -1) {
+        const lowMonIdx = ai.hand.findIndex(c => c.type === "MONSTER" && c.lv <= 3);
+        if (lowMonIdx !== -1) {
+          const mon = ai.hand.splice(lowMonIdx, 1)[0];
+          mon.position = (diff === "EASY" && Math.random() < 0.4) ? "DEF" : "ATK";
+          mon.turnsOnField = 0;
+          mon.hasAttacked = false;
+          mon.canLevelUp = false;
+          ai.monsters[emptyMonIdx] = mon;
+          SoundFX.play("summon");
+          setBattleLog(`🤖 AI가 [${mon.name}]을(를) ${mon.position === "ATK" ? "공격" : "수비"} 표시로 소환했습니다!`);
+        }
+      }
+
+      // 4) 원소 융합 소환 (엑스트라 존 1장 + 일반 몬스터 존 다중 소환 지원)
+      if (canSummonFusionMonster("ai") && (diff === "HARD" || (diff === "NORMAL" && Math.random() < 0.5))) {
+        const recipePool = GameState.mode === "2v2"
+          ? [...CROSS_ATTR_FUSION_RECIPES, ...SAME_ATTR_FUSION_RECIPES]
+          : SAME_ATTR_FUSION_RECIPES;
+        for (const r of recipePool) {
+          if (findMatchingMaterialsForRecipe("ai", r)) {
+            performFusionSummon("ai", r);
+            break;
+          }
+        }
+      }
+
+      // 5) 함정 세트
+      const emptySpellIdx = ai.spells.findIndex(s => s === null);
+      const trapIdx = ai.hand.findIndex(c => c.type === "TRAP");
+      if (emptySpellIdx !== -1 && trapIdx !== -1 && diff !== "EASY") {
+        ai.spells[emptySpellIdx] = ai.hand.splice(trapIdx, 1)[0];
+      }
+
+      renderAll();
+
+      // 6) 배틀 실행 후 턴 종료
+      setTimeout(() => {
+        if (GameState.gameOver || GameState.isPlayerTurn) return;
+
+        if (GameState.turnCount > 1) {
+          const attackers = [];
+          ai.monsters.forEach((m, idx) => {
+            if (m && m.position === "ATK" && !m.hasAttacked) attackers.push({ zone: "FIELD", idx, mon: m });
+          });
+          if (ai.extra && ai.extra.position === "ATK" && !ai.extra.hasAttacked) {
+            attackers.push({ zone: "EXTRA", idx: 0, mon: ai.extra });
+          }
+
+          for (const atkObj of attackers) {
+            if (GameState.gameOver) break;
+            const pTargets = [];
+            GameState.player.monsters.forEach((pm, pIdx) => {
+              if (pm) pTargets.push({ zone: "FIELD", idx: pIdx, mon: pm });
+            });
+            if (GameState.player.extra) {
+              pTargets.push({ zone: "EXTRA", idx: 0, mon: GameState.player.extra });
+            }
+
+            if (pTargets.length === 0) {
+              resolveBattle("ai", atkObj.zone, atkObj.idx, "player", "DIRECT", 0);
+            } else {
+              // 상성 및 수치 계산 후 이길 수 있는 대상 공격
+              let chosen = null;
+              for (const t of pTargets) {
+                const { effectiveAtk, effectiveDefVal } = calcBattleStats(atkObj.mon, t.mon);
+                if (effectiveAtk > effectiveDefVal) {
+                  chosen = t;
+                  break;
+                }
+              }
+              if (!chosen && diff === "EASY") chosen = pTargets[0];
+              if (chosen) {
+                resolveBattle("ai", atkObj.zone, atkObj.idx, "player", chosen.zone, chosen.idx);
+              }
+            }
+          }
+        }
+
+        if (!GameState.gameOver && !GameState.isPlayerTurn) {
+          setTimeout(() => {
+            if (!GameState.gameOver && !GameState.isPlayerTurn) switchTurn();
+          }, 700);
+        }
+      }, 850);
+    }
+
+    /* ==========================================================================
+       15. 화면 렌더링 (UI 동기화)
+       ========================================================================== */
+    function renderAll() {
+      // LP & 게이지
+      document.getElementById("player-lp-text").textContent = GameState.player.lp;
+      document.getElementById("ai-lp-text").textContent = GameState.ai.lp;
+      document.getElementById("player-lp-bar").style.width = `${(GameState.player.lp / 4000) * 100}%`;
+      document.getElementById("ai-lp-bar").style.width = `${(GameState.ai.lp / 4000) * 100}%`;
+
+      // 덱/묘지 매수
+      document.getElementById("player-deck-count").textContent = GameState.player.deck.length;
+      document.getElementById("ai-deck-count").textContent = GameState.ai.deck.length;
+      document.getElementById("player-grave-count").textContent = GameState.player.grave.length;
+      document.getElementById("ai-grave-count").textContent = GameState.ai.grave.length;
+
+      // 턴 표시 & 버튼 활성 상태
+      document.getElementById("turn-owner-text").textContent =
+        `TURN ${GameState.turnCount} - ${GameState.isPlayerTurn ? "나의 턴" : "AI 상대 턴"}`;
+      document.getElementById("turn-rule-hint").textContent =
+        GameState.normalSummonedThisTurn ? "일반 소환 완료" : "일반 소환 가능 (1회)";
+
+      document.getElementById("btn-end-turn").disabled = !GameState.isPlayerTurn;
+      document.getElementById("btn-field-fusion").disabled = !GameState.isPlayerTurn;
+
+      // AI 손패 뒷면 렌더링
+      const aiHandBar = document.getElementById("ai-hand-bar");
+      aiHandBar.innerHTML = "";
+      GameState.ai.hand.forEach(() => {
+        const back = document.createElement("div");
+        back.className = "card-back-mini";
+        back.textContent = "⚛️";
+        aiHandBar.appendChild(back);
+      });
+
+      // 필드 존 렌더링 (AI 마함 3 / AI 몬스터 3 / 엑스트라 2 / 플레이어 몬스터 3 / 플레이어 마함 3)
+      renderSpellRow("ai-spell-row", GameState.ai.spells, true);
+      renderMonsterRow("ai-monster-row", GameState.ai.monsters, "ai");
+      renderExtraSlot("player-extra-slot", GameState.player.extra, "player");
+      renderExtraSlot("ai-extra-slot", GameState.ai.extra, "ai");
+      renderMonsterRow("player-monster-row", GameState.player.monsters, "player");
+      renderSpellRow("player-spell-row", GameState.player.spells, false);
+
+      // 플레이어 손패 렌더링
+      renderPlayerHand();
+    }
+
+    function renderMonsterRow(containerId, arr, owner) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = "";
+
+      arr.forEach((mon, idx) => {
+        const slot = document.createElement("div");
+        slot.className = "zone-slot";
+
+        if (!mon) {
+          slot.innerHTML = `<div class="zone-slot-hint">몬스터 존 ${idx + 1}</div>`;
+        } else {
+          const isTarget = owner === "ai" && GameState.attackingCardInfo !== null;
+          if (isTarget) slot.classList.add("targetable");
+
+          const cardEl = createFieldCardElement(mon, owner, "FIELD", idx);
+          slot.appendChild(cardEl);
+        }
+        container.appendChild(slot);
+      });
+    }
+
+    function renderExtraSlot(slotId, mon, owner) {
+      const slot = document.getElementById(slotId);
+      slot.innerHTML = "";
+      slot.classList.remove("targetable");
+
+      if (!mon) {
+        slot.innerHTML = `<div class="zone-slot-hint">EXTRA<br>융합/LV7</div>`;
+      } else {
+        const isTarget = owner === "ai" && GameState.attackingCardInfo !== null;
+        if (isTarget) slot.classList.add("targetable");
+        slot.appendChild(createFieldCardElement(mon, owner, "EXTRA", 0));
+      }
+    }
+
+    function createFieldCardElement(mon, owner, zone, idx) {
+      const cardEl = document.createElement("div");
+      const attrClass = mon.isCrossFusion
+        ? "attr-CROSS_FUSION"
+        : (mon.isFusion ? "attr-FUSION" : `attr-${mon.attr}`);
+      cardEl.className = `field-card ${attrClass} ${mon.position === "DEF" ? "defense-pos" : ""}`;
+
+      const lvUpBadge = (owner === "player" && mon.nextLv && mon.canLevelUp)
+        ? `<div class="fc-badge-lvup">⬆️ LV UP 가능</div>` : "";
+      const attackedBadge = mon.hasAttacked ? `<div class="fc-badge-status">공격완료</div>` : "";
+      const coreClass = mon.isCrossFusion ? "protoss-core dual-core" : "protoss-core";
+
+      cardEl.innerHTML = `
+        ${attackedBadge}
+        <div class="fc-top">
+          <span>${getAttrBadgeText(mon.attr)}</span>
+          <span class="fc-lv">${mon.isCrossFusion ? "2v2융합" : `LV${mon.lv}`}</span>
+        </div>
+        <div class="fc-art">
+          <div class="${coreClass}" style="color:${THEME_INFO[mon.attr]?.color || "#c084fc"}">
+            ${mon.icon}
+          </div>
+        </div>
+        ${lvUpBadge}
+        <div class="fc-name">${mon.name}</div>
+        <div class="fc-stats">
+          <span class="stat-atk">A:${mon.atk}</span>
+          <span class="stat-def">D:${mon.def}</span>
+        </div>
+      `;
+
+      cardEl.addEventListener("click", () => {
+        if (owner === "player") {
+          onPlayerFieldMonsterClick(zone, idx);
+        } else if (owner === "ai" && GameState.attackingCardInfo) {
+          onAIMonsterTargetClick(zone, idx);
+        } else {
+          setBattleLog(`🔍 상대 몬스터 [${mon.name}] — ATK ${mon.atk} / DEF ${mon.def} (${mon.desc})`);
+        }
+      });
+
+      return cardEl;
+    }
+
+    function renderSpellRow(containerId, arr, isAI) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = "";
+
+      arr.forEach((sp, idx) => {
+        const slot = document.createElement("div");
+        slot.className = "zone-slot spell-slot";
+        if (!sp) {
+          slot.innerHTML = `<div class="zone-slot-hint">마법/함정 ${idx + 1}</div>`;
+        } else {
+          const el = document.createElement("div");
+          el.className = `spell-field-card ${sp.type}`;
+          el.innerHTML = isAI
+            ? `<div>🔮 세트된 함정</div>`
+            : `<div>${sp.icon} ${sp.name}</div>`;
+          slot.appendChild(el);
+        }
+        container.appendChild(slot);
+      });
+    }
+
+    function renderPlayerHand() {
+      const container = document.getElementById("player-hand-container");
+      container.innerHTML = "";
+
+      GameState.player.hand.forEach((card, idx) => {
+        const el = document.createElement("div");
+        const styleClass = card.type === "MONSTER" ? `attr-${card.attr}` : `type-${card.type}`;
+        el.className = `hand-card ${styleClass}`;
+        el.title = `${card.name}: ${card.desc}`;
+
+        const footerText = card.type === "MONSTER"
+          ? `A:${card.atk} / D:${card.def}`
+          : (card.type === "SPELL" ? "✨ 즉시 발동 마법" : "🛡️ 공격 방어 함정");
+
+        const shortDesc = card.type === "MONSTER"
+          ? (card.nextLv ? `진화➔${CARD_CATALOG[card.nextLv].symbol} (${card.symbol})` : card.desc.replace(/^\[.*?\]\s*/, ""))
+          : card.desc.replace(/^\[.*?\]\s*/, "");
+
+        el.innerHTML = `
+          <div class="hc-header">
+            <span>${card.type === "MONSTER" ? getAttrBadgeText(card.attr) : card.symbol}</span>
+            <span class="hc-symbol">${card.type === "MONSTER" ? `LV${card.lv}` : card.type}</span>
+          </div>
+          <div class="hc-art">
+            <div class="protoss-core" style="width:26px; height:26px; font-size:14px; color:${THEME_INFO[card.attr]?.color || "#38bdf8"}">
+              ${card.icon}
+            </div>
+          </div>
+          <div class="hc-name">${card.name}</div>
+          <div class="hc-mini-desc">${shortDesc}</div>
+          <div class="hc-footer">${footerText}</div>
+        `;
+
+        el.addEventListener("click", () => onHandCardClick(idx));
+        container.appendChild(el);
+      });
+    }
+
+    /* ==========================================================================
+       16. 보조 UI 헬퍼 (액션 바, 배틀 로그, 플로팅 이펙트)
+       ========================================================================== */
+    function showActionBar(title, desc, buttons) {
+      const bar = document.getElementById("card-action-bar");
+      document.getElementById("cab-title").textContent = title;
+      document.getElementById("cab-desc").textContent = desc;
+
+      const btnWrap = document.getElementById("cab-buttons");
+      btnWrap.innerHTML = "";
+      buttons.forEach(b => {
+        const btn = document.createElement("button");
+        btn.className = `cab-btn ${b.cls}`;
+        btn.textContent = b.label;
+        btn.addEventListener("click", b.fn);
+        btnWrap.appendChild(btn);
+      });
+
+      bar.style.display = "flex";
+    }
+
+    function hideActionBar() {
+      document.getElementById("card-action-bar").style.display = "none";
+    }
+
+    function setBattleLog(msg) {
+      document.getElementById("battle-log-text").textContent = msg;
+    }
+
+    function showFloatingFX(text) {
+      const app = document.getElementById("app-container");
+      const fx = document.createElement("div");
+      fx.className = "floating-fx";
+      fx.textContent = text;
+      app.appendChild(fx);
+      setTimeout(() => fx.remove(), 1200);
+    }
+
+    /* ==========================================================================
+       17. 초기 이벤트 바인딩
+       ========================================================================== */
+    window.addEventListener("DOMContentLoaded", () => {
+      setupOptionButtons();
+
+      document.getElementById("btn-start-game").addEventListener("click", startDuel);
+      document.getElementById("btn-open-guide-start").addEventListener("click", () => openFusionModal(false));
+      document.getElementById("btn-open-fusion-top").addEventListener("click", () => openFusionModal(true));
+      document.getElementById("btn-field-fusion").addEventListener("click", () => openFusionModal(true));
+      document.getElementById("btn-close-fusion").addEventListener("click", closeFusionModal);
+
+      document.getElementById("btn-end-turn").addEventListener("click", () => {
+        if (GameState.isPlayerTurn && !GameState.gameOver) {
+          SoundFX.play("click");
+          switchTurn();
+        }
+      });
+
+      document.getElementById("btn-toggle-sound").addEventListener("click", (e) => {
+        SoundFX.enabled = !SoundFX.enabled;
+        e.target.textContent = SoundFX.enabled ? "🔊 효과음 ON" : "🔇 효과음 OFF";
+        if (SoundFX.enabled) SoundFX.play("click");
+      });
+
+      const returnToTitle = () => {
+        clearInterval(GameState.timerInterval);
+        document.getElementById("result-modal").style.display = "none";
+        document.getElementById("battle-screen").style.display = "none";
+        document.getElementById("start-screen").style.display = "flex";
+      };
+
+      document.getElementById("btn-quit-match").addEventListener("click", returnToTitle);
+      document.getElementById("btn-restart-game").addEventListener("click", returnToTitle);
+    });
+  </script>
+</body>
+</html>
