@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>통통 점프 - 힘의 평형 과학 게임</title>
+  <style>
+    :root {
+      --sky-top: #4facfe;
+      --sky-mid: #7cc9ff;
+      --sky-bottom: #e0f4ff;
+      --card-bg: rgba(255, 255, 255, 0.88);
+      --card-border: rgba(255, 255, 255, 0.95);
+      --text-main: #1b365d;
+      --text-sub: #4a6b8c;
+      --accent-blue: #2b7fff;
+      --accent-green: #12b886;
+      --accent-orange: #ff922b;
+      --accent-coral: #ff5c77;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(180deg, #b8e1ff 0%, #e6f5ff 55%, #f4fbff 100%);
+      overflow-x: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 상단 층수 · 점수 · 최고 기록 카드 */
+    .hud-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 20px;
+      padding: 12px 18px;
+      box-shadow: 0 10px 24px rgba(43, 127, 255, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .brand-badge {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e7f5ff;
+      color: #1971c2;
+      border: 1px solid #a5d8ff;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: #f1f7fd;
+      border: 1px solid #d0e4f7;
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.9rem;
+    }
+
+    .stat-pill .label {
+      color: var(--text-sub);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .stat-pill .val {
+      font-weight: 900;
+      font-size: 1.05rem;
+      color: #e67700;
+    }
+
+    .stat-pill .val.mint {
+      color: #099268;
+    }
+
+    .sound-btn {
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1.5px solid #c5dcf2;
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .sound-btn:hover {
+      background: #eef6ff;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 실시간 힘의 평형 계측기 */
+    .physics-strip {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 18px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 20px rgba(43, 127, 255, 0.08);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+
+    .phys-item {
+      background: #f4f9ff;
+      border: 1px solid #dcebf9;
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .phys-title {
+      color: var(--text-sub);
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+
+    .phys-value {
+      font-weight: 900;
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .phys-value.good {
+      color: #099268;
+    }
+
+    .phys-value.warn {
+      color: #d9480f;
+    }
+
+    .phys-value.danger {
+      color: #e03131;
+    }
+
+    /* 게임 화면 카드 (화면 전체 터치/클릭 조작) */
+    .stage-card {
+      position: relative;
+      width: 100%;
+      height: 490px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 3px solid #ffffff;
+      box-shadow: 0 18px 40px rgba(38, 108, 184, 0.22);
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 52%, var(--sky-bottom) 100%);
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 시작 / 게임오버 오버레이 */
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      background: rgba(25, 65, 115, 0.35);
+      backdrop-filter: blur(4px);
+      z-index: 5;
+    }
+
+    .overlay-panel.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      max-width: 510px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #d0ebff;
+      border-radius: 24px;
+      padding: 26px 24px;
+      box-shadow: 0 18px 38px rgba(18, 52, 96, 0.2);
+    }
+
+    .hero-emoji {
+      font-size: 2.5rem;
+      line-height: 1.1;
+      margin-bottom: 8px;
+    }
+
+    h1.game-heading {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--text-main);
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      color: var(--text-sub);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+
+    .rule-list {
+      text-align: left;
+      margin: 0 0 20px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: #f1f8ff;
+      border: 1px solid #d0e7ff;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.87rem;
+      color: #26466d;
+    }
+
+    .rule-list li strong {
+      color: #1971c2;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .result-box {
+      background: #f1f8ff;
+      border: 1px solid #d0e7ff;
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .result-box .r-label {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .result-box .r-val {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #e67700;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #339af0 0%, #22b8cf 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 16px;
+      padding: 13px 28px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(34, 139, 230, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .science-note {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 18px;
+      padding: 12px 18px;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: var(--text-sub);
+      box-shadow: 0 6px 16px rgba(43, 127, 255, 0.08);
+    }
+
+    .science-note strong {
+      color: #1971c2;
+    }
+
+    @media (max-width: 640px) {
+      .physics-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .stage-card {
+        height: 430px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- 상단 층수 · 점수 · 최고 기록 HUD -->
+    <header class="hud-card">
+      <div class="brand-title">
+        <span>☁️ 통통 점프</span>
+        <span class="brand-badge">힘의 평형 탐구</span>
+      </div>
+      <div class="stats-group">
+        <div class="stat-pill">
+          <span class="label">층수</span>
+          <span class="val mint" id="hudFloor">0층</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">점수</span>
+          <span class="val" id="hudScore">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">최고</span>
+          <span class="val" id="hudBest">0층</span>
+        </div>
+        <button type="button" class="sound-btn" id="soundToggle" aria-label="효과음 켜기/끄기">🔇 소리 OFF</button>
+      </div>
+    </header>
+
+    <!-- 실시간 물리량 계측기 -->
+    <section class="physics-strip" aria-label="실시간 힘의 평형 계측기">
+      <div class="phys-item">
+        <span class="phys-title">중력 세기 · 방향</span>
+        <span class="phys-value" id="physGravity">9.8 N ↓</span>
+      </div>
+      <div class="phys-item">
+        <span class="phys-title">수직항력 (위로 떠받침)</span>
+        <span class="phys-value good" id="physUpward">9.8 N ↑</span>
+      </div>
+      <div class="phys-item">
+        <span class="phys-title">블록 속력</span>
+        <span class="phys-value" id="physSpeed">180 px/s</span>
+      </div>
+      <div class="phys-item">
+        <span class="phys-title">알짜힘 (ΣF) · 상태</span>
+        <span class="phys-value good" id="physNet">0.0 N · 평형</span>
+      </div>
+    </section>
+
+    <!-- 메인 게임 캔버스 카드 (화면 전체 터치/클릭으로 점프) -->
+    <main class="stage-card" id="stageCard">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- 시작 오버레이 -->
+      <div class="overlay-panel" id="startOverlay">
+        <div class="overlay-card">
+          <div class="hero-emoji">☁️⚖️🍮</div>
+          <h1 class="game-heading">통통 점프: 힘의 평형</h1>
+          <p class="subtitle">
+            양옆에서 다가오는 두부 블록 위에 제자리 점프로 올라타며 탑을 쌓아 보세요!<br />
+            층수가 올라갈수록 변하는 <strong>중력 세기</strong>와 <strong>블록 속력</strong>을 보고 타이밍을 맞추세요.
+          </p>
+          <ul class="rule-list">
+            <li><strong>조작 방법:</strong> 별도 버튼 없이 <strong>게임 화면 클릭/터치</strong> 또는 <strong>스페이스바(Space) / ↑</strong> 키로 점프!</li>
+            <li><strong>중력 방향과 평형:</strong> 점프할 때 아래로 작용하는 <strong>중력(↓)</strong> 화살표를 확인하세요. 착지하면 수직항력(↑)과 힘의 평형을 이룹니다.</li>
+            <li><strong>정중앙 보너스:</strong> 아래 블록의 정중앙(분홍 점선)에 맞추면 <strong>PERFECT!</strong> 보너스 점수를 받습니다.</li>
+          </ul>
+          <button type="button" class="primary-btn" id="startBtn">탐구 시작하기 🚀</button>
+        </div>
+      </div>
+
+      <!-- 게임 오버 오버레이 -->
+      <div class="overlay-panel hidden" id="gameOverOverlay">
+        <div class="overlay-card">
+          <div class="hero-emoji">💫📐</div>
+          <h1 class="game-heading" id="overTitle">힘의 평형이 깨졌어요!</h1>
+          <p class="subtitle" id="overReason">
+            무게중심이 받침면 밖으로 벗어나 회전하며 무너졌습니다.
+          </p>
+          <div class="result-grid">
+            <div class="result-box">
+              <div class="r-label">도달 층수</div>
+              <div class="r-val" id="resFloor">0층</div>
+            </div>
+            <div class="result-box">
+              <div class="r-label">최종 점수</div>
+              <div class="r-val" id="resScore">0</div>
+            </div>
+            <div class="result-box">
+              <div class="r-label">최고 기록</div>
+              <div class="r-val" id="resBest">0층</div>
+            </div>
+          </div>
+          <button type="button" class="primary-btn" id="restartBtn">다시 도전하기 🔄</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 하단 과학 원리 해설 카드 -->
+    <footer class="science-note" id="scienceNote">
+      <strong>🔬 오늘의 과학 원리 (힘의 평형):</strong>
+      물체가 정지해 있을 때는 아래로 작용하는 <strong>중력</strong>과 바닥이 위로 떠받치는 <strong>수직항력</strong>의 크기가 같고 방향이 반대여서 알짜힘이 <strong>0 N</strong>이 됩니다. 또한 무게중심이 받침면 안에 있어야 쓰러지지 않습니다.
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * 통통 점프 - 힘의 평형 과학 게임 (오프라인 단일 파일 / localStorage 미사용)
+     * - 클릭/터치/스페이스바로 제자리 점프
+     * - 층수가 높아질수록 변하는 중력 세기와 블록 속력 반영
+     * - 점프 시 중력 방향(↓), 착지 시 수직항력(↑)과 힘의 평형 시각화
+     */
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const stageCard = document.getElementById("stageCard");
+
+      const hudFloor = document.getElementById("hudFloor");
+      const hudScore = document.getElementById("hudScore");
+      const hudBest = document.getElementById("hudBest");
+      const soundToggle = document.getElementById("soundToggle");
+
+      const physGravity = document.getElementById("physGravity");
+      const physUpward = document.getElementById("physUpward");
+      const physSpeed = document.getElementById("physSpeed");
+      const physNet = document.getElementById("physNet");
+      const scienceNote = document.getElementById("scienceNote");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const overTitle = document.getElementById("overTitle");
+      const overReason = document.getElementById("overReason");
+      const resFloor = document.getElementById("resFloor");
+      const resScore = document.getElementById("resScore");
+      const resBest = document.getElementById("resBest");
+
+      // 소리는 사용자가 버튼을 누른 뒤에만 켜지도록 기본값 false 설정
+      let soundEnabled = false;
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(type) {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          if (type === "jump") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(540, now + 0.13);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (type === "land") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.1);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } else if (type === "perfect") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.06);
+            osc.frequency.setValueAtTime(783.99, now + 0.12);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.28);
+          } else if (type === "fall") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.35);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.38);
+          }
+        } catch (e) {
+          // 오디오 오류 무시
+        }
+      }
+
+      soundToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+          ensureAudio();
+          soundToggle.textContent = "🔊 소리 ON";
+          playTone("land");
+        } else {
+          soundToggle.textContent = "🔇 소리 OFF";
+        }
+      });
+
+      // 게임 상태 변수 (localStorage 미사용, 메모리 내 최고 기록만 유지)
+      let gameState = "START"; // START | PLAYING | GAMEOVER
+      let floor = 0;
+      let score = 0;
+      let bestFloor = 0;
+      let combo = 0;
+
+      // 캔버스 논리 크기
+      let viewW = 760;
+      let viewH = 490;
+
+      // 물리 상수 및 동적 변수
+      const BASE_GRAVITY_PX = 1400; // 기본 중력 가속도 (px/s^2)
+      let currentGravityN = 9.8;    // 표시용 중력 세기 (N)
+      let blockSpeed = 180;         // 다가오는 블록 속력 (px/s)
+
+      // 블록 규격
+      const BLOCK_H = 38;
+      const BASE_BLOCK_W = 156;
+      let cameraY = 0;
+      let targetCameraY = 0;
+
+      // 쌓인 블록 리스트
+      let blocks = [];
+      // 현재 다가오는 블록
+      let movingBlock = null;
+
+      // 플레이어 상태 (제자리 점프)
+      const player = {
+        x: 0,
+        y: 0,
+        w: 44,
+        h: 48,
+        vy: 0,
+        isJumping: false,
+        squash: 1,
+        facing: 1
+      };
+
+      // 이펙트 (파티클 & 플로팅 텍스트)
+      let particles = [];
+      let floatTexts = [];
+
+      // 맑은 하늘 배경 구름
+      let clouds = [];
+
+      function initClouds() {
+        clouds = [];
+        for (let i = 0; i < 8; i++) {
+          clouds.push({
+            x: Math.random() * (viewW + 200) - 100,
+            y: 45 + Math.random() * (viewH * 0.65),
+            scale: 0.65 + Math.random() * 0.85,
+            speed: 10 + Math.random() * 18,
+            alpha: 0.72 + Math.random() * 0.25
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = stageCard.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = rect.width;
+        viewH = rect.height;
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (clouds.length === 0) {
+          initClouds();
+        }
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      function getTopBlock() {
+        return blocks[blocks.length - 1];
+      }
+
+      function updatePhysicsDifficulty() {
+        // 층수가 올라갈수록 중력 세기와 블록 속력이 점진적으로 증가
+        currentGravityN = Number((9.8 + floor * 0.35).toFixed(1));
+        blockSpeed = Math.round(180 + Math.min(floor * 11, 240));
+      }
+
+      function spawnNextBlock() {
+        const top = getTopBlock();
+        const fromLeft = Math.random() < 0.5;
+        const w = Math.max(88, BASE_BLOCK_W - floor * 2.2);
+        const y = top.y - BLOCK_H;
+
+        movingBlock = {
+          x: fromLeft ? -w - 20 : viewW + 20,
+          y: y,
+          w: w,
+          h: BLOCK_H,
+          dir: fromLeft ? 1 : -1,
+          speed: blockSpeed,
+          colorTop: "#fffef8",
+          colorSide: "#f1e9d8"
+        };
+      }
+
+      function resetGame() {
+        floor = 0;
+        score = 0;
+        combo = 0;
+        particles = [];
+        floatTexts = [];
+        cameraY = 0;
+        targetCameraY = 0;
+
+        updatePhysicsDifficulty();
+
+        const baseX = (viewW - BASE_BLOCK_W) / 2;
+        const baseY = viewH - 96;
+
+        blocks = [
+          {
+            x: baseX,
+            y: baseY,
+            w: BASE_BLOCK_W,
+            h: BLOCK_H,
+            colorTop: "#fffef8",
+            colorSide: "#ece2cd"
+          }
+        ];
+
+        player.x = viewW / 2 - player.w / 2;
+        player.y = baseY - player.h;
+        player.vy = 0;
+        player.isJumping = false;
+        player.squash = 1;
+
+        spawnNextBlock();
+        updateHUD();
+        updatePhysicsPanel(0, currentGravityN, true);
+      }
+
+      function startGame() {
+        resetGame();
+        gameState = "PLAYING";
+        startOverlay.classList.add("hidden");
+        gameOverOverlay.classList.add("hidden");
+      }
+
+      function endGame(title, reason) {
+        gameState = "GAMEOVER";
+        if (floor > bestFloor) {
+          bestFloor = floor;
+        }
+        playTone("fall");
+        overTitle.textContent = title;
+        overReason.textContent = reason;
+        resFloor.textContent = floor + "층";
+        resScore.textContent = score.toLocaleString();
+        resBest.textContent = bestFloor + "층";
+        hudBest.textContent = bestFloor + "층";
+        gameOverOverlay.classList.remove("hidden");
+      }
+
+      function triggerJump() {
+        if (gameState !== "PLAYING") return;
+        if (player.isJumping) return;
+
+        // 중력 세기가 커져도 일정 높이 이상은 넘을 수 있도록 점프 속도 보정
+        const gravityScale = currentGravityN / 9.8;
+        player.vy = -590 * Math.sqrt(Math.min(gravityScale, 1.8));
+        player.isJumping = true;
+        player.squash = 1.24;
+        playTone("jump");
+        spawnDust(player.x + player.w / 2, player.y + player.h, 6, "#ffffff");
+      }
+
+      function spawnDust(x, y, count, color) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 180,
+            vy: -Math.random() * 140 - 30,
+            r: 3 + Math.random() * 4,
+            life: 0.4 + Math.random() * 0.25,
+            maxLife: 0.65,
+            color: color
+          });
+        }
+      }
+
+      function addFloatText(x, y, text, color) {
+        floatTexts.push({
+          x: x,
+          y: y,
+          text: text,
+          color: color,
+          life: 0.9,
+          maxLife: 0.9
+        });
+      }
+
+      function updateHUD() {
+        hudFloor.textContent = floor + "층";
+        hudScore.textContent = score.toLocaleString();
+        hudBest.textContent = bestFloor + "층";
+      }
+
+      function updatePhysicsPanel(netForce, upwardForce, isBalanced) {
+        physGravity.textContent = currentGravityN.toFixed(1) + " N ↓";
+        physUpward.textContent = upwardForce.toFixed(1) + " N ↑";
+        physSpeed.textContent = blockSpeed + " px/s";
+
+        if (isBalanced) {
+          physNet.textContent = "0.0 N · 평형";
+          physNet.className = "phys-value good";
+        } else {
+          physNet.textContent = Math.abs(netForce).toFixed(1) + " N ↓ 낙하";
+          physNet.className = "phys-value warn";
+        }
+      }
+
+      // 이벤트 리스너
+      startBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      restartBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startGame();
+      });
+
+      stageCard.addEventListener("pointerdown", () => {
+        if (gameState === "PLAYING") {
+          triggerJump();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          if (gameState === "PLAYING") {
+            triggerJump();
+          } else if (gameState === "START") {
+            startGame();
+          } else if (gameState === "GAMEOVER") {
+            startGame();
+          }
+        }
+      });
+
+      function update(dt) {
+        // 구름은 항상 부드럽게 흐름
+        for (const c of clouds) {
+          c.x += c.speed * dt;
+          if (c.x > viewW + 140) {
+            c.x = -140;
+            c.y = 40 + Math.random() * (viewH * 0.65);
+          }
+        }
+
+        // 파티클 & 플로팅 텍스트 업데이트
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y -= 55 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+
+        if (gameState !== "PLAYING") return;
+
+        // 카메라 부드럽게 이동
+        cameraY += (targetCameraY - cameraY) * Math.min(dt * 6, 1);
+
+        // 스쿼시/스트레치 복원
+        player.squash += (1 - player.squash) * Math.min(dt * 12, 1);
+
+        // 다가오는 블록 이동
+        if (movingBlock) {
+          movingBlock.x += movingBlock.dir * movingBlock.speed * dt;
+          const playerCenterX = player.x + player.w / 2;
+
+          // 점프하지 않고 옆에서 블록에 부딪힌 경우
+          if (
+            !player.isJumping &&
+            movingBlock.x < player.x + player.w - 6 &&
+            movingBlock.x + movingBlock.w > player.x + 6
+          ) {
+            endGame("블록에 부딪혔어요!", "양옆에서 다가오는 블록이 도착하기 전에 타이밍을 맞춰 점프해야 합니다.");
+            return;
+          }
+
+          // 화면 밖으로 완전히 지나쳐 버린 경우
+          if (
+            (movingBlock.dir === 1 && movingBlock.x > viewW + 120) ||
+            (movingBlock.dir === -1 && movingBlock.x + movingBlock.w < -120)
+          ) {
+            // 반대 방향에서 다시 다가오게 처리
+            movingBlock.dir *= -1;
+            movingBlock.x = movingBlock.dir === 1 ? -movingBlock.w - 10 : viewW + 10;
+          }
+
+          // 중앙선 대비 블록 위치 안내용 (필요 시 확장)
+          if (Math.abs(movingBlock.x + movingBlock.w / 2 - playerCenterX) < 12 && player.isJumping && player.vy > 0) {
+            // 착지 임박
+          }
+        }
+
+        // 플레이어 점프 및 중력 적용
+        if (player.isJumping) {
+          const gravityPx = BASE_GRAVITY_PX * (currentGravityN / 9.8);
+          const prevBottom = player.y + player.h;
+          player.vy += gravityPx * dt;
+          player.y += player.vy * dt;
+          const newBottom = player.y + player.h;
+
+          updatePhysicsPanel(currentGravityN, 0, false);
+
+          // 내려오는 중일 때 블록 착지 판정
+          if (player.vy > 0) {
+            // 1) 다가오는 블록 위 착지 체크
+            if (
+              movingBlock &&
+              prevBottom <= movingBlock.y + 14 &&
+              newBottom >= movingBlock.y
+            ) {
+              const pCenter = player.x + player.w / 2;
+              if (pCenter >= movingBlock.x - 4 && pCenter <= movingBlock.x + movingBlock.w + 4) {
+                // 착지 성공!
+                const top = getTopBlock();
+                const centerDiff = Math.abs((movingBlock.x + movingBlock.w / 2) - (top.x + top.w / 2));
+                const maxStable = top.w * 0.5;
+
+                // 무게중심 안정성 검사
+                if (centerDiff > maxStable) {
+                  blocks.push({ ...movingBlock });
+                  movingBlock = null;
+                  endGame(
+                    "무게중심이 벗어났어요!",
+                    `블록 중심이 아래 받침면 밖으로 벗어나 힘의 평형이 깨졌습니다. (편차 ${Math.round(centerDiff)}px)`
+                  );
+                  return;
+                }
+
+                // 블록 고정
+                blocks.push({ ...movingBlock });
+                player.y = movingBlock.y - player.h;
+                player.vy = 0;
+                player.isJumping = false;
+                player.squash = 0.78;
+                floor += 1;
+                if (floor > bestFloor) bestFloor = floor;
+
+                // 정중앙 보너스 판정
+                if (centerDiff <= 18) {
+                  combo += 1;
+                  const bonus = 150 + combo * 50;
+                  score += bonus;
+                  playTone("perfect");
+                  addFloatText(player.x + player.w / 2, player.y - 12, `PERFECT! +${bonus}`, "#099268");
+                  spawnDust(movingBlock.x + movingBlock.w / 2, movingBlock.y, 14, "#ffd43b");
+                  scienceNote.innerHTML =
+                    `<strong>✨ 정중앙 완벽 평형 (${combo}연속):</strong> 무게중심 편차가 <strong>${Math.round(centerDiff)}px</strong>로 매우 안정적입니다! 중력과 수직항력이 <strong>${currentGravityN.toFixed(1)} N</strong>으로 정확히 균형을 이룹니다.`;
+                } else {
+                  combo = 0;
+                  score += 100;
+                  playTone("land");
+                  addFloatText(player.x + player.w / 2, player.y - 12, "+100", "#1971c2");
+                  spawnDust(player.x + player.w / 2, movingBlock.y, 8, "#ffffff");
+                  scienceNote.innerHTML =
+                    `<strong>⚖️ 힘의 평형 유지:</strong> 아래로 작용하는 중력(<strong>${currentGravityN.toFixed(1)} N ↓</strong>)과 받침면의 수직항력(<strong>${currentGravityN.toFixed(1)} N ↑</strong>)이 같아 정지 상태를 유지했습니다.`;
+                }
+
+                updatePhysicsDifficulty();
+                updateHUD();
+                updatePhysicsPanel(0, currentGravityN, true);
+
+                // 카메라 위로 올리기
+                if (blocks.length > 3) {
+                  targetCameraY = (blocks.length - 3) * BLOCK_H;
+                }
+
+                movingBlock = null;
+                spawnNextBlock();
+                return;
+              }
+            }
+
+            // 2) 기존 맨 위 블록 위로 다시 착지
+            const top = getTopBlock();
+            if (prevBottom <= top.y + 12 && newBottom >= top.y) {
+              player.y = top.y - player.h;
+              player.vy = 0;
+              player.isJumping = false;
+              player.squash = 0.84;
+              playTone("land");
+              updatePhysicsPanel(0, currentGravityN, true);
+              spawnDust(player.x + player.w / 2, top.y, 5, "#ffffff");
+            }
+          }
+        }
+      }
+
+      // 맑은 하늘색 기본 배경 + 구름만 그리기
+      function drawSkyAndClouds() {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+        skyGrad.addColorStop(0, "#4facfe");
+        skyGrad.addColorStop(0.55, "#8fd3fe");
+        skyGrad.addColorStop(1, "#e2f5ff");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        for (const c of clouds) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.scale, c.scale);
+          ctx.fillStyle = `rgba(255, 255, 255, ${c.alpha})`;
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.arc(24, -10, 30, 0, Math.PI * 2);
+          ctx.arc(54, -4, 24, 0, Math.PI * 2);
+          ctx.arc(72, 6, 18, 0, Math.PI * 2);
+          ctx.arc(-20, 8, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawBlock(b, isTop) {
+        const y = b.y + cameraY;
+        if (y > viewH + 80 || y < -80) return;
+
+        // 그림자
+        ctx.fillStyle = "rgba(35, 92, 152, 0.14)";
+        drawRoundedRect(b.x + 3, y + 6, b.w, b.h, 10);
+        ctx.fill();
+
+        // 두부 옆면
+        ctx.fillStyle = b.colorSide;
+        drawRoundedRect(b.x, y, b.w, b.h, 10);
+        ctx.fill();
+
+        // 두부 윗면
+        ctx.fillStyle = b.colorTop;
+        drawRoundedRect(b.x, y, b.w, b.h - 7, 10);
+        ctx.fill();
+
+        // 테두리
+        ctx.strokeStyle = "rgba(180, 165, 138, 0.45)";
+        ctx.lineWidth = 1.5;
+        drawRoundedRect(b.x, y, b.w, b.h, 10);
+        ctx.stroke();
+
+        // 맨 위 블록에는 정중앙 가이드(분홍 점선) 표시
+        if (isTop) {
+          const cx = b.x + b.w / 2;
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 92, 119, 0.75)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cx, y - 56);
+          ctx.lineTo(cx, y + b.h);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawVectorArrow(x1, y1, x2, y2, color, label) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const head = 8;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        if (label) {
+          ctx.font = "800 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(label, x1, y2 > y1 ? y2 + 14 : y2 - 8);
+        }
+        ctx.restore();
+      }
+
+      function drawPlayer() {
+        const cx = player.x + player.w / 2;
+        const bottomY = player.y + player.h + cameraY;
+
+        ctx.save();
+        ctx.translate(cx, bottomY);
+        const scaleX = 1 / Math.sqrt(player.squash);
+        const scaleY = player.squash;
+        ctx.scale(scaleX, scaleY);
+
+        // 캐릭터 몸통 (동글동글한 푸른 과학 마스코트)
+        ctx.fillStyle = "#339af0";
+        drawRoundedRect(-player.w / 2, -player.h, player.w, player.h, 16);
+        ctx.fill();
+
+        // 배 하이라이트
+        ctx.fillStyle = "#74c0fc";
+        drawRoundedRect(-player.w / 2 + 8, -player.h + 18, player.w - 16, player.h - 24, 10);
+        ctx.fill();
+
+        // 눈
+        ctx.fillStyle = "#102a43";
+        ctx.beginPath();
+        ctx.arc(-8, -player.h + 18, 3.5, 0, Math.PI * 2);
+        ctx.arc(8, -player.h + 18, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 볼터치
+        ctx.fillStyle = "rgba(255, 135, 165, 0.7)";
+        ctx.beginPath();
+        ctx.arc(-13, -player.h + 24, 3.5, 0, Math.PI * 2);
+        ctx.arc(13, -player.h + 24, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 미소
+        ctx.strokeStyle = "#102a43";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -player.h + 23, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // 힘의 벡터 표시 (중력 ↓, 착지 시 수직항력 ↑)
+        const arrowLen = 28 + Math.min((currentGravityN - 9.8) * 3, 24);
+        drawVectorArrow(
+          cx - 34,
+          bottomY - player.h / 2 - 4,
+          cx - 34,
+          bottomY - player.h / 2 + arrowLen,
+          "#e03131",
+          `중력 ${currentGravityN.toFixed(1)}N`
+        );
+
+        if (!player.isJumping) {
+          drawVectorArrow(
+            cx + 34,
+            bottomY - 6,
+            cx + 34,
+            bottomY - 6 - arrowLen,
+            "#099268",
+            "수직항력"
+          );
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, viewW, viewH);
+        drawSkyAndClouds();
+
+        // 쌓인 블록 그리기
+        for (let i = 0; i < blocks.length; i++) {
+          drawBlock(blocks[i], i === blocks.length - 1);
+        }
+
+        // 다가오는 블록 그리기
+        if (movingBlock) {
+          drawBlock(movingBlock, false);
+        }
+
+        // 플레이어
+        drawPlayer();
+
+        // 파티클
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(p.life / p.maxLife, 0);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + cameraY, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 플로팅 텍스트
+        for (const ft of floatTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(ft.life / ft.maxLife, 0);
+          ctx.font = "900 18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y + cameraY);
+          ctx.restore();
+        }
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // 초기 화면 렌더링
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

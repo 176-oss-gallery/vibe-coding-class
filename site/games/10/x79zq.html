@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>원소기호 맞추기 & 과학 오답노트</title>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 핑크 테마 스타일 (외부 CDN/폰트 없이 자체 스타일 구현)
+       ========================================================================== */
+    :root {
+      --bg-page: #ffe4ec;
+      --bg-page-soft: #fff0f5;
+      --bg-card: #ffffff;
+      --text-main: #2d1b24;
+      --text-sub: #5c3a4a;
+      --text-muted: #8a6476;
+      --primary: #db2777;
+      --primary-hover: #be185d;
+      --primary-soft: #fce7f3;
+      --secondary: #ec4899;
+      --secondary-soft: #fdf2f8;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fef3c7;
+      --danger: #e11d48;
+      --danger-soft: #ffe4e6;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --border: #f9a8d4;
+      --border-soft: #fbcfe8;
+      --shadow-sm: 0 3px 10px rgba(219, 39, 119, 0.08);
+      --shadow-md: 0 10px 24px rgba(190, 24, 93, 0.14);
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      background: linear-gradient(180deg, #ffd6e5 0%, #ffe8f0 45%, #fff5f8 100%);
+      min-height: 100vh;
+      color: var(--text-main);
+      line-height: 1.55;
+      padding-bottom: 48px;
+    }
+
+    /* 상단 헤더 */
+    header {
+      background: linear-gradient(135deg, #db2777 0%, #f43f5e 100%);
+      color: #ffffff;
+      padding: 24px 16px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 0.95rem;
+      color: #ffe4e6;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .badge-row {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header-badge {
+      background-color: rgba(255, 255, 255, 0.2);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* 메인 컨테이너 */
+    .container {
+      max-width: 960px;
+      margin: 22px auto;
+      padding: 0 16px;
+    }
+
+    /* 상단 내비게이션 탭 */
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      background-color: var(--bg-card);
+      padding: 8px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--border-soft);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      flex: 1;
+      min-width: 170px;
+      padding: 13px 16px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .nav-btn:hover {
+      background-color: var(--primary-soft);
+      color: var(--primary-hover);
+    }
+
+    .nav-btn.active {
+      background-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(219, 39, 119, 0.28);
+    }
+
+    .count-pill {
+      background-color: #e11d48;
+      color: #ffffff;
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .nav-btn.active .count-pill {
+      background-color: #ffffff;
+      color: var(--primary);
+    }
+
+    /* 패널 전환 */
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 게임 컨트롤 바 */
+    .control-bar {
+      background-color: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--border-soft);
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .level-btn {
+      padding: 8px 14px;
+      border: 2px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background-color: #ffffff;
+      color: var(--text-main);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .level-btn:hover {
+      border-color: var(--border);
+      background-color: var(--secondary-soft);
+    }
+
+    .level-btn.active {
+      border-color: var(--primary);
+      background-color: var(--primary-soft);
+      color: var(--primary-hover);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+      user-select: none;
+      background: var(--secondary-soft);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .btn-primary {
+      padding: 10px 18px;
+      background-color: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-outline {
+      padding: 8px 14px;
+      background-color: #ffffff;
+      color: var(--primary-hover);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-outline:hover {
+      background-color: var(--primary-soft);
+    }
+
+    /* 상태 스코어보드 */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 680px) {
+      .stats-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-card {
+      background-color: var(--bg-card);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      text-align: center;
+      border: 1.5px solid var(--border-soft);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-top: 2px;
+    }
+
+    /* ==========================================================================
+       2. 직관형 원소 이름 -> 원소기호 4지선다 퀴즈 카드
+       ========================================================================== */
+    .quiz-stage {
+      background-color: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 22px;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .quiz-top-meta {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .quiz-badge {
+      background-color: var(--primary-soft);
+      color: var(--primary-hover);
+      font-size: 0.84rem;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .quiz-prompt-label {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 10px;
+    }
+
+    .element-question-box {
+      background: linear-gradient(135deg, #fff0f6 0%, #fce7f3 100%);
+      border: 2.5px solid #f472b6;
+      border-radius: var(--radius-lg);
+      padding: 26px 20px;
+      max-width: 440px;
+      margin: 0 auto 24px auto;
+      box-shadow: 0 6px 16px rgba(236, 72, 153, 0.14);
+    }
+
+    .question-element-name {
+      font-size: 2.6rem;
+      font-weight: 900;
+      color: #9d174d;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .question-element-sub {
+      margin-top: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    /* 4개 원소기호 선택 버튼 그리드 */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 480px) {
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+      .question-element-name {
+        font-size: 2.2rem;
+      }
+    }
+
+    .symbol-option-btn {
+      background-color: #ffffff;
+      border: 2.5px solid #f9a8d4;
+      border-radius: var(--radius-md);
+      padding: 18px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(219, 39, 119, 0.07);
+    }
+
+    .symbol-option-btn:hover:not(:disabled) {
+      background-color: #fdf2f8;
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(219, 39, 119, 0.16);
+    }
+
+    .symbol-option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-symbol-text {
+      font-size: 2.05rem;
+      font-weight: 900;
+      color: #831843;
+      letter-spacing: -0.01em;
+    }
+
+    .option-hint-text {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* 정답 / 오답 선택 후 버튼 상태 */
+    .symbol-option-btn.correct {
+      background-color: #dcfce7;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+    }
+
+    .symbol-option-btn.correct .option-symbol-text {
+      color: #15803d;
+    }
+
+    .symbol-option-btn.wrong {
+      background-color: #ffe4e6;
+      border-color: #e11d48;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2);
+    }
+
+    .symbol-option-btn.wrong .option-symbol-text {
+      color: #be123c;
+    }
+
+    /* 결과 및 과학 설명 피드백 박스 */
+    .feedback-banner {
+      background-color: #ffffff;
+      border: 1.5px solid var(--border-soft);
+      border-left: 6px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-top: 22px;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+
+    .feedback-banner.match {
+      border-left-color: var(--success);
+      background-color: var(--success-soft);
+      border-color: #86efac;
+    }
+
+    .feedback-banner.mismatch {
+      border-left-color: var(--danger);
+      background-color: var(--danger-soft);
+      border-color: #fda4af;
+    }
+
+    .feedback-title {
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-bottom: 5px;
+    }
+
+    .feedback-desc {
+      font-size: 0.94rem;
+      color: var(--text-main);
+    }
+
+    .next-action-row {
+      margin-top: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       3. 오답노트 패널 스타일
+       ========================================================================== */
+    .section-card {
+      background-color: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .privacy-box {
+      background-color: var(--accent-amber-soft);
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mistake-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mistake-item {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      background-color: #fff5f8;
+      transition: all 0.2s;
+    }
+
+    .mistake-item.mastered {
+      background-color: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .mistake-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .mistake-pair-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .el-chip {
+      background-color: var(--primary-soft);
+      color: var(--primary-hover);
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .wrong-choice-chip {
+      background-color: #ffe4e6;
+      color: #be123c;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+
+    .wrong-count-badge {
+      background-color: var(--primary);
+      color: #ffffff;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .info-mini-card {
+      background-color: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .memo-area {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .memo-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      font-family: inherit;
+      background-color: #ffffff;
+    }
+
+    .memo-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .saved-memo-view {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background-color: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      color: #78350f;
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       4. 원소 도감 (학습용 요약) 스타일
+       ========================================================================== */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .encyclopedia-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .el-card {
+      background-color: #ffffff;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .el-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .el-num {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .el-type {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .type-nonmetal { background-color: #fce7f3; color: #9d174d; }
+    .type-metal { background-color: #fef3c7; color: #92400e; }
+    .type-metalloid { background-color: #dcfce7; color: #166534; }
+
+    .el-main-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .el-sym {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    .el-kor {
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .el-feature {
+      font-size: 0.86rem;
+      color: var(--text-sub);
+    }
+
+    .science-disclaimer {
+      margin-top: 18px;
+      padding: 12px 16px;
+      background-color: #fff0f6;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      color: var(--text-sub);
+    }
+
+    /* 토스트 메시지 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background-color: #831843;
+      color: #ffffff;
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transition: all 0.25s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 헤더 -->
+  <header>
+    <h1>🌸 원소기호 맞추기 & 과학 오답노트</h1>
+    <p>화면에 나오는 <strong>원소 이름</strong>을 보고 알맞은 <strong>원소기호</strong>를 골라 보세요! 틀린 원소는 오답노트에서 바로 복습할 수 있어요.</p>
+    <div class="badge-row">
+      <span class="header-badge">📚 중·고등 과학 교과 연계</span>
+      <span class="header-badge">🔒 개인정보 수집 없음</span>
+      <span class="header-badge">💖 쉽고 재미있는 퀴즈 모드</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 상단 탭 메뉴 -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-btn active" onclick="switchTab('game', this)" role="tab">
+        🎯 1. 원소기호 퀴즈 풀기
+      </button>
+      <button class="nav-btn" onclick="switchTab('notes', this)" role="tab">
+        📝 2. 나만의 원소 오답노트 <span id="mistakeBadge" class="count-pill">0</span>
+      </button>
+      <button class="nav-btn" onclick="switchTab('book', this)" role="tab">
+        📖 3. 핵심 원소 도감 (미리보기)
+      </button>
+    </nav>
+
+    <!-- ========================================================================
+         [패널 1] 원소 이름 보고 원소기호 맞추기 퀴즈
+         ======================================================================== -->
+    <section id="panel-game" class="panel active">
+      <!-- 난이도 및 게임 옵션 컨트롤 바 -->
+      <div class="control-bar">
+        <div class="control-group">
+          <strong>출제 범위:</strong>
+          <button class="level-btn active" onclick="setRange('basic', this)">초급 (1~10번)</button>
+          <button class="level-btn" onclick="setRange('middle', this)">중급 (1~20번)</button>
+          <button class="level-btn" onclick="setRange('all', this)">전체 (핵심 25종)</button>
+        </div>
+
+        <div class="control-group">
+          <label class="toggle-label">
+            <input type="checkbox" id="showHintCheck" checked onchange="toggleQuestionHint()">
+            원자번호·분류 힌트 보기
+          </label>
+          <button class="btn-primary" onclick="resetQuizStats()">🔄 점수 초기화</button>
+        </div>
+      </div>
+
+      <!-- 점수판 -->
+      <div class="stats-bar">
+        <div class="stat-card">
+          <div class="stat-label">현재 점수</div>
+          <div class="stat-value" id="scoreVal">0점</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">맞힌 문제</div>
+          <div class="stat-value" id="correctVal">0문제</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">연속 정답</div>
+          <div class="stat-value" id="streakVal">0연속</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">오답노트 기록</div>
+          <div class="stat-value" style="color: var(--danger);" id="mistakeCountVal">0개</div>
+        </div>
+      </div>
+
+      <!-- 메인 퀴즈 무대 -->
+      <div class="quiz-stage">
+        <div class="quiz-top-meta">
+          <span class="quiz-badge" id="questionNumberBadge">문제 1</span>
+          <span class="quiz-badge" id="rangeLabelBadge">초급 (원자번호 1~10번)</span>
+        </div>
+
+        <p class="quiz-prompt-label">다음 원소 이름에 알맞은 <strong>원소기호</strong>를 선택하세요!</p>
+
+        <!-- 원소 이름만 크게 표시되는 문제 박스 -->
+        <div class="element-question-box">
+          <div class="question-element-name" id="questionElementName">수소</div>
+          <div class="question-element-sub" id="questionElementHint">원자번호 1번 · 비금속</div>
+        </div>
+
+        <!-- 4개의 원소기호 보기 버튼 -->
+        <div class="options-grid" id="optionsGrid"></div>
+
+        <!-- 정답/오답 피드백 및 과학 설명 -->
+        <div id="feedbackBanner" class="feedback-banner">
+          <div class="feedback-title" id="feedbackTitle">💡 위 원소 이름에 해당하는 원소기호 버튼을 눌러 보세요!</div>
+          <div class="feedback-desc" id="feedbackDesc">정답을 맞히면 원소의 과학적 특징을 배울 수 있고, 틀리면 오답노트에 자동으로 저장됩니다.</div>
+        </div>
+
+        <div class="next-action-row">
+          <button class="btn-primary" id="nextQuestionBtn" onclick="nextQuestion()">➡️ 다음 원소 문제 풀기</button>
+          <button class="btn-outline" onclick="goToMistakeTab()">📝 오답노트 바로가기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         [패널 2] 나만의 원소 오답노트
+         ======================================================================== -->
+    <section id="panel-notes" class="panel">
+      <div class="section-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <h2 style="font-size: 1.3rem; font-weight: 800;">📝 나만의 원소 오답노트</h2>
+            <p style="font-size: 0.92rem; color: var(--text-sub);">퀴즈에서 틀린 원소가 자동으로 기록됩니다. 나만의 암기 팁이나 헷갈린 이유를 직접 적어 보세요!</p>
+          </div>
+          <button class="btn-outline" onclick="clearAllMistakes()">🗑️ 오답노트 전체 비우기</button>
+        </div>
+
+        <div class="privacy-box">
+          <span style="font-size: 1.3rem;">🔒</span>
+          <div>
+            <strong>개인정보 입력 금지 안내:</strong> 오답 메모란에는 <strong>실명, 학번, 전화번호, 주소 등 개인정보를 절대 적지 마세요.</strong> 작성된 오답노트는 외부 서버로 전송되지 않으며 현재 브라우저 화면에서만 유지됩니다.
+          </div>
+        </div>
+
+        <div id="mistakeList" class="mistake-list"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         [패널 3] 핵심 원소 도감 (학습용 요약)
+         ======================================================================== -->
+    <section id="panel-book" class="panel">
+      <div class="section-card">
+        <h2 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 6px;">📖 중·고등 핵심 원소 25선 도감</h2>
+        <p style="font-size: 0.92rem; color: var(--text-sub); margin-bottom: 14px;">
+          퀴즈에 출제되는 원소들의 이름과 원소기호, 과학적 특징을 미리 살펴보세요.
+        </p>
+
+        <div class="filter-bar">
+          <button class="level-btn active" onclick="filterBook('all', this)">전체 보기 (25종)</button>
+          <button class="level-btn" onclick="filterBook('비금속', this)">비금속 원소</button>
+          <button class="level-btn" onclick="filterBook('금속', this)">금속 원소</button>
+          <button class="level-btn" onclick="filterBook('준금속', this)">준금속 원소</button>
+        </div>
+
+        <div id="encyclopediaGrid" class="encyclopedia-grid"></div>
+
+        <div class="science-disclaimer">
+          <strong>🔬 과학적 정확성 안내:</strong> 원소의 상태(고체·액체·기체) 및 반응성은 상온·상압(약 25°C, 1기압) 기준이며, 온도나 압력 조건에 따라 달라질 수 있습니다. 준금속(붕소, 규소 등)의 분류 기준은 교과 과정이나 학술 자료에 따라 일부 차이가 있을 수 있습니다.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /* ==========================================================================
+       1. 정확한 중·고등 과학 교과 기준 원소 데이터베이스 (25종)
+       ========================================================================== */
+    const ELEMENTS_DB = [
+      { num: 1,  symbol: 'H',  name: '수소',     category: '비금속', feature: '우주에서 가장 풍부하고 가벼운 원소로, 상온에서 무색·무취의 기체입니다.' },
+      { num: 2,  symbol: 'He', name: '헬륨',     category: '비금속', feature: '반응성이 매우 작은 비활성 기체로, 공기보다 가벼워 풍선이나 비행선에 쓰입니다.' },
+      { num: 3,  symbol: 'Li', name: '리튬',     category: '금속',   feature: '밀도가 가장 작은 금속으로, 스마트폰과 전기차의 이차 전지에 활용됩니다.' },
+      { num: 4,  symbol: 'Be', name: '베릴륨',   category: '금속',   feature: '가볍고 단단한 은백색 금속으로, 항공우주 부품이나 합금 재료에 쓰입니다.' },
+      { num: 5,  symbol: 'B',  name: '붕소',     category: '준금속', feature: '금속과 비금속의 중간 성질을 띠며, 내열 유리나 세제 원료에 이용됩니다.' },
+      { num: 6,  symbol: 'C',  name: '탄소',     category: '비금속', feature: '모든 유기물의 기본 뼈대가 되는 원소로, 흑연과 다이아몬드를 이룹니다.' },
+      { num: 7,  symbol: 'N',  name: '질소',     category: '비금속', feature: '지구 대기의 약 78%를 차지하는 기체로, 과자 봉지의 충전 기체로 쓰입니다.' },
+      { num: 8,  symbol: 'O',  name: '산소',     category: '비금속', feature: '생물의 호흡과 물질의 연소에 꼭 필요한 원소로, 대기의 약 21%를 차지합니다.' },
+      { num: 9,  symbol: 'F',  name: '플루오린', category: '비금속', feature: '반응성이 매우 큰 할로젠 원소로, 충치 예방용 치약이나 코팅제에 활용됩니다.' },
+      { num: 10, symbol: 'Ne', name: '네온',     category: '비금속', feature: '전류를 흘려주면 붉은 오렌지색 빛을 내는 비활성 기체로 네온사인에 쓰입니다.' },
+      { num: 11, symbol: 'Na', name: '나트륨',   category: '금속',   feature: '물과 격렬하게 반응하는 알칼리 금속이며, 염소와 결합해 소금(NaCl)을 만듭니다.' },
+      { num: 12, symbol: 'Mg', name: '마그네슘', category: '금속',   feature: '가볍고 튼튼해 노트북 외장재나 합금에 쓰이며, 연소 시 밝은 백색 빛을 냅니다.' },
+      { num: 13, symbol: 'Al', name: '알루미늄', category: '금속',   feature: '지각에 가장 풍부한 금속 원소로, 가볍고 녹이 잘 슬지 않아 캔과 포일에 쓰입니다.' },
+      { num: 14, symbol: 'Si', name: '규소',     category: '준금속', feature: '지각을 이루는 암석의 주성분이며, 반도체 웨이퍼와 유리 제조에 필수적입니다.' },
+      { num: 15, symbol: 'P',  name: '인',       category: '비금속', feature: '생명체의 DNA와 뼈를 구성하는 중요한 원소이며, 성냥이나 비료에 쓰입니다.' },
+      { num: 16, symbol: 'S',  name: '황',       category: '비금속', feature: '노란색 고체 비금속 원소로, 온천 수증기나 화산 지대 주변에서 볼 수 있습니다.' },
+      { num: 17, symbol: 'Cl', name: '염소',     category: '비금속', feature: '살균·표백 작용이 강해 수돗물 소독에 쓰이며, 나트륨과 결합해 소금을 이룹니다.' },
+      { num: 18, symbol: 'Ar', name: '아르곤',   category: '비금속', feature: '공기 중에 약 0.93% 존재하는 비활성 기체로, 전구 내부 충전 기체로 쓰입니다.' },
+      { num: 19, symbol: 'K',  name: '칼륨',     category: '금속',   feature: '라틴어 Kalium에서 유래한 기호 K를 쓰며, 식물의 성장에 꼭 필요한 비료 성분입니다.' },
+      { num: 20, symbol: 'Ca', name: '칼슘',     category: '금속',   feature: '사람의 뼈와 이를 구성하는 주요 원소이며, 석회석과 조개껍데기에도 풍부합니다.' },
+      { num: 26, symbol: 'Fe', name: '철',       category: '금속',   feature: '라틴어 Ferrum에서 유래한 기호 Fe를 쓰며, 건축·자동차 등 산업 전반에 널리 쓰입니다.' },
+      { num: 29, symbol: 'Cu', name: '구리',     category: '금속',   feature: '전기 전도성이 매우 뛰어나 전선의 재료로 널리 쓰이는 붉은빛 금속입니다.' },
+      { num: 30, symbol: 'Zn', name: '아연',     category: '금속',   feature: '철의 부식을 막는 도금 재료와 건전지 전극 등에 활용되는 금속 원소입니다.' },
+      { num: 47, symbol: 'Ag', name: '은',       category: '금속',   feature: '열과 전기 전도성이 가장 뛰어난 금속으로, 귀금속이나 정밀 전자 부품에 쓰입니다.' },
+      { num: 79, symbol: 'Au', name: '금',       category: '금속',   feature: '공기나 물에 거의 변하지 않는 안정한 귀금속으로, 장신구와 반도체 접점에 쓰입니다.' }
+    ];
+
+    /* ==========================================================================
+       2. 전역 퀴즈 상태 및 오답노트 상태 관리 (로컬 메모리 전용)
+       ========================================================================== */
+    const quizState = {
+      range: 'basic', // 'basic' (1~10), 'middle' (1~20), 'all' (전체)
+      showHint: true,
+      questionCount: 0,
+      score: 0,
+      correctCount: 0,
+      streak: 0,
+      currentElement: null,
+      lastElementNum: null,
+      answered: false,
+      // 오답 기록 배열: { num, element, wrongCount, lastPickedSymbol, memo, mastered }
+      mistakes: []
+    };
+
+    /* ==========================================================================
+       3. 공통 UI 헬퍼 함수
+       ========================================================================== */
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function switchTab(tabName, btnEl) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+      document.getElementById('panel-' + tabName).classList.add('active');
+      if (btnEl) btnEl.classList.add('active');
+
+      if (tabName === 'notes') {
+        renderMistakeList();
+      }
+    }
+
+    function goToMistakeTab() {
+      const notesBtn = document.querySelectorAll('.nav-btn')[1];
+      switchTab('notes', notesBtn);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /* ==========================================================================
+       4. 원소 이름 보고 원소기호 맞추기 퀴즈 로직
+       ========================================================================== */
+    function getPoolByRange() {
+      if (quizState.range === 'basic') {
+        return ELEMENTS_DB.filter(el => el.num <= 10);
+      }
+      if (quizState.range === 'middle') {
+        return ELEMENTS_DB.filter(el => el.num <= 20);
+      }
+      return ELEMENTS_DB;
+    }
+
+    function setRange(rangeKey, btnEl) {
+      quizState.range = rangeKey;
+      document.querySelectorAll('.control-bar .level-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+
+      const labelMap = {
+        basic: '초급 (원자번호 1~10번)',
+        middle: '중급 (원자번호 1~20번)',
+        all: '전체 (핵심 원소 25종)'
+      };
+      document.getElementById('rangeLabelBadge').textContent = labelMap[rangeKey];
+      nextQuestion();
+    }
+
+    function toggleQuestionHint() {
+      quizState.showHint = document.getElementById('showHintCheck').checked;
+      const hintEl = document.getElementById('questionElementHint');
+      hintEl.style.display = quizState.showHint ? 'block' : 'none';
+    }
+
+    function resetQuizStats() {
+      quizState.questionCount = 0;
+      quizState.score = 0;
+      quizState.correctCount = 0;
+      quizState.streak = 0;
+      updateStatsUI();
+      nextQuestion();
+      showToast('🔄 점수와 문제 수를 초기화했습니다.');
+    }
+
+    function nextQuestion() {
+      const pool = getPoolByRange();
+      // 직전 문제와 겹치지 않도록 출제
+      let candidates = pool.filter(el => el.num !== quizState.lastElementNum);
+      if (candidates.length === 0) candidates = pool;
+
+      const target = candidates[Math.floor(Math.random() * candidates.length)];
+      quizState.currentElement = target;
+      quizState.lastElementNum = target.num;
+      quizState.questionCount += 1;
+      quizState.answered = false;
+
+      // 상단 문제 번호 및 원소 이름 표시
+      document.getElementById('questionNumberBadge').textContent = `문제 ${quizState.questionCount}`;
+      document.getElementById('questionElementName').textContent = target.name;
+
+      const hintEl = document.getElementById('questionElementHint');
+      hintEl.textContent = `원자번호 ${target.num}번 · ${target.category}`;
+      hintEl.style.display = quizState.showHint ? 'block' : 'none';
+
+      // 오답 보기 3개 뽑기 (첫 글자가 비슷하거나 헷갈리기 쉬운 원소를 우선 포함)
+      const others = ELEMENTS_DB.filter(el => el.num !== target.num);
+      const sameFirstLetter = others.filter(el => el.symbol[0] === target.symbol[0]);
+      const rest = others.filter(el => el.symbol[0] !== target.symbol[0]);
+
+      const distractors = [
+        ...shuffleArray(sameFirstLetter),
+        ...shuffleArray(rest)
+      ].slice(0, 3);
+
+      const choices = shuffleArray([target, ...distractors]);
+      renderOptionButtons(choices);
+
+      setFeedback(
+        'neutral',
+        `💡 '${target.name}'의 원소기호는 무엇일까요?`,
+        '아래 4개의 원소기호 보기 중에서 알맞은 하나를 선택해 보세요.'
+      );
+    }
+
+    function renderOptionButtons(choices) {
+      const grid = document.getElementById('optionsGrid');
+      grid.innerHTML = '';
+
+      choices.forEach((el, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'symbol-option-btn';
+        btn.dataset.num = el.num;
+        btn.innerHTML = `
+          <span class="option-symbol-text">${el.symbol}</span>
+          <span class="option-hint-text">보기 ${idx + 1}</span>
+        `;
+        btn.addEventListener('click', () => handleOptionSelect(el, btn));
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleOptionSelect(selectedEl, clickedBtn) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+
+      const target = quizState.currentElement;
+      const allButtons = document.querySelectorAll('.symbol-option-btn');
+
+      allButtons.forEach(btn => {
+        btn.disabled = true;
+        const btnNum = Number(btn.dataset.num);
+        const btnElData = ELEMENTS_DB.find(item => item.num === btnNum);
+
+        // 정답 버튼 초록색 강조
+        if (btnNum === target.num) {
+          btn.classList.add('correct');
+          btn.querySelector('.option-hint-text').textContent = `⭕ 정답 (${target.name})`;
+        } else if (btnElData) {
+          btn.querySelector('.option-hint-text').textContent = `${btnElData.name}`;
+        }
+      });
+
+      if (selectedEl.num === target.num) {
+        // 정답 처리
+        quizState.score += 10;
+        quizState.correctCount += 1;
+        quizState.streak += 1;
+
+        setFeedback(
+          'match',
+          `⭕ 정답입니다! '${target.name}'의 원소기호는 [ ${target.symbol} ] 입니다.`,
+          `🔬 과학 특징: ${target.feature}`
+        );
+      } else {
+        // 오답 처리 및 오답노트 자동 기록
+        clickedBtn.classList.add('wrong');
+        clickedBtn.querySelector('.option-hint-text').textContent = `ㅋ 오답 (${selectedEl.name})`;
+        quizState.streak = 0;
+
+        recordMistake(target, selectedEl.symbol);
+
+        setFeedback(
+          'mismatch',
+          `ㅋ 틀렸어요! '${target.name}'의 원소기호는 [ ${target.symbol} ] 입니다. (선택한 기호: ${selectedEl.symbol} - ${selectedEl.name})`,
+          `📝 오답노트에 '${target.name} (${target.symbol})' 원소가 자동 기록되었습니다. 오답노트 탭에서 나만의 암기 팁을 적어 보세요!`
+        );
+      }
+
+      updateStatsUI();
+    }
+
+    /* ==========================================================================
+       5. 피드백 배너, 점수판, 오답노트 및 도감 렌더링 함수
+       ========================================================================== */
+    function setFeedback(type, title, desc) {
+      const banner = document.getElementById('feedbackBanner');
+      const titleEl = document.getElementById('feedbackTitle');
+      const descEl = document.getElementById('feedbackDesc');
+
+      banner.className = 'feedback-banner';
+      if (type === 'match') banner.classList.add('match');
+      if (type === 'mismatch') banner.classList.add('mismatch');
+
+      titleEl.textContent = title;
+      descEl.textContent = desc;
+    }
+
+    function updateStatsUI() {
+      document.getElementById('scoreVal').textContent = `${quizState.score}점`;
+      document.getElementById('correctVal').textContent = `${quizState.correctCount}문제`;
+      document.getElementById('streakVal').textContent = `${quizState.streak}연속`;
+
+      const unmasteredCount = quizState.mistakes.filter(m => !m.mastered).length;
+      document.getElementById('mistakeCountVal').textContent = `${quizState.mistakes.length}개`;
+      document.getElementById('mistakeBadge').textContent = unmasteredCount;
+    }
+
+    function recordMistake(elementObj, pickedSymbol) {
+      const existing = quizState.mistakes.find(item => item.num === elementObj.num);
+      if (existing) {
+        existing.wrongCount += 1;
+        existing.lastPickedSymbol = pickedSymbol;
+        existing.mastered = false;
+      } else {
+        quizState.mistakes.unshift({
+          num: elementObj.num,
+          element: elementObj,
+          wrongCount: 1,
+          lastPickedSymbol: pickedSymbol,
+          memo: '',
+          mastered: false
+        });
+      }
+      updateStatsUI();
+    }
+
+    function renderMistakeList() {
+      const listEl = document.getElementById('mistakeList');
+      if (quizState.mistakes.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align: center; padding: 36px 16px; color: var(--text-muted); background: #fff5f8; border-radius: var(--radius-md); border: 1.5px dashed var(--border);">
+            <div style="font-size: 2rem; margin-bottom: 8px;">🎉</div>
+            <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-sub); margin-bottom: 4px;">아직 틀린 원소가 없습니다!</div>
+            <div style="font-size: 0.9rem;">퀴즈를 풀다가 틀린 원소가 생기면 이곳에 자동으로 정리됩니다.</div>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      quizState.mistakes.forEach(item => {
+        const el = item.element;
+        const card = document.createElement('div');
+        card.className = `mistake-item ${item.mastered ? 'mastered' : ''}`;
+
+        card.innerHTML = `
+          <div class="mistake-header">
+            <div class="mistake-pair-badges">
+              <span class="el-chip">원자번호 ${el.num}번 · ${el.name} → ${el.symbol}</span>
+              <span class="wrong-choice-chip">최근 오답 선택: ${item.lastPickedSymbol}</span>
+              <span class="wrong-count-badge">${item.wrongCount}회 틀림</span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn-outline" onclick="toggleMastered(${el.num})">
+                ${item.mastered ? '✅ 복습 완료됨 (취소)' : '☑️ 암기 완료 체크'}
+              </button>
+              <button class="btn-outline" onclick="removeMistake(${el.num})">삭제</button>
+            </div>
+          </div>
+
+          <div class="info-mini-card">
+            <strong>🔬 핵심 과학 특징 (${el.category}):</strong> ${el.feature}
+          </div>
+
+          <div class="memo-area">
+            <input
+              type="text"
+              class="memo-input"
+              id="memo-input-${el.num}"
+              maxlength="100"
+              placeholder="나만의 암기 팁이나 헷갈린 이유를 적어 보세요 (예: 칼륨은 K, 칼슘은 Ca!)"
+              value="${escapeHtml(item.memo)}"
+            />
+            <button class="btn-primary" onclick="saveMistakeMemo(${el.num})">💾 메모 저장</button>
+          </div>
+          ${item.memo ? `<div class="saved-memo-view">📌 나의 오답 메모: ${escapeHtml(item.memo)}</div>` : ''}
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function saveMistakeMemo(num) {
+      const inputEl = document.getElementById(`memo-input-${num}`);
+      if (!inputEl) return;
+
+      const rawText = inputEl.value.trim();
+
+      // 개인정보(전화번호·주민번호 형태 숫자열) 입력 방지 필터
+      const phonePattern = /(\d{2,3}[-\s]?\d{3,4}[-\s]?\d{4})|(\d{6}[-\s]?\d{7})/;
+      if (phonePattern.test(rawText)) {
+        showToast('⚠️ 개인정보(연락처·번호 등)는 오답노트에 적을 수 없어요!');
+        return;
+      }
+
+      const target = quizState.mistakes.find(m => m.num === num);
+      if (target) {
+        target.memo = rawText;
+        renderMistakeList();
+        showToast('💾 오답 메모가 저장되었습니다!');
+      }
+    }
+
+    function toggleMastered(num) {
+      const target = quizState.mistakes.find(m => m.num === num);
+      if (target) {
+        target.mastered = !target.mastered;
+        updateStatsUI();
+        renderMistakeList();
+        showToast(target.mastered ? '✅ 암기 완료로 표시했습니다!' : '🔄 다시 복습할 원소로 변경했습니다.');
+      }
+    }
+
+    function removeMistake(num) {
+      quizState.mistakes = quizState.mistakes.filter(m => m.num !== num);
+      updateStatsUI();
+      renderMistakeList();
+      showToast('🗑️ 해당 항목을 오답노트에서 삭제했습니다.');
+    }
+
+    function clearAllMistakes() {
+      if (quizState.mistakes.length === 0) {
+        showToast('비울 오답 기록이 없습니다.');
+        return;
+      }
+      quizState.mistakes = [];
+      updateStatsUI();
+      renderMistakeList();
+      showToast('🗑️ 오답노트를 모두 비웠습니다.');
+    }
+
+    function filterBook(category, btnEl) {
+      document.querySelectorAll('#panel-book .filter-bar .level-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderEncyclopedia(category);
+    }
+
+    function renderEncyclopedia(category = 'all') {
+      const grid = document.getElementById('encyclopediaGrid');
+      const filtered = category === 'all'
+        ? ELEMENTS_DB
+        : ELEMENTS_DB.filter(el => el.category === category);
+
+      grid.innerHTML = '';
+      filtered.forEach(el => {
+        let typeClass = 'type-nonmetal';
+        if (el.category === '금속') typeClass = 'type-metal';
+        if (el.category === '준금속') typeClass = 'type-metalloid';
+
+        const card = document.createElement('div');
+        card.className = 'el-card';
+        card.innerHTML = `
+          <div>
+            <div class="el-card-top">
+              <span class="el-num">No. ${el.num}</span>
+              <span class="el-type ${typeClass}">${el.category}</span>
+            </div>
+            <div class="el-main-row">
+              <span class="el-sym">${el.symbol}</span>
+              <span class="el-kor">${el.name}</span>
+            </div>
+          </div>
+          <p class="el-feature">${el.feature}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    /* ==========================================================================
+       6. 초기 실행 (페이지 로드 시 첫 문제 및 도감 초기화)
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderEncyclopedia('all');
+      updateStatsUI();
+      nextQuestion();
+    });
+  </script>
+</body>
+</html>
