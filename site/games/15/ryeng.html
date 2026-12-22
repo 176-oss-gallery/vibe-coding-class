@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니 발전소 도시 키우기 (에너지와 회로)</title>
+<style>
+  /* ================= 기본 스타일 & 반응형 레이아웃 (~800px~960px 최적화) ================= */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+    background: radial-gradient(circle at top, #0f172a 0%, #050811 100%);
+    color: #f8fafc;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 10px;
+  }
+
+  #app-shell {
+    width: 100%;
+    max-width: 920px;
+    background: #111a2e;
+    border: 2px solid #283a5c;
+    border-radius: 18px;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ================= 1. 첫 화면 (타이틀 & 전압 난이도 선택) ================= */
+  #start-screen {
+    padding: 28px 22px;
+    text-align: center;
+    background: radial-gradient(circle at top, #172a54 0%, #0a1020 85%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 620px;
+  }
+
+  .pill-tag {
+    background: rgba(56, 189, 248, 0.15);
+    color: #7dd3fc;
+    border: 1px solid #38bdf8;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+
+  .hero-emojis {
+    font-size: 40px;
+    letter-spacing: 6px;
+    margin-bottom: 8px;
+    animation: bobbing 2.8s ease-in-out infinite;
+  }
+
+  @keyframes bobbing {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
+  #start-screen h1 {
+    font-size: 28px;
+    font-weight: 900;
+    color: #ffffff;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 14px rgba(56, 189, 248, 0.4);
+  }
+
+  .hero-sub {
+    font-size: 13.5px;
+    color: #cbd5e1;
+    max-width: 720px;
+    line-height: 1.55;
+    margin-bottom: 16px;
+  }
+
+  .rule-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 820px;
+    margin-bottom: 16px;
+  }
+
+  .rule-card {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #33486e;
+    border-radius: 12px;
+    padding: 11px;
+    text-align: left;
+  }
+
+  .rule-card h3 {
+    font-size: 13px;
+    color: #fbbf24;
+    margin-bottom: 4px;
+  }
+
+  .rule-card p {
+    font-size: 11.5px;
+    color: #cbd5e1;
+    line-height: 1.45;
+  }
+
+  .volt-box {
+    width: 100%;
+    max-width: 820px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid #38bdf8;
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 18px;
+  }
+
+  .volt-box-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #7dd3fc;
+    margin-bottom: 10px;
+  }
+
+  .volt-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .volt-btn {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 11px;
+    padding: 11px 8px;
+    color: #f8fafc;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .volt-btn:hover {
+    border-color: #94a3b8;
+  }
+
+  .volt-btn.active {
+    background: #172554;
+    border-color: #fbbf24;
+    box-shadow: 0 0 15px rgba(251, 191, 36, 0.35);
+  }
+
+  .volt-badge {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fbbf24;
+  }
+
+  .volt-val {
+    font-size: 18px;
+    font-weight: 900;
+    color: #38bdf8;
+    margin: 2px 0;
+  }
+
+  .volt-desc {
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.35;
+  }
+
+  #btn-start-game {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    border: none;
+    padding: 14px 44px;
+    font-size: 17px;
+    font-weight: 900;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(245, 158, 11, 0.45);
+    transition: transform 0.15s;
+  }
+
+  #btn-start-game:hover {
+    transform: translateY(-2px);
+  }
+
+  /* ================= 2. 게임 화면 ================= */
+  #game-screen {
+    display: none;
+    flex-direction: column;
+  }
+
+  /* 상단: 등급/목표, 제한시간, 총 생산 전력(W), 에너지(Pt), 안정도, 과열도, 일시정지 */
+  #top-hud {
+    background: #090f1d;
+    border-bottom: 1px solid #263654;
+    padding: 9px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lv-goal-panel {
+    background: #152038;
+    border: 1px solid #38bdf8;
+    border-radius: 10px;
+    padding: 6px 10px;
+    min-width: 215px;
+  }
+
+  .lv-goal-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .lv-pill {
+    background: #0284c7;
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 5px;
+    margin-right: 4px;
+  }
+
+  .goal-track {
+    width: 100%;
+    height: 8px;
+    background: #080d18;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid #334155;
+  }
+
+  #goal-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    transition: width 0.15s;
+  }
+
+  .hud-stats {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    background: #152038;
+    border: 1px solid #2b3c5c;
+    border-radius: 9px;
+    padding: 4px 8px;
+    text-align: center;
+    min-width: 74px;
+  }
+
+  .stat-chip small {
+    display: block;
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+
+  .stat-chip strong {
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  .hud-controls {
+    display: flex;
+    gap: 6px;
+  }
+
+  .hud-btn {
+    background: #22304d;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .hud-btn:hover {
+    background: #334155;
+  }
+
+  .hud-btn.paused-state {
+    background: #d97706;
+    border-color: #fbbf24;
+    color: #ffffff;
+  }
+
+  /* 위기 경보 & 안전 전류 배너 */
+  #status-banner {
+    background: #132247;
+    border-bottom: 1px solid #1e3a8a;
+    padding: 7px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  #status-banner.warn {
+    background: #422006;
+    border-bottom-color: #d97706;
+    color: #fef08a;
+  }
+
+  #status-banner.danger {
+    background: #450a0a;
+    border-bottom-color: #dc2626;
+    color: #fecaca;
+  }
+
+  .range-badge {
+    background: #090f1d;
+    border: 1px solid #38bdf8;
+    color: #7dd3fc;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* 중앙: 좌측 회로 캔버스 + 우측 계측 & 회로 제어 */
+  #center-area {
+    display: grid;
+    grid-template-columns: 1.22fr 0.78fr;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #090f1d;
+  }
+
+  .canvas-box {
+    background: #111a2e;
+    border: 1px solid #283a5c;
+    border-radius: 14px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #circuit-canvas {
+    width: 100%;
+    height: 270px;
+    background: radial-gradient(circle at center, #1a2947 0%, #080d18 100%);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    display: block;
+    cursor: pointer;
+  }
+
+  .canvas-meta {
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+
+  .right-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .vri-card {
+    background: #152038;
+    border: 1px solid #2b3c5c;
+    border-radius: 12px;
+    padding: 9px 10px;
+  }
+
+  .vri-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .vri-cell {
+    background: #090f1d;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 5px 4px;
+    text-align: center;
+  }
+
+  .vri-cell span {
+    display: block;
+    font-size: 10px;
+    color: #94a3b8;
+  }
+
+  .vri-cell strong {
+    font-size: 13.5px;
+    font-weight: 900;
+  }
+
+  .gauge-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+
+  .gauge-bar {
+    position: relative;
+    width: 100%;
+    height: 11px;
+    background: #060912;
+    border-radius: 999px;
+    border: 1px solid #334155;
+    overflow: hidden;
+  }
+
+  #gauge-safe {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(16, 185, 129, 0.38);
+    border-left: 2px solid #10b981;
+    border-right: 2px solid #ef4444;
+  }
+
+  #gauge-needle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: #fbbf24;
+    box-shadow: 0 0 6px #fbbf24;
+    transition: left 0.1s;
+  }
+
+  .switch-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .ctrl-btn {
+    padding: 9px 8px;
+    border: none;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  .ctrl-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  #btn-series {
+    background: #fbbf24;
+    color: #451a03;
+  }
+
+  #btn-parallel {
+    background: #38bdf8;
+    color: #082f49;
+  }
+
+  .ctrl-btn.mode-selected {
+    outline: 3px solid #ffffff;
+  }
+
+  #btn-power-toggle {
+    grid-column: span 2;
+    background: #10b981;
+    color: #064e3b;
+    padding: 8px;
+  }
+
+  #btn-power-toggle.is-off {
+    background: #ef4444;
+    color: #ffffff;
+  }
+
+  #btn-repair-wire {
+    grid-column: span 2;
+    background: #26334d;
+    color: #94a3b8;
+    padding: 9px;
+    font-size: 12.5px;
+  }
+
+  #btn-repair-wire.urgent {
+    background: #dc2626;
+    color: #ffffff;
+    animation: urgentPulse 0.65s infinite;
+  }
+
+  @keyframes urgentPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+    50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+  }
+
+  /* ================= 하단: 가격 오름차순 상점 + 터치 시 자동 일시정지 '회로 과학 탐구 노트' 칸 ================= */
+  #bottom-area {
+    background: #152038;
+    border-top: 1px solid #283a5c;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1.55fr 0.75fr;
+    gap: 10px;
+  }
+
+  .shop-panel-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 7px;
+  }
+
+  .shop-panel-title span {
+    font-size: 10.5px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  #shop-list {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+
+  .shop-card {
+    background: #090f1d;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 6px 4px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .shop-card.owned {
+    border-color: #38bdf8;
+  }
+
+  .sc-icon { font-size: 17px; }
+  .sc-name { font-size: 10.5px; font-weight: 800; color: #f1f5f9; margin-top: 2px; }
+  .sc-cnt { font-size: 9.5px; color: #38bdf8; font-weight: 700; }
+  .sc-eff { font-size: 9.5px; color: #94a3b8; line-height: 1.25; margin: 2px 0 4px; }
+
+  .sc-btn {
+    width: 100%;
+    padding: 5px 2px;
+    border: none;
+    border-radius: 6px;
+    background: #10b981;
+    color: #064e3b;
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .sc-btn:disabled {
+    background: #283548;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+
+  /* 터치 시 일시정지되며 설명 창이 열리는 전용 '회로 과학 탐구 노트' 칸 */
+  #note-trigger-box {
+    background: linear-gradient(145deg, #172a54 0%, #0e1930 100%);
+    border: 2px solid #38bdf8;
+    border-radius: 12px;
+    padding: 9px 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.12s, box-shadow 0.15s;
+  }
+
+  #note-trigger-box:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3);
+  }
+
+  .note-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #7dd3fc;
+    margin-bottom: 4px;
+  }
+
+  .note-tap-badge {
+    background: #fbbf24;
+    color: #451a03;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .note-preview-text {
+    font-size: 10.5px;
+    color: #e2e8f0;
+    line-height: 1.38;
+  }
+
+  .note-preview-foot {
+    margin-top: 5px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #fde047;
+    text-align: right;
+  }
+
+  /* ================= 토스트 & 모달(회로 과학 탐구 노트 창 / 게임 오버 창) ================= */
+  #toast-msg {
+    position: absolute;
+    top: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(9, 15, 29, 0.96);
+    border: 1px solid #fbbf24;
+    color: #fef08a;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  #toast-msg.visible {
+    opacity: 1;
+  }
+
+  .modal-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 7, 15, 0.88);
+    z-index: 70;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .modal-panel {
+    background: #152038;
+    border: 2px solid #38bdf8;
+    border-radius: 16px;
+    max-width: 660px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  .modal-panel.gameover-panel {
+    border-color: #ef4444;
+    text-align: center;
+  }
+
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .modal-head h2 {
+    font-size: 18px;
+    font-weight: 900;
+    color: #7dd3fc;
+  }
+
+  .note-section {
+    background: #090f1d;
+    border: 1px solid #2b3c5c;
+    border-radius: 11px;
+    padding: 11px 13px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.52;
+    color: #e2e8f0;
+  }
+
+  .note-section h3 {
+    font-size: 13px;
+    color: #fbbf24;
+    margin-bottom: 5px;
+  }
+
+  .ohm-tri-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-top: 6px;
+  }
+
+  .ohm-formula-box {
+    background: #111a2e;
+    border: 1px solid #38bdf8;
+    border-radius: 8px;
+    padding: 7px;
+    text-align: center;
+    font-size: 11.5px;
+  }
+
+  .ohm-formula-box strong {
+    display: block;
+    font-size: 13.5px;
+    color: #34d399;
+    margin-bottom: 2px;
+  }
+
+  .self-calc-box {
+    background: #172554;
+    border: 1px solid #60a5fa;
+    border-radius: 11px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .self-calc-box h3 {
+    font-size: 13px;
+    color: #fde047;
+    margin-bottom: 5px;
+  }
+
+  .calc-input-group {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  #calc-answer-input {
+    width: 120px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #38bdf8;
+    background: #090f1d;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  #btn-check-calc {
+    padding: 7px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #10b981;
+    color: #064e3b;
+    font-size: 12.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  #calc-result-msg {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  #btn-resume-from-note {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    background: #f59e0b;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .go-reason {
+    background: #090f1d;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: left;
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin: 12px 0;
+  }
+
+  .go-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .go-stat {
+    background: #090f1d;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 8px;
+  }
+
+  .go-stat span { display: block; font-size: 10.5px; color: #94a3b8; }
+  .go-stat strong { font-size: 14px; color: #fbbf24; }
+
+  #btn-restart-game {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  @media (max-width: 820px) {
+    #center-area, #bottom-area { grid-template-columns: 1fr; }
+    .rule-cards, .volt-grid, .ohm-tri-grid { grid-template-columns: 1fr; }
+    #shop-list { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <div id="toast-msg">알림</div>
+
+  <!-- ================= 첫 화면 ================= -->
+  <div id="start-screen">
+    <div class="pill-tag">⚡ 중·고등 과학 수업용 · 전기 회로와 전류(I, V, R) 인터랙티브 시뮬레이션</div>
+    <div class="hero-emojis">🔋⚡🏙️🔌</div>
+    <h1>미니 발전소 도시 키우기 (에너지와 회로)</h1>
+    <p class="hero-sub">
+      초반에는 <strong>가로등 1개</strong>로 단순한 회로를 시작해, 레벨이 오를수록 <strong>전차·연구소·스마트 팩토리·우주 관제센터</strong> 등 새로운 도시 기기가 연결됩니다.<br>
+      <strong>직렬/병렬 스위칭</strong>으로 적정 전류 구간을 지키며 과열을 막고, 직렬 단선 위기를 제한 시간 내에 수동 복구해 목표 에너지를 달성하세요!
+    </p>
+
+    <div class="rule-cards">
+      <div class="rule-card">
+        <h3>⚡ 직렬 vs 병렬 연결</h3>
+        <p>
+          • <strong>직렬:</strong> 전압(V = N×V₀)이 커져 강한 전류가 흐르지만, 단선 시 전체 정전(0A) 및 급격한 과열이 발생합니다.<br>
+          • <strong>병렬:</strong> 전압(V = V₀)이 유지되고 저항이 줄어 냉각에 유리하며, 단선 시 우회 경로가 작동합니다.
+        </p>
+      </div>
+      <div class="rule-card">
+        <h3>🔥 가파른 과열 & 단선 타이머</h3>
+        <p>
+          • 과열도가 빠르게 변하므로 스위치(ON/OFF)와 직렬/병렬 전환을 수시로 조절하세요.<br>
+          • 직렬 단선 시 <strong>초기 5.0초</strong>(레벨 상승 시 점점 단축) 내에 수동 복구하지 못하면 게임 오버됩니다.
+        </p>
+      </div>
+      <div class="rule-card">
+        <h3>📘 회로 과학 탐구 노트</h3>
+        <p>
+          • 하단의 <strong>[회로 과학 탐구 노트]</strong> 칸을 터치하면 게임이 즉시 멈추고 옴의 법칙(I=V/R, R=V/I, V=I·R) 설명과 <strong>스스로 계산해 보기</strong> 문제가 열립니다.
+        </p>
+      </div>
+    </div>
+
+    <div class="volt-box">
+      <div class="volt-box-title">🎚️ 전지 1개 전압(V₀) 선택 — 난이도 설정 (내부저항 r_int = 0.5Ω)</div>
+      <div class="volt-grid" id="volt-grid">
+        <button type="button" class="volt-btn active" data-v0="1.5" data-label="초급 (1.5V)">
+          <div class="volt-badge">🌱 초급</div>
+          <div class="volt-val">1.5 V</div>
+          <div class="volt-desc">기본 전지 전압. 회로 계산과 직렬·병렬 전환 흐름을 익히기 좋습니다.</div>
+        </button>
+        <button type="button" class="volt-btn" data-v0="3.0" data-label="중급 (3.0V)">
+          <div class="volt-badge">⚡ 중급</div>
+          <div class="volt-val">3.0 V</div>
+          <div class="volt-desc">직렬 연결 시 전압이 높아져 전류와 과열도가 빠르게 상승합니다.</div>
+        </button>
+        <button type="button" class="volt-btn" data-v0="4.5" data-label="고급 (4.5V)">
+          <div class="volt-badge">🔥 고급</div>
+          <div class="volt-val">4.5 V</div>
+          <div class="volt-desc">고전압 모드. 빈번한 직렬/병렬 스위칭과 냉각 타이밍이 필수입니다.</div>
+        </button>
+      </div>
+    </div>
+
+    <button type="button" id="btn-start-game">⚡ 발전소 가동 시작</button>
+  </div>
+
+  <!-- ================= 게임 플레이 화면 ================= -->
+  <div id="game-screen">
+    <!-- 상단: 등급/목표, 제한시간, 총 생산 전력(W), 에너지(Pt), 안정도, 과열도, 일시정지 -->
+    <div id="top-hud">
+      <div class="lv-goal-panel">
+        <div class="lv-goal-top">
+          <span><span class="lv-pill" id="hud-lv">Lv.1</span><span id="hud-lv-name">가로등 골목</span></span>
+          <span id="hud-goal" style="color:#fbbf24;">0 / 100 Pt</span>
+        </div>
+        <div class="goal-track">
+          <div id="goal-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-chip">
+          <small>남은 시간</small>
+          <strong id="hud-time" style="color:#f472b6;">45.0s</strong>
+        </div>
+        <div class="stat-chip">
+          <small>총 생산 전력</small>
+          <strong id="hud-power" style="color:#34d399;">0.0 W</strong>
+        </div>
+        <div class="stat-chip">
+          <small>보유 에너지</small>
+          <strong id="hud-energy" style="color:#fbbf24;">0 Pt</strong>
+        </div>
+        <div class="stat-chip">
+          <small>도시 안정도</small>
+          <strong id="hud-stab" style="color:#38bdf8;">100%</strong>
+        </div>
+        <div class="stat-chip">
+          <small>회로 과열도</small>
+          <strong id="hud-heat" style="color:#f87171;">0%</strong>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" class="hud-btn" id="btn-pause-top">⏸ 일시정지</button>
+        <button type="button" class="hud-btn" id="btn-sound-top">🔊 소리 켬</button>
+      </div>
+    </div>
+
+    <!-- 상단 경보 & 적정 전류 범위 배너 -->
+    <div id="status-banner">
+      <span id="banner-msg">💡 적정 전류 구간을 유지하며 직렬/병렬 전환으로 에너지를 모으세요!</span>
+      <span class="range-badge" id="banner-range">적정 전류: 0.30A ~ 1.10A</span>
+    </div>
+
+    <!-- 중앙: 좌측 회로 캔버스 + 우측 계측 & 회로 제어 -->
+    <div id="center-area">
+      <div class="canvas-box">
+        <canvas id="circuit-canvas" width="540" height="270"></canvas>
+        <div class="canvas-meta">
+          <span id="canvas-devices-info">연결 기기(1종): 💡 가로등(4.0Ω)</span>
+          <span id="canvas-diff-info" style="color:#7dd3fc; font-weight:800;">초급 (1.5V)</span>
+        </div>
+      </div>
+
+      <div class="right-controls">
+        <div class="vri-card">
+          <div class="vri-row">
+            <div class="vri-cell">
+              <span>전체 전압 (V)</span>
+              <strong id="vri-v" style="color:#60a5fa;">3.0 V</strong>
+            </div>
+            <div class="vri-cell">
+              <span>전체 저항 (R)</span>
+              <strong id="vri-r" style="color:#c084fc;">5.00 Ω</strong>
+            </div>
+            <div class="vri-cell">
+              <span>전류 (I = V/R)</span>
+              <strong id="vri-i" style="color:#fde047;">0.60 A</strong>
+            </div>
+          </div>
+
+          <div class="gauge-top">
+            <span style="color:#cbd5e1;">전류 안전 구간 게이지</span>
+            <span id="gauge-state-text" style="color:#34d399;">적정 전류</span>
+          </div>
+          <div class="gauge-bar">
+            <div id="gauge-safe" style="left:20%; width:40%;"></div>
+            <div id="gauge-needle" style="left:35%;"></div>
+          </div>
+        </div>
+
+        <div class="switch-grid">
+          <button type="button" class="ctrl-btn mode-selected" id="btn-series">⚡ 직렬 연결</button>
+          <button type="button" class="ctrl-btn" id="btn-parallel">🔀 병렬 연결</button>
+          <button type="button" class="ctrl-btn" id="btn-power-toggle">🔌 메인 스위치: ON</button>
+          <button type="button" class="ctrl-btn" id="btn-repair-wire" disabled>🔧 직렬 단선 없음 (정상)</button>
+        </div>
+
+        <div class="vri-card" style="font-size:11px; color:#cbd5e1; line-height:1.42;">
+          <strong style="color:#fbbf24;">🎯 수동 전력 운영 팁</strong><br>
+          • 수동 터빈 없이 <strong>직렬/병렬 전환</strong>과 <strong>스위치 ON/OFF</strong>만으로 전류를 조절합니다.<br>
+          • 적정 전류 구간에 머물면 에너지가 빠르게 쌓이고, 과전류 시 과열도가 급상승합니다!
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단: 가격 오름차순 부품/확장 상점 + 터치 시 자동 일시정지 '회로 과학 탐구 노트' 칸 -->
+    <div id="bottom-area">
+      <div>
+        <div class="shop-panel-title">
+          <span>🛒 부품 및 도시 확장 (가격 오름차순)</span>
+          <span>구매 시 보유 에너지(Pt) 차감</span>
+        </div>
+        <div id="shop-list"></div>
+      </div>
+
+      <!-- 터치/클릭 시 게임이 즉시 멈추고 전용 설명 팝업이 뜨는 칸 -->
+      <div id="note-trigger-box" role="button" tabindex="0" aria-label="회로 과학 탐구 노트 열기">
+        <div class="note-box-header">
+          <span>📘 회로 과학 탐구 노트</span>
+          <span class="note-tap-badge">터치 시 정지</span>
+        </div>
+        <div class="note-preview-text" id="note-box-summary">
+          옴의 법칙(I=V/R, R=V/I, V=I·R)과 직렬·병렬 회로의 원리를 한눈에 정리하고, 직접 전류를 계산해 보세요!
+        </div>
+        <div class="note-preview-foot">▶ 눌러서 일시정지 &amp; 탐구 창 열기</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 회로 과학 탐구 노트 전용 설명 & 자가 계산 모달 ================= -->
+  <div id="note-modal" class="modal-overlay">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2>📘 회로 과학 탐구 노트 (일시정지 상태)</h2>
+        <span style="font-size:11.5px; color:#fbbf24; font-weight:800;">⏸ 게임 일시정지 중</span>
+      </div>
+
+      <div class="note-section">
+        <h3>1. 전류(I), 전압(V), 저항(R)의 관계 (옴의 법칙)</h3>
+        <p>
+          도선에 흐르는 <strong>전류(I, 단위: A)</strong>는 <strong>전압(V, 단위: V)</strong>에 비례하고, <strong>전기 저항(R, 단위: Ω)</strong>에 반비례합니다.
+          식 변형을 통해 저항(R)이나 전압(V)도 구할 수 있습니다.
+        </p>
+        <div class="ohm-tri-grid">
+          <div class="ohm-formula-box">
+            <strong>I = V / R</strong>
+            전류(A) = 전압(V) ÷ 저항(Ω)
+          </div>
+          <div class="ohm-formula-box">
+            <strong>R = V / I</strong>
+            저항(Ω) = 전압(V) ÷ 전류(A)
+          </div>
+          <div class="ohm-formula-box">
+            <strong>V = I × R</strong>
+            전압(V) = 전류(A) × 저항(Ω)
+          </div>
+        </div>
+      </div>
+
+      <div class="note-section">
+        <h3>2. 전지의 직렬 연결 vs 병렬 연결 특징</h3>
+        <p>
+          • <strong>직렬 연결:</strong> 전지의 (+)(-)극을 이어 붙입니다. 전체 전압은 <strong>V = N × V₀</strong>로 커져 강한 전류가 흐르지만, 전체 저항(<strong>R = R_부하 + N × 0.5Ω</strong>)도 늘어나며 <strong>한 곳이 단선되면 전류가 흐르지 못합니다(0A).</strong><br>
+          • <strong>병렬 연결:</strong> 전지의 (+)극끼리, (-)극끼리 나란히 연결합니다. 전체 전압은 전지 1개와 같은 <strong>V = V₀</strong>로 유지되며, 내부저항 병렬 효과(<strong>0.5Ω ÷ N_정상</strong>)와 <strong>우회 경로</strong> 덕분에 과열 냉각과 단선 대처에 유리합니다.
+        </p>
+      </div>
+
+      <div class="note-section" id="live-note-calc">
+        <h3>3. 현재 회로 실시간 계산 과정</h3>
+        <div id="modal-live-math">계산 중...</div>
+      </div>
+
+      <div class="self-calc-box">
+        <h3>4. 스스로 계산해 보기 (일시정지 탐구 퀴즈)</h3>
+        <p id="self-calc-question" style="font-size:12px; color:#f8fafc; line-height:1.45;">
+          문제를 불러오는 중...
+        </p>
+        <div class="calc-input-group">
+          <input type="number" step="0.01" id="calc-answer-input" placeholder="예: 0.60">
+          <button type="button" id="btn-check-calc">정답 확인 (+안정도/냉각)</button>
+        </div>
+        <div id="calc-result-msg"></div>
+      </div>
+
+      <button type="button" id="btn-resume-from-note">▶ 노트 닫고 게임 재개하기</button>
+    </div>
+  </div>
+
+  <!-- ================= 게임 오버 모달 ================= -->
+  <div id="gameover-modal" class="modal-overlay">
+    <div class="modal-panel gameover-panel">
+      <h2 id="go-title" style="color:#f87171; font-size:21px; margin-bottom:6px;">💥 게임 오버</h2>
+      <div class="go-reason" id="go-reason">원인 설명</div>
+      <div class="go-stats">
+        <div class="go-stat">
+          <span>도달 등급</span>
+          <strong id="go-lv">Lv.1</strong>
+        </div>
+        <div class="go-stat">
+          <span>최종 에너지</span>
+          <strong id="go-pt">0 Pt</strong>
+        </div>
+        <div class="go-stat">
+          <span>탐구 퀴즈 정답</span>
+          <strong id="go-quiz">0회</strong>
+        </div>
+      </div>
+      <button type="button" id="btn-restart-game">🔄 처음 화면으로 돌아가기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  /* =========================================================================
+     1. 효과음 (반드시 버튼/사용자 클릭 이후에만 AudioContext 생성 및 재생)
+     ========================================================================= */
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function unlockAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playSfx(kind) {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (kind === "click") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, t);
+        osc.frequency.exponentialRampToValueAtTime(760, t + 0.06);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        osc.start(t);
+        osc.stop(t + 0.07);
+      } else if (kind === "buy") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, t);
+        osc.frequency.setValueAtTime(880, t + 0.07);
+        gain.gain.setValueAtTime(0.13, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        osc.start(t);
+        osc.stop(t + 0.17);
+      } else if (kind === "levelup") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, t);
+        osc.frequency.setValueAtTime(659.25, t + 0.08);
+        osc.frequency.setValueAtTime(783.99, t + 0.16);
+        osc.frequency.setValueAtTime(1046.5, t + 0.24);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        osc.start(t);
+        osc.stop(t + 0.38);
+      } else if (kind === "warn") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(340, t);
+        osc.frequency.linearRampToValueAtTime(210, t + 0.2);
+        gain.gain.setValueAtTime(0.1, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      } else if (kind === "fail") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, t);
+        osc.frequency.linearRampToValueAtTime(85, t + 0.45);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        osc.start(t);
+        osc.stop(t + 0.5);
+      }
+    } catch (err) {}
+  }
+
+  /* =========================================================================
+     2. 레벨(등급) & 도시 전력 기기(초반 1개 → 레벨 상승 시 새 기기 등장)
+        & 가격 오름차순 부품/확장 정의
+     ========================================================================= */
+  const LEVELS = [
+    { lv: 1, name: "가로등 골목", timeLimit: 45, goal: 110, deviceName: "💡 가로등", deviceIcon: "💡", baseR: 4.0, rateMult: 1.0 },
+    { lv: 2, name: "전차 노선", timeLimit: 48, goal: 280, deviceName: "🚋 전차", deviceIcon: "🚋", baseR: 3.2, rateMult: 1.45 },
+    { lv: 3, name: "과학 연구소", timeLimit: 50, goal: 580, deviceName: "🔬 연구소", deviceIcon: "🔬", baseR: 2.6, rateMult: 2.0 },
+    { lv: 4, name: "스마트 팩토리", timeLimit: 52, goal: 1050, deviceName: "🏭 공장", deviceIcon: "🏭", baseR: 2.1, rateMult: 2.75 },
+    { lv: 5, name: "우주 관제센터", timeLimit: 55, goal: 1800, deviceName: "🛰️ 관제센터", deviceIcon: "🛰️", baseR: 1.7, rateMult: 3.6 }
+  ];
+
+  // 가격 오름차순 정렬 (30 -> 50 -> 75 -> 110 -> 160 -> 240)
+  function makeShopCatalog() {
+    return [
+      { id: "cooler", name: "냉각 팬", icon: "🌀", price: 30, mult: 1.45, count: 0, max: 5, desc: "과열 냉각력 강화" },
+      { id: "cable", name: "굵은 도선", icon: "🧵", price: 50, mult: 1.5, count: 0, max: 5, desc: "허용 최대전류 +0.25A" },
+      { id: "cell", name: "전지 추가", icon: "🔋", price: 75, mult: 1.55, count: 2, max: 4, desc: "전지 수 N 증가(최대4)" },
+      { id: "capacitor", name: "전압 안정기", icon: "⚖️", price: 110, mult: 1.5, count: 0, max: 4, desc: "적정 전류 폭 확장" },
+      { id: "coil", name: "고효율 코일", icon: "🧲", price: 160, mult: 1.55, count: 0, max: 4, desc: "에너지 생성률 +35%" },
+      { id: "grid_boost", name: "변전소 증설", icon: "⚡", price: 240, mult: 1.6, count: 0, max: 3, desc: "전력 생성 배율 ×1.45" }
+    ];
+  }
+
+  /* =========================================================================
+     3. 게임 상태
+     ========================================================================= */
+  let chosenV0 = 1.5;
+  let chosenVoltLabel = "초급 (1.5V)";
+
+  const state = {
+    active: false,
+    paused: false,
+    pauseSource: null, // "manual" | "note"
+    gameOver: false,
+    v0: 1.5,
+    rInternal: 0.5, // 전지 1개 내부저항 0.5Ω
+    lvIdx: 0,
+    timeLeft: 45,
+    energy: 0,
+    stability: 100,
+    heat: 0,
+    powerOn: true,
+    mode: "series", // "series" | "parallel"
+    wireBroken: false,
+    brokenCellIdx: -1,
+    repairTimer: 0,
+    repairClicksLeft: 3,
+    nextBreakCooldown: 7.0,
+    catalog: makeShopCatalog(),
+    // 실시간 계산값
+    nCells: 2,
+    nWorkingCells: 2,
+    rLoad: 4.0,
+    vTotal: 3.0,
+    rTotal: 5.0,
+    current: 0.6,
+    powerW: 1.8,
+    minSafeI: 0.25,
+    maxSafeI: 1.15,
+    isOpen: false,
+    // 탐구 노트 자가 계산 퀴즈 상태
+    expectedQuizI: 0,
+    quizAnswered: false,
+    quizCorrectTotal: 0
+  };
+
+  /* =========================================================================
+     4. DOM 레퍼런스
+     ========================================================================= */
+  const startScreen = document.getElementById("start-screen");
+  const gameScreen = document.getElementById("game-screen");
+  const voltBtns = document.querySelectorAll(".volt-btn");
+  const btnStartGame = document.getElementById("btn-start-game");
+
+  const hudLv = document.getElementById("hud-lv");
+  const hudLvName = document.getElementById("hud-lv-name");
+  const hudGoal = document.getElementById("hud-goal");
+  const goalFill = document.getElementById("goal-fill");
+  const hudTime = document.getElementById("hud-time");
+  const hudPower = document.getElementById("hud-power");
+  const hudEnergy = document.getElementById("hud-energy");
+  const hudStab = document.getElementById("hud-stab");
+  const hudHeat = document.getElementById("hud-heat");
+
+  const btnPauseTop = document.getElementById("btn-pause-top");
+  const btnSoundTop = document.getElementById("btn-sound-top");
+
+  const statusBanner = document.getElementById("status-banner");
+  const bannerMsg = document.getElementById("banner-msg");
+  const bannerRange = document.getElementById("banner-range");
+
+  const canvas = document.getElementById("circuit-canvas");
+  const ctx = canvas.getContext("2d");
+  const canvasDevicesInfo = document.getElementById("canvas-devices-info");
+  const canvasDiffInfo = document.getElementById("canvas-diff-info");
+
+  const vriV = document.getElementById("vri-v");
+  const vriR = document.getElementById("vri-r");
+  const vriI = document.getElementById("vri-i");
+  const gaugeStateText = document.getElementById("gauge-state-text");
+  const gaugeSafe = document.getElementById("gauge-safe");
+  const gaugeNeedle = document.getElementById("gauge-needle");
+
+  const btnSeries = document.getElementById("btn-series");
+  const btnParallel = document.getElementById("btn-parallel");
+  const btnPowerToggle = document.getElementById("btn-power-toggle");
+  const btnRepairWire = document.getElementById("btn-repair-wire");
+
+  const shopList = document.getElementById("shop-list");
+  const noteTriggerBox = document.getElementById("note-trigger-box");
+  const noteBoxSummary = document.getElementById("note-box-summary");
+
+  const noteModal = document.getElementById("note-modal");
+  const modalLiveMath = document.getElementById("modal-live-math");
+  const selfCalcQuestion = document.getElementById("self-calc-question");
+  const calcAnswerInput = document.getElementById("calc-answer-input");
+  const btnCheckCalc = document.getElementById("btn-check-calc");
+  const calcResultMsg = document.getElementById("calc-result-msg");
+  const btnResumeFromNote = document.getElementById("btn-resume-from-note");
+
+  const gameoverModal = document.getElementById("gameover-modal");
+  const btnRestartGame = document.getElementById("btn-restart-game");
+  const toastMsg = document.getElementById("toast-msg");
+
+  let toastTimer = null;
+  function notifyToast(text) {
+    toastMsg.textContent = text;
+    toastMsg.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastMsg.classList.remove("visible"), 2200);
+  }
+
+  function getCatalogItem(id) {
+    return state.catalog.find(c => c.id === id);
+  }
+
+  function getItemPrice(item) {
+    const extra = item.id === "cell" ? item.count - 2 : item.count;
+    return Math.round(item.price * Math.pow(item.mult, Math.max(0, extra)));
+  }
+
+  /* =========================================================================
+     5. 전기 회로 물리 엔진 (옴의 법칙 I = V/R, 직렬/병렬 합성 전압·저항, 단선)
+     ========================================================================= */
+  function computeCircuit() {
+    const lvObj = LEVELS[state.lvIdx];
+    const nCells = getCatalogItem("cell").count;
+    const cableLv = getCatalogItem("cable").count;
+    const capLv = getCatalogItem("capacitor").count;
+
+    // 레벨에 따라 기기 저항이 변하며, 추가 연결된 기기가 병렬로 붙어 합성 외부저항이 줄어듦
+    const unlockedDevices = state.lvIdx + 1;
+    const rLoad = Number(Math.max(0.7, lvObj.baseR / (1 + (unlockedDevices - 1) * 0.14)).toFixed(2));
+
+    const hasBreak = state.wireBroken && state.brokenCellIdx >= 0 && state.brokenCellIdx < nCells;
+    const nWorkingCells = hasBreak ? nCells - 1 : nCells;
+
+    let vTotal = 0;
+    let rTotal = rLoad;
+    let isOpen = false;
+
+    if (!state.powerOn) {
+      isOpen = true;
+      vTotal = 0;
+      rTotal = state.mode === "series"
+        ? rLoad + nCells * state.rInternal
+        : rLoad + (state.rInternal / Math.max(1, nWorkingCells));
+    } else if (state.mode === "series") {
+      // 직렬 연결: 단선 시 전체 회로 개방(전류 0A)
+      if (hasBreak || nWorkingCells <= 0) {
+        isOpen = true;
+        vTotal = 0;
+        rTotal = rLoad + nCells * state.rInternal;
+      } else {
+        vTotal = nCells * state.v0;
+        rTotal = rLoad + nCells * state.rInternal;
+      }
+    } else {
+      // 병렬 연결: 전압은 전지 1개 전압(V0) 유지, 내부저항은 병렬로 감소, 단선 시 우회 경로 유지
+      if (nWorkingCells <= 0) {
+        isOpen = true;
+        vTotal = 0;
+        rTotal = rLoad;
+      } else {
+        vTotal = state.v0;
+        rTotal = rLoad + (state.rInternal / nWorkingCells);
+      }
+    }
+
+    const current = isOpen ? 0 : (vTotal / rTotal);
+    const powerW = vTotal * current;
+
+    // 적정 전류 안전 범위
+    const voltFactor = state.v0 / 1.5;
+    const minSafeI = Number(Math.max(0.15, (0.24 + state.lvIdx * 0.08) * voltFactor * (1 - capLv * 0.06)).toFixed(2));
+    const maxSafeI = Number(((1.05 + cableLv * 0.25 + capLv * 0.15) * voltFactor * 0.85).toFixed(2));
+
+    state.nCells = nCells;
+    state.nWorkingCells = nWorkingCells;
+    state.rLoad = rLoad;
+    state.vTotal = vTotal;
+    state.rTotal = rTotal;
+    state.current = current;
+    state.powerW = powerW;
+    state.minSafeI = minSafeI;
+    state.maxSafeI = Math.max(minSafeI + 0.35, maxSafeI);
+    state.isOpen = isOpen;
+  }
+
+  /* =========================================================================
+     6. 상점 렌더링 & 화면 업데이트
+     ========================================================================= */
+  function renderShop() {
+    shopList.innerHTML = "";
+    state.catalog.forEach((item, idx) => {
+      const maxed = item.count >= item.max;
+      const cost = getItemPrice(item);
+      const card = document.createElement("div");
+      card.className = "shop-card" + (item.count > 0 ? " owned" : "");
+      card.innerHTML = `
+        <div class="sc-icon">${item.icon}</div>
+        <div class="sc-name">${item.name}</div>
+        <div class="sc-cnt">${item.count}/${item.max}</div>
+        <div class="sc-eff">${item.desc}</div>
+        <button type="button" class="sc-btn" data-idx="${idx}" ${maxed ? "disabled" : ""}>
+          ${maxed ? "완료" : cost + " Pt"}
+        </button>
+      `;
+      shopList.appendChild(card);
+    });
+
+    shopList.querySelectorAll(".sc-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!state.active || state.paused || state.gameOver) return;
+        unlockAudio();
+        const idx = Number(btn.getAttribute("data-idx"));
+        const item = state.catalog[idx];
+        const cost = getItemPrice(item);
+        if (item.count < item.max && state.energy >= cost) {
+          state.energy -= cost;
+          item.count += 1;
+          playSfx("buy");
+          notifyToast(`${item.icon} ${item.name} 구매 완료!`);
+          renderShop();
+          syncHud();
+        }
+      });
+    });
+  }
+
+  function syncHud() {
+    computeCircuit();
+    const lvObj = LEVELS[state.lvIdx];
+
+    hudLv.textContent = `Lv.${lvObj.lv}`;
+    hudLvName.textContent = lvObj.name;
+    hudGoal.textContent = `${Math.floor(state.energy)} / ${lvObj.goal} Pt`;
+    goalFill.style.width = `${Math.min(100, (state.energy / lvObj.goal) * 100)}%`;
+
+    hudTime.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
+    hudTime.style.color = state.timeLeft <= 10 ? "#ef4444" : "#f472b6";
+    hudPower.textContent = `${state.powerW.toFixed(1)} W`;
+    hudEnergy.textContent = `${Math.floor(state.energy)} Pt`;
+    hudStab.textContent = `${Math.ceil(state.stability)}%`;
+    hudHeat.textContent = `${Math.floor(state.heat)}%`;
+
+    // 연결된 도시 전력 기기 요약 (초반 Lv.1은 1개 기기만 표시)
+    const unlocked = LEVELS.slice(0, state.lvIdx + 1).map(l => `${l.deviceIcon} ${l.deviceName}`);
+    canvasDevicesInfo.textContent = `연결 기기(${unlocked.length}개): ${unlocked.join(" · ")}`;
+
+    // V, R, I 계측
+    vriV.textContent = `${state.vTotal.toFixed(1)} V`;
+    vriR.textContent = `${state.rTotal.toFixed(2)} Ω`;
+    vriI.textContent = `${state.current.toFixed(2)} A`;
+    bannerRange.textContent = `적정 전류: ${state.minSafeI.toFixed(2)}A ~ ${state.maxSafeI.toFixed(2)}A`;
+
+    // 안전 전류 게이지
+    const scaleMax = Math.max(state.maxSafeI * 1.45, state.current * 1.15, 2.2);
+    const leftPct = Math.min(90, (state.minSafeI / scaleMax) * 100);
+    const widthPct = Math.min(100 - leftPct, ((state.maxSafeI - state.minSafeI) / scaleMax) * 100);
+    const needlePct = Math.min(98, (state.current / scaleMax) * 100);
+    gaugeSafe.style.left = `${leftPct}%`;
+    gaugeSafe.style.width = `${widthPct}%`;
+    gaugeNeedle.style.left = `${needlePct}%`;
+
+    statusBanner.className = "";
+    if (state.wireBroken && state.mode === "series") {
+      statusBanner.classList.add("danger");
+      bannerMsg.textContent = `🚨 직렬 단선 비상! ${state.repairTimer.toFixed(1)}초 안에 수동 복구하지 않으면 게임 오버!`;
+      gaugeStateText.textContent = "직렬 단선(0A)";
+      gaugeStateText.style.color = "#f87171";
+      vriI.style.color = "#f87171";
+    } else if (state.isOpen) {
+      statusBanner.classList.add("warn");
+      bannerMsg.textContent = "⭕ 회로 개방 상태: 전류가 0A입니다. 스위치를 켜고 적정 전류를 맞추세요.";
+      gaugeStateText.textContent = "개방 (0A)";
+      gaugeStateText.style.color = "#fbbf24";
+      vriI.style.color = "#fbbf24";
+    } else if (state.current > state.maxSafeI) {
+      statusBanner.classList.add("danger");
+      bannerMsg.textContent = "🔥 과전류 경고! 과열도가 급상승 중입니다. [병렬 연결] 또는 [스위치 OFF]로 대처하세요!";
+      gaugeStateText.textContent = "과전류 (과열 급증)";
+      gaugeStateText.style.color = "#f87171";
+      vriI.style.color = "#f87171";
+    } else if (state.current < state.minSafeI) {
+      statusBanner.classList.add("warn");
+      bannerMsg.textContent = "⚠️ 전류 부족: 목표 에너지 속도가 느립니다. [직렬 연결]로 전압(V)을 높여보세요!";
+      gaugeStateText.textContent = "저전류 (효율 저하)";
+      gaugeStateText.style.color = "#fbbf24";
+      vriI.style.color = "#fbbf24";
+    } else {
+      bannerMsg.textContent = "✅ 적정 전류 유지 중! 안정도와 에너지 생산 효율이 높아집니다.";
+      gaugeStateText.textContent = "적정 전류 (최적)";
+      gaugeStateText.style.color = "#34d399";
+      vriI.style.color = "#34d399";
+    }
+
+    // 버튼 상태 동기화
+    btnSeries.classList.toggle("mode-selected", state.mode === "series");
+    btnParallel.classList.toggle("mode-selected", state.mode === "parallel");
+
+    if (state.powerOn) {
+      btnPowerToggle.textContent = "🔌 메인 스위치: ON";
+      btnPowerToggle.classList.remove("is-off");
+    } else {
+      btnPowerToggle.textContent = "⭕ 메인 스위치: OFF (냉각)";
+      btnPowerToggle.classList.add("is-off");
+    }
+
+    if (state.wireBroken) {
+      btnRepairWire.disabled = false;
+      btnRepairWire.classList.add("urgent");
+      const warnSuffix = state.mode === "series" ? ` [${state.repairTimer.toFixed(1)}s!]` : " (병렬 우회중)";
+      btnRepairWire.textContent = `🔧 단선 수동 복구 (${state.repairClicksLeft}회)${warnSuffix}`;
+    } else {
+      btnRepairWire.disabled = true;
+      btnRepairWire.classList.remove("urgent");
+      btnRepairWire.textContent = "🔧 직렬 단선 없음 (정상)";
+    }
+
+    // 상점 버튼 활성 갱신
+    const buyBtns = shopList.querySelectorAll(".sc-btn");
+    state.catalog.forEach((item, idx) => {
+      if (buyBtns[idx] && item.count < item.max) {
+        buyBtns[idx].disabled = state.energy < getItemPrice(item);
+      }
+    });
+
+    // 탐구 노트 요약 칸 업데이트
+    noteBoxSummary.innerHTML = `
+      현재 <strong>${state.mode === "series" ? "직렬" : "병렬"}</strong> · V=${state.vTotal.toFixed(1)}V · R=${state.rTotal.toFixed(2)}Ω → <strong>I=${state.current.toFixed(2)}A</strong><br>
+      공식(I=V/R, R=V/I, V=I·R) 및 자가 계산 문제 보기
+    `;
+  }
+
+  /* =========================================================================
+     7. 게임 루프 (가파른 과열도, 직렬 단선 제한시간 5.0s -> 축소, 레벨 승급, 게임오버)
+     ========================================================================= */
+  function triggerGameOver(title, reason) {
+    state.gameOver = true;
+    state.active = false;
+    playSfx("fail");
+
+    const lvObj = LEVELS[state.lvIdx];
+    document.getElementById("go-title").textContent = title;
+    document.getElementById("go-reason").textContent = reason;
+    document.getElementById("go-lv").textContent = `Lv.${lvObj.lv} ${lvObj.name}`;
+    document.getElementById("go-pt").textContent = `${Math.floor(state.energy)} Pt`;
+    document.getElementById("go-quiz").textContent = `${state.quizCorrectTotal}회`;
+    gameoverModal.style.display = "flex";
+  }
+
+  function stepLoop() {
+    if (!state.active || state.paused || state.gameOver) return;
+
+    const dt = 0.1;
+    state.timeLeft -= dt;
+    computeCircuit();
+
+    const lvObj = LEVELS[state.lvIdx];
+    const coolerLv = getCatalogItem("cooler").count;
+    const coilLv = getCatalogItem("coil").count;
+    const boostLv = getCatalogItem("grid_boost").count;
+
+    const coolRate = 1 + coolerLv * 0.28;
+    const genMult = lvObj.rateMult * (1 + coilLv * 0.35) * Math.pow(1.45, boostLv) * (state.v0 / 1.5);
+
+    // 1. 에너지 생성 & 가파른 과열도 / 안정도 변화
+    if (!state.isOpen && state.current > 0) {
+      if (state.current >= state.minSafeI && state.current <= state.maxSafeI) {
+        // 적정 전류 구간: 높은 에너지 생성 + 냉각 + 안정도 회복
+        state.energy += state.powerW * 4.4 * genMult * dt;
+        state.heat = Math.max(0, state.heat - 11.5 * coolRate * dt);
+        state.stability = Math.min(100, state.stability + 2.2 * dt);
+      } else if (state.current > state.maxSafeI) {
+        // 과전류 구간: 에너지는 조금 더 생기나 과열도가 매우 가파르게 상승!
+        const excess = Math.max(0.2, (state.current - state.maxSafeI) / Math.max(0.3, state.maxSafeI));
+        state.energy += state.powerW * 2.5 * genMult * dt;
+        state.heat = Math.min(100, state.heat + (19 + excess * 28) * (1 / Math.max(1, coolRate * 0.7)) * dt);
+        state.stability = Math.max(0, state.stability - 2.2 * dt);
+      } else {
+        // 저전류 구간: 느린 에너지 생성 + 안정도 감소
+        state.energy += state.powerW * 1.4 * genMult * dt;
+        state.heat = Math.max(0, state.heat - 10 * coolRate * dt);
+        state.stability = Math.max(0, state.stability - 4.8 * dt);
+      }
+    } else {
+      // 회로 개방 / 단선 시: 냉각되지만 안정도 하락
+      state.heat = Math.max(0, state.heat - 16 * coolRate * dt);
+      state.stability = Math.max(0, state.stability - (state.wireBroken && state.mode === "series" ? 8.5 : 5.2) * dt);
+    }
+
+    // 2. 직렬 연결 시 단선 발생 & 제한시간(초기 5.0초에서 레벨이 오를수록 점점 단축) 내 수동 복구
+    if (!state.wireBroken) {
+      state.nextBreakCooldown -= dt;
+      if (state.nextBreakCooldown <= 0) {
+        state.wireBroken = true;
+        state.brokenCellIdx = Math.floor(Math.random() * state.nCells);
+        state.repairClicksLeft = 3;
+        // 레벨 1일 때 5.0초, 레벨 5일 때 2.6초로 점점 줄어듦
+        state.repairTimer = Number(Math.max(2.6, 5.0 - state.lvIdx * 0.6).toFixed(1));
+        state.nextBreakCooldown = 9.5;
+        playSfx("warn");
+        notifyToast(`⚠️ ${state.brokenCellIdx + 1}번 전지 단선! 제한시간 ${state.repairTimer.toFixed(1)}초 내 수동 복구하세요!`);
+      }
+    } else {
+      if (state.mode === "series") {
+        state.repairTimer -= dt;
+        if (state.repairTimer <= 0) {
+          triggerGameOver(
+            "🔌 직렬 회로 단선 미복구! 전체 정전 게임 오버",
+            `직렬 연결에서 발생한 단선을 제한 시간(${Math.max(2.6, 5.0 - state.lvIdx * 0.6).toFixed(1)}초) 내에 수동 복구하지 못했습니다. 직렬 회로는 한 곳만 끊어져도 전류가 흐르지 못하므로 빠르게 복구하거나 병렬로 우회해야 합니다.`
+          );
+          return;
+        }
+      } else {
+        // 병렬 연결 중에는 단선 시에도 우회 경로가 있어 복구 타이머가 천천히 줄어듦
+        state.repairTimer = Math.max(2.0, state.repairTimer - dt * 0.25);
+      }
+    }
+
+    // 3. 목표 에너지 달성 시 레벨 상승
+    if (state.energy >= lvObj.goal) {
+      if (state.lvIdx < LEVELS.length - 1) {
+        state.lvIdx += 1;
+        const nextLv = LEVELS[state.lvIdx];
+        state.timeLeft = nextLv.timeLimit;
+        state.heat = Math.max(0, state.heat - 25);
+        state.stability = Math.min(100, state.stability + 20);
+        playSfx("levelup");
+        notifyToast(`🎉 승급! [Lv.${nextLv.lv} ${nextLv.name}] · ${nextLv.deviceIcon} ${nextLv.deviceName} 연결!`);
+      } else {
+        lvObj.goal = Math.round(lvObj.goal * 1.55);
+        state.timeLeft += 30;
+        playSfx("levelup");
+        notifyToast("🏆 최고 등급 달성! 제한시간 +30초 연장!");
+      }
+    }
+
+    // 4. 게임 오버 3가지 조건 판정
+    if (state.timeLeft <= 0) {
+      triggerGameOver(
+        "⏰ 제한 시간 초과! 목표 에너지 미달성",
+        `[Lv.${lvObj.lv} ${lvObj.name}]의 목표(${lvObj.goal} Pt)를 시간 내에 달성하지 못했습니다. 적정 전류 구간을 유지하며 고효율 코일/변전소 확장을 활용해 보세요.`
+      );
+      return;
+    }
+    if (state.heat >= 100) {
+      triggerGameOver(
+        "🔥 회로 과열도 100% 도달! 과전류 손상",
+        `전류(${state.current.toFixed(2)}A)가 허용 한계(${state.maxSafeI.toFixed(2)}A)를 넘어 과열도가 100%에 도달했습니다. 과열이 오르기 전에 병렬 연결로 바꾸거나 스위치를 꺼서 냉각하세요.`
+      );
+      return;
+    }
+    if (state.stability <= 0) {
+      triggerGameOver(
+        "🌑 도시 안정도 0% 도달! 전력 공급 중단",
+        "전류 부족 또는 회로 개방/단선 상태가 지속되어 도시 안정도가 0%가 되었습니다. 전압(V)과 저항(R)의 관계를 살피며 적정 전류를 유지하세요."
+      );
+      return;
+    }
+
+    syncHud();
+  }
+
+  /* =========================================================================
+     8. 회로 과학 탐구 노트 모달 (터치 시 자동 일시정지 + 계산 과정 + 자가 계산 퀴즈)
+     ========================================================================= */
+  function openNoteModal() {
+    if (!state.active || state.gameOver) return;
+    unlockAudio();
+    playSfx("click");
+
+    if (!state.paused) {
+      state.paused = true;
+      state.pauseSource = "note";
+      btnPauseTop.textContent = "▶ 계속하기";
+      btnPauseTop.classList.add("paused-state");
+    }
+
+    computeCircuit();
+    const n = state.nCells;
+    const nWork = state.nWorkingCells;
+    const rL = state.rLoad;
+    const rInt = state.rInternal;
+
+    if (state.mode === "series") {
+      if (!state.powerOn || state.wireBroken) {
+        modalLiveMath.innerHTML = `
+          현재 <strong>직렬 연결</strong>이며 ${!state.powerOn ? "스위치가 OFF" : "단선 발생"} 상태이므로 회로가 열려 <strong>전류 I = 0.00 A</strong>입니다.<br>
+          정상 직렬 시: V = ${n} × ${state.v0.toFixed(1)}V = ${(n * state.v0).toFixed(1)}V, R = ${rL.toFixed(2)} + (${n}×${rInt.toFixed(1)}) = ${(rL + n * rInt).toFixed(2)}Ω
+        `;
+      } else {
+        modalLiveMath.innerHTML = `
+          • <strong>직렬 전압:</strong> V = N × V₀ = ${n} × ${state.v0.toFixed(1)}V = <strong>${state.vTotal.toFixed(1)} V</strong><br>
+          • <strong>직렬 저항:</strong> R = R_부하 + (N × 0.5Ω) = ${rL.toFixed(2)} + (${n} × 0.5) = <strong>${state.rTotal.toFixed(2)} Ω</strong><br>
+          • <strong>전류 계산 (I = V / R):</strong> ${state.vTotal.toFixed(1)} ÷ ${state.rTotal.toFixed(2)} = <strong>${state.current.toFixed(2)} A</strong>
+        `;
+      }
+    } else {
+      const rPar = (rInt / Math.max(1, nWork)).toFixed(2);
+      if (!state.powerOn) {
+        modalLiveMath.innerHTML = `현재 <strong>병렬 연결</strong>이며 스위치가 OFF 상태이므로 <strong>전류 I = 0.00 A</strong>입니다.`;
+      } else {
+        modalLiveMath.innerHTML = `
+          • <strong>병렬 전압:</strong> V = V₀ = <strong>${state.vTotal.toFixed(1)} V</strong><br>
+          • <strong>병렬 저항:</strong> R = R_부하 + (0.5Ω ÷ ${nWork}개) = ${rL.toFixed(2)} + ${rPar} = <strong>${state.rTotal.toFixed(2)} Ω</strong><br>
+          • <strong>전류 계산 (I = V / R):</strong> ${state.vTotal.toFixed(1)} ÷ ${state.rTotal.toFixed(2)} = <strong>${state.current.toFixed(2)} A</strong>
+        `;
+      }
+    }
+
+    // 반대 회로로 전환했을 때의 예상 전류 스스로 계산 문제 생성
+    state.quizAnswered = false;
+    calcAnswerInput.value = "";
+    calcResultMsg.textContent = "";
+
+    if (state.mode === "series") {
+      // 병렬로 바꿀 때 예상 전류
+      const vP = state.v0;
+      const rP = rL + (rInt / Math.max(1, nWork));
+      state.expectedQuizI = Number((vP / rP).toFixed(2));
+      selfCalcQuestion.textContent =
+        `[직렬 → 병렬 전환 계산] 만약 지금 '병렬 연결'로 바꾸면 전압은 ${vP.toFixed(1)}V, 전체 저항은 ${rP.toFixed(2)}Ω이 됩니다. 전류 I = V ÷ R 은 몇 A일까요? (소수점 둘째 자리)`;
+    } else {
+      // 직렬로 바꿀 때 예상 전류 (단선 중이면 0)
+      if (state.wireBroken) {
+        state.expectedQuizI = 0;
+        selfCalcQuestion.textContent =
+          `[병렬 → 직렬 전환 계산] 현재 전지 1개가 단선되어 있습니다. '직렬 연결'로 바꾸면 회로가 끊겨 전류 I는 몇 A가 될까요?`;
+      } else {
+        const vS = n * state.v0;
+        const rS = rL + n * rInt;
+        state.expectedQuizI = Number((vS / rS).toFixed(2));
+        selfCalcQuestion.textContent =
+          `[병렬 → 직렬 전환 계산] 만약 지금 '직렬 연결'로 바꾸면 전압은 ${vS.toFixed(1)}V, 전체 저항은 ${rS.toFixed(2)}Ω이 됩니다. 전류 I = V ÷ R 은 몇 A일까요? (소수점 둘째 자리)`;
+      }
+    }
+
+    noteModal.style.display = "flex";
+  }
+
+  function closeNoteAndResume() {
+    unlockAudio();
+    playSfx("click");
+    noteModal.style.display = "none";
+    state.paused = false;
+    state.pauseSource = null;
+    btnPauseTop.textContent = "⏸ 일시정지";
+    btnPauseTop.classList.remove("paused-state");
+    syncHud();
+  }
+
+  function toggleTopPause() {
+    if (!state.active || state.gameOver) return;
+    unlockAudio();
+    playSfx("click");
+
+    if (noteModal.style.display === "flex") {
+      closeNoteAndResume();
+      return;
+    }
+
+    state.paused = !state.paused;
+    state.pauseSource = state.paused ? "manual" : null;
+    btnPauseTop.textContent = state.paused ? "▶ 계속하기" : "⏸ 일시정지";
+    btnPauseTop.classList.toggle("paused-state", state.paused);
+    notifyToast(state.paused ? "⏸ 게임이 일시정지되었습니다." : "▶ 게임이 재개되었습니다.");
+  }
+
+  btnCheckCalc.addEventListener("click", () => {
+    if (state.quizAnswered) return;
+    unlockAudio();
+    const val = parseFloat(calcAnswerInput.value);
+    if (isNaN(val)) {
+      calcResultMsg.style.color = "#fbbf24";
+      calcResultMsg.textContent = "숫자를 먼저 입력해 주세요!";
+      return;
+    }
+    if (Math.abs(val - state.expectedQuizI) <= 0.03) {
+      state.quizAnswered = true;
+      state.quizCorrectTotal += 1;
+      state.stability = Math.min(100, state.stability + 10);
+      state.heat = Math.max(0, state.heat - 15);
+      playSfx("buy");
+      calcResultMsg.style.color = "#34d399";
+      calcResultMsg.textContent = `정답입니다! (${state.expectedQuizI.toFixed(2)}A) 보너스로 안정도 +10%, 과열도 -15% 냉각!`;
+      syncHud();
+    } else {
+      playSfx("warn");
+      calcResultMsg.style.color = "#f87171";
+      calcResultMsg.textContent = `다시 계산해 보세요! I = V ÷ R 공식에 위 숫자를 넣어 나누어 보세요.`;
+    }
+  });
+
+  /* =========================================================================
+     9. Canvas 실시간 회로 시각화 (직렬/병렬 전지, 전류 흐름 입자, 레벨별 기기)
+     ========================================================================= */
+  let particleOffset = 0;
+
+  function drawCircuit() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // 배경 격자
+    ctx.strokeStyle = "rgba(71, 85, 105, 0.22)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 28) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y < h; y += 28) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (!state.paused && !state.isOpen && state.current > 0) {
+      particleOffset = (particleOffset + Math.min(7, 1.0 + state.current * 2.4)) % 24;
+    }
+
+    const overCurrent = state.current > state.maxSafeI;
+    const activeWire = !state.isOpen;
+
+    function strokePath(pts, isOn, isBrokenLine) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = isBrokenLine ? "#ef4444" : (isOn ? (overCurrent ? "#fb923c" : "#38bdf8") : "#475569");
+      ctx.lineWidth = isOn ? 4.5 : 3;
+      ctx.beginPath();
+      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+      ctx.stroke();
+
+      if (isOn && !state.isOpen) {
+        ctx.strokeStyle = overCurrent ? "#fef08a" : (state.mode === "series" ? "#fde047" : "#7dd3fc");
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([6, 18]);
+        ctx.lineDashOffset = -particleOffset;
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 상단 구역 라벨
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText(`🔋 전지 (${state.v0}V × ${state.nCells}개, r=0.5Ω)`, 16, 20);
+    ctx.fillText("🔌 스위치", 248, 20);
+    ctx.fillText("🏙️ 도시 연결 기기", 355, 20);
+
+    const topY = 50;
+    const botY = 228;
+    const batRight = 232;
+    const swL = 252;
+    const swR = 302;
+    const devL = 342;
+    const devR = 520;
+
+    // 왼쪽 전지 연결 (직렬 vs 병렬)
+    if (state.mode === "series") {
+      const startX = 24;
+      const midY = 138;
+      const step = (batRight - startX) / (state.nCells + 1);
+      strokePath([[startX, midY], [startX, topY], [swL, topY]], activeWire, false);
+      strokePath([[devL, botY], [batRight, botY], [batRight, midY]], activeWire, false);
+
+      for (let i = 0; i < state.nCells; i++) {
+        const bx = startX + step * (i + 1);
+        const prevX = i === 0 ? startX : startX + step * i + 16;
+        const broken = state.wireBroken && state.brokenCellIdx === i;
+        strokePath([[prevX, midY], [bx - 16, midY]], activeWire, broken);
+        drawCell(bx, midY, broken);
+      }
+      strokePath([[startX + step * state.nCells + 16, midY], [batRight, midY]], activeWire, false);
+    } else {
+      const busL = 42;
+      const busR = 212;
+      const bx = 127;
+      const pTop = 64;
+      const pBot = 212;
+      const stepY = state.nCells > 1 ? (pBot - pTop) / (state.nCells - 1) : 0;
+
+      strokePath([[busL, pTop], [busL, topY], [swL, topY]], activeWire, false);
+      strokePath([[devL, botY], [busR, botY], [busR, pBot]], activeWire, false);
+      strokePath([[busL, pTop], [busL, pBot]], activeWire, false);
+      strokePath([[busR, pTop], [busR, pBot]], activeWire, false);
+
+      for (let i = 0; i < state.nCells; i++) {
+        const by = state.nCells > 1 ? pTop + stepY * i : 138;
+        const broken = state.wireBroken && state.brokenCellIdx === i;
+        const branchOn = state.powerOn && !broken;
+        strokePath([[busL, by], [bx - 16, by]], branchOn, broken);
+        strokePath([[bx + 16, by], [busR, by]], branchOn, broken);
+        drawCell(bx, by, broken);
+      }
+    }
+
+    // 중앙 스위치
+    strokePath([[swR, topY], [devL, topY]], activeWire, false);
+    ctx.save();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath(); ctx.arc(swL, topY, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(swR, topY, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = state.powerOn ? "#34d399" : "#ef4444";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(swL, topY);
+    if (state.powerOn) ctx.lineTo(swR, topY);
+    else ctx.lineTo(swR - 6, topY - 18);
+    ctx.stroke();
+    ctx.restore();
+
+    // 오른쪽 도시 전력 기기 (Lv.1에는 기기 1개만 표시, 레벨 상승 시 순차 추가)
+    strokePath([[devL, topY], [devL, botY]], activeWire, false);
+    strokePath([[devR, topY], [devR, botY]], activeWire, false);
+
+    const visibleDevices = LEVELS.slice(0, state.lvIdx + 1);
+    const spanY = botY - topY - 36;
+    const midX = (devL + devR) / 2;
+
+    visibleDevices.forEach((dev, idx) => {
+      const y = visibleDevices.length === 1
+        ? (topY + botY) / 2
+        : topY + 22 + (spanY / (visibleDevices.length - 1)) * idx;
+
+      strokePath([[devL, y], [midX - 58, y]], activeWire, false);
+      strokePath([[midX + 58, y], [devR, y]], activeWire, false);
+
+      ctx.save();
+      ctx.fillStyle = activeWire ? "#1e293b" : "#0f172a";
+      ctx.strokeStyle = overCurrent ? "#ef4444" : (activeWire ? "#34d399" : "#475569");
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(midX - 58, y - 14, 116, 28, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = activeWire ? "#f8fafc" : "#64748b";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${dev.deviceIcon} ${dev.deviceName}`, midX, y);
+      ctx.restore();
+    });
+
+    ctx.fillStyle = "#c084fc";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`외부 부하저항 R_부하 = ${state.rLoad.toFixed(2)} Ω`, midX, botY + 18);
+    ctx.textAlign = "left";
+  }
+
+  function drawCell(x, y, broken) {
+    ctx.save();
+    ctx.fillStyle = broken ? "#450a0a" : "#1e293b";
+    ctx.strokeStyle = broken ? "#ef4444" : "#fbbf24";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - 16, y - 11, 32, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = broken ? "#ef4444" : "#fbbf24";
+    ctx.fillRect(x + 16, y - 4, 4, 8);
+
+    ctx.fillStyle = broken ? "#fca5a5" : "#fef08a";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(broken ? "단선!" : `${state.v0}V`, x, y);
+    ctx.restore();
+  }
+
+  function renderLoop() {
+    if (state.active) {
+      drawCircuit();
+    }
+    requestAnimationFrame(renderLoop);
+  }
+
+  /* =========================================================================
+     10. 이벤트 리스너 등록
+     ========================================================================= */
+  voltBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      unlockAudio();
+      playSfx("click");
+      voltBtns.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      chosenV0 = Number(btn.getAttribute("data-v0"));
+      chosenVoltLabel = btn.getAttribute("data-label");
+    });
+  });
+
+  btnStartGame.addEventListener("click", () => {
+    unlockAudio();
+    playSfx("buy");
+
+    state.active = true;
+    state.paused = false;
+    state.pauseSource = null;
+    state.gameOver = false;
+    state.v0 = chosenV0;
+    state.lvIdx = 0;
+    state.timeLeft = LEVELS[0].timeLimit;
+    state.energy = 0;
+    state.stability = 100;
+    state.heat = 0;
+    state.powerOn = true;
+    state.mode = "series";
+    state.wireBroken = false;
+    state.brokenCellIdx = -1;
+    state.repairTimer = 0;
+    state.repairClicksLeft = 3;
+    state.nextBreakCooldown = 6.5;
+    state.quizCorrectTotal = 0;
+    state.catalog = makeShopCatalog();
+
+    canvasDiffInfo.textContent = chosenVoltLabel;
+    btnPauseTop.textContent = "⏸ 일시정지";
+    btnPauseTop.classList.remove("paused-state");
+    noteModal.style.display = "none";
+    gameoverModal.style.display = "none";
+
+    startScreen.style.display = "none";
+    gameScreen.style.display = "flex";
+
+    renderShop();
+    syncHud();
+  });
+
+  btnSeries.addEventListener("click", () => {
+    if (!state.active || state.paused || state.gameOver) return;
+    unlockAudio();
+    state.mode = "series";
+    playSfx("click");
+    notifyToast("⚡ 직렬 연결: 전압(V)이 합산되어 전류가 커집니다.");
+    syncHud();
+  });
+
+  btnParallel.addEventListener("click", () => {
+    if (!state.active || state.paused || state.gameOver) return;
+    unlockAudio();
+    state.mode = "parallel";
+    playSfx("click");
+    notifyToast("🔀 병렬 연결: 전압(V₀) 유지, 냉각 및 단선 우회에 유리합니다.");
+    syncHud();
+  });
+
+  btnPowerToggle.addEventListener("click", () => {
+    if (!state.active || state.gameOver) return;
+    unlockAudio();
+    if (state.paused) return;
+    state.powerOn = !state.powerOn;
+    playSfx("click");
+    notifyToast(state.powerOn ? "🔌 메인 스위치 ON" : "⭕ 메인 스위치 OFF (냉각 중)");
+    syncHud();
+  });
+
+  btnRepairWire.addEventListener("click", () => {
+    if (!state.active || state.paused || state.gameOver || !state.wireBroken) return;
+    unlockAudio();
+    state.repairClicksLeft -= 1;
+    playSfx("click");
+    if (state.repairClicksLeft <= 0) {
+      state.wireBroken = false;
+      state.brokenCellIdx = -1;
+      playSfx("buy");
+      notifyToast("🔧 직렬 단선 수동 복구 완료!");
+    }
+    syncHud();
+  });
+
+  btnPauseTop.addEventListener("click", toggleTopPause);
+
+  btnSoundTop.addEventListener("click", () => {
+    unlockAudio();
+    soundEnabled = !soundEnabled;
+    btnSoundTop.textContent = soundEnabled ? "🔊 소리 켬" : "🔇 소리 끔";
+    if (soundEnabled) playSfx("click");
+  });
+
+  // '회로 과학 탐구 노트' 칸 터치/클릭 시 게임 일시정지 + 설명/계산 모달 열기
+  noteTriggerBox.addEventListener("click", openNoteModal);
+  noteTriggerBox.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openNoteModal();
+    }
+  });
+
+  btnResumeFromNote.addEventListener("click", closeNoteAndResume);
+
+  btnRestartGame.addEventListener("click", () => {
+    unlockAudio();
+    playSfx("click");
+    gameoverModal.style.display = "none";
+    gameScreen.style.display = "none";
+    startScreen.style.display = "flex";
+  });
+
+  setInterval(stepLoop, 100);
+  requestAnimationFrame(renderLoop);
+})();
+</script>
+</body>
+</html>

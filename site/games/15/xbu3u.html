@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원소 기호 디펜스: 운석 격추 작전</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    }
+
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 860px;
+      height: 100vh;
+      max-height: 760px;
+      background: #0f172a;
+      border: 2px solid #1e293b;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      position: relative;
+    }
+
+    /* 상단 상태바 */
+    header {
+      background: #1e293b;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #334155;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .stat-badge {
+      background: #0f172a;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      border: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-badge span.val {
+      color: #38bdf8;
+    }
+
+    .stat-badge.gold {
+      border-color: #eab308;
+      background: rgba(234, 179, 8, 0.12);
+    }
+
+    .stat-badge.gold span.val {
+      color: #facc15;
+    }
+
+    .hp-bar-wrap {
+      width: 90px;
+      height: 11px;
+      background: #334155;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .top-btn {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .top-btn:hover {
+      background: #2563eb;
+    }
+
+    /* 아이템 상점 바 */
+    #shop-bar {
+      background: #131c31;
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1e293b;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .shop-title {
+      font-size: 0.82rem;
+      font-weight: bold;
+      color: #94a3b8;
+    }
+
+    .shop-items {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .item-btn:hover:not(:disabled) {
+      background: #334155;
+      border-color: #facc15;
+      transform: translateY(-1px);
+    }
+
+    .item-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .item-cost {
+      background: rgba(250, 204, 21, 0.2);
+      color: #facc15;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+    }
+
+    .item-key {
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    /* 게임 캔버스 영역 */
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: radial-gradient(circle at center, #131c31 0%, #070b14 100%);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 스캐너 힌트 배너 */
+    #scanner-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #facc15;
+      color: #fef08a;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 0.95rem;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.4);
+      display: none;
+      z-index: 5;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* 하단 원소기호 발사 패드 */
+    #control-panel {
+      background: #1e293b;
+      padding: 10px 14px 12px;
+      border-top: 2px solid #334155;
+    }
+
+    .panel-guide {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .key-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+    }
+
+    .el-btn {
+      background: #0f172a;
+      border: 1.5px solid #38bdf8;
+      color: #f8fafc;
+      border-radius: 9px;
+      padding: 7px 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+      position: relative;
+    }
+
+    .el-btn:hover {
+      background: #1e3a8a;
+      transform: translateY(-2px);
+    }
+
+    .el-btn:active, .el-btn.active {
+      background: #38bdf8;
+      color: #0f172a;
+      transform: scale(0.95);
+    }
+
+    .el-btn.highlight-hint {
+      border-color: #facc15;
+      box-shadow: 0 0 14px #facc15;
+      background: rgba(250, 204, 21, 0.22);
+    }
+
+    .el-symbol {
+      font-size: 1.2rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .el-shortcut {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 0.65rem;
+      color: #64748b;
+      font-weight: bold;
+    }
+
+    .el-btn.active .el-shortcut {
+      color: #0f172a;
+    }
+
+    /* 모달 */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 20, 0.88);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .modal-box {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+      max-height: 90%;
+      overflow-y: auto;
+    }
+
+    .modal-box h2 {
+      color: #38bdf8;
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+    }
+
+    .modal-box p {
+      color: #cbd5e1;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    .rule-list {
+      text-align: left;
+      background: #0f172a;
+      padding: 12px 15px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.87rem;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    .rule-list li {
+      margin-bottom: 4px;
+      margin-left: 16px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      padding: 12px 26px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+    }
+
+    /* 도감 그리드 */
+    .dex-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .dex-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+
+    .dex-card strong {
+      color: #38bdf8;
+      font-size: 1rem;
+      margin-right: 4px;
+    }
+
+    .missed-list {
+      background: #0f172a;
+      border: 1px solid #ef4444;
+      border-radius: 8px;
+      padding: 10px;
+      margin: 12px 0 16px;
+      text-align: left;
+      font-size: 0.88rem;
+      max-height: 130px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 상단 HUD -->
+    <header>
+      <div class="stat-group">
+        <div class="stat-badge">🌊 Wave <span class="val" id="wave-display">1</span></div>
+        <div class="stat-badge">🎯 점수 <span class="val" id="score-display">0</span></div>
+        <div class="stat-badge gold">💰 코인 <span class="val" id="gold-display">30</span>G</div>
+        <div class="stat-badge">🔥 콤보 <span class="val" id="combo-display">0</span></div>
+      </div>
+      <div class="stat-group">
+        <div class="stat-badge">
+          🛡️ 기지
+          <div class="hp-bar-wrap">
+            <div class="hp-bar-fill" id="hp-bar"></div>
+          </div>
+        </div>
+        <button class="top-btn" onclick="openHintModal()">📖 원소 도감</button>
+      </div>
+    </header>
+
+    <!-- 전술 & 힌트 아이템 상점 -->
+    <div id="shop-bar">
+      <span class="shop-title">🛒 전술 힌트 상점</span>
+      <div class="shop-items">
+        <button class="item-btn" id="btn-scanner" onclick="buyScanner()">
+          🔍 정답 스캐너 <span class="item-cost">30G</span> <span class="item-key">[Z]</span>
+        </button>
+        <button class="item-btn" id="btn-freeze" onclick="buyFreeze()">
+          ❄️ 빙결 냉각탄 <span class="item-cost">50G</span> <span class="item-key">[X]</span>
+        </button>
+        <button class="item-btn" id="btn-emp" onclick="buyEMP()">
+          💥 EMP 폭탄 <span class="item-cost">100G</span> <span class="item-key">[C]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 게임 캔버스 -->
+    <div id="canvas-wrap">
+      <div id="scanner-banner">🔍 스캐너 분석: 다음 목표 원소는 [ O ] 입니다!</div>
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- 하단 발사 패드 -->
+    <div id="control-panel">
+      <div class="panel-guide">
+        <span>⚡ 화합물 운석은 구성 원소를 <strong>순서 상관없이</strong> 모두 맞추면 격추됩니다!</span>
+        <span>키보드 단축키: 1~9, 0, Q, W</span>
+      </div>
+      <div class="key-grid" id="key-grid"></div>
+    </div>
+
+    <!-- 시작 모달 -->
+    <div class="modal-overlay" id="start-modal">
+      <div class="modal-box">
+        <h2>☄️ 원소 기호 디펜스: 운석 격추 작전</h2>
+        <p>하늘에서 떨어지는 원소와 화합물 운석으로부터 지구 기지를 방어하세요!</p>
+        <ul class="rule-list">
+          <li><strong>일반 운석:</strong> 운석에 적힌 원소 이름에 맞는 <strong>원소기호 버튼</strong>을 눌러 레이저로 격추!</li>
+          <li><strong>보스 화합물 운석:</strong> <code>물(H₂O)</code>, <code>이산화 탄소(CO₂)</code> 등 화합물 운석은 이루는 원소기호를 <strong>순서와 상관없이</strong> 개수만큼 입력하면 격추!</li>
+          <li><strong>코인 & 힌트 상점:</strong> 운석을 격추해 모은 <strong>코인(G)</strong>으로 <strong>정답 스캐너(30G)</strong>, <strong>빙결 냉각탄(50G)</strong>, <strong>EMP 폭탄(100G)</strong>을 사용할 수 있어요!</li>
+        </ul>
+        <button class="primary-btn" onclick="startGame()">🚀 작전 시작하기</button>
+      </div>
+    </div>
+
+    <!-- 원소 도감 모달 -->
+    <div class="modal-overlay" id="hint-modal" style="display: none;">
+      <div class="modal-box">
+        <h2>📖 중학교 과학 원소·화합물 도감</h2>
+        <p>도감을 보는 동안 작전은 안전하게 일시정지됩니다.</p>
+        <div class="dex-grid" id="dex-grid"></div>
+        <button class="primary-btn" onclick="closeHintModal()">작전 복귀</button>
+      </div>
+    </div>
+
+    <!-- 게임 오버 모달 -->
+    <div class="modal-overlay" id="gameover-modal" style="display: none;">
+      <div class="modal-box">
+        <h2>💥 방어 기지 파괴!</h2>
+        <p id="final-stats"></p>
+        <div id="missed-container" style="display: none;">
+          <strong style="color: #f87171; font-size: 0.92rem;">📝 놓친 원소·화합물 복습 노트</strong>
+          <div class="missed-list" id="missed-list"></div>
+        </div>
+        <button class="primary-btn" onclick="startGame()">🔄 다시 도전하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. 과학 데이터 (중학교 과학 교육과정 기준)
+    const ELEMENTS = [
+      { symbol: 'H', name: '수소', key: '1' },
+      { symbol: 'O', name: '산소', key: '2' },
+      { symbol: 'C', name: '탄소', key: '3' },
+      { symbol: 'N', name: '질소', key: '4' },
+      { symbol: 'Na', name: '나트륨', key: '5' },
+      { symbol: 'Cl', name: '염소', key: '6' },
+      { symbol: 'Ca', name: '칼슘', key: '7' },
+      { symbol: 'Cu', name: '구리', key: '8' },
+      { symbol: 'Fe', name: '철', key: '9' },
+      { symbol: 'Ag', name: '은', key: '0' },
+      { symbol: 'Mg', name: '마그네슘', key: 'Q' },
+      { symbol: 'K', name: '칼륨', key: 'W' }
+    ];
+
+    const COMPOUNDS = [
+      { name: '물 (H₂O)', parts: ['H', 'H', 'O'], desc: '수소 2개 + 산소 1개' },
+      { name: '이산화 탄소 (CO₂)', parts: ['C', 'O', 'O'], desc: '탄소 1개 + 산소 2개' },
+      { name: '염화 나트륨 (NaCl)', parts: ['Na', 'Cl'], desc: '나트륨 1개 + 염소 1개' },
+      { name: '암모니아 (NH₃)', parts: ['N', 'H', 'H', 'H'], desc: '질소 1개 + 수소 3개' },
+      { name: '산화 구리 (CuO)', parts: ['Cu', 'O'], desc: '구리 1개 + 산소 1개' },
+      { name: '염화 은 (AgCl·흰색앙금)', parts: ['Ag', 'Cl'], desc: '은 1개 + 염소 1개' },
+      { name: '탄산 칼슘 (CaCO₃·흰색앙금)', parts: ['Ca', 'C', 'O', 'O', 'O'], desc: '칼슘 1 + 탄소 1 + 산소 3' }
+    ];
+
+    // 2. Web Audio API 내장 사운드
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'laser') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(780, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      } else if (type === 'explosion') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if (type === 'error') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(100, now + 0.18);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'item') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.08);
+        osc.frequency.setValueAtTime(784, now + 0.16);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+    }
+
+    // 3. 게임 상태 변수
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let isRunning = false;
+    let isPaused = false;
+    let score = 0;
+    let gold = 30;
+    let combo = 0;
+    let wave = 1;
+    let hp = 100;
+    let meteors = [];
+    let lasers = [];
+    let particles = [];
+    let floatingTexts = [];
+    let missedItems = new Set();
+
+    let spawnTimer = 0;
+    let spawnInterval = 140;
+    let freezeTimer = 0;
+    let scannerTimer = 0;
+    let scannerTargetSymbol = null;
+    let lastTime = 0;
+
+    // 캔버스 크기 동기화
+    function resizeCanvas() {
+      const wrap = document.getElementById('canvas-wrap');
+      canvas.width = wrap.clientWidth;
+      canvas.height = wrap.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // 하단 버튼 및 도감 초기화
+    function initUI() {
+      const grid = document.getElementById('key-grid');
+      grid.innerHTML = '';
+      ELEMENTS.forEach(el => {
+        const btn = document.createElement('button');
+        btn.className = 'el-btn';
+        btn.id = 'btn-el-' + el.symbol;
+        btn.innerHTML = `<span class="el-shortcut">${el.key}</span><span class="el-symbol">${el.symbol}</span>`;
+        btn.onclick = () => fireElement(el.symbol);
+        grid.appendChild(btn);
+      });
+
+      const dex = document.getElementById('dex-grid');
+      dex.innerHTML = '';
+      ELEMENTS.forEach(el => {
+        const card = document.createElement('div');
+        card.className = 'dex-card';
+        card.innerHTML = `<strong>${el.symbol}</strong> ${el.name}`;
+        dex.appendChild(card);
+      });
+      COMPOUNDS.forEach(cp => {
+        const card = document.createElement('div');
+        card.className = 'dex-card';
+        card.style.gridColumn = 'span 3';
+        card.innerHTML = `<strong>${cp.name}</strong> : ${cp.desc} (구성: ${cp.parts.join(', ')})`;
+        dex.appendChild(card);
+      });
+    }
+
+    // HUD 업데이트
+    function updateHUD() {
+      document.getElementById('wave-display').textContent = wave;
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('gold-display').textContent = gold;
+      document.getElementById('combo-display').textContent = combo;
+
+      const hpBar = document.getElementById('hp-bar');
+      hpBar.style.width = Math.max(0, hp) + '%';
+      if (hp > 50) hpBar.style.background = 'linear-gradient(90deg, #22c55e, #4ade80)';
+      else if (hp > 25) hpBar.style.background = 'linear-gradient(90deg, #eab308, #facc15)';
+      else hpBar.style.background = 'linear-gradient(90deg, #ef4444, #f87171)';
+
+      // 아이템 버튼 활성/비활성
+      document.getElementById('btn-scanner').disabled = gold < 30 || meteors.length === 0;
+      document.getElementById('btn-freeze').disabled = gold < 50 || freezeTimer > 0;
+      document.getElementById('btn-emp').disabled = gold < 100 || meteors.length === 0;
+    }
+
+    // 4. 게임 시작
+    function startGame() {
+      resizeCanvas();
+      score = 0;
+      gold = 30;
+      combo = 0;
+      wave = 1;
+      hp = 100;
+      meteors = [];
+      lasers = [];
+      particles = [];
+      floatingTexts = [];
+      missedItems.clear();
+
+      spawnTimer = 60;
+      spawnInterval = 135;
+      freezeTimer = 0;
+      scannerTimer = 0;
+      scannerTargetSymbol = null;
+      clearHintHighlight();
+
+      document.getElementById('start-modal').style.display = 'none';
+      document.getElementById('gameover-modal').style.display = 'none';
+      document.getElementById('hint-modal').style.display = 'none';
+
+      isRunning = true;
+      isPaused = false;
+      updateHUD();
+      spawnMeteor();
+    }
+
+    // 5. 운석 생성
+    function spawnMeteor() {
+      const isBoss = wave >= 2 && Math.random() < Math.min(0.38, 0.15 + wave * 0.04);
+      const margin = 85;
+      const x = margin + Math.random() * (canvas.width - margin * 2);
+
+      if (isBoss) {
+        const cp = COMPOUNDS[Math.floor(Math.random() * COMPOUNDS.length)];
+        meteors.push({
+          x,
+          y: -40,
+          radius: 42,
+          speed: (0.40 + wave * 0.045),
+          isBoss: true,
+          label: cp.name,
+          totalCount: cp.parts.length,
+          remainingParts: [...cp.parts],
+          color: '#f59e0b'
+        });
+      } else {
+        const poolSize = Math.min(ELEMENTS.length, 6 + wave * 2);
+        const el = ELEMENTS[Math.floor(Math.random() * poolSize)];
+        meteors.push({
+          x,
+          y: -25,
+          radius: 27,
+          speed: (0.65 + wave * 0.08),
+          isBoss: false,
+          label: el.name,
+          totalCount: 1,
+          remainingParts: [el.symbol],
+          color: '#38bdf8'
+        });
+      }
+      updateHUD();
+    }
+
+    // 6. 원소 발사 및 명중 판정 (화합물 순서 무관)
+    function fireElement(symbol) {
+      if (!isRunning || isPaused) return;
+
+      // 버튼 시각 피드백
+      const btn = document.getElementById('btn-el-' + symbol);
+      if (btn) {
+        btn.classList.add('active');
+        setTimeout(() => btn.classList.remove('active'), 120);
+      }
+
+      // 가장 아래쪽(위험한) 운석 중 남은 원소 목록에 해당 symbol이 포함된 대상 탐색
+      let candidates = meteors.filter(m => m.remainingParts.includes(symbol));
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.y - a.y);
+        const target = candidates[0];
+
+        playSound('laser');
+        lasers.push({
+          x1: canvas.width / 2,
+          y1: canvas.height - 15,
+          x2: target.x,
+          y2: target.y,
+          alpha: 1,
+          color: '#38bdf8'
+        });
+
+        // 순서와 무관하게 일치하는 원소 1개 제거
+        const idx = target.remainingParts.indexOf(symbol);
+        target.remainingParts.splice(idx, 1);
+        createParticles(target.x, target.y, '#38bdf8', 8);
+
+        // 스캐너 힌트 해제
+        if (scannerTargetSymbol === symbol) {
+          clearHintHighlight();
+        }
+
+        // 운석 완전 파괴 여부 확인
+        if (target.remainingParts.length === 0) {
+          playSound('explosion');
+          combo++;
+          const baseScore = target.isBoss ? 300 : 100;
+          const bonusScore = Math.floor(baseScore * (1 + combo * 0.1));
+          score += bonusScore;
+
+          const baseGold = target.isBoss ? 30 : 10;
+          const bonusGold = combo >= 5 ? 5 : 0;
+          const totalGold = baseGold + bonusGold;
+          gold += totalGold;
+
+          createParticles(target.x, target.y, target.color, 22);
+          addFloatingText(target.x, target.y - 10, `+${bonusScore}점  +${totalGold}G`, '#facc15');
+
+          meteors = meteors.filter(m => m !== target);
+
+          // 웨이브 상승 체크
+          const nextWave = Math.floor(score / 1000) + 1;
+          if (nextWave > wave) {
+            wave = nextWave;
+            spawnInterval = Math.max(65, 135 - wave * 10);
+            addFloatingText(canvas.width / 2, canvas.height / 2, `🌊 WAVE ${wave} 돌입!`, '#38bdf8');
+          }
+        } else {
+          const hitCount = target.totalCount - target.remainingParts.length;
+          addFloatingText(target.x, target.y - 15, `${symbol} 명중! (${hitCount}/${target.totalCount})`, '#4ade80');
+        }
+      } else {
+        // 오발사 페널티
+        playSound('error');
+        combo = 0;
+        addFloatingText(canvas.width / 2, canvas.height - 50, `❌ 필요한 원소가 아닙니다! (콤보 초기화)`, '#f87171');
+      }
+
+      updateHUD();
+    }
+
+    // 7. 상점 아이템 기능
+    function buyScanner() {
+      if (gold < 30 || meteors.length === 0 || !isRunning || isPaused) return;
+      gold -= 30;
+      playSound('item');
+
+      // 가장 아래에 있는 운석 분석
+      const sorted = [...meteors].sort((a, b) => b.y - a.y);
+      const urgent = sorted[0];
+      const neededSymbol = urgent.remainingParts[0];
+
+      clearHintHighlight();
+      scannerTargetSymbol = neededSymbol;
+      scannerTimer = 240; // 약 4초간 강조
+
+      const banner = document.getElementById('scanner-banner');
+      banner.textContent = `🔍 스캐너 분석: [${urgent.label}] → 필요한 원소는 [ ${neededSymbol} ] !`;
+      banner.style.display = 'block';
+
+      const btn = document.getElementById('btn-el-' + neededSymbol);
+      if (btn) btn.classList.add('highlight-hint');
+
+      updateHUD();
+    }
+
+    function clearHintHighlight() {
+      scannerTimer = 0;
+      scannerTargetSymbol = null;
+      document.getElementById('scanner-banner').style.display = 'none';
+      document.querySelectorAll('.el-btn').forEach(b => b.classList.remove('highlight-hint'));
+    }
+
+    function buyFreeze() {
+      if (gold < 50 || freezeTimer > 0 || !isRunning || isPaused) return;
+      gold -= 50;
+      playSound('item');
+      freezeTimer = 300; // 약 5초간 빙결
+      addFloatingText(canvas.width / 2, canvas.height / 2, '❄️ 빙결 냉각탄 발동! (5초간 감속)', '#7dd3fc');
+      updateHUD();
+    }
+
+    function buyEMP() {
+      if (gold < 100 || meteors.length === 0 || !isRunning || isPaused) return;
+      gold -= 100;
+      playSound('explosion');
+
+      let bonus = 0;
+      meteors.forEach(m => {
+        createParticles(m.x, m.y, '#facc15', 20);
+        bonus += m.isBoss ? 150 : 50;
+      });
+      score += bonus;
+      meteors = [];
+      clearHintHighlight();
+
+      lasers.push({
+        x1: canvas.width / 2,
+        y1: canvas.height,
+        x2: canvas.width / 2,
+        y2: 0,
+        alpha: 1,
+        color: '#facc15',
+        isEMP: true
+      });
+      addFloatingText(canvas.width / 2, canvas.height / 2, `💥 EMP 전멸 보너스 +${bonus}점!`, '#facc15');
+      updateHUD();
+    }
+
+    // 시각 효과 헬퍼
+    function createParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 3.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 1 });
+    }
+
+    // 8. 메인 게임 루프
+    function gameLoop(timestamp) {
+      const dt = timestamp - lastTime;
+      lastTime = timestamp;
+
+      if (isRunning && !isPaused) {
+        update();
+      }
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function update() {
+      if (freezeTimer > 0) freezeTimer--;
+      if (scannerTimer > 0) {
+        scannerTimer--;
+        if (scannerTimer <= 0) clearHintHighlight();
+      }
+
+      spawnTimer++;
+      if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnMeteor();
+      }
+
+      const speedMult = freezeTimer > 0 ? 0.45 : 1;
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.y += m.speed * speedMult;
+
+        if (m.y + m.radius >= canvas.height - 24) {
+          playSound('explosion');
+          hp -= m.isBoss ? 25 : 15;
+          combo = 0;
+          missedItems.add(`${m.label} → 구성 원소: ${m.remainingParts.join(', ')}`);
+          createParticles(m.x, canvas.height - 24, '#ef4444', 25);
+          addFloatingText(m.x, canvas.height - 45, `💥 기지 피격! (-${m.isBoss ? 25 : 15})`, '#ef4444');
+          meteors.splice(i, 1);
+
+          if (hp <= 0) {
+            hp = 0;
+            updateHUD();
+            triggerGameOver();
+            return;
+          }
+          updateHUD();
+        }
+      }
+
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        lasers[i].alpha -= 0.08;
+        if (lasers[i].alpha <= 0) lasers.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.03;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.8;
+        ft.life -= 0.02;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (freezeTimer > 0) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // 하단 지구 방어선 및 포탑
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(canvas.width / 2, canvas.height - 15, 22, Math.PI, 0);
+      ctx.fill();
+
+      // 레이저 그리기
+      lasers.forEach(l => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, l.alpha);
+        ctx.strokeStyle = l.color;
+        ctx.lineWidth = l.isEMP ? 40 : 4;
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 운석 그리기
+      meteors.forEach(m => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fillStyle = m.isBoss ? '#451a03' : '#1e293b';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = freezeTimer > 0 ? '#7dd3fc' : m.color;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = m.isBoss ? 'bold 12px Malgun Gothic' : 'bold 15px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(m.label, m.x, m.isBoss ? m.y - 9 : m.y);
+
+        // 보스 화합물 남은 원소 & 진행도 표시 (순서 무관)
+        if (m.isBoss) {
+          const hitCount = m.totalCount - m.remainingParts.length;
+          const remText = m.remainingParts.length > 0 ? m.remainingParts.join(' ') : '완료!';
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 11px Malgun Gothic';
+          ctx.fillText(`남음: ${remText} (${hitCount}/${m.totalCount})`, m.x, m.y + 11);
+        }
+        ctx.restore();
+      });
+
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.font = 'bold 14px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    // 9. 모달 및 키보드 제어
+    function openHintModal() {
+      if (!isRunning) return;
+      isPaused = true;
+      document.getElementById('hint-modal').style.display = 'flex';
+    }
+
+    function closeHintModal() {
+      document.getElementById('hint-modal').style.display = 'none';
+      isPaused = false;
+    }
+
+    function triggerGameOver() {
+      isRunning = false;
+      document.getElementById('final-stats').innerHTML =
+        `도달 웨이브: <strong>Wave ${wave}</strong> | 최종 점수: <strong>${score}점</strong>`;
+
+      const missedContainer = document.getElementById('missed-container');
+      const missedList = document.getElementById('missed-list');
+      if (missedItems.size > 0) {
+        missedContainer.style.display = 'block';
+        missedList.innerHTML = Array.from(missedItems).map(item => `<div>• ${item}</div>`).join('');
+      } else {
+        missedContainer.style.display = 'none';
+      }
+
+      document.getElementById('gameover-modal').style.display = 'flex';
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('hint-modal').style.display === 'flex') {
+          closeHintModal();
+        }
+        return;
+      }
+      if (!isRunning || isPaused) return;
+
+      const keyUpper = e.key.toUpperCase();
+      if (keyUpper === 'Z') { buyScanner(); return; }
+      if (keyUpper === 'X') { buyFreeze(); return; }
+      if (keyUpper === 'C') { buyEMP(); return; }
+
+      const found = ELEMENTS.find(el => el.key === keyUpper);
+      if (found) {
+        fireElement(found.symbol);
+      }
+    });
+
+    window.onload = () => {
+      initUI();
+      resizeCanvas();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
