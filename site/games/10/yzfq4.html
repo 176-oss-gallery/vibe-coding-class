@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>유전자 가위 방어전</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0b132b;
+      color: #ffffff;
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-container {
+      width: 800px;
+      height: 600px;
+      background: linear-gradient(180deg, #1c2541 0%, #0b132b 100%);
+      border: 3px solid #3a506b;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 상단 정보 바 */
+    #top-bar {
+      height: 64px;
+      background-color: rgba(11, 19, 43, 0.9);
+      border-bottom: 2px solid #3a506b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 24px;
+      font-size: 18px;
+      font-weight: bold;
+      z-index: 10;
+    }
+
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #combo-text {
+      color: #ffd166;
+    }
+
+    #stage-text {
+      color: #5bc0be;
+    }
+
+    #explanation-bar {
+      height: 36px;
+      background-color: #16213e;
+      color: #a8dadc;
+      font-size: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border-bottom: 1px solid #3a506b;
+      padding: 0 16px;
+      z-index: 10;
+    }
+
+    /* 중앙 DNA 레인 영역 */
+    #game-area {
+      flex: 1;
+      position: relative;
+      background-image: 
+        linear-gradient(to right, rgba(91, 192, 190, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(91, 192, 190, 0.08) 1px, transparent 1px);
+      background-size: 200px 50px;
+      overflow: hidden;
+    }
+
+    .lane-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    #danger-line {
+      position: absolute;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #ef476f, #ff9f1c, #ef476f);
+      box-shadow: 0 0 10px #ef476f;
+    }
+
+    /* 떨어지는 돌연변이 DNA 블록 */
+    .dna-block {
+      position: absolute;
+      width: 110px;
+      height: 54px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 22px;
+      font-weight: bold;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      transition: transform 0.1s;
+    }
+
+    .base-A { background-color: #e63946; }
+    .base-T { background-color: #457b9d; }
+    .base-G { background-color: #2a9d8f; }
+    .base-C { background-color: #e9c46a; color: #1d3557; }
+
+    /* 광선/가위 이펙트 */
+    .laser-beam {
+      position: absolute;
+      width: 10px;
+      background: linear-gradient(0deg, #5bc0be, #ffffff, #5bc0be);
+      box-shadow: 0 0 15px #5bc0be;
+      border-radius: 5px;
+      pointer-events: none;
+      animation: fadeOut 0.25s forwards;
+    }
+
+    .cut-effect {
+      position: absolute;
+      font-size: 32px;
+      pointer-events: none;
+      animation: popUp 0.45s forwards;
+    }
+
+    @keyframes fadeOut {
+      from { opacity: 1; transform: scaleX(1.5); }
+      to { opacity: 0; transform: scaleX(0.2); }
+    }
+
+    @keyframes popUp {
+      0% { opacity: 1; transform: scale(0.8) translateY(0); }
+      100% { opacity: 0; transform: scale(1.6) translateY(-30px); }
+    }
+
+    /* 하단 염기 공격 버튼 */
+    #controls {
+      height: 110px;
+      background-color: #16213e;
+      border-top: 2px solid #3a506b;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      padding: 0 20px;
+      z-index: 10;
+    }
+
+    .attack-btn {
+      width: 120px;
+      height: 76px;
+      border: none;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+
+    .attack-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .attack-btn span {
+      font-size: 13px;
+      font-weight: normal;
+      opacity: 0.9;
+    }
+
+    #btn-A { background-color: #e63946; color: #fff; }
+    #btn-T { background-color: #457b9d; color: #fff; }
+    #btn-G { background-color: #2a9d8f; color: #fff; }
+    #btn-C { background-color: #e9c46a; color: #1d3557; }
+
+    #btn-skill {
+      width: 150px;
+      background-color: #4a4e69;
+      color: #c9ada7;
+      cursor: not-allowed;
+    }
+
+    #btn-skill.ready {
+      background: linear-gradient(135deg, #ffd166, #ef476f);
+      color: #ffffff;
+      cursor: pointer;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* 시작 / 종료 오버레이 화면 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 19, 43, 0.94);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+      text-align: center;
+      padding: 30px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 42px;
+      color: #5bc0be;
+      margin-bottom: 16px;
+    }
+
+    .overlay p {
+      font-size: 17px;
+      line-height: 1.7;
+      color: #e0fbfc;
+      margin-bottom: 24px;
+      max-width: 600px;
+    }
+
+    .pair-guide {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 28px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .pair-badge {
+      padding: 10px 20px;
+      border-radius: 10px;
+      background: #1c2541;
+      border: 2px solid #5bc0be;
+    }
+
+    .start-btn {
+      padding: 14px 40px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #0b132b;
+      background-color: #5bc0be;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #3a506b;
+    }
+
+    .start-btn:hover {
+      background-color: #72efdd;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 상단 바 -->
+    <div id="top-bar">
+      <div class="stat-box">🎯 점수: <span id="score-text">0</span></div>
+      <div class="stat-box" id="stage-text">STAGE 1</div>
+      <div class="stat-box" id="combo-text">🔥 콤보: 0</div>
+      <div class="stat-box">❤️ <span id="lives-text">❤️❤️❤️❤️❤️</span></div>
+    </div>
+
+    <!-- 과학 설명 한 줄 바 -->
+    <div id="explanation-bar">
+      DNA의 상보적 결합: A(아데닌) ↔ T(타이민), G(구아닌) ↔ C(사이토신) 짝을 눌러 제거하세요!
+    </div>
+
+    <!-- 중앙 떨어지는 DNA 레인 -->
+    <div id="game-area">
+      <div class="lane-divider" style="left: 25%;"></div>
+      <div class="lane-divider" style="left: 50%;"></div>
+      <div class="lane-divider" style="left: 75%;"></div>
+      <div id="danger-line"></div>
+    </div>
+
+    <!-- 하단 염기 공격 버튼 -->
+    <div id="controls">
+      <button class="attack-btn" id="btn-A" data-base="A">A (아데닌)<span>짝: T (키: A)</span></button>
+      <button class="attack-btn" id="btn-T" data-base="T">T (타이민)<span>짝: A (키: T)</span></button>
+      <button class="attack-btn" id="btn-G" data-base="G">G (구아닌)<span>짝: C (키: G)</span></button>
+      <button class="attack-btn" id="btn-C" data-base="C">C (사이토신)<span>짝: G (키: C)</span></button>
+      <button class="attack-btn" id="btn-skill" disabled>⚡ 전체 삭제<span>5콤보 필요 (Space)</span></button>
+    </div>
+
+    <!-- 시작 화면 -->
+    <div class="overlay" id="start-screen">
+      <h1>🧬 유전자 가위 방어전 ✂️</h1>
+      <p>
+        떨어지는 돌연변이 DNA 염기 블록이 방어선에 닿기 전에<br>
+        <strong>상보적으로 결합하는 짝 염기 버튼</strong>을 눌러 가위 광선으로 제거하세요!<br>
+        5연속 콤보를 달성하면 <strong>전체 삭제 스킬</strong>을 사용할 수 있습니다.
+      </p>
+      <div class="pair-guide">
+        <div class="pair-badge">A (아데닌) ↔ T (타이민)</div>
+        <div class="pair-badge">G (구아닌) ↔ C (사이토신)</div>
+      </div>
+      <button class="start-btn" id="start-btn">게임 시작</button>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div class="overlay hidden" id="gameover-screen">
+      <h1>방어 종료!</h1>
+      <p id="final-stats">최종 점수: 0점 | 도달 스테이지: STAGE 1</p>
+      <button class="start-btn" id="restart-btn">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    // 과학적으로 정확한 DNA 상보적 염기쌍 데이터
+    const BASE_PAIRS = {
+      A: { pair: 'T', name: '아데닌(A)', desc: 'A(아데닌)와 T(타이민)는 수소 결합 2개로 결합합니다!' },
+      T: { pair: 'A', name: '타이민(T)', desc: 'T(타이민)와 A(아데닌)는 수소 결합 2개로 결합합니다!' },
+      G: { pair: 'C', name: '구아닌(G)', desc: 'G(구아닌)와 C(사이토신)는 수소 결합 3개로 결합합니다!' },
+      C: { pair: 'G', name: '사이토신(C)', desc: 'C(사이토신)와 G(구아닌)는 수소 결합 3개로 결합합니다!' }
+    };
+
+    const BASES = ['A', 'T', 'G', 'C'];
+    const LANES = [45, 245, 445, 645]; // 가로 800px 기준 4개 레인 x좌표
+
+    const gameArea = document.getElementById('game-area');
+    const scoreText = document.getElementById('score-text');
+    const stageText = document.getElementById('stage-text');
+    const comboText = document.getElementById('combo-text');
+    const livesText = document.getElementById('lives-text');
+    const explanationBar = document.getElementById('explanation-bar');
+    const skillBtn = document.getElementById('btn-skill');
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const finalStats = document.getElementById('final-stats');
+
+    let isPlaying = false;
+    let score = 0;
+    let stage = 1;
+    let combo = 0;
+    let lives = 5;
+    let skillReady = false;
+    let blocks = [];
+    let spawnTimer = null;
+    let animationId = null;
+    let audioCtx = null;
+
+    // 효과음 재생 (버튼 클릭 이후에만 Web Audio API 초기화)
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'hit') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.12);
+        } else if (type === 'miss') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.18);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.18);
+        } else if (type === 'skill') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.25);
+          gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.3);
+        }
+      } catch (e) {
+        // 오디오 미지원 환경 무시
+      }
+    }
+
+    function updateUI() {
+      scoreText.textContent = score;
+      stageText.textContent = `STAGE ${stage}`;
+      comboText.textContent = `🔥 콤보: ${combo}`;
+      livesText.textContent = '❤️'.repeat(Math.max(0, lives));
+
+      if (skillReady) {
+        skillBtn.disabled = false;
+        skillBtn.classList.add('ready');
+        skillBtn.innerHTML = '⚡ 전체 삭제<span>지금 사용 가능! (Space)</span>';
+      } else {
+        skillBtn.disabled = true;
+        skillBtn.classList.remove('ready');
+        const remain = Math.max(0, 5 - (combo % 5));
+        skillBtn.innerHTML = `⚡ 전체 삭제<span>${remain === 5 && combo > 0 ? 5 : remain}콤보 필요 (Space)</span>`;
+      }
+    }
+
+    function spawnBlock() {
+      if (!isPlaying) return;
+      const base = BASES[Math.floor(Math.random() * BASES.length)];
+      const laneIdx = Math.floor(Math.random() * LANES.length);
+      const x = LANES[laneIdx];
+
+      const el = document.createElement('div');
+      el.className = `dna-block base-${base}`;
+      el.textContent = `🧬 ${base}`;
+      el.style.left = `${x}px`;
+      el.style.top = '-60px';
+      gameArea.appendChild(el);
+
+      blocks.push({
+        base: base,
+        x: x,
+        y: -60,
+        el: el
+      });
+    }
+
+    function scheduleSpawn() {
+      clearTimeout(spawnTimer);
+      if (!isPlaying) return;
+      // 스테이지가 올라갈수록 생성 간격이 조금씩 빨라짐 (너무 어렵지 않게 최소 950ms 유지)
+      const interval = Math.max(950, 2100 - (stage - 1) * 180);
+      spawnTimer = setTimeout(() => {
+        spawnBlock();
+        scheduleSpawn();
+      }, interval);
+    }
+
+    function createEffects(x, y) {
+      // 광선
+      const beam = document.createElement('div');
+      beam.className = 'laser-beam';
+      beam.style.left = `${x + 50}px`;
+      beam.style.top = `${y + 20}px`;
+      beam.style.height = `${380 - y}px`;
+      gameArea.appendChild(beam);
+      setTimeout(() => beam.remove(), 250);
+
+      // 가위 이펙트
+      const cut = document.createElement('div');
+      cut.className = 'cut-effect';
+      cut.textContent = '✂️';
+      cut.style.left = `${x + 38}px`;
+      cut.style.top = `${y + 6}px`;
+      gameArea.appendChild(cut);
+      setTimeout(() => cut.remove(), 450);
+    }
+
+    function attack(selectedBase) {
+      if (!isPlaying || blocks.length === 0) return;
+
+      // 가장 아래(방어선에 가까운) 블록부터 확인
+      let targetIdx = -1;
+      let maxY = -999;
+
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i];
+        if (BASE_PAIRS[b.base].pair === selectedBase && b.y > maxY) {
+          maxY = b.y;
+          targetIdx = i;
+        }
+      }
+
+      if (targetIdx !== -1) {
+        const target = blocks[targetIdx];
+        createEffects(target.x, target.y);
+        target.el.remove();
+        blocks.splice(targetIdx, 1);
+
+        combo++;
+        score += 10 + combo * 2;
+        if (combo % 5 === 0) {
+          skillReady = true;
+        }
+
+        // 스테이지 상승 (100점마다 상승)
+        const newStage = Math.floor(score / 100) + 1;
+        if (newStage > stage) {
+          stage = newStage;
+        }
+
+        explanationBar.textContent = `✅ 정답! ${BASE_PAIRS[target.base].desc}`;
+        playSound('hit');
+      } else {
+        combo = 0;
+        explanationBar.textContent = `❌ 아쉽어요! ${selectedBase}와 짝을 이루는 블록이 없습니다. (A↔T, G↔C)`;
+        playSound('miss');
+      }
+
+      updateUI();
+    }
+
+    function useSkill() {
+      if (!isPlaying || !skillReady) return;
+      skillReady = false;
+      playSound('skill');
+
+      blocks.forEach((b) => {
+        createEffects(b.x, b.y);
+        b.el.remove();
+        score += 15;
+      });
+      blocks = [];
+      explanationBar.textContent = '⚡ 전체 삭제 스킬 발동! 화면의 돌연변이 DNA 블록을 모두 제거했습니다!';
+      updateUI();
+    }
+
+    function gameLoop() {
+      if (!isPlaying) return;
+      // 스테이지가 올라갈수록 떨어지는 속도 증가 (너무 빠르지 않게 조절)
+      const speed = 0.9 + (stage - 1) * 0.25;
+      const dangerY = gameArea.clientHeight - 66;
+
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        const b = blocks[i];
+        b.y += speed;
+        b.el.style.top = `${b.y}px`;
+
+        if (b.y >= dangerY) {
+          b.el.remove();
+          blocks.splice(i, 1);
+          lives--;
+          combo = 0;
+          explanationBar.textContent = `⚠️ ${b.base} 블록이 방어선을 통과했어요! 생명력이 감소했습니다.`;
+          playSound('miss');
+          updateUI();
+
+          if (lives <= 0) {
+            endGame();
+            return;
+          }
+        }
+      }
+
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() {
+      isPlaying = true;
+      score = 0;
+      stage = 1;
+      combo = 0;
+      lives = 5;
+      skillReady = false;
+
+      blocks.forEach((b) => b.el.remove());
+      blocks = [];
+
+      startScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      explanationBar.textContent = 'DNA의 상보적 결합: A(아데닌) ↔ T(타이민), G(구아닌) ↔ C(사이토신) 짝을 눌러 제거하세요!';
+      updateUI();
+
+      // 첫 블록 바로 생성
+      spawnBlock();
+      scheduleSpawn();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      isPlaying = false;
+      clearTimeout(spawnTimer);
+      cancelAnimationFrame(animationId);
+      finalStats.textContent = `최종 점수: ${score}점 | 도달 스테이지: STAGE ${stage}`;
+      gameoverScreen.classList.remove('hidden');
+    }
+
+    // 버튼 이벤트 연결
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+    skillBtn.addEventListener('click', useSkill);
+
+    document.querySelectorAll('.attack-btn[data-base]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        attack(btn.getAttribute('data-base'));
+      });
+    });
+
+    // 키보드 지원 (A, T, G, C, Space)
+    window.addEventListener('keydown', (e) => {
+      if (!isPlaying) return;
+      const key = e.key.toUpperCase();
+      if (BASES.includes(key)) {
+        attack(key);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        useSkill();
+      }
+    });
+  </script>
+</body>
+</html>
