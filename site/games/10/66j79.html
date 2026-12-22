@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>행성레이더: 미확인 천체 퀴즈</title>
+<style>
+  :root {
+    --bg-space: #050814;
+    --bg-deep: #0b1128;
+    --radar-cyan: #00f0ff;
+    --radar-cyan-dim: rgba(0, 240, 255, 0.25);
+    --radar-yellow: #ffd93d;
+    --radar-green: #2ee59d;
+    --radar-red: #ff5c77;
+    --text-main: #f0f7ff;
+    --text-sub: #9cb3d9;
+    --panel-bg: rgba(11, 17, 40, 0.88);
+    --border-glow: rgba(0, 240, 255, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: radial-gradient(circle at 20% 20%, #101b42 0%, #070c1f 45%, #03050d 100%);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+
+  /* 우주 배경 별빛 레이어 (CSS만으로 구현) */
+  .stars-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 10% 15%, #ffffff, transparent),
+      radial-gradient(2px 2px at 22% 72%, #a8e6ff, transparent),
+      radial-gradient(1.5px 1.5px at 35% 32%, #fff3b0, transparent),
+      radial-gradient(1px 1px at 48% 88%, #ffffff, transparent),
+      radial-gradient(2px 2px at 63% 18%, #b8f2ff, transparent),
+      radial-gradient(1.5px 1.5px at 78% 64%, #ffffff, transparent),
+      radial-gradient(2.5px 2.5px at 88% 28%, #ffe066, transparent),
+      radial-gradient(1.5px 1.5px at 94% 82%, #ffffff, transparent),
+      radial-gradient(1px 1px at 15% 48%, #d4f1ff, transparent),
+      radial-gradient(1.5px 1.5px at 56% 52%, #ffffff, transparent),
+      radial-gradient(2px 2px at 72% 40%, #a3f7ff, transparent),
+      radial-gradient(1px 1px at 40% 10%, #ffffff, transparent);
+    background-size: 100% 100%;
+    animation: twinkle 6s ease-in-out infinite alternate;
+  }
+
+  .stars-layer-2 {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(1.2px 1.2px at 8% 85%, #ffffff, transparent),
+      radial-gradient(1.8px 1.8px at 28% 12%, #ffd93d, transparent),
+      radial-gradient(1.2px 1.2px at 44% 66%, #00f0ff, transparent),
+      radial-gradient(2px 2px at 68% 92%, #ffffff, transparent),
+      radial-gradient(1.5px 1.5px at 82% 14%, #b2f7ef, transparent),
+      radial-gradient(1.2px 1.2px at 92% 52%, #ffffff, transparent),
+      radial-gradient(1.8px 1.8px at 52% 24%, #ffffff, transparent),
+      radial-gradient(1.2px 1.2px at 18% 30%, #ffe699, transparent);
+    animation: twinkle 4.5s ease-in-out infinite alternate-reverse;
+  }
+
+  /* 은하수 / 성운 빛무리 */
+  .nebula {
+    position: fixed;
+    width: 480px;
+    height: 480px;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.22;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .nebula.one {
+    background: radial-gradient(circle, #00f0ff, transparent 70%);
+    top: -120px;
+    left: -100px;
+  }
+  .nebula.two {
+    background: radial-gradient(circle, #ffd93d, transparent 70%);
+    bottom: -140px;
+    right: -100px;
+    opacity: 0.14;
+  }
+  .nebula.three {
+    background: radial-gradient(circle, #5b4bff, transparent 70%);
+    top: 30%;
+    right: 10%;
+    opacity: 0.18;
+  }
+
+  @keyframes twinkle {
+    0% { opacity: 0.45; transform: scale(1); }
+    100% { opacity: 1; transform: scale(1.015); }
+  }
+
+  /* 메인 앱 컨테이너 (가로 800px 최적화) */
+  .app-container {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 820px;
+    margin: 16px;
+    background: var(--panel-bg);
+    border: 1.5px solid var(--border-glow);
+    border-radius: 22px;
+    box-shadow:
+      0 0 35px rgba(0, 240, 255, 0.15),
+      inset 0 0 25px rgba(0, 240, 255, 0.06);
+    padding: 20px;
+    backdrop-filter: blur(8px);
+  }
+
+  /* 상단 헤더 */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    font-size: 28px;
+    filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.7));
+  }
+
+  .brand-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--radar-cyan);
+    letter-spacing: -0.3px;
+    text-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--radar-yellow);
+    font-weight: 600;
+  }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-small {
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--radar-cyan);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .btn-small:hover {
+    background: rgba(0, 240, 255, 0.25);
+    transform: translateY(-1px);
+  }
+  .btn-small.active {
+    background: var(--radar-cyan);
+    color: #031018;
+  }
+
+  /* 화면 전환 */
+  .screen {
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .screen.active {
+    display: block;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 레이더 그래픽 */
+  .radar-wrapper {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    margin: 6px auto 18px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, rgba(0, 240, 255, 0.14) 0%, rgba(0, 240, 255, 0.03) 65%, transparent 100%);
+    border: 2px solid rgba(0, 240, 255, 0.65);
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.28), inset 0 0 20px rgba(0, 240, 255, 0.2);
+    overflow: hidden;
+  }
+
+  .radar-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px dashed rgba(0, 240, 255, 0.38);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .radar-ring.r1 { width: 65%; height: 65%; }
+  .radar-ring.r2 { width: 32%; height: 32%; }
+
+  .radar-cross-h, .radar-cross-v {
+    position: absolute;
+    background: rgba(0, 240, 255, 0.28);
+  }
+  .radar-cross-h { width: 100%; height: 1px; top: 50%; left: 0; }
+  .radar-cross-v { height: 100%; width: 1px; left: 50%; top: 0; }
+
+  .radar-sweep {
+    position: absolute;
+    width: 50%;
+    height: 50%;
+    top: 0;
+    left: 50%;
+    transform-origin: 0% 100%;
+    background: conic-gradient(from -35deg at 0% 100%, rgba(0, 240, 255, 0.65) 0deg, rgba(0, 240, 255, 0.05) 38deg, transparent 42deg);
+    animation: sweep 3.2s linear infinite;
+  }
+
+  .radar-blip {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--radar-yellow);
+    box-shadow: 0 0 10px var(--radar-yellow);
+    animation: blipPulse 2s ease-in-out infinite;
+  }
+  .radar-blip.b1 { top: 28%; left: 62%; }
+  .radar-blip.b2 { top: 68%; left: 30%; animation-delay: 0.7s; background: var(--radar-cyan); box-shadow: 0 0 10px var(--radar-cyan); }
+  .radar-blip.b3 { top: 52%; left: 74%; animation-delay: 1.3s; }
+
+  .radar-center-emoji {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 40px;
+    z-index: 2;
+    filter: drop-shadow(0 0 12px rgba(255, 217, 61, 0.6));
+  }
+
+  @keyframes sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes blipPulse {
+    0%, 100% { opacity: 0.25; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.25); }
+  }
+
+  /* 시작 화면 */
+  .hero {
+    text-align: center;
+    padding: 8px 10px 14px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--radar-cyan);
+    text-shadow: 0 0 18px rgba(0, 240, 255, 0.5);
+    margin-bottom: 8px;
+  }
+
+  .hero .highlight {
+    color: var(--radar-yellow);
+  }
+
+  .hero p {
+    color: var(--text-sub);
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 580px;
+    margin: 0 auto 18px;
+  }
+
+  .info-badges {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+
+  .badge {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 217, 61, 0.45);
+    background: rgba(255, 217, 61, 0.1);
+    color: var(--radar-yellow);
+  }
+  .badge.cyan {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.1);
+    color: var(--radar-cyan);
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .btn-main {
+    background: linear-gradient(135deg, #00c6ff 0%, #00f0ff 100%);
+    color: #02101a;
+    border: none;
+    border-radius: 16px;
+    padding: 16px 20px;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 240, 255, 0.35);
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-main:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(0, 240, 255, 0.55);
+  }
+  .btn-main small {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+
+  .btn-main.yellow {
+    background: linear-gradient(135deg, #ffbe0b 0%, #ffd93d 100%);
+    box-shadow: 0 6px 20px rgba(255, 217, 61, 0.32);
+  }
+  .btn-main.yellow:hover {
+    box-shadow: 0 8px 26px rgba(255, 217, 61, 0.55);
+  }
+
+  .btn-secondary {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    border: 1.5px solid rgba(0, 240, 255, 0.38);
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-secondary:hover {
+    background: rgba(0, 240, 255, 0.14);
+    border-color: var(--radar-cyan);
+  }
+
+  /* 퀴즈 상단 상태바 */
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    padding: 6px 13px;
+    border-radius: 10px;
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--radar-cyan);
+  }
+  .pill.easy { color: #2ee59d; border-color: rgba(46, 229, 157, 0.55); background: rgba(46, 229, 157, 0.12); }
+  .pill.normal { color: #ffd93d; border-color: rgba(255, 217, 61, 0.55); background: rgba(255, 217, 61, 0.12); }
+  .pill.hard { color: #ff6b81; border-color: rgba(255, 107, 129, 0.55); background: rgba(255, 107, 129, 0.12); }
+
+  /* 배틀 스코어보드 */
+  .battle-board {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .battle-board.active {
+    display: grid;
+  }
+
+  .player-card {
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.25s ease;
+  }
+  .player-card.turn-p1 {
+    border-color: var(--radar-cyan);
+    background: rgba(0, 240, 255, 0.14);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.35);
+  }
+  .player-card.turn-p2 {
+    border-color: var(--radar-yellow);
+    background: rgba(255, 217, 61, 0.14);
+    box-shadow: 0 0 16px rgba(255, 217, 61, 0.35);
+  }
+  .player-name {
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .player-score {
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--radar-yellow);
+  }
+
+  /* 타이머 바 */
+  .timer-wrap {
+    width: 100%;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .timer-bar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, var(--radar-cyan), var(--radar-yellow));
+    transition: width 0.2s linear;
+  }
+  .timer-bar.danger {
+    background: linear-gradient(90deg, #ff5c77, #ff9f43);
+  }
+
+  /* 문제 카드 */
+  .question-box {
+    background: rgba(4, 10, 26, 0.85);
+    border: 1.5px solid rgba(0, 240, 255, 0.35);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 14px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .target-radar {
+    flex-shrink: 0;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border: 2px solid var(--radar-cyan);
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.18), rgba(0, 0, 0, 0.6));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 46px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
+  }
+  .target-radar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(from 0deg, rgba(0, 240, 255, 0.38) 0deg, transparent 55deg);
+    animation: sweep 2.4s linear infinite;
+    pointer-events: none;
+  }
+
+  .question-content {
+    flex: 1;
+  }
+  .q-tag {
+    font-size: 12px;
+    color: var(--radar-yellow);
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .q-text {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.45;
+    color: #ffffff;
+  }
+
+  /* 선택지 */
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .option-btn {
+    background: rgba(18, 30, 68, 0.9);
+    border: 1.5px solid rgba(0, 240, 255, 0.32);
+    border-radius: 14px;
+    padding: 14px 14px;
+    color: #f4f9ff;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--radar-cyan);
+    background: rgba(0, 240, 255, 0.18);
+    transform: translateY(-1px);
+  }
+  .option-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(0, 240, 255, 0.2);
+    color: var(--radar-cyan);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .option-btn.correct {
+    border-color: var(--radar-green);
+    background: rgba(46, 229, 157, 0.24);
+    color: #eafff6;
+  }
+  .option-btn.wrong {
+    border-color: var(--radar-red);
+    background: rgba(255, 92, 119, 0.24);
+    color: #ffeef1;
+  }
+  .option-btn:disabled {
+    cursor: default;
+  }
+
+  /* 해설 피드백 박스 */
+  .feedback-box {
+    display: none;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border: 1.5px solid var(--radar-cyan);
+    background: rgba(0, 240, 255, 0.1);
+  }
+  .feedback-box.show {
+    display: block;
+    animation: fadeIn 0.25s ease;
+  }
+  .feedback-box.wrong {
+    border-color: var(--radar-red);
+    background: rgba(255, 92, 119, 0.12);
+  }
+  .feedback-title {
+    font-size: 16px;
+    font-weight: 900;
+    margin-bottom: 4px;
+    color: var(--radar-yellow);
+  }
+  .feedback-desc {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--text-main);
+  }
+  .unlock-toast {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 217, 61, 0.2);
+    color: var(--radar-yellow);
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  /* 도감 화면 */
+  .dex-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dex-title {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--radar-yellow);
+  }
+  .dex-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .dex-card {
+    background: rgba(8, 16, 40, 0.9);
+    border: 1.5px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    padding: 14px 12px;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+  .dex-card.unlocked {
+    border-color: var(--radar-cyan);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+  }
+  .dex-card.locked {
+    opacity: 0.6;
+  }
+  .dex-emoji {
+    font-size: 38px;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.35));
+  }
+  .dex-card.locked .dex-emoji {
+    filter: grayscale(1) brightness(0.4);
+  }
+  .dex-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--radar-yellow);
+    margin-bottom: 4px;
+  }
+  .dex-card.locked .dex-name {
+    color: var(--text-sub);
+  }
+  .dex-fact {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-main);
+  }
+
+  /* 결과 화면 */
+  .result-box {
+    text-align: center;
+    padding: 14px 8px;
+  }
+  .result-trophy {
+    font-size: 62px;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 0 16px rgba(255, 217, 61, 0.6));
+  }
+  .result-title {
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--radar-cyan);
+    margin-bottom: 8px;
+  }
+  .result-summary {
+    font-size: 16px;
+    color: var(--radar-yellow);
+    font-weight: 700;
+    margin-bottom: 18px;
+  }
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .stat-card {
+    background: rgba(0, 240, 255, 0.08);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-sub);
+    margin-bottom: 4px;
+  }
+  .stat-val {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--radar-yellow);
+  }
+
+  @media (max-width: 640px) {
+    .mode-grid, .options-grid {
+      grid-template-columns: 1fr;
+    }
+    .dex-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .question-box {
+      flex-direction: column;
+      text-align: center;
+    }
+    .hero h1 {
+      font-size: 26px;
+    }
+    .result-stats {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="stars-bg"></div>
+  <div class="stars-layer-2"></div>
+  <div class="nebula one"></div>
+  <div class="nebula two"></div>
+  <div class="nebula three"></div>
+
+  <main class="app-container">
+    <!-- 상단 바 -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon">📡</span>
+        <div>
+          <div class="brand-title">행성레이더: 미확인 천체 퀴즈</div>
+          <div class="brand-sub">태양계 과학 개념 탐사 본부</div>
+        </div>
+      </div>
+      <div class="top-controls">
+        <button id="btnSound" class="btn-small" type="button">🔊 소리 꺼짐</button>
+        <button id="btnDexTop" class="btn-small" type="button">📘 도감 <span id="dexCountBadge">0/9</span></button>
+        <button id="btnHomeTop" class="btn-small" type="button">🏠 처음으로</button>
+      </div>
+    </header>
+
+    <!-- 1. 시작 화면 -->
+    <section id="screenStart" class="screen active">
+      <div class="hero">
+        <div class="radar-wrapper" aria-hidden="true">
+          <div class="radar-ring r1"></div>
+          <div class="radar-ring r2"></div>
+          <div class="radar-cross-h"></div>
+          <div class="radar-cross-v"></div>
+          <div class="radar-sweep"></div>
+          <div class="radar-blip b1"></div>
+          <div class="radar-blip b2"></div>
+          <div class="radar-blip b3"></div>
+          <div class="radar-center-emoji">🪐</div>
+        </div>
+
+        <h1><span class="highlight">미확인 천체</span>가 포착되었다!</h1>
+        <p>
+          레이더에 잡힌 태양계 천체의 정체를 밝혀라!<br>
+          <strong>쉬움 7문제 · 보통 7문제 · 어려움 6문제(총 20문제)</strong>를 풀고,<br>
+          정답을 맞힌 행성만 <strong>우주 도감</strong>에 잠금 해제됩니다.
+        </p>
+
+        <div class="info-badges">
+          <span class="badge">🟢 쉬움 7문제</span>
+          <span class="badge">🟡 보통 7문제</span>
+          <span class="badge">🔴 어려움 6문제</span>
+          <span class="badge cyan">📘 도감 9종</span>
+        </div>
+
+        <div class="mode-grid">
+          <button id="btnStartSolo" class="btn-main" type="button">
+            <span>🚀 1인 탐사 시작</span>
+            <small>20문제 도전 · 행성 도감 잠금 해제</small>
+          </button>
+          <button id="btnStartBattle" class="btn-main yellow" type="button">
+            <span>⚔️ 친구와 배틀 모드</span>
+            <small>1P vs 2P 번갈아 풀며 점수 대결!</small>
+          </button>
+        </div>
+
+        <button id="btnOpenDex" class="btn-secondary" type="button">
+          📘 태양계 천체 도감 확인하기 (정답 맞힌 천체만 공개)
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 퀴즈 화면 -->
+    <section id="screenQuiz" class="screen">
+      <div class="status-row">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span id="diffBadge" class="pill easy">쉬움</span>
+          <span id="progressBadge" class="pill">문제 1 / 20</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span id="timerText" class="pill">⏱ 20초</span>
+          <span id="scoreBadge" class="pill" style="color:#ffd93d; border-color:rgba(255,217,61,0.5);">⭐ 0점</span>
+        </div>
+      </div>
+
+      <!-- 친구와 배틀 모드 점수판 -->
+      <div id="battleBoard" class="battle-board">
+        <div id="p1Card" class="player-card turn-p1">
+          <span class="player-name" style="color:#00f0ff;">👨‍🚀 탐사대원 1P</span>
+          <span id="p1Score" class="player-score">0점</span>
+        </div>
+        <div id="p2Card" class="player-card">
+          <span class="player-name" style="color:#ffd93d;">👩‍🚀 탐사대원 2P</span>
+          <span id="p2Score" class="player-score">0점</span>
+        </div>
+      </div>
+
+      <!-- 타이머 바 -->
+      <div class="timer-wrap">
+        <div id="timerBar" class="timer-bar"></div>
+      </div>
+
+      <!-- 문제 영역 -->
+      <div class="question-box">
+        <div class="target-radar">
+          <span id="qEmoji">🛰️</span>
+        </div>
+        <div class="question-content">
+          <div id="qTag" class="q-tag">레이더 신호 분석 중...</div>
+          <div id="qText" class="q-text">문제가 여기에 표시됩니다.</div>
+        </div>
+      </div>
+
+      <!-- 보기 버튼 -->
+      <div id="optionsGrid" class="options-grid"></div>
+
+      <!-- 정답/오답 해설 박스 -->
+      <div id="feedbackBox" class="feedback-box">
+        <div id="feedbackTitle" class="feedback-title">정답입니다!</div>
+        <div id="feedbackDesc" class="feedback-desc">해설이 여기에 표시됩니다.</div>
+        <div id="unlockToast" class="unlock-toast" style="display:none;"></div>
+      </div>
+
+      <button id="btnNext" class="btn-main" style="width:100%; display:none; padding:14px;" type="button">
+        다음 신호 스캔하기 ▶
+      </button>
+    </section>
+
+    <!-- 3. 도감 화면 -->
+    <section id="screenDex" class="screen">
+      <div class="dex-header">
+        <div>
+          <div class="dex-title">📘 태양계 천체 도감</div>
+          <div style="font-size:13px; color:var(--text-sub); margin-top:2px;">
+            퀴즈에서 정답을 맞힌 행성·천체만 잠금이 해제됩니다. (새로고침 시 초기화)
+          </div>
+        </div>
+        <span id="dexProgressPill" class="pill">해제 0 / 9</span>
+      </div>
+
+      <div id="dexGrid" class="dex-grid"></div>
+
+      <button id="btnBackFromDex" class="btn-secondary" type="button">← 이전 화면으로 돌아가기</button>
+    </section>
+
+    <!-- 4. 결과 화면 -->
+    <section id="screenResult" class="screen">
+      <div class="result-box">
+        <div id="resultTrophy" class="result-trophy">🏆</div>
+        <div id="resultTitle" class="result-title">탐사 임무 완료!</div>
+        <div id="resultSummary" class="result-summary">총 20문제 중 0문제를 맞혔습니다.</div>
+
+        <div id="resultStats" class="result-stats"></div>
+
+        <div class="mode-grid">
+          <button id="btnRetry" class="btn-main" type="button">
+            <span>🔄 다시 도전하기</span>
+            <small>새로 20문제 스캔 시작</small>
+          </button>
+          <button id="btnResultDex" class="btn-main yellow" type="button">
+            <span>📘 해금한 도감 보기</span>
+            <small>정답 맞힌 천체 확인</small>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+  // 도감 데이터 (태양 + 8개 행성 = 9종)
+  const CELESTIAL_DEX = [
+    { id: "sun", name: "태양", emoji: "☀️", fact: "태양계 전체 질량의 99% 이상을 차지하는 스스로 빛나는 별(항성)입니다." },
+    { id: "mercury", name: "수성", emoji: "🌑", fact: "태양에 가장 가깝고 대기가 거의 없어 낮과 밤의 온도 차가 매우 큽니다." },
+    { id: "venus", name: "금성", emoji: "🌕", fact: "두꺼운 이산화탄소 대기의 온실 효과 때문에 표면 온도가 가장 높은 행성입니다." },
+    { id: "earth", name: "지구", emoji: "🌍", fact: "액체 상태의 물과 산소가 포함된 대기가 있어 생명체가 살아갑니다." },
+    { id: "mars", name: "화성", emoji: "🔴", fact: "산화철 성분이 많은 붉은 토양을 가진 행성으로, 극관이 존재합니다." },
+    { id: "jupiter", name: "목성", emoji: "🟠", fact: "태양계에서 가장 크고, 빠른 자전 때문에 가로줄 무늬와 대적점이 보입니다." },
+    { id: "saturn", name: "토성", emoji: "🪐", fact: "얼음과 암석 조각으로 이루어진 뚜렷한 고리를 가지며 평균 밀도가 물보다 작습니다." },
+    { id: "uranus", name: "천왕성", emoji: "🔵", fact: "자전축이 약 98도 기울어져 있어 거의 옆으로 누운 채 자전하는 얼음 거대 행성입니다." },
+    { id: "neptune", name: "해왕성", emoji: "🔷", fact: "태양에서 가장 멀리 있는 행성으로 메테인 대기 때문에 짙은 파란색을 띱니다." }
+  ];
+
+  // 과학적으로 정확한 태양계 20문제 (쉬움 7 / 보통 7 / 어려움 6)
+  const QUIZ_DATA = [
+    // 쉬움 (7문제)
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "☀️", unlock: "sun",
+      q: "태양계의 중심에서 스스로 빛과 열을 내는 천체(항성)는 무엇일까요?",
+      options: ["태양", "목성", "금성", "달"],
+      answer: 0,
+      exp: "태양은 태양계에서 유일하게 스스로 빛과 열을 내는 항성(별)이며, 태양계 전체 질량의 99.8% 정도를 차지합니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🌑", unlock: "mercury",
+      q: "태양에서 가장 가까운 곳에 위치한 행성은 무엇일까요?",
+      options: ["금성", "수성", "화성", "지구"],
+      answer: 1,
+      exp: "태양에 가까운 순서대로 수성-금성-지구-화성-목성-토성-천왕성-해왕성입니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🟠", unlock: "jupiter",
+      q: "태양계 행성 중에서 크기와 질량이 가장 큰 행성은 무엇일까요?",
+      options: ["토성", "해왕성", "목성", "지구"],
+      answer: 2,
+      exp: "목성은 지름이 지구의 약 11배나 되는 태양계 최대의 행성입니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🪐", unlock: "saturn",
+      q: "얼음과 암석 조각으로 이루어진 크고 뚜렷한 고리가 가장 유명한 행성은 무엇일까요?",
+      options: ["수성", "화성", "금성", "토성"],
+      answer: 3,
+      exp: "목성, 천왕성, 해왕성에도 희미한 고리가 있지만, 가장 크고 뚜렷한 고리를 가진 행성은 토성입니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🔴", unlock: "mars",
+      q: "표면이 붉은빛을 띠어 '붉은 행성'이라고 불리는 행성은 무엇일까요?",
+      options: ["화성", "수성", "천왕성", "목성"],
+      answer: 0,
+      exp: "화성의 흙에 산화철(녹슨 철 성분)이 많이 포함되어 있어 붉은색으로 보입니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🌍", unlock: "earth",
+      q: "액체 상태의 물이 풍부하고 대기 중에 산소가 있어 생명체가 살고 있는 행성은 무엇일까요?",
+      options: ["금성", "지구", "화성", "해왕성"],
+      answer: 1,
+      exp: "지구는 태양으로부터 적당한 거리에 있어 물이 액체 상태로 존재하고 생명체가 살아가기 알맞은 환경을 갖추고 있습니다."
+    },
+    {
+      diff: "easy", diffLabel: "쉬움", emoji: "🔷", unlock: "neptune",
+      q: "현재 태양계의 8개 행성 중 태양에서 가장 멀리 떨어진 행성은 무엇일까요?",
+      options: ["천왕성", "토성", "해왕성", "화성"],
+      answer: 2,
+      exp: "해왕성은 태양에서 약 30AU 떨어진 가장 바깥쪽 행성으로, 짙은 파란색을 띱니다."
+    },
+
+    // 보통 (7문제)
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🌕", unlock: "venus",
+      q: "태양에 가장 가까운 수성보다 표면 온도가 더 높은 행성(약 460℃)은 무엇일까요?",
+      options: ["화성", "목성", "금성", "천왕성"],
+      answer: 2,
+      exp: "금성은 두꺼운 이산화탄소 대기가 강한 온실 효과를 일으켜 수성보다 표면 온도가 훨씬 높습니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🌑", unlock: "mercury",
+      q: "대기가 거의 없고 자전 주기가 길어 낮과 밤의 표면 온도 차가 매우 큰 행성은 무엇일까요?",
+      options: ["수성", "금성", "토성", "해왕성"],
+      answer: 0,
+      exp: "수성은 대기가 거의 없어 열을 가두지 못하므로 낮에는 매우 뜨겁고 밤에는 매우 춥습니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🔵", unlock: "uranus",
+      q: "자전축이 거의 옆으로 누운 채(약 98도) 공전 궤도면을 따라 자전하는 행성은 무엇일까요?",
+      options: ["토성", "천왕성", "목성", "지구"],
+      answer: 1,
+      exp: "천왕성은 자전축이 약 98도 기울어져 있어 마치 굴러가듯 옆으로 누워 자전합니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🟠", unlock: "jupiter",
+      q: "목성 표면에 보이는 붉은 타원형 소용돌이(거대한 폭풍)를 무엇이라고 부를까요?",
+      options: ["극관", "흑점", "대적점", "홍염"],
+      answer: 2,
+      exp: "목성의 대적점은 지구보다 큰 규모의 거대한 대기 소용돌이(폭풍)입니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🪐", unlock: "saturn",
+      q: "태양계 행성 중 평균 밀도가 물(1g/cm³)보다 작아서 이론상 거대한 물에 뜰 수 있는 행성은?",
+      options: ["지구", "화성", "금성", "토성"],
+      answer: 3,
+      exp: "토성은 대부분 가벼운 수소와 헬륨 기체로 이루어져 평균 밀도가 약 0.69g/cm³로 물보다 작습니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🔴", unlock: "mars",
+      q: "화성의 양 극지방에 계절에 따라 크기가 변하는 흰색 모자 모양의 지형은 무엇일까요?",
+      options: ["극관", "오존층", "오로라", "분화구"],
+      answer: 0,
+      exp: "화성의 극관은 얼음과 드라이아이스로 이루어져 있으며, 계절 변화에 따라 크기가 커지거나 작아집니다."
+    },
+    {
+      diff: "normal", diffLabel: "보통", emoji: "🌕", unlock: "venus",
+      q: "다음 중 주로 암석으로 이루어진 '지구형 행성'으로만 짝지어진 것은 무엇일까요?",
+      options: ["목성, 토성", "수성, 금성, 지구, 화성", "천왕성, 해왕성", "지구, 목성, 해왕성"],
+      answer: 1,
+      exp: "수성·금성·지구·화성은 크기가 작고 평균 밀도가 큰 지구형 행성(암석 행성)입니다."
+    },
+
+    // 어려움 (6문제)
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "☀️", unlock: "sun",
+      q: "태양이 엄청난 빛과 열을 내는 중심부의 에너지원은 어떤 반응일까요?",
+      options: ["연소 반응", "화산 폭발", "수소 핵융합 반응", "정전기 방전"],
+      answer: 2,
+      exp: "태양 중심부에서는 초고온·초고압 상태에서 수소 원자핵이 헬륨 원자핵으로 바뀌는 수소 핵융합 반응이 일어납니다."
+    },
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "🌕", unlock: "venus",
+      q: "지구에서 볼 때 다른 행성과 달리 '동쪽에서 서쪽으로' 자전 방향이 반대인 행성은? (천왕성 제외)",
+      options: ["수성", "화성", "목성", "금성"],
+      answer: 3,
+      exp: "금성은 자전축이 거의 뒤집혀 있어 다른 행성과 반대로(동→서) 자전하며, 자전 주기도 공전 주기보다 깁니다."
+    },
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "🌍", unlock: "earth",
+      q: "지구의 자전축이 약 23.5도 기울어진 채 태양 주위를 공전하기 때문에 생기는 현상은?",
+      options: ["계절의 변화", "낮과 밤의 반복", "달의 모양 변화", "유성우 발생"],
+      answer: 0,
+      exp: "낮과 밤은 지구의 '자전' 때문이며, 계절의 변화는 자전축이 기울어진 채 '공전'하기 때문에 일어납니다."
+    },
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "🔷", unlock: "neptune",
+      q: "천왕성과 해왕성이 아름다운 푸른빛을 띠는 주된 이유는 대기 중의 어떤 기체 때문일까요?",
+      options: ["산소", "메테인", "이산화탄소", "질소"],
+      answer: 1,
+      exp: "대기 중의 메테인(CH₄) 기체가 붉은빛을 흡수하고 파란빛을 반사하여 푸르게 보입니다."
+    },
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "🟠", unlock: "jupiter",
+      q: "태양계에서 화성과 목성 궤도 사이에 수많은 작은 암석 천체들이 모여 있는 구역은?",
+      options: ["오르트 구름", "카이퍼 대", "소행성대", "자기권"],
+      answer: 2,
+      exp: "화성과 목성 사이에는 태양 주위를 도는 수많은 소행성이 분포하는 '소행성대'가 있습니다."
+    },
+    {
+      diff: "hard", diffLabel: "어려움", emoji: "🪐", unlock: "saturn",
+      q: "다음 중 '목성형 행성(거대 기체·얼음 행성)'의 공통된 특징으로 옳은 것은 무엇일까요?",
+      options: ["크기가 작고 단단한 암석 표면이 있다", "위성이 전혀 없고 고리도 없다", "평균 밀도가 지구보다 훨씬 크다", "크기가 크고 고리가 있으며 평균 밀도가 작다"],
+      answer: 3,
+      exp: "목성·토성·천왕성·해왕성은 크기가 크고, 평균 밀도가 작으며, 고리와 많은 위성을 가지고 있습니다."
+    }
+  ];
+
+  // 게임 상태 변수 (저장 기능 미사용)
+  let soundEnabled = false;
+  let audioCtx = null;
+  let gameMode = "solo"; // "solo" | "battle"
+  let currentIndex = 0;
+  let score = 0;
+  let correctCount = 0;
+  let p1Score = 0;
+  let p2Score = 0;
+  let currentPlayer = 1; // 1 or 2
+  let timerId = null;
+  let timeLeft = 20;
+  let maxTime = 20;
+  let answered = false;
+  let prevScreenId = "screenStart";
+  const unlockedIds = new Set();
+
+  // DOM 요소 참조
+  const screens = {
+    start: document.getElementById("screenStart"),
+    quiz: document.getElementById("screenQuiz"),
+    dex: document.getElementById("screenDex"),
+    result: document.getElementById("screenResult")
+  };
+
+  const btnSound = document.getElementById("btnSound");
+  const btnDexTop = document.getElementById("btnDexTop");
+  const btnHomeTop = document.getElementById("btnHomeTop");
+  const dexCountBadge = document.getElementById("dexCountBadge");
+  const btnStartSolo = document.getElementById("btnStartSolo");
+  const btnStartBattle = document.getElementById("btnStartBattle");
+  const btnOpenDex = document.getElementById("btnOpenDex");
+  const btnBackFromDex = document.getElementById("btnBackFromDex");
+  const btnNext = document.getElementById("btnNext");
+  const btnRetry = document.getElementById("btnRetry");
+  const btnResultDex = document.getElementById("btnResultDex");
+
+  const diffBadge = document.getElementById("diffBadge");
+  const progressBadge = document.getElementById("progressBadge");
+  const timerText = document.getElementById("timerText");
+  const timerBar = document.getElementById("timerBar");
+  const scoreBadge = document.getElementById("scoreBadge");
+  const battleBoard = document.getElementById("battleBoard");
+  const p1Card = document.getElementById("p1Card");
+  const p2Card = document.getElementById("p2Card");
+  const p1ScoreEl = document.getElementById("p1Score");
+  const p2ScoreEl = document.getElementById("p2Score");
+  const qEmoji = document.getElementById("qEmoji");
+  const qTag = document.getElementById("qTag");
+  const qText = document.getElementById("qText");
+  const optionsGrid = document.getElementById("optionsGrid");
+  const feedbackBox = document.getElementById("feedbackBox");
+  const feedbackTitle = document.getElementById("feedbackTitle");
+  const feedbackDesc = document.getElementById("feedbackDesc");
+  const unlockToast = document.getElementById("unlockToast");
+
+  // Web Audio API 효과음 (버튼 클릭 이후에만 활성화)
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playBeep(type) {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "click") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(620, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === "correct") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.09);
+      osc.frequency.setValueAtTime(783.99, now + 0.18);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.34);
+    } else if (type === "wrong") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.linearRampToValueAtTime(140, now + 0.25);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+  }
+
+  function showScreen(targetKey) {
+    Object.values(screens).forEach(s => s.classList.remove("active"));
+    screens[targetKey].classList.add("active");
+  }
+
+  function updateDexBadge() {
+    dexCountBadge.textContent = `${unlockedIds.size}/${CELESTIAL_DEX.length}`;
+  }
+
+  function renderDex() {
+    const grid = document.getElementById("dexGrid");
+    const pill = document.getElementById("dexProgressPill");
+    pill.textContent = `해제 ${unlockedIds.size} / ${CELESTIAL_DEX.length}`;
+    grid.innerHTML = "";
+
+    CELESTIAL_DEX.forEach(item => {
+      const isUnlocked = unlockedIds.has(item.id);
+      const card = document.createElement("div");
+      card.className = `dex-card ${isUnlocked ? "unlocked" : "locked"}`;
+      card.innerHTML = `
+        <div class="dex-emoji">${isUnlocked ? item.emoji : "❔"}</div>
+        <div class="dex-name">${isUnlocked ? item.name : "미확인 천체"}</div>
+        <div class="dex-fact">${isUnlocked ? item.fact : "퀴즈에서 정답을 맞히면 정보가 잠금 해제됩니다."}</div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function startGame(mode) {
+    soundEnabled = true;
+    ensureAudio();
+    btnSound.textContent = "🔊 소리 켜짐";
+    btnSound.classList.add("active");
+    playBeep("click");
+
+    gameMode = mode;
+    currentIndex = 0;
+    score = 0;
+    correctCount = 0;
+    p1Score = 0;
+    p2Score = 0;
+    currentPlayer = 1;
+
+    if (mode === "battle") {
+      battleBoard.classList.add("active");
+      scoreBadge.style.display = "none";
+    } else {
+      battleBoard.classList.remove("active");
+      scoreBadge.style.display = "inline-block";
+    }
+
+    showScreen("quiz");
+    loadQuestion();
+  }
+
+  function stopTimer() {
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    maxTime = 20;
+    timeLeft = maxTime;
+    timerText.textContent = `⏱ ${timeLeft}초`;
+    timerBar.style.width = "100%";
+    timerBar.classList.remove("danger");
+
+    timerId = setInterval(() => {
+      timeLeft -= 1;
+      timerText.textContent = `⏱ ${timeLeft}초`;
+      const ratio = Math.max(0, (timeLeft / maxTime) * 100);
+      timerBar.style.width = ratio + "%";
+      if (timeLeft <= 6) {
+        timerBar.classList.add("danger");
+      }
+      if (timeLeft <= 0) {
+        stopTimer();
+        handleAnswer(-1, true);
+      }
+    }, 1000);
+  }
+
+  function updateBattleUI() {
+    p1ScoreEl.textContent = `${p1Score}점`;
+    p2ScoreEl.textContent = `${p2Score}점`;
+    p1Card.classList.toggle("turn-p1", currentPlayer === 1);
+    p2Card.classList.toggle("turn-p2", currentPlayer === 2);
+  }
+
+  function loadQuestion() {
+    answered = false;
+    const item = QUIZ_DATA[currentIndex];
+
+    diffBadge.textContent = item.diffLabel;
+    diffBadge.className = `pill ${item.diff}`;
+    progressBadge.textContent = `문제 ${currentIndex + 1} / ${QUIZ_DATA.length}`;
+    scoreBadge.textContent = `⭐ ${score}점`;
+
+    if (gameMode === "battle") {
+      updateBattleUI();
+      qTag.textContent = `탐사대원 ${currentPlayer}P 차례 · 레이더 신호 포착!`;
+    } else {
+      qTag.textContent = `미확인 천체 신호 #${currentIndex + 1} 분석 중`;
+    }
+
+    qEmoji.textContent = item.emoji;
+    qText.textContent = item.q;
+
+    feedbackBox.className = "feedback-box";
+    unlockToast.style.display = "none";
+    btnNext.style.display = "none";
+
+    optionsGrid.innerHTML = "";
+    item.options.forEach((optText, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "option-btn";
+      btn.innerHTML = `<span class="option-num">${idx + 1}</span><span>${optText}</span>`;
+      btn.addEventListener("click", () => handleAnswer(idx, false));
+      optionsGrid.appendChild(btn);
+    });
+
+    startTimer();
+  }
+
+  function handleAnswer(selectedIdx, isTimeout) {
+    if (answered) return;
+    answered = true;
+    stopTimer();
+    ensureAudio();
+
+    const item = QUIZ_DATA[currentIndex];
+    const buttons = optionsGrid.querySelectorAll(".option-btn");
+    buttons.forEach((btn, idx) => {
+      btn.disabled = true;
+      if (idx === item.answer) {
+        btn.classList.add("correct");
+      } else if (idx === selectedIdx) {
+        btn.classList.add("wrong");
+      }
+    });
+
+    const isCorrect = selectedIdx === item.answer;
+    const points = item.diff === "easy" ? 10 : item.diff === "normal" ? 15 : 20;
+
+    if (isCorrect) {
+      playBeep("correct");
+      correctCount += 1;
+      if (gameMode === "battle") {
+        if (currentPlayer === 1) p1Score += points;
+        else p2Score += points;
+        updateBattleUI();
+      } else {
+        score += points;
+        scoreBadge.textContent = `⭐ ${score}점`;
+      }
+
+      feedbackBox.className = "feedback-box show";
+      feedbackTitle.textContent = `🎉 정답입니다! (+${points}점)`;
+      feedbackDesc.textContent = item.exp;
+
+      // 도감 잠금 해제
+      if (!unlockedIds.has(item.unlock)) {
+        unlockedIds.add(item.unlock);
+        updateDexBadge();
+        const dexInfo = CELESTIAL_DEX.find(d => d.id === item.unlock);
+        unlockToast.textContent = `✨ 도감 잠금 해제: ${dexInfo ? dexInfo.name : ""}!`;
+        unlockToast.style.display = "inline-block";
+      }
+    } else {
+      playBeep("wrong");
+      feedbackBox.className = "feedback-box show wrong";
+      feedbackTitle.textContent = isTimeout
+        ? `⏰ 시간 초과! 정답은 ${item.answer + 1}번 '${item.options[item.answer]}'`
+        : `❌ 아쉽네요! 정답은 ${item.answer + 1}번 '${item.options[item.answer]}'`;
+      feedbackDesc.textContent = item.exp;
+    }
+
+    btnNext.style.display = "flex";
+    btnNext.textContent = currentIndex === QUIZ_DATA.length - 1 ? "최종 탐사 결과 보기 ▶" : "다음 신호 스캔하기 ▶";
+  }
+
+  function showResult() {
+    stopTimer();
+    const trophy = document.getElementById("resultTrophy");
+    const title = document.getElementById("resultTitle");
+    const summary = document.getElementById("resultSummary");
+    const stats = document.getElementById("resultStats");
+
+    if (gameMode === "battle") {
+      if (p1Score > p2Score) {
+        trophy.textContent = "🏆";
+        title.textContent = "탐사대원 1P 승리!";
+      } else if (p2Score > p1Score) {
+        trophy.textContent = "🏆";
+        title.textContent = "탐사대원 2P 승리!";
+      } else {
+        trophy.textContent = "🤝";
+        title.textContent = "무승부! 둘 다 우주 박사!";
+      }
+      summary.textContent = `20문제 배틀 종료 · 도감 ${unlockedIds.size}/${CELESTIAL_DEX.length} 해제`;
+      stats.innerHTML = `
+        <div class="stat-card"><div class="stat-label">👨‍🚀 1P 점수</div><div class="stat-val" style="color:#00f0ff;">${p1Score}점</div></div>
+        <div class="stat-card"><div class="stat-label">👩‍🚀 2P 점수</div><div class="stat-val">${p2Score}점</div></div>
+        <div class="stat-card"><div class="stat-label">📘 도감 해제</div><div class="stat-val" style="color:#2ee59d;">${unlockedIds.size}/9</div></div>
+      `;
+    } else {
+      trophy.textContent = correctCount >= 16 ? "🏆" : correctCount >= 10 ? "🥈" : "🛰️";
+      title.textContent = correctCount >= 16 ? "전설의 태양계 박사!" : correctCount >= 10 ? "훌륭한 우주 탐사대원!" : "좋은 도전이었어!";
+      summary.textContent = `총 20문제 중 ${correctCount}문제를 맞혔습니다!`;
+      stats.innerHTML = `
+        <div class="stat-card"><div class="stat-label">최종 점수</div><div class="stat-val">${score}점</div></div>
+        <div class="stat-card"><div class="stat-label">정답률</div><div class="stat-val" style="color:#00f0ff;">${Math.round((correctCount / 20) * 100)}%</div></div>
+        <div class="stat-card"><div class="stat-label">📘 도감 해제</div><div class="stat-val" style="color:#2ee59d;">${unlockedIds.size}/9</div></div>
+      `;
+    }
+
+    showScreen("result");
+  }
+
+  // 이벤트 연결
+  btnSound.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) {
+      ensureAudio();
+      playBeep("click");
+      btnSound.textContent = "🔊 소리 켜짐";
+      btnSound.classList.add("active");
+    } else {
+      btnSound.textContent = "🔊 소리 꺼짐";
+      btnSound.classList.remove("active");
+    }
+  });
+
+  btnStartSolo.addEventListener("click", () => startGame("solo"));
+  btnStartBattle.addEventListener("click", () => startGame("battle"));
+
+  btnNext.addEventListener("click", () => {
+    playBeep("click");
+    if (currentIndex < QUIZ_DATA.length - 1) {
+      currentIndex += 1;
+      if (gameMode === "battle") {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+      }
+      loadQuestion();
+    } else {
+      showResult();
+    }
+  });
+
+  function openDexFrom(currentKey) {
+    prevScreenId = currentKey;
+    playBeep("click");
+    renderDex();
+    showScreen("dex");
+  }
+
+  btnOpenDex.addEventListener("click", () => openDexFrom("start"));
+  btnDexTop.addEventListener("click", () => {
+    const activeKey = Object.keys(screens).find(k => screens[k].classList.contains("active")) || "start";
+    if (activeKey === "quiz") stopTimer();
+    openDexFrom(activeKey);
+  });
+  btnResultDex.addEventListener("click", () => openDexFrom("result"));
+
+  btnBackFromDex.addEventListener("click", () => {
+    playBeep("click");
+    showScreen(prevScreenId === "dex" ? "start" : prevScreenId);
+    if (prevScreenId === "quiz" && !answered) startTimer();
+  });
+
+  btnHomeTop.addEventListener("click", () => {
+    playBeep("click");
+    stopTimer();
+    showScreen("start");
+  });
+
+  btnRetry.addEventListener("click", () => startGame(gameMode));
+
+  updateDexBadge();
+</script>
+</body>
+</html>

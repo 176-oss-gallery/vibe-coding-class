@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>행성 궤도 스윙바이 시뮬레이터 - 인터스텔라 에디션</title>
+  <!-- Tailwind CSS 로드 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Orbitron -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #050814;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+    /* 커스텀 슬라이더 스타일 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .space-canvas-wrap {
+      background: radial-gradient(circle at center, #0c142c 0%, #030610 100%);
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.85);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 lg:p-5">
+
+  <!-- 상단 헤더 -->
+  <header class="max-w-7xl w-full mx-auto mb-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3 shadow-xl">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-xl shadow-lg shadow-sky-500/20">
+        🚀
+      </div>
+      <div>
+        <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+          행성 궤도 스윙바이 시뮬레이터
+          <span class="text-[11px] font-orbitron px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">INTERSTELLAR</span>
+        </h1>
+        <p class="text-xs text-slate-400">실제 태양계 행성 & 블랙홀 중력 우물(Gravity Well) 궤도 역학 실험실</p>
+      </div>
+    </div>
+
+    <!-- 미션 단계 선택 버튼 (1~6단계) -->
+    <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end">
+      <button onclick="loadMission(0)" id="mBtn-0" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-sky-500 text-slate-950">M1 금성</button>
+      <button onclick="loadMission(1)" id="mBtn-1" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">M2 해왕성</button>
+      <button onclick="loadMission(2)" id="mBtn-2" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">M3 목성</button>
+      <button onclick="loadMission(3)" id="mBtn-3" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">M4 U턴</button>
+      <button onclick="loadMission(4)" id="mBtn-4" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">M5 백색왜성</button>
+      <button onclick="loadMission(5)" id="mBtn-5" class="mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 text-amber-300 border border-amber-500/30 hover:bg-slate-700">🕳️ M6 블랙홀</button>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 그리드 -->
+  <main class="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 flex-grow">
+
+    <!-- 왼쪽: 우주 시뮬레이션 캔버스 영역 -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+      <!-- 미션 브리핑 배너 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-lg">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="missionBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300">MISSION 1</span>
+            <h2 id="missionTitle" class="text-sm sm:text-base font-bold text-white">금성 중력 어시스트 기초</h2>
+          </div>
+          <p id="missionDesc" class="text-xs text-slate-300 mt-1">금성의 중력을 이용해 경로를 휘어 소행성을 피하고 우주 정거장에 도킹하세요!</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-[11px] text-slate-400">목표 도착 속도:</span>
+          <span id="targetSpeedLabel" class="font-orbitron text-xs sm:text-sm font-bold text-emerald-400">제한 없음</span>
+        </div>
+      </div>
+
+      <!-- 캔버스 컨테이너 -->
+      <div id="canvasContainer" class="relative w-full h-[380px] sm:h-[460px] lg:h-[520px] rounded-2xl overflow-hidden border border-slate-800 space-canvas-wrap shadow-2xl">
+        <canvas id="simCanvas" class="block w-full h-full"></canvas>
+
+        <!-- 실시간 텔레메트리 HUD (좌측 상단) -->
+        <div class="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md border border-slate-800/90 rounded-xl p-2.5 text-xs space-y-1 pointer-events-none">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-slate-400">현재 속도:</span>
+            <span id="hudSpeed" class="font-orbitron font-bold text-sky-400">0.00 km/s</span>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-slate-400">최고 속도:</span>
+            <span id="hudMaxSpeed" class="font-orbitron font-bold text-emerald-400">0.00 km/s</span>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-slate-400">중력 가속도:</span>
+            <span id="hudGravity" class="font-orbitron font-bold text-amber-400">0.00 m/s²</span>
+          </div>
+        </div>
+
+        <!-- 천체 정보 뱃지 (우측 상단) -->
+        <div class="absolute top-3 right-3 bg-slate-950/80 backdrop-blur-md border border-slate-800/90 rounded-xl px-3 py-2 text-right pointer-events-none">
+          <div id="hudBodyName" class="text-xs font-extrabold text-amber-300">금성 (Venus)</div>
+          <div id="hudBodyGravity" class="text-[11px] text-slate-400">표면 중력: 8.87 m/s² (0.90g)</div>
+        </div>
+
+        <!-- 결과 오버레이 모달 (alert 대신 사용) -->
+        <div id="resultOverlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-20">
+          <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl transform transition-all">
+            <div id="resultIcon" class="text-5xl mb-3">🎉</div>
+            <h3 id="resultTitle" class="text-xl font-extrabold text-white mb-1">도킹 성공!</h3>
+            <p id="resultMsg" class="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">스윙바이 가속을 완벽하게 제어해 정거장에 안착했습니다!</p>
+            <div class="bg-slate-950 rounded-xl p-3 mb-4 text-xs flex justify-around border border-slate-800">
+              <div>
+                <div class="text-slate-400">최고 도달 속도</div>
+                <div id="resMaxVel" class="font-orbitron font-bold text-emerald-400 text-sm mt-0.5">0.00 km/s</div>
+              </div>
+              <div class="w-px bg-slate-800"></div>
+              <div>
+                <div class="text-slate-400">도착 순간 속도</div>
+                <div id="resEndVel" class="font-orbitron font-bold text-sky-400 text-sm mt-0.5">0.00 km/s</div>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="resetProbeState(true)" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">다시 시도</button>
+              <button id="nextMissionBtn" onclick="nextMission()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs shadow-lg transition">다음 미션 ➔</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 조종 콘솔 패널 -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+            <span>🎛️</span> 항법 제어 콘솔
+          </h3>
+          <span id="statusPill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">발사 대기중</span>
+        </div>
+
+        <!-- 발사 각도 조절 -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center text-xs">
+            <label for="angleSlider" class="font-bold text-slate-300">발사 각도 (Launch Angle)</label>
+            <span id="angleVal" class="font-orbitron font-bold text-sky-400">-25°</span>
+          </div>
+          <input type="range" id="angleSlider" min="-85" max="85" step="1" value="-25" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>-85° (위쪽)</span>
+            <span>0° (수평)</span>
+            <span>+85° (아래쪽)</span>
+          </div>
+        </div>
+
+        <!-- 초기 발사 속도 조절 -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center text-xs">
+            <label for="speedSlider" class="font-bold text-slate-300">초기 발사 속도 (Initial Velocity)</label>
+            <span id="speedVal" class="font-orbitron font-bold text-amber-400">4.2 km/s</span>
+          </div>
+          <input type="range" id="speedSlider" min="2.0" max="8.5" step="0.1" value="4.2" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>2.0 km/s (저속)</span>
+            <span>5.2 km/s</span>
+            <span>8.5 km/s (고속)</span>
+          </div>
+        </div>
+
+        <!-- 실제 태양계 천체 선택 (중력 실험용) -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-300">중심 천체 선택 (실제 중력 데이터)</label>
+          <select id="bodySelect" onchange="changeCelestialBody(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-sky-500">
+            <option value="mercury">수성 (Mercury) - 3.70 m/s² (0.38g)</option>
+            <option value="mars">화성 (Mars) - 3.72 m/s² (0.38g)</option>
+            <option value="venus" selected>금성 (Venus) - 8.87 m/s² (0.90g)</option>
+            <option value="earth">지구 (Earth) - 9.81 m/s² (1.00g)</option>
+            <option value="neptune">해왕성 (Neptune) - 11.15 m/s² (1.14g)</option>
+            <option value="jupiter">목성 (Jupiter) - 24.79 m/s² (2.53g)</option>
+            <option value="whitedwarf">백색왜성 시리우스 B - 41.20 m/s² (4.20g)</option>
+            <option value="blackhole">🕳️ 블랙홀 가르강튀아 - 66.70 m/s² (6.80g)</option>
+          </select>
+        </div>
+
+        <!-- 발사 및 초기화 버튼 -->
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="launchBtn" onclick="launchProbe()" class="py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-sky-500/25 active:scale-95 transition flex items-center justify-center gap-1.5">
+            <span>🔥</span> 탐사선 발사
+          </button>
+          <button onclick="resetProbeState(true)" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 active:scale-95 transition flex items-center justify-center gap-1.5">
+            <span>🔄</span> 궤도 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 과학 원리 설명 카드 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2">
+        <h4 class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+          <span>🌌</span> 인터스텔라 & 스윙바이 과학 원리
+        </h4>
+        <p class="text-[11px] text-slate-300 leading-relaxed">
+          탐사선이 행성이나 블랙홀의 <strong>중력 우물(Gravity Well)</strong>에 진입하면 만유인력($F = G\frac{Mm}{r^2}$)에 의해 급격히 가속됩니다. 사건의 지평선 바로 바깥쪽을 스치듯 통과하면 연료를 쓰지 않고도 엄청난 운동 에너지를 얻어 튕겨 나가는 <strong>중력 도움(Gravity Assist)</strong>을 구현할 수 있습니다!
+        </p>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-[11px] text-sky-300">
+          💡 <strong>조종 팁:</strong> 예상 궤도 가이드가 없는 리얼 항법 모드입니다! 천체의 중력 배율($g$)과 발사 각도·속도를 계산해 스윙바이 궤도를 직접 예측해 보세요!
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. 실제 태양계 행성 & 초고중력 천체 데이터
+    // ==========================================
+    const CELESTIAL_BODIES = {
+      mercury: {
+        name: "수성 (Mercury)",
+        gravityMs2: 3.70,
+        gRatio: 0.38,
+        radius: 22,
+        color1: "#cbd5e1",
+        color2: "#64748b",
+        glow: "rgba(148, 163, 184, 0.35)",
+        type: "planet"
+      },
+      mars: {
+        name: "화성 (Mars)",
+        gravityMs2: 3.72,
+        gRatio: 0.38,
+        radius: 25,
+        color1: "#f97316",
+        color2: "#9a3412",
+        glow: "rgba(249, 115, 22, 0.4)",
+        type: "planet"
+      },
+      venus: {
+        name: "금성 (Venus)",
+        gravityMs2: 8.87,
+        gRatio: 0.90,
+        radius: 29,
+        color1: "#fde047",
+        color2: "#ca8a04",
+        glow: "rgba(250, 204, 21, 0.45)",
+        type: "planet"
+      },
+      earth: {
+        name: "지구 (Earth)",
+        gravityMs2: 9.81,
+        gRatio: 1.00,
+        radius: 30,
+        color1: "#38bdf8",
+        color2: "#1d4ed8",
+        glow: "rgba(56, 189, 248, 0.45)",
+        type: "planet"
+      },
+      neptune: {
+        name: "해왕성 (Neptune)",
+        gravityMs2: 11.15,
+        gRatio: 1.14,
+        radius: 33,
+        color1: "#60a5fa",
+        color2: "#1e3a8a",
+        glow: "rgba(96, 165, 250, 0.5)",
+        type: "planet"
+      },
+      jupiter: {
+        name: "목성 (Jupiter)",
+        gravityMs2: 24.79,
+        gRatio: 2.53,
+        radius: 42,
+        color1: "#fdba74",
+        color2: "#b45309",
+        glow: "rgba(251, 146, 60, 0.55)",
+        type: "planet"
+      },
+      whitedwarf: {
+        name: "백색왜성 시리우스 B",
+        gravityMs2: 41.20,
+        gRatio: 4.20,
+        radius: 24,
+        color1: "#ffffff",
+        color2: "#7dd3fc",
+        glow: "rgba(125, 211, 252, 0.85)",
+        type: "star"
+      },
+      blackhole: {
+        name: "🕳️ 블랙홀 가르강튀아",
+        gravityMs2: 66.70,
+        gRatio: 6.80,
+        radius: 28,
+        color1: "#000000",
+        color2: "#000000",
+        glow: "rgba(245, 158, 11, 0.9)",
+        type: "blackhole"
+      }
+    };
+
+    // ==========================================
+    // 2. 총 6단계 미션 데이터 (강력한 중력 궤도 검증 루트)
+    // ==========================================
+    const MISSIONS = [
+      {
+        badge: "MISSION 1 • 입문",
+        title: "금성 중력 어시스트 기초",
+        desc: "금성의 중력에 이끌려 아래쪽으로 크게 꺾이며 중앙 소행성을 피해 정거장에 도킹하세요!",
+        bodyKey: "venus",
+        startPos: { x: 0.12, y: 0.50 },
+        bodyPos: { x: 0.50, y: 0.52 },
+        stationPos: { x: 0.88, y: 0.62 },
+        stationRadius: 24,
+        defaultAngle: -32,
+        defaultSpeed: 4.5,
+        minArrivalSpeed: 0,
+        previewSteps: 140,
+        asteroids: [
+          { x: 0.50, y: 0.18, r: 22 }
+        ]
+      },
+      {
+        badge: "MISSION 2 • 중급",
+        title: "해왕성 역방향 스윙바이",
+        desc: "해왕성 아래쪽 중력권을 스쳐 위쪽으로 급상승하며 두 개의 소행성 사이를 돌파하세요!",
+        bodyKey: "neptune",
+        startPos: { x: 0.12, y: 0.68 },
+        bodyPos: { x: 0.50, y: 0.48 },
+        stationPos: { x: 0.87, y: 0.24 },
+        stationRadius: 22,
+        defaultAngle: 26,
+        defaultSpeed: 5.0,
+        minArrivalSpeed: 0,
+        previewSteps: 120,
+        asteroids: [
+          { x: 0.48, y: 0.85, r: 23 },
+          { x: 0.72, y: 0.58, r: 21 }
+        ]
+      },
+      {
+        badge: "MISSION 3 • 고급",
+        title: "목성 초고속 슬링샷",
+        desc: "목성의 강력한 2.53g 중력 우물에 진입해 5.4 km/s 이상으로 가속하며 정거장에 도착하세요!",
+        bodyKey: "jupiter",
+        startPos: { x: 0.12, y: 0.30 },
+        bodyPos: { x: 0.52, y: 0.52 },
+        stationPos: { x: 0.88, y: 0.72 },
+        stationRadius: 21,
+        defaultAngle: -42,
+        defaultSpeed: 5.3,
+        minArrivalSpeed: 5.4,
+        previewSteps: 100,
+        asteroids: [
+          { x: 0.32, y: 0.68, r: 22 },
+          { x: 0.75, y: 0.25, r: 24 }
+        ]
+      },
+      {
+        badge: "MISSION 4 • 초고난도",
+        title: "목성 180° 부메랑 U턴",
+        desc: "목성의 강력한 중력으로 180도 급커브를 돌아 출발지 위쪽 정거장으로 귀환하세요!",
+        bodyKey: "jupiter",
+        startPos: { x: 0.16, y: 0.76 },
+        bodyPos: { x: 0.55, y: 0.50 },
+        stationPos: { x: 0.18, y: 0.22 },
+        stationRadius: 23,
+        defaultAngle: 18,
+        defaultSpeed: 4.9,
+        minArrivalSpeed: 0,
+        previewSteps: 110,
+        asteroids: [
+          { x: 0.34, y: 0.49, r: 19 },
+          { x: 0.85, y: 0.50, r: 25 }
+        ]
+      },
+      {
+        badge: "MISSION 5 • 하드코어",
+        title: "백색왜성 시리우스 B 돌파",
+        desc: "지구 4.2배 중력의 백색왜성에 빨려 들어가지 않고 소행성 지대를 관통해 스윙바이하세요!",
+        bodyKey: "whitedwarf",
+        startPos: { x: 0.11, y: 0.50 },
+        bodyPos: { x: 0.50, y: 0.50 },
+        stationPos: { x: 0.89, y: 0.50 },
+        stationRadius: 21,
+        defaultAngle: -54,
+        defaultSpeed: 6.4,
+        minArrivalSpeed: 6.2,
+        previewSteps: 85,
+        asteroids: [
+          { x: 0.32, y: 0.16, r: 20 },
+          { x: 0.68, y: 0.18, r: 20 },
+          { x: 0.50, y: 0.84, r: 24 }
+        ]
+      },
+      {
+        badge: "MISSION 6 • 인터스텔라 최종장",
+        title: "🕳️ 블랙홀 가르강튀아 스윙바이",
+        desc: "거대한 중력 우물을 스치며 7.5 km/s 이상 초광속 스윙바이로 탈출해 반대편 정거장에 도킹하세요!",
+        bodyKey: "blackhole",
+        startPos: { x: 0.11, y: 0.72 },
+        bodyPos: { x: 0.50, y: 0.50 },
+        stationPos: { x: 0.89, y: 0.26 },
+        stationRadius: 21,
+        defaultAngle: -52,
+        defaultSpeed: 7.4,
+        minArrivalSpeed: 7.5,
+        previewSteps: 75,
+        asteroids: [
+          { x: 0.30, y: 0.26, r: 21 },
+          { x: 0.68, y: 0.76, r: 24 },
+          { x: 0.76, y: 0.48, r: 17 }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 3. 시뮬레이션 상태 및 DOM 요소 참조
+    // ==========================================
+    const container = document.getElementById("canvasContainer");
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const angleSlider = document.getElementById("angleSlider");
+    const speedSlider = document.getElementById("speedSlider");
+    const angleVal = document.getElementById("angleVal");
+    const speedVal = document.getElementById("speedVal");
+    const bodySelect = document.getElementById("bodySelect");
+
+    const hudSpeed = document.getElementById("hudSpeed");
+    const hudMaxSpeed = document.getElementById("hudMaxSpeed");
+    const hudGravity = document.getElementById("hudGravity");
+    const hudBodyName = document.getElementById("hudBodyName");
+    const hudBodyGravity = document.getElementById("hudBodyGravity");
+    const statusPill = document.getElementById("statusPill");
+
+    const resultOverlay = document.getElementById("resultOverlay");
+    const resultIcon = document.getElementById("resultIcon");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultMsg = document.getElementById("resultMsg");
+    const resMaxVel = document.getElementById("resMaxVel");
+    const resEndVel = document.getElementById("resEndVel");
+    const nextMissionBtn = document.getElementById("nextMissionBtn");
+
+    let currentMissionIdx = 0;
+    let currentBodyKey = "venus";
+    let stars = [];
+    let isRunning = false;
+    let animFrameId = null;
+    let blackholeAngle = 0;
+
+    // 물리 엔진 스케일 상수 (강력한 중력 커브가 체감되도록 85배 상향)
+    const BASE_G = 2200000;
+    const SPEED_SCALE = 58;
+    const DT = 0.016;
+
+    // 탐사선 객체
+    let probe = {
+      x: 100,
+      y: 250,
+      vx: 0,
+      vy: 0,
+      radius: 7,
+      trail: [],
+      maxSpeed: 0
+    };
+
+    // ==========================================
+    // 4. 캔버스 크기 조정 및 별빛 배경 생성
+    // ==========================================
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      const w = rect.width > 50 ? rect.width : (container.clientWidth || 800);
+      const h = rect.height > 50 ? rect.height : (container.clientHeight || 480);
+      if (w <= 0 || h <= 0) return;
+
+      canvas.width = w;
+      canvas.height = h;
+      generateStars();
+      if (!isRunning) {
+        resetProbeState(false);
+      }
+      drawScene();
+    }
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => resizeCanvas());
+      ro.observe(container);
+    }
+
+    function generateStars() {
+      stars = [];
+      const count = Math.floor((canvas.width * canvas.height) / 4500);
+      for (let i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.5 + 0.4,
+          alpha: Math.random() * 0.7 + 0.3
+        });
+      }
+    }
+
+    // ==========================================
+    // 5. 미션 및 천체 설정 함수
+    // ==========================================
+    function loadMission(idx) {
+      currentMissionIdx = idx;
+      const m = MISSIONS[idx];
+
+      // 미션 버튼 활성화 스타일 갱신
+      document.querySelectorAll(".mission-btn").forEach((btn, i) => {
+        if (i === idx) {
+          btn.className = "mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-sky-500 text-slate-950 shadow-md";
+        } else {
+          const isBH = i === 5;
+          btn.className = `mission-btn px-2.5 py-1.5 rounded-xl text-xs font-bold transition bg-slate-800 ${isBH ? "text-amber-300 border border-amber-500/30" : "text-slate-300"} hover:bg-slate-700`;
+        }
+      });
+
+      document.getElementById("missionBadge").textContent = m.badge;
+      document.getElementById("missionTitle").textContent = m.title;
+      document.getElementById("missionDesc").textContent = m.desc;
+      document.getElementById("targetSpeedLabel").textContent =
+        m.minArrivalSpeed > 0 ? `${m.minArrivalSpeed.toFixed(1)} km/s 이상` : "제한 없음";
+
+      currentBodyKey = m.bodyKey;
+      bodySelect.value = m.bodyKey;
+      updateBodyHUD();
+
+      angleSlider.value = m.defaultAngle;
+      speedSlider.value = m.defaultSpeed;
+      updateSliderLabels();
+
+      resetProbeState(true);
+    }
+
+    function changeCelestialBody(key) {
+      currentBodyKey = key;
+      updateBodyHUD();
+      if (!isRunning) {
+        drawScene();
+      }
+    }
+
+    function updateBodyHUD() {
+      const b = CELESTIAL_BODIES[currentBodyKey];
+      hudBodyName.textContent = b.name;
+      hudBodyGravity.textContent = `표면 중력: ${b.gravityMs2.toFixed(2)} m/s² (${b.gRatio.toFixed(2)}g)`;
+    }
+
+    function updateSliderLabels() {
+      angleVal.textContent = `${angleSlider.value}°`;
+      speedVal.textContent = `${parseFloat(speedSlider.value).toFixed(1)} km/s`;
+    }
+
+    angleSlider.addEventListener("input", () => {
+      updateSliderLabels();
+      if (!isRunning) {
+        resetProbeState(false);
+        drawScene();
+      }
+    });
+
+    speedSlider.addEventListener("input", () => {
+      updateSliderLabels();
+      if (!isRunning) {
+        resetProbeState(false);
+        drawScene();
+      }
+    });
+
+    // ==========================================
+    // 6. 탐사선 초기화 및 발사 로직
+    // ==========================================
+    function resetProbeState(hideOverlay = true) {
+      isRunning = false;
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (hideOverlay) {
+        resultOverlay.classList.add("hidden");
+      }
+
+      const m = MISSIONS[currentMissionIdx];
+      const rad = (parseFloat(angleSlider.value) * Math.PI) / 180;
+      const spd = parseFloat(speedSlider.value);
+
+      probe.x = m.startPos.x * canvas.width;
+      probe.y = m.startPos.y * canvas.height;
+      probe.vx = Math.cos(rad) * spd * SPEED_SCALE;
+      probe.vy = Math.sin(rad) * spd * SPEED_SCALE;
+      probe.trail = [{ x: probe.x, y: probe.y }];
+      probe.maxSpeed = spd;
+
+      hudSpeed.textContent = `${spd.toFixed(2)} km/s`;
+      hudMaxSpeed.textContent = `${spd.toFixed(2)} km/s`;
+      hudGravity.textContent = `0.00 m/s²`;
+      statusPill.textContent = "발사 대기중";
+      statusPill.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+
+      drawScene();
+    }
+
+    function launchProbe() {
+      if (isRunning) return;
+      resetProbeState(true);
+      isRunning = true;
+      statusPill.textContent = "항행 중...";
+      statusPill.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 animate-pulse";
+      gameLoop();
+    }
+
+    function nextMission() {
+      const nextIdx = (currentMissionIdx + 1) % MISSIONS.length;
+      loadMission(nextIdx);
+    }
+
+    // ==========================================
+    // 7. 물리 엔진 및 충돌 판정
+    // ==========================================
+    function stepPhysics(state, bodyX, bodyY, gRatio) {
+      const dx = bodyX - state.x;
+      const dy = bodyY - state.y;
+      const distSq = dx * dx + dy * dy;
+      const dist = Math.sqrt(distSq);
+
+      const safeDistSq = Math.max(distSq, 1400);
+      const accel = (BASE_G * gRatio) / safeDistSq;
+      const ax = (dx / dist) * accel;
+      const ay = (dy / dist) * accel;
+
+      state.vx += ax * DT;
+      state.vy += ay * DT;
+      state.x += state.vx * DT;
+      state.y += state.vy * DT;
+
+      return { dist, accel };
+    }
+
+    function gameLoop() {
+      if (!isRunning) return;
+
+      const m = MISSIONS[currentMissionIdx];
+      const body = CELESTIAL_BODIES[currentBodyKey];
+      const bodyX = m.bodyPos.x * canvas.width;
+      const bodyY = m.bodyPos.y * canvas.height;
+      const stationX = m.stationPos.x * canvas.width;
+      const stationY = m.stationPos.y * canvas.height;
+
+      // 서브스텝 2회로 정밀 궤도 계산
+      let lastInfo = { dist: 999, accel: 0 };
+      for (let s = 0; s < 2; s++) {
+        lastInfo = stepPhysics(probe, bodyX, bodyY, body.gRatio);
+      }
+
+      probe.trail.push({ x: probe.x, y: probe.y });
+      if (probe.trail.length > 450) probe.trail.shift();
+
+      const currentSpeed = Math.hypot(probe.vx, probe.vy) / SPEED_SCALE;
+      if (currentSpeed > probe.maxSpeed) {
+        probe.maxSpeed = currentSpeed;
+      }
+
+      hudSpeed.textContent = `${currentSpeed.toFixed(2)} km/s`;
+      hudMaxSpeed.textContent = `${probe.maxSpeed.toFixed(2)} km/s`;
+      hudGravity.textContent = `${(lastInfo.accel * 0.015).toFixed(2)} m/s²`;
+
+      // 1) 중심 천체 충돌 판정
+      if (lastInfo.dist <= body.radius + probe.radius - 2) {
+        endSimulation(
+          false,
+          body.type === "blackhole" ? "🕳️" : "💥",
+          body.type === "blackhole" ? "사건의 지평선 돌파 실패!" : "천체 표면 충돌!",
+          body.type === "blackhole"
+            ? "블랙홀 가르강튀아의 중력에 빨려 들어가 시공간 너머로 사라졌습니다."
+            : `${body.name}의 강한 중력을 이기지 못하고 표면에 충돌했습니다.`,
+          currentSpeed
+        );
+        return;
+      }
+
+      // 2) 소행성 충돌 판정
+      for (const ast of m.asteroids) {
+        const ax = ast.x * canvas.width;
+        const ay = ast.y * canvas.height;
+        const dAst = Math.hypot(probe.x - ax, probe.y - ay);
+        if (dAst <= ast.r + probe.radius - 2) {
+          endSimulation(
+            false,
+            "☄️",
+            "소행성 충돌!",
+            "궤도상의 소행성과 충돌해 탐사선이 파손되었습니다. 발사 각도를 미세 조정해 보세요!",
+            currentSpeed
+          );
+          return;
+        }
+      }
+
+      // 3) 우주 정거장 도킹 성공 판정
+      const dStation = Math.hypot(probe.x - stationX, probe.y - stationY);
+      if (dStation <= m.stationRadius + probe.radius) {
+        if (m.minArrivalSpeed > 0 && currentSpeed < m.minArrivalSpeed) {
+          endSimulation(
+            false,
+            "🐢",
+            "도킹 속도 부족!",
+            `정거장에 도달했지만 도착 속도(${currentSpeed.toFixed(2)} km/s)가 목표 속도(${m.minArrivalSpeed.toFixed(1)} km/s)보다 느립니다!`,
+            currentSpeed
+          );
+        } else {
+          endSimulation(
+            true,
+            "🎉",
+            "미션 클리어! 도킹 성공",
+            `${body.name}의 중력 스윙바이를 완벽히 제어해 우주 정거장에 안착했습니다!`,
+            currentSpeed
+          );
+        }
+        return;
+      }
+
+      // 4) 화면 이탈 판정
+      if (
+        probe.x < -50 ||
+        probe.x > canvas.width + 50 ||
+        probe.y < -50 ||
+        probe.y > canvas.height + 50
+      ) {
+        endSimulation(
+          false,
+          "🛸",
+          "심우주 표류!",
+          "탐사선이 궤도를 벗어나 깊은 우주로 날아가 버렸습니다. 각도나 초기 속도를 조절해 보세요!",
+          currentSpeed
+        );
+        return;
+      }
+
+      drawScene();
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function endSimulation(success, icon, title, msg, endSpeed) {
+      isRunning = false;
+      drawScene();
+
+      statusPill.textContent = success ? "도킹 성공" : "미션 실패";
+      statusPill.className = success
+        ? "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300"
+        : "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300";
+
+      resultIcon.textContent = icon;
+      resultTitle.textContent = title;
+      resultTitle.className = success
+        ? "text-xl font-extrabold text-emerald-400 mb-1"
+        : "text-xl font-extrabold text-rose-400 mb-1";
+      resultMsg.textContent = msg;
+      resMaxVel.textContent = `${probe.maxSpeed.toFixed(2)} km/s`;
+      resEndVel.textContent = `${endSpeed.toFixed(2)} km/s`;
+
+      nextMissionBtn.style.display = success ? "block" : "none";
+      resultOverlay.classList.remove("hidden");
+    }
+
+    // ==========================================
+    // 8. 캔버스 렌더링 (블랙홀, 행성, 소행성, 정거장, 탐사선)
+    // ==========================================
+    function drawScene() {
+      if (!canvas.width || !canvas.height) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const m = MISSIONS[currentMissionIdx];
+      const body = CELESTIAL_BODIES[currentBodyKey];
+      const bodyX = m.bodyPos.x * canvas.width;
+      const bodyY = m.bodyPos.y * canvas.height;
+      const stationX = m.stationPos.x * canvas.width;
+      const stationY = m.stationPos.y * canvas.height;
+
+      // 1. 배경 별빛 그리기
+      for (const s of stars) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. 중력장 가이드 링 (동심원)
+      for (let r = 1; r <= 3; r++) {
+        ctx.strokeStyle = body.type === "blackhole"
+          ? `rgba(245, 158, 11, ${0.18 - r * 0.04})`
+          : `rgba(56, 189, 248, ${0.14 - r * 0.03})`;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius + r * 42, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 3. 중심 천체 그리기 (블랙홀 vs 일반 행성/백색왜성)
+      if (body.type === "blackhole") {
+        blackholeAngle += 0.03;
+        // 외부 강착원반 글로우
+        const diskGrad = ctx.createRadialGradient(bodyX, bodyY, body.radius * 0.8, bodyX, bodyY, body.radius * 2.5);
+        diskGrad.addColorStop(0, "rgba(251, 191, 36, 0.95)");
+        diskGrad.addColorStop(0.45, "rgba(234, 88, 12, 0.55)");
+        diskGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = diskGrad;
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 타원형 회전 강착원반 고리
+        ctx.save();
+        ctx.translate(bodyX, bodyY);
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, body.radius * 2.1, body.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 사건의 지평선 (검은 중심)
+        ctx.fillStyle = "#000000";
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 광자 고리 (Photon Ring)
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius + 1, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // 대기권/중력 글로우
+        const glowGrad = ctx.createRadialGradient(bodyX, bodyY, body.radius * 0.6, bodyX, bodyY, body.radius * 1.9);
+        glowGrad.addColorStop(0, body.glow);
+        glowGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 행성 본체
+        const planetGrad = ctx.createRadialGradient(
+          bodyX - body.radius * 0.3,
+          bodyY - body.radius * 0.3,
+          body.radius * 0.15,
+          bodyX,
+          bodyY,
+          body.radius
+        );
+        planetGrad.addColorStop(0, body.color1);
+        planetGrad.addColorStop(1, body.color2);
+        ctx.fillStyle = planetGrad;
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, body.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. 소행성 그리기
+      for (const ast of m.asteroids) {
+        const ax = ast.x * canvas.width;
+        const ay = ast.y * canvas.height;
+        const astGrad = ctx.createRadialGradient(ax - 4, ay - 4, 2, ax, ay, ast.r);
+        astGrad.addColorStop(0, "#94a3b8");
+        astGrad.addColorStop(1, "#334155");
+        ctx.fillStyle = astGrad;
+        ctx.beginPath();
+        ctx.arc(ax, ay, ast.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // 6. 우주 정거장 그리기
+      ctx.save();
+      ctx.translate(stationX, stationY);
+      // 도킹 안전 반경 표시
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, m.stationRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 태양전지판 & 모듈 그래픽
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-16, -4, 32, 8);
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#10b981";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 정거장 라벨
+      ctx.fillStyle = "#6ee7b7";
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("우주 정거장", stationX, stationY - m.stationRadius - 6);
+
+      // 7. 탐사선 비행 궤적(Trail) 그리기
+      if (probe.trail.length > 1) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(probe.trail[0].x, probe.trail[0].y);
+        for (let i = 1; i < probe.trail.length; i++) {
+          ctx.lineTo(probe.trail[i].x, probe.trail[i].y);
+        }
+        ctx.stroke();
+      }
+
+      // 8. 탐사선(우주선) 본체 그리기
+      const heading = Math.atan2(probe.vy, probe.vx);
+      ctx.save();
+      ctx.translate(probe.x, probe.y);
+      ctx.rotate(heading);
+
+      // 엔진 불꽃
+      if (isRunning) {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(-8, -3);
+        ctx.lineTo(-16 - Math.random() * 5, 0);
+        ctx.lineTo(-8, 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 삼각형 우주선 동체
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-8, -6);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-8, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 9. 초기 실행 부트스트랩
+    // ==========================================
+    function initSimulator() {
+      resizeCanvas();
+      loadMission(0);
+      setTimeout(resizeCanvas, 150);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initSimulator);
+    } else {
+      initSimulator();
+    }
+    window.addEventListener("load", initSimulator);
+  </script>
+</body>
+</html>

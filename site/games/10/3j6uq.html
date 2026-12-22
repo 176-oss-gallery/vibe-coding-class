@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>화산 마그마 타겟 슈터</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080f1d;color:#e7f6ff;
+ font-family:Arial,sans-serif;display:flex;
+ justify-content:center;align-items:center;
+ min-height:100vh;
+}
+#game{
+ width:min(1100px,98vw);background:#101b2c;
+ border:2px solid #29445d;border-radius:16px;
+ overflow:hidden;position:relative;
+ box-shadow:0 0 35px #000;
+}
+header{
+ height:90px;display:grid;
+ grid-template-columns:1fr 1.3fr 1fr;
+ align-items:center;padding:12px 20px;
+ background:#14243a;gap:15px;
+}
+.stat{font-size:14px;line-height:1.8}
+.stat strong{color:#4de5ff;font-size:20px}
+.center{text-align:center}
+.right{text-align:right}
+#pressure{
+ height:12px;background:#26394b;
+ border-radius:10px;overflow:hidden;margin-top:5px;
+}
+#pressureFill{
+ height:100%;width:35%;
+ background:linear-gradient(90deg,#42e6b1,#ffb13b,#ff4242);
+ transition:width .3s;
+}
+#field{
+ width:100%;display:block;
+ height:auto;aspect-ratio:1000/600;
+ background:#101d2c;cursor:none;
+}
+footer{
+ min-height:90px;background:#14243a;
+ display:grid;grid-template-columns:1fr 1.5fr 1fr;
+ align-items:center;gap:10px;padding:12px 18px;
+ font-size:13px;
+}
+footer strong{color:#59e8ff}
+#feedback{text-align:center;color:#a7ffe5}
+#ammo{text-align:right}
+button{
+ background:#13bde1;color:#061523;
+ border:0;padding:11px 19px;border-radius:9px;
+ font-weight:bold;cursor:pointer;margin:5px;
+ transition:.15s;
+}
+button:hover{filter:brightness(1.2);transform:scale(1.04)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.secondary{background:#344b63;color:white}
+#overlay{
+ position:absolute;inset:0;background:#07111deF;
+ display:flex;align-items:center;justify-content:center;
+ z-index:5;padding:20px;text-align:center;
+}
+.panel{
+ max-width:650px;width:100%;
+ background:#14263c;border:1px solid #39718c;
+ border-radius:18px;padding:28px;
+ box-shadow:0 0 35px #00cfff22;
+}
+h1{font-size:clamp(25px,5vw,42px);color:#ff9b45}
+h2{color:#65eaff}
+.small{color:#a8c2d6;font-size:13px;line-height:1.8}
+.difficulties{
+ display:flex;justify-content:center;gap:8px;
+ flex-wrap:wrap;margin:15px 0;
+}
+.difficulties button{background:#304963;color:white}
+.difficulties button.selected{background:#14c9ed;color:#071523}
+#shop{
+ display:none;position:absolute;z-index:4;
+ inset:0;background:#081322ee;
+ align-items:center;justify-content:center;padding:20px;
+}
+.shopPanel{
+ background:#14263c;border:1px solid #39718c;
+ border-radius:16px;padding:20px;
+ max-width:520px;width:100%;text-align:center;
+}
+.skin{
+ background:#203750;border-radius:10px;
+ padding:12px;margin:8px;text-align:left;
+ display:flex;justify-content:space-between;align-items:center;
+}
+.skin button{padding:8px 12px}
+@media(max-width:600px){
+ header{height:80px;padding:8px;gap:3px}
+ .stat{font-size:11px}
+ .stat strong{font-size:15px}
+ footer{grid-template-columns:1fr 1fr;font-size:11px}
+ #feedback{grid-column:1/-1;grid-row:2}
+ #ammo{text-align:right}
+}
+</style>
+</head>
+<body>
+<div id="game">
+
+<header>
+ <div class="stat">
+  WAVE <strong id="wave">1</strong><br>
+  TIME <strong id="time">60</strong>s
+ </div>
+ <div class="center stat">
+  <strong>🌋 VOLCANO PRESSURE</strong>
+  <div id="pressure"><div id="pressureFill"></div></div>
+ </div>
+ <div class="right stat">
+  SCORE <strong id="score">0</strong><br>
+  COMBO <strong id="combo">0</strong>
+ </div>
+</header>
+
+<canvas id="field" width="1000" height="600"></canvas>
+
+<footer>
+ <div>MISSION<br><strong id="mission">고점성 마그마만 탐색!</strong></div>
+ <div id="feedback">탐사 준비 완료!</div>
+ <div id="ammo">냉각 펄스 <strong id="shots">8</strong><br>클릭하여 발사</div>
+</footer>
+
+<div id="overlay">
+ <div class="panel">
+  <h1>🌋 MAGMA TARGET SHOOTER</h1>
+  <h2>화산 마그마 타겟 슈터</h2>
+  <p>지구 내부의 비밀을 탐사하고<br>과학 지식으로 화산 압력을 관리하라!</p>
+
+  <h3>난이도 선택</h3>
+  <div class="difficulties">
+   <button class="selected" data-level="easy">쉬움</button>
+   <button data-level="normal">보통</button>
+   <button data-level="hard">어려움</button>
+  </div>
+
+  <div class="small">
+   🎯 마우스를 움직여 표적을 조준하세요.<br>
+   💠 클릭하면 냉각 탐사 펄스가 발사됩니다.<br>
+   🧪 미션에 맞는 과학 표적을 찾아야 합니다.<br>
+   🪨 정답을 맞히면 점수를 얻습니다.<br>
+   🪙 웨이브를 완료하면 코인을 획득합니다.<br><br>
+   <b>과학 핵심 개념</b><br>
+   수렴형 경계: 판이 서로 가까워지는 경계<br>
+   발산형 경계: 판이 서로 멀어지는 경계<br>
+   화산대: 화산 활동이 집중적으로 나타나는 지역<br>
+   마그마 분출구: 마그마가 지표로 나오는 통로의 출구
+  </div>
+
+  <p>보유 코인: <strong id="menuCoins">0</strong> 🪙</p>
+  <button onclick="startGame()">게임 시작</button>
+  <button class="secondary" onclick="openShop()">🎨 스킨 상점</button>
+ </div>
+</div>
+
+<div id="shop">
+ <div class="shopPanel">
+  <h2>🎨 탐사 장비 상점</h2>
+  <p>보유 코인: <strong id="shopCoins">0</strong> 🪙</p>
+  <div id="skinList"></div>
+  <button class="secondary" onclick="closeShop()">돌아가기</button>
+ </div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("field");
+const ctx=canvas.getContext("2d");
+
+const $=id=>document.getElementById(id);
+
+let level="easy";
+let running=false;
+let score=0,combo=0,wave=1,time=60;
+let pressure=35,shots=8,coins=0;
+let targets=[];
+let particles=[];
+let selectedSkin=0;
+let shake=0;
+let lastTime=0;
+let spawnTimer=0;
+let elapsed=0;
+let audio=null;
+
+const levels={
+ easy:{duration:60,speed:0.65,spawn:1.5,shots:8},
+ normal:{duration:50,speed:1.1,spawn:1.05,shots:7},
+ hard:{duration:40,speed:1.65,spawn:0.7,shots:6}
+};
+
+const skins=[
+ {name:"기본 시안 빔",price:0,color:"#49eaff",aim:"#49eaff"},
+ {name:"마그마 오렌지",price:30,color:"#ff9b42",aim:"#ffbb64"},
+ {name:"에메랄드 탐사",price:60,color:"#51ffb0",aim:"#51ffb0"},
+ {name:"플라즈마 퍼플",price:100,color:"#c28aff",aim:"#d3a5ff"}
+];
+
+let owned=[true,false,false,false];
+
+const zones=[
+ {
+  name:"발산형 경계",
+  mission:"발산형 경계 표적만!",
+  targets:["ridge","rock","gas"],
+  fact:"발산형 경계에서는 판이 서로 멀어지며 마그마가 상승해 새로운 지각이 만들어질 수 있습니다."
+ },
+ {
+  name:"수렴형 경계",
+  mission:"수렴형 경계 표적만!",
+  targets:["subduction","gas","rock"],
+  fact:"수렴형 경계에서는 판이 서로 가까워집니다. 해양판이 섭입하는 지역에서는 물의 영향으로 맨틀이 부분 용융할 수 있습니다."
+ },
+ {
+  name:"화산대",
+  mission:"고점성 마그마만!",
+  targets:["viscous","gas","vent"],
+  fact:"점성이 큰 마그마는 흐름에 저항이 크며 기체가 빠져나가기 어려울 수 있습니다."
+ },
+ {
+  name:"지질 구조 탐사",
+  mission:"단층 관련 표적만!",
+  targets:["fault","rock","gas"],
+  fact:"단층은 암석이 파쇄되거나 상대적으로 이동한 지질 구조입니다. 습곡은 암석층이 휘어진 구조입니다."
+ }
+];
+
+const targetInfo={
+ ridge:{name:"해령 마그마",color:"#55dfff",good:"발산형 경계",icon:"▲"},
+ subduction:{name:"섭입대",color:"#ff974f",good:"수렴형 경계",icon:"▼"},
+ viscous:{name:"고점성 마그마",color:"#ff5148",good:"고점성 마그마",icon:"●"},
+ vent:{name:"마그마 분출구",color:"#ffb13b",good:"분출구",icon:"◆"},
+ gas:{name:"가스 기포",color:"#b8a1ff",good:"화산 가스",icon:"○"},
+ rock:{name:"암석 블록",color:"#a3aebc",good:"암석",icon:"■"},
+ fault:{name:"단층",color:"#75d69d",good:"단층",icon:"╱"}
+};
+
+let zoneIndex=0;
+let missionTypes=[];
+
+document.querySelectorAll("[data-level]").forEach(btn=>{
+ btn.onclick=()=>{
+  document.querySelectorAll("[data-level]").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");
+  level=btn.dataset.level;
+ };
+});
+
+function sound(freq=500){
+ try{
+  if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==="suspended")audio.resume();
+  const osc=audio.createOscillator();
+  const gain=audio.createGain();
+  osc.frequency.value=freq;
+  gain.gain.value=.04;
+  osc.connect(gain);gain.connect(audio.destination);
+  osc.start();gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);
+  osc.stop(audio.currentTime+.12);
+ }catch(e){}
+}
+
+function startGame(){
+ sound(500);
+ $("overlay").style.display="none";
+ $("shop").style.display="none";
+ score=0;combo=0;wave=1;
+ pressure=35;shots=levels[level].shots;
+ time=levels[level].duration;
+ zoneIndex=0;elapsed=0;
+ targets=[];particles=[];
+ running=true;
+ spawnTimer=0;
+ lastTime=performance.now();
+ updateHUD();
+ feedback("탐사 시작! 미션에 맞는 표적을 찾으세요.","#70ffe0");
+ requestAnimationFrame(loop);
+}
+
+function updateHUD(){
+ $("wave").textContent=wave;
+ $("time").textContent=Math.max(0,Math.ceil(time));
+ $("score").textContent=score;
+ $("combo").textContent=combo;
+ $("shots").textContent=shots;
+ $("pressureFill").style.width=pressure+"%";
+ $("mission").textContent=zones[zoneIndex].mission;
+ $("menuCoins").textContent=coins;
+ $("shopCoins").textContent=coins;
+}
+
+function feedback(msg,color="#a9f7ff"){
+ $("feedback").textContent=msg;
+ $("feedback").style.color=color;
+}
+
+function openShop(){
+ $("shop").style.display="flex";
+ $("shopCoins").textContent=coins;
+ renderShop();
+}
+
+function closeShop(){
+ $("shop").style.display="none";
+}
+
+function renderShop(){
+ const list=$("skinList");
+ list.innerHTML="";
+ skins.forEach((skin,i)=>{
+  const div=document.createElement("div");
+  div.className="skin";
+  const left=document.createElement("span");
+  left.textContent="● "+skin.name+" "+(owned[i]?"✓":"");
+  left.style.color=skin.color;
+  const btn=document.createElement("button");
+  if(selectedSkin===i){
+   btn.textContent="사용 중";
+   btn.disabled=true;
+  }else if(owned[i]){
+   btn.textContent="장착";
+   btn.onclick=()=>{selectedSkin=i;renderShop()};
+  }else{
+   btn.textContent=skin.price+" 코인";
+   btn.disabled=coins<skin.price;
+   btn.onclick=()=>{
+    if(coins>=skin.price){
+     coins-=skin.price;
+     owned[i]=true;
+     selectedSkin=i;
+     renderShop();
+     updateHUD();
+    }
+   };
+  }
+  div.append(left,btn);
+  list.append(div);
+ });
+}
+
+function newWave(){
+ wave++;
+ zoneIndex=(zoneIndex+1)%zones.length;
+ targets=[];
+ shots=levels[level].shots;
+ pressure=Math.max(10,pressure-15);
+ time=Math.min(levels[level].duration,time+8);
+ coins+=10+wave*2;
+ feedback("WAVE CLEAR! 코인 +"+(10+wave*2),"#75ffb9");
+ sound(850);
+ updateHUD();
+}
+
+function spawn(){
+ const pool=Object.keys(targetInfo);
+ const type=pool[Math.floor(Math.random()*pool.length)];
+ targets.push({
+  type,
+  x:100+Math.random()*800,
+  y:545,
+  r:25+Math.random()*9,
+  vy:levels[level].speed*(.75+Math.random()*.6),
+  phase:Math.random()*6
+ });
+}
+
+function makeParticles(x,y,color){
+ for(let i=0;i<15;i++){
+  particles.push({
+   x,y,vx:(Math.random()-.5)*7,
+   vy:(Math.random()-.5)*7,
+   life:1,color
+  });
+ }
+}
+
+function drawBackground(){
+ const g=ctx.createLinearGradient(0,0,0,600);
+ g.addColorStop(0,"#101d32");
+ g.addColorStop(.55,"#263648");
+ g.addColorStop(1,"#090f1c");
+ ctx.fillStyle=g;ctx.fillRect(0,0,1000,600);
+
+ // 상부 지각
+ ctx.fillStyle="#394657";
+ ctx.beginPath();
+ ctx.moveTo(0,390);
+ for(let x=0;x<=1000;x+=50){
+  ctx.lineTo(x,390+Math.sin(x*.018)*12);
+ }
+ ctx.lineTo(1000,600);ctx.lineTo(0,600);
+ ctx.fill();
+
+ // 지층
+ for(let i=0;i<4;i++){
+  ctx.strokeStyle=["#596777","#47586a","#36495d","#293d52"][i];
+  ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(0,420+i*37);
+  for(let x=0;x<=1000;x+=20)
+   ctx.lineTo(x,420+i*37+Math.sin(x*.013+i)*8);
+  ctx.stroke();
+ }
+
+ // 맨틀
+ const m=ctx.createRadialGradient(500,590,30,500,590,400);
+ m.addColorStop(0,"#ff762f");
+ m.addColorStop(.5,"#b84636");
+ m.addColorStop(1,"#472c35");
+ ctx.fillStyle=m;
+ ctx.beginPath();ctx.ellipse(500,625,410,170,0,0,Math.PI*2);ctx.fill();
+
+ // 마그마 방
+ const mg=ctx.createRadialGradient(500,475,10,500,490,190);
+ mg.addColorStop(0,"#ffbd55");
+ mg.addColorStop(.4,"#f45a30");
+ mg.addColorStop(1,"#8e252e");
+ ctx.fillStyle=mg;
+ ctx.beginPath();ctx.ellipse(500,505,185,85,0,0,Math.PI*2);ctx.fill();
+
+ // 마그마 통로
+ ctx.fillStyle="#b74331";
+ ctx.beginPath();
+ ctx.moveTo(465,485);ctx.lineTo(470,365);
+ ctx.lineTo(530,365);ctx.lineTo(535,485);ctx.fill();
+
+ ctx.fillStyle="#ff9c37";
+ ctx.fillRect(479,370,42,110);
+
+ // 경계별 지질 모식도
+ ctx.fillStyle="#d8e8f4";
+ ctx.font="bold 17px Arial";
+ ctx.textAlign="center";
+ ctx.fillText(zones[zoneIndex].name,500,35);
+ ctx.font="13px Arial";
+ ctx.fillStyle="#a9c3d6";
+
+ if(zoneIndex===0){
+  ctx.fillText("← 판 이동",280,320);
+  ctx.fillText("판 이동 →",720,320);
+  ctx.strokeStyle="#4bdfff";
+  ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(410,300);ctx.lineTo(300,300);
+  ctx.moveTo(590,300);ctx.lineTo(700,300);ctx.stroke();
+ }else if(zoneIndex===1){
+  ctx.fillText("해양판 →",270,320);
+  ctx.fillText("← 대륙판",700,320);
+  ctx.strokeStyle="#ff9b50";ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(350,300);ctx.lineTo(500,350);
+  ctx.stroke();
+ }else if(zoneIndex===2){
+  ctx.fillText("화산대 모식도",500,320);
+  ctx.fillText("마그마 상승 ↑",500,350);
+ }else{
+  ctx.fillText("단층면",500,320);
+  ctx.strokeStyle="#75d69d";ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(520,390);ctx.lineTo(610,470);ctx.stroke();
+ }
+}
+
+function drawTarget(t){
+ const info=targetInfo[t.type];
+ const pulse=Math.sin(elapsed*5+t.phase)*3;
+ ctx.save();
+ ctx.translate(t.x,t.y);
+ ctx.shadowColor=info.color;
+ ctx.shadowBlur=18;
+ ctx.fillStyle=info.color;
+ ctx.strokeStyle="#ffffff";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.arc(0,0,t.r+pulse,0,Math.PI*2);
+ ctx.fill();ctx.stroke();
+ ctx.shadowBlur=0;
+ ctx.fillStyle="#102035";
+ ctx.font="bold 24px Arial";
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.fillText(info.icon,0,1);
+ ctx.restore();
+
+ ctx.fillStyle="#e8f7ff";
+ ctx.font="12px Arial";
+ ctx.textAlign="center";
+ ctx.fillText(info.name,t.x,t.y-t.r-12);
+}
+
+function drawParticles(dt){
+ particles.forEach(p=>{
+  p.x+=p.vx*dt*60;
+  p.y+=p.vy*dt*60;
+  p.life-=dt*1.5;
+  ctx.globalAlpha=Math.max(0,p.life);
+  ctx.fillStyle=p.color;
+  ctx.fillRect(p.x,p.y,5,5);
+ });
+ ctx.globalAlpha=1;
+ particles=particles.filter(p=>p.life>0);
+}
+
+let mouse={x:500,y:300};
+
+canvas.addEventListener("mousemove",e=>{
+ const r=canvas.getBoundingClientRect();
+ mouse.x=(e.clientX-r.left)*1000/r.width;
+ mouse.y=(e.clientY-r.top)*600/r.height;
+});
+
+canvas.addEventListener("click",()=>{
+ if(!running)return;
+ if(shots<=0){
+  feedback("탄약이 부족합니다! 다음 웨이브를 기다리세요.","#ffb65c");
+  return;
+ }
+ shots--;
+ sound(700);
+ let hit=null;
+ for(let i=targets.length-1;i>=0;i--){
+  const t=targets[i];
+  if(Math.hypot(t.x-mouse.x,t.y-mouse.y)<t.r+12){
+   hit=i;break;
+  }
+ }
+ if(hit!==null){
+  const t=targets[hit];
+  const info=targetInfo[t.type];
+  const correct=zones[zoneIndex].targets.includes(t.type);
+  makeParticles(t.x,t.y,info.color);
+  if(correct){
+   score+=100+combo*15;
+   combo++;
+   pressure=Math.max(0,pressure-8);
+   feedback("정답! "+info.name+" +점수","#78ffbc");
+   sound(950);
+  }else{
+   score=Math.max(0,score-30);
+   combo=0;
+   pressure=Math.min(100,pressure+8);
+   feedback("오답! "+info.name+"은(는) 이번 미션 대상이 아닙니다.","#ff9a85");
+   sound(180);
+  }
+  targets.splice(hit,1);
+ }else{
+  combo=0;
+  feedback("표적을 맞히지 못했습니다.","#b8c9dc");
+ }
+ updateHUD();
+});
+
+function drawAim(){
+ const s=skins[selectedSkin];
+ ctx.save();
+ ctx.strokeStyle=s.aim;
+ ctx.lineWidth=2;
+ ctx.shadowColor=s.aim;ctx.shadowBlur=12;
+ ctx.beginPath();
+ ctx.arc(mouse.x,mouse.y,14,0,Math.PI*2);
+ ctx.moveTo(mouse.x-25,mouse.y);
+ ctx.lineTo(mouse.x+25,mouse.y);
+ ctx.moveTo(mouse.x,mouse.y-25);
+ ctx.lineTo(mouse.x,mouse.y+25);
+ ctx.stroke();
+ ctx.restore();
+}
+
+function draw(){
+ ctx.save();
+ if(shake>0){
+  ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  shake*=.85;
+ }
+ drawBackground();
+ targets.forEach(drawTarget);
+ drawParticles(1/60);
+ drawAim();
+ ctx.restore();
+}
+
+function loop(now){
+ if(!running)return;
+ const dt=Math.min((now-lastTime)/1000,.05);
+ lastTime=now;
+ elapsed+=dt;
+ time-=dt;
+ spawnTimer+=dt;
+
+ if(spawnTimer>=levels[level].spawn){
+  spawnTimer=0;
+  if(targets.length<9)spawn();
+ }
+
+ targets.forEach(t=>t.y-=t.vy*60*dt);
+
+ const escaped=targets.filter(t=>t.y<350);
+ if(escaped.length){
+  pressure=Math.min(100,pressure+escaped.length*4);
+  targets=targets.filter(t=>t.y>=350);
+ }
+
+ if(pressure>=100){
+  endGame("화산 압력 위험! 탐사 실패");
+  return;
+ }
+
+ if(time<=0){
+  newWave();
+  time=levels[level].duration;
+ }
+
+ draw();
+ updateHUD();
+ requestAnimationFrame(loop);
+}
+
+function endGame(reason){
+ running=false;
+ const bonus=Math.floor(score/500);
+ coins+=bonus;
+ $("overlay").style.display="flex";
+ $("overlay").innerHTML=`
+ <div class="panel">
+  <h1>🌋 탐사 종료</h1>
+  <h2>${reason}</h2>
+  <p>최종 점수: <strong>${score}</strong></p>
+  <p>도달 웨이브: ${wave}</p>
+  <h2>🪙 보너스 +${bonus} 코인</h2>
+  <p>총 보유 코인: ${coins}</p>
+  <p class="small">과학 탐사를 다시 시작해 더 많은 개념을 학습해 보세요!</p>
+  <button onclick="startGame()">다시 도전</button>
+  <button class="secondary" onclick="openShop()">스킨 상점</button>
+ </div>`;
+ sound(350);
+}
+
+function renderLoop(){
+ if(!running){
+  drawBackground();
+  drawAim();
+ }
+}
+
+canvas.addEventListener("mouseleave",()=>{
+ mouse.x=-100;mouse.y=-100;
+});
+
+updateHUD();
+renderLoop();
+</script>
+</body>
+</html>

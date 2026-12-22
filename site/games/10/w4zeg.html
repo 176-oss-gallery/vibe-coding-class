@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>공장 키우기: 운동 에너지 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        .font-game {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 상점 가로 스크롤바 스타일 */
+        .shop-scroll::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .shop-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 10px;
+        }
+        .shop-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 10px;
+        }
+        .shop-scroll::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* 판매 모드 활성화 펄스 애니메이션 */
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.85); }
+            50% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); }
+        }
+        .sell-active {
+            animation: pulse-red 1.4s infinite;
+        }
+        /* 2배속 배지 펄스 */
+        @keyframes pulse-cyan {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.7); }
+            50% { box-shadow: 0 0 0 6px rgba(34, 211, 238, 0); }
+        }
+        .speed-active {
+            animation: pulse-cyan 1.6s infinite;
+        }
+        /* 버튼 클릭 입체감 */
+        .btn-game {
+            transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(3px);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between bg-slate-900 text-slate-100">
+
+    <!-- ================= 상단 HUD 헤더 ================= -->
+    <header class="w-full bg-slate-800/95 border-b-4 border-slate-700 px-3 py-2 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 z-20 shadow-lg">
+        
+        <!-- 왼쪽 위: 보유 소지금, 보조 단위, 초당 수익, 배속 뱃지 -->
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+            <!-- 보유 소지금 박스 -->
+            <div class="bg-slate-900/95 border-2 border-amber-500/75 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2.5 shadow-inner">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center text-slate-900 font-black text-base sm:text-lg shadow shrink-0">
+                    ₩
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] sm:text-xs text-amber-300/85 font-bold tracking-wider">보유 소지금</span>
+                        <span id="money-compact-badge" class="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">100원</span>
+                    </div>
+                    <div id="money-display" class="font-game text-base sm:text-xl lg:text-2xl text-amber-400 leading-none mt-0.5">100 원</div>
+                </div>
+            </div>
+
+            <!-- 초당 예상 수익 & 가동 대수 -->
+            <div class="hidden lg:flex items-center gap-3 bg-slate-900/80 border border-slate-700 rounded-2xl px-3.5 py-2">
+                <div>
+                    <div class="text-[11px] text-slate-400">예상 초당 수익</div>
+                    <div id="gps-display" class="font-bold text-emerald-400 text-sm">+0 원/초</div>
+                </div>
+                <div class="h-6 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[11px] text-slate-400">가동 차량</div>
+                    <div id="count-display" class="font-bold text-sky-400 text-sm">0 / 25 대</div>
+                </div>
+            </div>
+
+            <!-- 활성 배속(1.0x / 2.0x) 뱃지 (클릭 시에도 개발자 모드 진입 가능) -->
+            <button onclick="openDevModal()" title="개발자 모드에서 배속 변경 가능"
+                id="speed-badge"
+                class="bg-slate-900/90 border border-slate-600 text-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all">
+                <span>⏱️</span>
+                <span id="speed-badge-text">1.0x</span>
+            </button>
+        </div>
+
+        <!-- 중앙 타이틀 (초대형 화면) -->
+        <div class="hidden 2xl:flex flex-col items-center">
+            <h1 class="font-game text-2xl tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-300 to-amber-300">
+                ⚡ 운동 에너지 공장 키우기
+            </h1>
+            <span class="text-xs text-slate-400">운동 에너지 <strong class="text-sky-300">E<sub>k</sub> = ½mv²</strong> 가 클수록 더 막대한 수익이 생산됩니다!</span>
+        </div>
+
+        <!-- 오른쪽 위: 음소거, 과학 원리, 개발자 모드, 차량 판매 버튼 -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- 모바일/태블릿 차량 수 표시 -->
+            <div class="lg:hidden bg-slate-900/80 border border-slate-700 rounded-xl px-2 py-1.5 text-xs font-bold text-sky-400">
+                🚗 <span id="count-display-mobile">0/25</span>
+            </div>
+
+            <!-- 음소거 토글 버튼 -->
+            <button id="sound-btn" onclick="toggleSound()" title="효과음 켜기/끄기"
+                class="btn-game bg-slate-700 hover:bg-slate-600 border-b-4 border-slate-900 text-white p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-bold flex items-center justify-center">
+                <span id="sound-icon">🔊</span>
+            </button>
+
+            <!-- 과학 원리 모달 버튼 -->
+            <button onclick="playClickSound(); openModal('science-modal')"
+                class="btn-game bg-indigo-600 hover:bg-indigo-500 border-b-4 border-indigo-800 text-white px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-md">
+                <span>🔬</span>
+                <span class="hidden sm:inline">과학 원리</span>
+                <span class="sm:hidden">원리</span>
+            </button>
+
+            <!-- 🛠️ 개발자 모드 버튼 -->
+            <button id="dev-btn" onclick="openDevModal()" title="개발자 콘솔 열기 (단축키: ` 또는 ~)"
+                class="btn-game bg-cyan-600 hover:bg-cyan-500 border-b-4 border-cyan-800 text-slate-950 px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 shadow-md">
+                <span>🛠️</span>
+                <span class="hidden sm:inline">개발자</span>
+            </button>
+
+            <!-- 차량 판매 모드 버튼 -->
+            <button id="sell-btn" onclick="toggleSellMode()"
+                class="btn-game bg-rose-600 hover:bg-rose-500 border-b-4 border-rose-800 text-white px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-md">
+                <span>🔧</span>
+                <span id="sell-btn-text">차량 판매</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= 중앙 공장 컨베이어 벨트 캔버스 ================= -->
+    <main id="canvas-container" class="relative flex-1 w-full overflow-hidden bg-slate-950 flex items-center justify-center">
+        <!-- 알림 토스트 영역 -->
+        <div id="toast-container" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
+
+        <!-- 판매 모드 안내 및 퀵 판매 바 -->
+        <div id="sell-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-rose-950/95 border-2 border-rose-400 text-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-2xl flex flex-wrap items-center justify-center gap-2 w-11/12 max-w-2xl">
+            <span class="text-xs sm:text-sm font-bold text-rose-200 flex items-center gap-1">
+                <span>⚠️ 판매 모드:</span>
+                <span>벨트 위 차량 클릭 시 <strong>70% 환급</strong></span>
+            </span>
+            <div class="flex items-center gap-1.5">
+                <button onclick="sellLowestVehicle()"
+                    class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1 rounded-xl text-xs shadow">
+                    최하위 1대 판매
+                </button>
+                <button onclick="sellAllVehicles()"
+                    class="btn-game bg-rose-600 hover:bg-rose-500 border border-rose-300 text-white font-bold px-2.5 py-1 rounded-xl text-xs shadow">
+                    전체 판매
+                </button>
+                <button onclick="toggleSellMode()"
+                    class="btn-game bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-2.5 py-1 rounded-xl text-xs">
+                    종료
+                </button>
+            </div>
+        </div>
+
+        <!-- 메인 게임 캔버스 -->
+        <canvas id="factory-canvas" class="w-full h-full block cursor-pointer"></canvas>
+
+        <!-- 초기 가이드 오버레이 (차량이 0대일 때 표시) -->
+        <div id="empty-hint" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-10 px-4 text-center">
+            <div class="bg-slate-900/85 backdrop-blur-sm border-2 border-sky-500/50 rounded-3xl p-5 sm:p-6 max-w-md shadow-2xl">
+                <div class="text-4xl mb-2">🏭⚡</div>
+                <h2 class="font-game text-xl sm:text-2xl text-sky-300 mb-1">공장 가동을 시작하세요!</h2>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    아래 상점에서 <strong class="text-amber-400">Lv.1 장난감 카트(100원)</strong>를 소환해보세요.<br>
+                    차량이 오른쪽 <strong class="text-emerald-400">에너지 변환 게이트</strong>에 도달할 때마다 운동 에너지가 수익으로 변환됩니다!
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= 하단 차량 소환 상점 (9종 가로 스크롤) ================= -->
+    <section class="w-full bg-slate-800/95 border-t-4 border-slate-700 p-2.5 sm:p-3.5 z-20 shadow-[0_-10px_25px_rgba(0,0,0,0.45)]">
+        <div class="max-w-[1650px] mx-auto">
+            <div class="flex items-center justify-between mb-2 px-1">
+                <div class="flex items-center gap-2">
+                    <span class="text-base sm:text-lg">🛒</span>
+                    <h2 class="font-game text-base sm:text-lg text-slate-100">차량 소환 상점 (총 9단계)</h2>
+                    <span class="hidden md:inline-block text-xs text-slate-400 bg-slate-900 px-2.5 py-0.5 rounded-full border border-slate-700">
+                        ← 좌우로 스크롤하여 고에너지 미래 차량을 소환하세요! →
+                    </span>
+                </div>
+                <div class="text-xs text-slate-400">
+                    동시 운행: <span id="shop-count-badge" class="text-white font-bold">0 / 25대</span>
+                </div>
+            </div>
+
+            <!-- 가로 스크롤 가능한 9종 차량 카드 영역 -->
+            <div id="shop-container" class="shop-scroll flex gap-2.5 sm:gap-3 overflow-x-auto pb-1.5">
+                <!-- JS에서 9종 차량 카드 동적 생성 -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= 🛠️ 개발자 모드 콘솔 모달 ================= -->
+    <div id="dev-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-cyan-500/80 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-[0_0_40px_rgba(6,182,212,0.25)] relative text-slate-100">
+            <button onclick="playClickSound(); closeModal('dev-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center font-bold text-slate-300 border border-slate-700">✕</button>
+            
+            <!-- 헤더 -->
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-2xl shadow-lg text-slate-950">🛠️</div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="font-game text-xl sm:text-2xl text-cyan-300">개발자 콘솔 모드</h3>
+                        <span class="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-700 px-2 py-0.5 rounded-md">DEV_CONSOLE</span>
+                    </div>
+                    <p class="text-xs text-slate-400">시뮬레이션 테스트용 치트 및 배속 제어 패널</p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <!-- 커맨드 1: 원하는 금액 지급 -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="dev-money-input" class="text-xs sm:text-sm font-bold text-amber-400 flex items-center gap-1.5">
+                            <span>💰</span>
+                            <span>커맨드 1. 돈 추가 지급</span>
+                        </label>
+                        <span class="text-[11px] text-slate-400">현재: <strong id="dev-current-money" class="text-amber-300">100원</strong></span>
+                    </div>
+
+                    <div class="flex gap-2 mb-2.5">
+                        <input id="dev-money-input" type="number" min="1" step="any" placeholder="지급할 금액 입력 (예: 500000)"
+                            onkeydown="if(event.key === 'Enter') executeDevAddMoney()"
+                            class="w-full bg-slate-900 border-2 border-slate-700 focus:border-cyan-400 focus:outline-none rounded-xl px-3 py-2 text-sm font-bold text-white placeholder-slate-500">
+                        <button onclick="executeDevAddMoney()"
+                            class="btn-game shrink-0 bg-amber-500 hover:bg-amber-400 border-b-4 border-amber-700 text-slate-950 font-black px-4 py-2 rounded-xl text-xs sm:text-sm shadow">
+                            지급 실행
+                        </button>
+                    </div>
+
+                    <!-- 퀵 금액 버튼 -->
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="quickAddMoney(10000)" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold py-1.5 rounded-lg text-[11px]">
+                            +1만 원
+                        </button>
+                        <button onclick="quickAddMoney(1000000)" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold py-1.5 rounded-lg text-[11px]">
+                            +100만 원
+                        </button>
+                        <button onclick="quickAddMoney(100000000)" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold py-1.5 rounded-lg text-[11px]">
+                            +1억 원
+                        </button>
+                        <button onclick="resetDevMoney()" class="btn-game bg-rose-950/80 hover:bg-rose-900 border border-rose-800 text-rose-300 font-bold py-1.5 rounded-lg text-[11px]">
+                            0원 초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 커맨드 2: 속도 2배 모드 토글 -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs sm:text-sm font-bold text-cyan-300 flex items-center gap-1.5">
+                            <span>⚡</span>
+                            <span>커맨드 2. 속도 2배 모드 (2.0x)</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                            컨베이어 벨트 및 모든 차량 이동 속도와 초당 수익 생산량을 2배로 가속합니다.
+                        </p>
+                    </div>
+
+                    <!-- 토글 스위치 버튼 -->
+                    <button id="dev-speed-toggle" onclick="toggleDoubleSpeed()"
+                        class="btn-game shrink-0 px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm border-b-4 transition-all bg-slate-800 border-slate-950 text-slate-400">
+                        OFF (1.0x)
+                    </button>
+                </div>
+
+                <!-- 최근 실행 로그 표시 -->
+                <div class="bg-slate-950 border border-slate-800/90 rounded-xl px-3 py-2 flex items-center gap-2 text-[11px] font-mono text-cyan-400">
+                    <span class="text-slate-500">&gt;</span>
+                    <span id="dev-console-log" class="truncate">Ready. 커맨드 입력 대기 중...</span>
+                </div>
+            </div>
+
+            <button onclick="playClickSound(); closeModal('dev-modal')" class="mt-5 w-full btn-game bg-cyan-600 hover:bg-cyan-500 border-b-4 border-cyan-800 text-slate-950 font-game text-lg py-2.5 rounded-2xl">
+                닫기 (공장으로 돌아가기)
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= 과학 원리 안내 모달 ================= -->
+    <div id="science-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border-2 border-indigo-500/60 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative text-slate-100">
+            <button onclick="playClickSound(); closeModal('science-modal')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center font-bold text-slate-300">✕</button>
+            
+            <div class="flex items-center gap-2.5 mb-3">
+                <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-xl shadow">🔬</div>
+                <div>
+                    <h3 class="font-game text-xl sm:text-2xl text-indigo-300">과학 개념: 운동과 에너지</h3>
+                    <p class="text-xs text-slate-400">질량과 속력이 커질수록 왜 수익이 폭발적으로 늘어날까요?</p>
+                </div>
+            </div>
+
+            <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 text-center">
+                    <div class="text-slate-400 text-xs mb-1">운동 에너지 공식</div>
+                    <div class="font-game text-2xl sm:text-3xl text-amber-400 tracking-wider">
+                        E<sub>k</sub> = ½ × m × v²
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-1">
+                        (<span class="text-sky-300 font-bold">E<sub>k</sub></span>: 운동 에너지[J], <span class="text-emerald-300 font-bold">m</span>: 질량[kg], <span class="text-rose-300 font-bold">v</span>: 속력[m/s])
+                    </div>
+                </div>
+
+                <div class="bg-slate-700/40 rounded-2xl p-3.5 space-y-2">
+                    <p>✅ <strong>1. 질량(m)에 비례:</strong> 같은 속력이라면 무거운 화물 트럭이나 호버크래프트일수록 더 큰 운동 에너지를 가집니다.</p>
+                    <p>✅ <strong>2. 속력(v)의 제곱에 비례:</strong> 속력이 <span class="text-amber-300 font-bold">2배</span> 빨라지면 에너지는 <span class="text-amber-300 font-bold">4배(2²)</span>, <span class="text-amber-300 font-bold">10배</span> 빨라지면 <span class="text-amber-300 font-bold">100배(10²)</span>로 폭증합니다!</p>
+                    <p>⚡ <strong>3. 컨베이어 벨트 → 에너지 변환 게이트:</strong> 오른쪽 게이트에 도달한 차량의 운동 에너지(J)가 전기 에너지로 변환되어 공장 자금이 됩니다.</p>
+                </div>
+            </div>
+
+            <button onclick="playClickSound(); closeModal('science-modal')" class="mt-5 w-full btn-game bg-indigo-600 hover:bg-indigo-500 border-b-4 border-indigo-800 text-white font-game text-lg py-2.5 rounded-2xl">
+                이해했어요! 공장으로 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 9단계 차량 라인업 및 과학 스펙 설정 (Ek = 0.5 * m * v^2)
+         * ============================================================================
+         */
+        const VEHICLES_DATA = [
+            {
+                id: 'toy_cart',
+                level: 1,
+                name: '장난감 카트',
+                cost: 100,
+                mass: 2,          // kg
+                velocity: 2,      // m/s
+                reward: 30,
+                speedPxPerSec: 95,
+                color: '#38bdf8',
+                accent: '#0284c7',
+                width: 62,
+                height: 34,
+                icon: '🛒'
+            },
+            {
+                id: 'kickboard',
+                level: 2,
+                name: '전동 킥보드',
+                cost: 450,
+                mass: 15,         // kg
+                velocity: 4,      // m/s
+                reward: 130,
+                speedPxPerSec: 130,
+                color: '#34d399',
+                accent: '#059669',
+                width: 64,
+                height: 42,
+                icon: '🛴'
+            },
+            {
+                id: 'cargo_truck',
+                level: 3,
+                name: '화물 트럭',
+                cost: 2200,
+                mass: 120,        // kg
+                velocity: 5,      // m/s
+                reward: 520,
+                speedPxPerSec: 150,
+                color: '#fbbf24',
+                accent: '#d97706',
+                width: 92,
+                height: 46,
+                icon: '🚛'
+            },
+            {
+                id: 'sports_car',
+                level: 4,
+                name: '슈퍼 스포츠카',
+                cost: 12000,
+                mass: 80,         // kg
+                velocity: 12,     // m/s
+                reward: 2200,
+                speedPxPerSec: 220,
+                color: '#f43f5e',
+                accent: '#be123c',
+                width: 86,
+                height: 34,
+                icon: '🏎️'
+            },
+            {
+                id: 'maglev_train',
+                level: 5,
+                name: '자기부상 열차',
+                cost: 75000,
+                mass: 400,        // kg
+                velocity: 14,     // m/s
+                reward: 9600,
+                speedPxPerSec: 260,
+                color: '#a855f7',
+                accent: '#7e22ce',
+                width: 108,
+                height: 40,
+                icon: '🚄'
+            },
+            {
+                id: 'rocket_cart',
+                level: 6,
+                name: '로켓 추진 카트',
+                cost: 500000,
+                mass: 250,        // kg
+                velocity: 28,     // m/s
+                reward: 44000,
+                speedPxPerSec: 340,
+                color: '#f97316',
+                accent: '#c2410c',
+                width: 104,
+                height: 40,
+                icon: '🚀'
+            },
+            {
+                id: 'plasma_hovercraft',
+                level: 7,
+                name: '플라즈마 호버크래프트',
+                cost: 3800000,
+                mass: 600,        // kg
+                velocity: 36,     // m/s
+                reward: 210000,
+                speedPxPerSec: 400,
+                color: '#22d3ee',
+                accent: '#0891b2',
+                width: 110,
+                height: 40,
+                icon: '🛸'
+            },
+            {
+                id: 'railgun_pod',
+                level: 8,
+                name: '초전도 레일건 포드',
+                cost: 28000000,
+                mass: 900,        // kg
+                velocity: 52,     // m/s
+                reward: 1100000,
+                speedPxPerSec: 480,
+                color: '#818cf8',
+                accent: '#4338ca',
+                width: 112,
+                height: 36,
+                icon: '🚄'
+            },
+            {
+                id: 'antimatter_hypercar',
+                level: 9,
+                name: '반물질 양자 하이퍼카',
+                cost: 220000000,
+                mass: 1200,       // kg
+                velocity: 80,     // m/s
+                reward: 6500000,
+                speedPxPerSec: 580,
+                color: '#e879f9',
+                accent: '#a21caf',
+                width: 116,
+                height: 38,
+                icon: '⚛️'
+            }
+        ];
+
+        // 각 차량의 운동 에너지 Ek = 0.5 * m * v^2 자동 계산
+        VEHICLES_DATA.forEach(v => {
+            v.kineticEnergy = Math.round(0.5 * v.mass * v.velocity * v.velocity);
+        });
+
+        /**
+         * ============================================================================
+         * 2. Web Audio API 합성 효과음 엔진
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let lastCoinSoundTime = 0;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        // 1) 게이트 도착 시 경쾌한 2단 코인 획득음 (60ms 쿨타임으로 깔끔하게 재생)
+        function playCoinSound() {
+            if (!state.soundEnabled) return;
+            const nowMs = performance.now();
+            if (nowMs - lastCoinSoundTime < 60) return;
+            lastCoinSoundTime = nowMs;
+
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const osc1 = ctx.createOscillator();
+                const gain1 = ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(987.77, t); // B5
+                gain1.gain.setValueAtTime(0.001, t);
+                gain1.gain.linearRampToValueAtTime(0.14, t + 0.01);
+                gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+                osc1.connect(gain1);
+                gain1.connect(ctx.destination);
+                osc1.start(t);
+                osc1.stop(t + 0.12);
+
+                const osc2 = ctx.createOscillator();
+                const gain2 = ctx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(1318.51, t + 0.05); // E6
+                gain2.gain.setValueAtTime(0.001, t + 0.05);
+                gain2.gain.linearRampToValueAtTime(0.16, t + 0.06);
+                gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+                osc2.connect(gain2);
+                gain2.connect(ctx.destination);
+                osc2.start(t + 0.05);
+                osc2.stop(t + 0.26);
+            } catch (e) {}
+        }
+
+        // 2) 차량 소환 효과음
+        function playSpawnSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(280, t);
+                osc.frequency.exponentialRampToValueAtTime(680, t + 0.14);
+
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.17);
+            } catch (e) {}
+        }
+
+        // 3) 차량 판매 효과음
+        function playSellSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const freqs = [659.25, 880, 1174.66];
+                freqs.forEach((f, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    const start = t + idx * 0.04;
+                    osc.frequency.setValueAtTime(f, start);
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.13, start + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.19);
+                });
+            } catch (e) {}
+        }
+
+        // 4) 개발자 커맨드 실행 효과음 (디지털 아르페지오)
+        function playDevCommandSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+                freqs.forEach((f, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    const start = t + idx * 0.035;
+                    osc.frequency.setValueAtTime(f, start);
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.09, start + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.15);
+                });
+            } catch (e) {}
+        }
+
+        // 5) 일반 UI 버튼 클릭음
+        function playClickSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, t);
+                gain.gain.setValueAtTime(0.08, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.055);
+            } catch (e) {}
+        }
+
+        // 6) 경고/불가 효과음
+        function playErrorSound() {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, t);
+                osc.frequency.linearRampToValueAtTime(120, t + 0.14);
+
+                gain.gain.setValueAtTime(0.09, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.16);
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+            if (state.soundEnabled) {
+                playClickSound();
+                showToast('효과음이 켜졌습니다.', 'info');
+            } else {
+                showToast('효과음이 꺼졌습니다.', 'info');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. 게임 상태 및 숫자 포맷팅
+         * ============================================================================
+         */
+        const MAX_VEHICLES = 25;
+        let state = {
+            money: 100,
+            activeVehicles: [],
+            isSellMode: false,
+            soundEnabled: true,
+            speedMultiplier: 1.0, // 개발자 모드: 1.0x 또는 2.0x
+            beltOffset: 0,
+            gearAngle: 0,
+            gateGlow: 0,
+            floatingTexts: [],
+            particles: [],
+            highlightedVehicleUid: null
+        };
+
+        const canvas = document.getElementById('factory-canvas');
+        const ctx = canvas.getContext('2d');
+        let canvasWidth = 0;
+        let canvasHeight = 0;
+        let lastTimestamp = 0;
+
+        function formatNumber(num) {
+            return Math.floor(num).toLocaleString('ko-KR');
+        }
+
+        function formatCompactKorean(num) {
+            if (num >= 100000000) {
+                const uk = (num / 100000000).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+                return `${uk}억`;
+            }
+            if (num >= 10000) {
+                const man = (num / 10000).toFixed(1).replace(/\.0$/, '');
+                return `${Number(man).toLocaleString('ko-KR')}만`;
+            }
+            return formatNumber(num);
+        }
+
+        /**
+         * ============================================================================
+         * 4. 개발자 모드 (Developer Mode) 로직
+         * ============================================================================
+         */
+        function openDevModal() {
+            playClickSound();
+            openModal('dev-modal');
+            updateDevModalUI();
+            setTimeout(() => {
+                const input = document.getElementById('dev-money-input');
+                if (input) input.focus();
+            }, 60);
+        }
+
+        function updateDevModalUI() {
+            const devMoneyEl = document.getElementById('dev-current-money');
+            if (devMoneyEl) {
+                devMoneyEl.textContent = `${formatNumber(state.money)}원 (${formatCompactKorean(state.money)}원)`;
+            }
+
+            const toggleBtn = document.getElementById('dev-speed-toggle');
+            if (toggleBtn) {
+                if (state.speedMultiplier === 2.0) {
+                    toggleBtn.textContent = 'ON (2.0x 가속중)';
+                    toggleBtn.className = 'btn-game shrink-0 px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm border-b-4 transition-all bg-cyan-400 border-cyan-600 text-slate-950 shadow-lg';
+                } else {
+                    toggleBtn.textContent = 'OFF (1.0x 기본)';
+                    toggleBtn.className = 'btn-game shrink-0 px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm border-b-4 transition-all bg-slate-800 border-slate-950 text-slate-400';
+                }
+            }
+        }
+
+        function setDevLog(msg) {
+            const logEl = document.getElementById('dev-console-log');
+            if (logEl) {
+                logEl.textContent = msg;
+            }
+        }
+
+        // 커맨드 1: 입력창 금액 지급 실행
+        function executeDevAddMoney() {
+            const input = document.getElementById('dev-money-input');
+            const rawVal = Number(input.value);
+
+            if (!input.value || isNaN(rawVal) || rawVal <= 0) {
+                playErrorSound();
+                setDevLog('[ERROR] 1원 이상의 올바른 숫자를 입력해주세요.');
+                showToast('⚠️ 올바른 지급 금액을 입력해주세요.', 'warning');
+                return;
+            }
+
+            const amount = Math.floor(rawVal);
+            state.money += amount;
+            input.value = '';
+
+            playDevCommandSound();
+            updateUI();
+            updateDevModalUI();
+
+            const beltY = getBeltY();
+            addFloatingText(canvasWidth / 2, beltY - 70, `[DEV] +${formatNumber(amount)}원 지급!`, '#22d3ee');
+            setDevLog(`[OK] +${formatNumber(amount)}원 지급 완료!`);
+            showToast(`🛠️ [개발자 모드] +${formatNumber(amount)}원 지급 완료!`, 'dev');
+        }
+
+        // 커맨드 1 보조: 퀵 금액 지급
+        function quickAddMoney(amount) {
+            state.money += amount;
+            playDevCommandSound();
+            updateUI();
+            updateDevModalUI();
+
+            const beltY = getBeltY();
+            addFloatingText(canvasWidth / 2, beltY - 70, `[DEV] +${formatCompactKorean(amount)}원 지급!`, '#22d3ee');
+            setDevLog(`[OK] +${formatNumber(amount)}원 즉시 지급!`);
+            showToast(`🛠️ [개발자 모드] +${formatNumber(amount)}원 지급 완료!`, 'dev');
+        }
+
+        // 커맨드 1 보조: 소지금 0원 초기화
+        function resetDevMoney() {
+            state.money = 0;
+            playSellSound();
+            updateUI();
+            updateDevModalUI();
+            setDevLog('[OK] 보유 소지금이 0원으로 초기화되었습니다.');
+            showToast('🛠️ [개발자 모드] 보유 소지금이 0원으로 초기화되었습니다.', 'warning');
+        }
+
+        // 커맨드 2: 속도 2배 모드 (2.0x) 토글
+        function toggleDoubleSpeed() {
+            state.speedMultiplier = state.speedMultiplier === 1.0 ? 2.0 : 1.0;
+            playDevCommandSound();
+            updateUI();
+            updateDevModalUI();
+
+            if (state.speedMultiplier === 2.0) {
+                setDevLog('[OK] 속도 2배 모드(2.0x) 활성화됨!');
+                showToast('⚡ [개발자 모드] 속도 2배 모드(2.0x)가 활성화되었습니다!', 'dev');
+            } else {
+                setDevLog('[OK] 기본 속도(1.0x)로 복귀됨.');
+                showToast('⏱️ [개발자 모드] 기본 속도(1.0x)로 복귀했습니다.', 'info');
+            }
+        }
+
+        // 키보드 단축키 (` 또는 ~ 로 개발자 모드 열기/닫기, ESC로 모달 닫기)
+        window.addEventListener('keydown', (e) => {
+            if (e.key === '`' || e.key === '~' || e.code === 'Backquote') {
+                const devModal = document.getElementById('dev-modal');
+                if (devModal.classList.contains('hidden')) {
+                    e.preventDefault();
+                    openDevModal();
+                } else if (document.activeElement.id !== 'dev-money-input') {
+                    e.preventDefault();
+                    closeModal('dev-modal');
+                }
+            } else if (e.key === 'Escape') {
+                closeModal('dev-modal');
+                closeModal('science-modal');
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 5. 상점 및 HUD UI 렌더링
+         * ============================================================================
+         */
+        function renderShop() {
+            const container = document.getElementById('shop-container');
+            container.innerHTML = '';
+
+            VEHICLES_DATA.forEach(v => {
+                const card = document.createElement('div');
+                card.id = `shop-card-${v.id}`;
+                card.className = 'shrink-0 w-[186px] sm:w-[210px] bg-slate-900/95 border-2 border-slate-700 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-150';
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                                Lv.${v.level}
+                            </span>
+                            <span class="text-[11px] font-bold text-amber-400">
+                                +${formatCompactKorean(v.reward)}원/회
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="text-lg">${v.icon}</span>
+                            <div class="font-game text-sm sm:text-base truncate" style="color: ${v.color}">
+                                ${v.name}
+                            </div>
+                        </div>
+                        <!-- 물리 스펙 요약 -->
+                        <div class="bg-slate-950/85 rounded-xl p-2 mb-2 text-[11px] space-y-1 border border-slate-800">
+                            <div class="flex justify-between text-slate-300">
+                                <span>질량 / 속력</span>
+                                <span class="font-bold text-white">${formatNumber(v.mass)}kg · ${v.velocity}m/s</span>
+                            </div>
+                            <div class="flex justify-between text-sky-300">
+                                <span>운동 에너지</span>
+                                <span class="font-bold">${formatCompactKorean(v.kineticEnergy)} J</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="buy-btn-${v.id}" onclick="spawnVehicle('${v.id}')"
+                        class="btn-game w-full py-2 px-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 shadow">
+                        <span>소환</span>
+                        <span>(${formatCompactKorean(v.cost)}원)</span>
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+
+            updateUI();
+        }
+
+        function updateUI() {
+            // 보유 소지금 (천 단위 콤마 + 한국어 단위 축약 보조 표기)
+            document.getElementById('money-display').textContent = `${formatNumber(state.money)} 원`;
+            document.getElementById('money-compact-badge').textContent = `${formatCompactKorean(state.money)}원`;
+
+            // 가동 차량 대수
+            const count = state.activeVehicles.length;
+            document.getElementById('count-display').textContent = `${count} / ${MAX_VEHICLES} 대`;
+            document.getElementById('count-display-mobile').textContent = `${count}/${MAX_VEHICLES}`;
+            document.getElementById('shop-count-badge').textContent = `${count} / ${MAX_VEHICLES}대`;
+
+            // 초기 힌트 표시 여부
+            const emptyHint = document.getElementById('empty-hint');
+            if (count === 0) {
+                emptyHint.classList.remove('hidden');
+            } else {
+                emptyHint.classList.add('hidden');
+            }
+
+            // 예상 초당 수익 (GPS) 계산 (속도 배율 반영!)
+            const trackLength = Math.max(250, canvasWidth - 150);
+            let totalGps = 0;
+            state.activeVehicles.forEach(veh => {
+                const effectiveSpeed = veh.data.speedPxPerSec * state.speedMultiplier;
+                const tripsPerSec = effectiveSpeed / trackLength;
+                totalGps += veh.data.reward * tripsPerSec;
+            });
+            document.getElementById('gps-display').textContent = `+${formatNumber(Math.round(totalGps))} 원/초`;
+
+            // 상단 활성 배속(1.0x / 2.0x) 뱃지 업데이트
+            const speedBadge = document.getElementById('speed-badge');
+            const speedBadgeText = document.getElementById('speed-badge-text');
+            if (state.speedMultiplier === 2.0) {
+                speedBadge.className = 'speed-active bg-cyan-950/90 border-2 border-cyan-400 text-cyan-300 px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1 transition-all cursor-pointer';
+                speedBadgeText.textContent = '⚡ 2.0x 가속 중';
+            } else {
+                speedBadge.className = 'bg-slate-900/90 border border-slate-600 text-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer';
+                speedBadgeText.textContent = '1.0x';
+            }
+
+            // 상점 버튼 활성/비활성 하이라이트 업데이트
+            VEHICLES_DATA.forEach(v => {
+                const btn = document.getElementById(`buy-btn-${v.id}`);
+                const card = document.getElementById(`shop-card-${v.id}`);
+                if (!btn || !card) return;
+
+                const canAfford = state.money >= v.cost;
+                const notFull = count < MAX_VEHICLES;
+
+                if (canAfford && notFull) {
+                    btn.disabled = false;
+                    btn.className = 'btn-game w-full py-2 px-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 shadow bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 text-slate-950 cursor-pointer';
+                    card.classList.add('border-emerald-500/60');
+                    card.classList.remove('border-slate-700', 'opacity-75');
+                } else {
+                    btn.disabled = true;
+                    btn.className = 'w-full py-2 px-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-slate-800 border-b-4 border-slate-950 text-slate-500 cursor-not-allowed';
+                    card.classList.remove('border-emerald-500/60');
+                    card.classList.add('border-slate-700', 'opacity-75');
+                }
+            });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-800 border-slate-600 text-white';
+            if (type === 'success') bgClass = 'bg-emerald-600 border-emerald-400 text-white';
+            if (type === 'warning') bgClass = 'bg-amber-600 border-amber-300 text-white';
+            if (type === 'danger') bgClass = 'bg-rose-600 border-rose-300 text-white';
+            if (type === 'dev') bgClass = 'bg-cyan-950/95 border-cyan-400 text-cyan-200';
+
+            toast.className = `${bgClass} border-2 px-4 py-2 rounded-2xl shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 transform translate-y-0 opacity-100 text-center`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2200);
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 6. 차량 소환 & 차량 판매 시스템 (반경 40px 감지 + 원클릭 퀵 판매)
+         * ============================================================================
+         */
+        function spawnVehicle(vehicleId) {
+            const vData = VEHICLES_DATA.find(v => v.id === vehicleId);
+            if (!vData) return;
+
+            if (state.activeVehicles.length >= MAX_VEHICLES) {
+                playErrorSound();
+                showToast(`컨베이어 벨트가 가득 찼습니다! (최대 ${MAX_VEHICLES}대)`, 'warning');
+                return;
+            }
+
+            if (state.money < vData.cost) {
+                playErrorSound();
+                showToast('소지금이 부족합니다!', 'danger');
+                return;
+            }
+
+            state.money -= vData.cost;
+
+            const startX = 75;
+            const laneOffset = (Math.random() - 0.5) * 14;
+
+            const newVehicle = {
+                uid: `${Date.now()}_${Math.random()}`,
+                data: vData,
+                x: startX,
+                laneOffset: laneOffset,
+                wheelAngle: 0,
+                bouncePhase: Math.random() * Math.PI * 2
+            };
+
+            state.activeVehicles.push(newVehicle);
+            playSpawnSound();
+
+            const beltY = getBeltY();
+            createParticles(startX + 20, beltY - 20, vData.color, 12);
+
+            updateUI();
+        }
+
+        function toggleSellMode() {
+            playClickSound();
+            state.isSellMode = !state.isSellMode;
+            state.highlightedVehicleUid = null;
+
+            const sellBtn = document.getElementById('sell-btn');
+            const sellBtnText = document.getElementById('sell-btn-text');
+            const sellBanner = document.getElementById('sell-banner');
+
+            if (state.isSellMode) {
+                sellBtn.classList.add('sell-active', 'ring-2', 'ring-white');
+                sellBtnText.textContent = '판매 종료';
+                sellBanner.classList.remove('hidden');
+                canvas.style.cursor = 'crosshair';
+            } else {
+                sellBtn.classList.remove('sell-active', 'ring-2', 'ring-white');
+                sellBtnText.textContent = '차량 판매';
+                sellBanner.classList.add('hidden');
+                canvas.style.cursor = 'pointer';
+            }
+        }
+
+        function executeSellVehicleByIndex(index) {
+            if (index < 0 || index >= state.activeVehicles.length) return;
+            const veh = state.activeVehicles[index];
+            const refund = Math.floor(veh.data.cost * 0.7);
+
+            state.money += refund;
+
+            const beltY = getBeltY();
+            addFloatingText(veh.x, beltY - 48, `+${formatCompactKorean(refund)}원 (판매!)`, '#fb7185');
+            createParticles(veh.x, beltY - 20, '#f43f5e', 16);
+
+            state.activeVehicles.splice(index, 1);
+            state.highlightedVehicleUid = null;
+
+            playSellSound();
+            showToast(`${veh.data.name} 판매 완료 (+${formatNumber(refund)}원)`, 'info');
+            updateUI();
+        }
+
+        function sellLowestVehicle() {
+            if (state.activeVehicles.length === 0) {
+                playErrorSound();
+                showToast('판매할 차량이 없습니다.', 'warning');
+                return;
+            }
+            let lowestIdx = 0;
+            for (let i = 1; i < state.activeVehicles.length; i++) {
+                if (state.activeVehicles[i].data.level < state.activeVehicles[lowestIdx].data.level) {
+                    lowestIdx = i;
+                }
+            }
+            executeSellVehicleByIndex(lowestIdx);
+        }
+
+        function sellAllVehicles() {
+            if (state.activeVehicles.length === 0) {
+                playErrorSound();
+                showToast('판매할 차량이 없습니다.', 'warning');
+                return;
+            }
+            let totalRefund = 0;
+            const count = state.activeVehicles.length;
+            const beltY = getBeltY();
+
+            state.activeVehicles.forEach(veh => {
+                totalRefund += Math.floor(veh.data.cost * 0.7);
+                createParticles(veh.x, beltY - 20, '#f43f5e', 6);
+            });
+
+            state.money += totalRefund;
+            state.activeVehicles = [];
+            state.highlightedVehicleUid = null;
+
+            addFloatingText(canvasWidth / 2, beltY - 60, `전체 ${count}대 판매 +${formatCompactKorean(totalRefund)}원!`, '#fb7185');
+            playSellSound();
+            showToast(`차량 ${count}대 일괄 판매 완료 (+${formatNumber(totalRefund)}원)`, 'info');
+            updateUI();
+        }
+
+        /**
+         * ============================================================================
+         * 7. 캔버스 리사이징 및 반경 40px 근접 차량 탐색
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const dpr = window.devicePixelRatio || 1;
+            canvasWidth = container.clientWidth;
+            canvasHeight = container.clientHeight;
+
+            canvas.width = canvasWidth * dpr;
+            canvas.height = canvasHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function getBeltY() {
+            return Math.round(canvasHeight * 0.62);
+        }
+
+        function getPointerCanvasPos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (evt.touches && evt.touches.length > 0) {
+                clientX = evt.touches[0].clientX;
+                clientY = evt.touches[0].clientY;
+            } else if (evt.changedTouches && evt.changedTouches.length > 0) {
+                clientX = evt.changedTouches[0].clientX;
+                clientY = evt.changedTouches[0].clientY;
+            } else {
+                clientX = evt.clientX;
+                clientY = evt.clientY;
+            }
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        // 반경 40px 여유 히트박스 내에서 포인터와 가장 가까운 차량 인덱스 반환
+        function findClosestVehicleIndex(pos, padding = 40) {
+            const beltY = getBeltY();
+            let closestIdx = -1;
+            let minDist = Infinity;
+
+            for (let i = 0; i < state.activeVehicles.length; i++) {
+                const veh = state.activeVehicles[i];
+                const halfW = veh.data.width / 2 + padding;
+                const topY = beltY + veh.laneOffset - veh.data.height - padding;
+                const bottomY = beltY + veh.laneOffset + padding;
+
+                if (pos.x >= veh.x - halfW && pos.x <= veh.x + halfW &&
+                    pos.y >= topY && pos.y <= bottomY) {
+                    const centerY = beltY + veh.laneOffset - veh.data.height / 2;
+                    const dist = Math.hypot(pos.x - veh.x, pos.y - centerY);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closestIdx = i;
+                    }
+                }
+            }
+            return closestIdx;
+        }
+
+        function onCanvasClick(evt) {
+            const pos = getPointerCanvasPos(evt);
+            const targetIdx = findClosestVehicleIndex(pos, 40);
+
+            if (targetIdx !== -1) {
+                if (state.isSellMode) {
+                    executeSellVehicleByIndex(targetIdx);
+                } else {
+                    const veh = state.activeVehicles[targetIdx];
+                    const beltY = getBeltY();
+                    addFloatingText(
+                        veh.x,
+                        beltY - veh.data.height - 20,
+                        `Lv.${veh.data.level} ${veh.data.name}: ${formatCompactKorean(veh.data.kineticEnergy)}J (+${formatCompactKorean(veh.data.reward)}원)`,
+                        '#38bdf8'
+                    );
+                }
+            }
+        }
+
+        function onCanvasPointerMove(evt) {
+            const pos = getPointerCanvasPos(evt);
+            const targetIdx = findClosestVehicleIndex(pos, 40);
+            state.highlightedVehicleUid = targetIdx !== -1 ? state.activeVehicles[targetIdx].uid : null;
+        }
+
+        canvas.addEventListener('click', onCanvasClick);
+        canvas.addEventListener('mousemove', onCanvasPointerMove);
+        canvas.addEventListener('touchstart', (evt) => {
+            onCanvasPointerMove(evt);
+        }, { passive: true });
+
+        /**
+         * ============================================================================
+         * 8. 이펙트 (파티클 & 떠다니는 수익 텍스트)
+         * ============================================================================
+         */
+        function addFloatingText(x, y, text, color = '#fbbf24') {
+            state.floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1.0,
+                vy: -58
+            });
+        }
+
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * 120;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 30,
+                    size: 2.5 + Math.random() * 3.5,
+                    color,
+                    alpha: 1.0,
+                    life: 0.4 + Math.random() * 0.35
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. 공장 배경, 컨베이어 벨트, 9종 차량 커스텀 일러스트 드로잉
+         * ============================================================================
+         */
+        function drawFactoryBackground(beltY) {
+            const wallGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+            wallGrad.addColorStop(0, '#0f172a');
+            wallGrad.addColorStop(0.7, '#1e293b');
+            wallGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // 배경 그리드
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+            for (let x = 0; x < canvasWidth; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvasHeight);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvasHeight; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvasWidth, y);
+                ctx.stroke();
+            }
+
+            // 회전하는 대형 톱니바퀴 (배속에 따라 회전 속도 연동)
+            drawGear(canvasWidth * 0.22, beltY - 115, 55, 10, state.gearAngle * 0.4, 'rgba(51, 65, 85, 0.45)');
+            drawGear(canvasWidth * 0.22 + 88, beltY - 85, 36, 8, -state.gearAngle * 0.6, 'rgba(51, 65, 85, 0.45)');
+            drawGear(canvasWidth * 0.78, beltY - 120, 62, 12, -state.gearAngle * 0.35, 'rgba(51, 65, 85, 0.4)');
+
+            // 상단 파이프
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 22, canvasWidth, 10);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 24, canvasWidth, 3);
+
+            // 배경 전광판 (판매 모드가 아닐 때 깔끔하게 표시)
+            if (canvasWidth > 480 && !state.isSellMode) {
+                const boardW = 250;
+                const boardH = 54;
+                const boardX = canvasWidth / 2 - boardW / 2;
+                const boardY = 48;
+
+                ctx.strokeStyle = '#64748b';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(boardX + 30, 32);
+                ctx.lineTo(boardX + 30, boardY);
+                ctx.moveTo(boardX + boardW - 30, 32);
+                ctx.lineTo(boardX + boardW - 30, boardY);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+                ctx.strokeStyle = state.speedMultiplier === 2.0 ? '#22d3ee' : '#38bdf8';
+                ctx.lineWidth = 2;
+                roundRect(ctx, boardX, boardY, boardW, boardH, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 11px "Noto Sans KR"';
+                ctx.textAlign = 'center';
+                ctx.fillText(
+                    state.speedMultiplier === 2.0 ? '⚡ 운동 에너지 변환 발전소 [2.0x 터보]' : '운동 에너지 변환 발전소',
+                    canvasWidth / 2,
+                    boardY + 19
+                );
+
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = '18px "Jua"';
+                ctx.fillText('Ek = ½ m v²  →  ⚡ 수익', canvasWidth / 2, boardY + 42);
+            }
+        }
+
+        function drawGear(cx, cy, radius, teeth, angle, color) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.fillStyle = color;
+
+            ctx.beginPath();
+            const outerR = radius + 8;
+            const innerR = radius - 4;
+            for (let i = 0; i < teeth; i++) {
+                const a1 = (i / teeth) * Math.PI * 2;
+                const a2 = ((i + 0.35) / teeth) * Math.PI * 2;
+                const a3 = ((i + 0.5) / teeth) * Math.PI * 2;
+                const a4 = ((i + 0.85) / teeth) * Math.PI * 2;
+
+                if (i === 0) ctx.moveTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+                ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+                ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+                ctx.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#162032';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawConveyorBelt(beltY) {
+            const leftPad = 45;
+            const rightPad = canvasWidth - 45;
+            const beltWidth = rightPad - leftPad;
+            const beltHeight = 38;
+
+            // 지지대 기둥
+            ctx.fillStyle = '#1e293b';
+            const pillarSpacing = 140;
+            for (let px = leftPad + 40; px < rightPad - 30; px += pillarSpacing) {
+                ctx.fillRect(px - 10, beltY + beltHeight, 20, canvasHeight - (beltY + beltHeight));
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(px - 10, beltY + beltHeight + 12, 20, 6);
+                ctx.fillStyle = '#1e293b';
+            }
+
+            // 벨트 외곽 프레임
+            ctx.fillStyle = '#334155';
+            roundRect(ctx, leftPad - 15, beltY, beltWidth + 30, beltHeight, 19);
+            ctx.fill();
+            ctx.strokeStyle = state.speedMultiplier === 2.0 ? '#22d3ee' : '#64748b';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // 벨트 상단 트랙
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(leftPad, beltY + 3, beltWidth, 10);
+
+            // 움직이는 벨트 눈금
+            ctx.fillStyle = state.speedMultiplier === 2.0 ? '#22d3ee' : '#38bdf8';
+            const step = 32;
+            const offset = state.beltOffset % step;
+            for (let x = leftPad + offset; x < rightPad - 8; x += step) {
+                ctx.fillRect(x, beltY + 5, 14, 5);
+            }
+
+            // 내부 롤러
+            const rollerSpacing = 56;
+            for (let rx = leftPad + 12; rx <= rightPad - 12; rx += rollerSpacing) {
+                drawRoller(rx, beltY + beltHeight / 2 + 3, 11, state.gearAngle * 1.8);
+            }
+
+            // 출발 게이트 & 에너지 변환 게이트
+            drawSpawnGate(leftPad + 10, beltY);
+            drawEnergyGate(rightPad - 25, beltY);
+        }
+
+        function drawRoller(cx, cy, r, angle) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-r + 3, 0);
+            ctx.lineTo(r - 3, 0);
+            ctx.moveTo(0, -r + 3);
+            ctx.lineTo(0, r - 3);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSpawnGate(x, beltY) {
+            ctx.save();
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            roundRect(ctx, x - 32, beltY - 82, 54, 82, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            const grad = ctx.createLinearGradient(x - 20, beltY - 75, x + 15, beltY);
+            grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+            grad.addColorStop(1, 'rgba(14, 165, 233, 0.05)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x - 24, beltY - 74, 38, 72);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 11px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText('출발', x - 5, beltY - 88);
+            ctx.restore();
+        }
+
+        function drawEnergyGate(x, beltY) {
+            ctx.save();
+            const glowIntensity = Math.min(1, state.gateGlow);
+
+            if (glowIntensity > 0.05) {
+                ctx.shadowColor = '#10b981';
+                ctx.shadowBlur = 28 * glowIntensity;
+            }
+
+            ctx.fillStyle = '#064e3b';
+            ctx.strokeStyle = glowIntensity > 0.2 ? '#6ee7b7' : '#10b981';
+            ctx.lineWidth = 3.5;
+            roundRect(ctx, x - 22, beltY - 96, 62, 96, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#022c22';
+            ctx.fillRect(x - 10, beltY - 80, 38, 68);
+
+            ctx.fillStyle = glowIntensity > 0.2 ? '#fef08a' : '#34d399';
+            ctx.font = '26px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚡', x + 9, beltY - 38);
+
+            ctx.fillStyle = '#10b981';
+            roundRect(ctx, x - 32, beltY - 118, 82, 20, 6);
+            ctx.fill();
+            ctx.fillStyle = '#022c22';
+            ctx.font = 'bold 11px "Noto Sans KR"';
+            ctx.fillText('에너지 변환', x + 9, beltY - 104);
+
+            ctx.restore();
+        }
+
+        function drawVehicle(veh, beltY) {
+            const v = veh.data;
+            const bounce = Math.sin(veh.bouncePhase) * 1.4;
+            const cx = veh.x;
+            const bottomY = beltY + veh.laneOffset + bounce;
+            const isHighlighted = state.highlightedVehicleUid === veh.uid;
+
+            ctx.save();
+            ctx.translate(cx, bottomY);
+
+            // 고속 차량 또는 2배속 가속 시 속도선
+            if (v.velocity >= 10 || state.speedMultiplier === 2.0) {
+                ctx.strokeStyle = state.speedMultiplier === 2.0 ? 'rgba(34, 211, 238, 0.45)' : 'rgba(255, 255, 255, 0.35)';
+                ctx.lineWidth = 2;
+                const lineCount = v.velocity >= 28 ? 3 : 2;
+                for (let i = 0; i < lineCount; i++) {
+                    const ly = -v.height * (0.3 + i * 0.28);
+                    const len = 14 + Math.min(55, v.velocity * 0.7 * state.speedMultiplier);
+                    ctx.beginPath();
+                    ctx.moveTo(-v.width / 2 - 6, ly);
+                    ctx.lineTo(-v.width / 2 - 6 - len, ly);
+                    ctx.stroke();
+                }
+            }
+
+            // 9단계 차량별 커스텀 벡터 일러스트
+            if (v.id === 'toy_cart') {
+                // Lv.1 장난감 카트
+                ctx.fillStyle = v.color;
+                roundRect(ctx, -28, -25, 56, 17, 6);
+                ctx.fill();
+                ctx.fillStyle = '#e0f2fe';
+                roundRect(ctx, -12, -34, 26, 11, 4);
+                ctx.fill();
+                drawWheel(-16, -7, 7, veh.wheelAngle);
+                drawWheel(16, -7, 7, veh.wheelAngle);
+
+            } else if (v.id === 'kickboard') {
+                // Lv.2 전동 킥보드
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-24, -10, 48, 5);
+                ctx.strokeStyle = v.color;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(18, -10);
+                ctx.lineTo(12, -38);
+                ctx.lineTo(20, -38);
+                ctx.stroke();
+                ctx.fillStyle = v.color;
+                ctx.fillRect(-12, -13, 22, 4);
+                drawWheel(-18, -6, 6, veh.wheelAngle);
+                drawWheel(18, -6, 6, veh.wheelAngle);
+
+            } else if (v.id === 'cargo_truck') {
+                // Lv.3 화물 트럭
+                ctx.fillStyle = v.color;
+                roundRect(ctx, -44, -44, 56, 34, 5);
+                ctx.fill();
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(-38, -35, 44, 8);
+                ctx.fillStyle = v.accent;
+                roundRect(ctx, 14, -35, 28, 25, 6);
+                ctx.fill();
+                ctx.fillStyle = '#bae6fd';
+                roundRect(ctx, 23, -31, 14, 11, 3);
+                ctx.fill();
+                drawWheel(-26, -8, 8.5, veh.wheelAngle);
+                drawWheel(-6, -8, 8.5, veh.wheelAngle);
+                drawWheel(26, -8, 8.5, veh.wheelAngle);
+
+            } else if (v.id === 'sports_car') {
+                // Lv.4 슈퍼 스포츠카
+                ctx.fillStyle = v.color;
+                ctx.beginPath();
+                ctx.moveTo(-42, -10);
+                ctx.lineTo(-38, -22);
+                ctx.lineTo(-14, -32);
+                ctx.lineTo(14, -32);
+                ctx.lineTo(42, -18);
+                ctx.lineTo(42, -10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = v.accent;
+                ctx.fillRect(-44, -29, 8, 8);
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.moveTo(-10, -29);
+                ctx.lineTo(11, -29);
+                ctx.lineTo(24, -20);
+                ctx.lineTo(-14, -20);
+                ctx.closePath();
+                ctx.fill();
+                drawWheel(-24, -8, 8.5, veh.wheelAngle);
+                drawWheel(24, -8, 8.5, veh.wheelAngle);
+
+            } else if (v.id === 'maglev_train') {
+                // Lv.5 자기부상 열차
+                ctx.shadowColor = '#c084fc';
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = '#f3e8ff';
+                ctx.beginPath();
+                ctx.moveTo(-52, -12);
+                ctx.lineTo(-52, -34);
+                ctx.lineTo(28, -34);
+                ctx.quadraticCurveTo(54, -34, 56, -12);
+                ctx.closePath();
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = v.color;
+                ctx.fillRect(-50, -22, 96, 6);
+                ctx.fillStyle = '#1e1b4b';
+                for (let wx = -40; wx <= 15; wx += 18) {
+                    roundRect(ctx, wx, -30, 12, 6, 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = 'rgba(192, 132, 252, 0.75)';
+                ctx.fillRect(-44, -8, 88, 4);
+
+            } else if (v.id === 'rocket_cart') {
+                // Lv.6 로켓 추진 카트
+                const flameLen = 20 + Math.random() * 14;
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.moveTo(-48, -26);
+                ctx.lineTo(-48 - flameLen, -20);
+                ctx.lineTo(-48, -14);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.moveTo(-48, -23);
+                ctx.lineTo(-48 - flameLen * 0.6, -20);
+                ctx.lineTo(-48, -17);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = v.color;
+                roundRect(ctx, -46, -32, 82, 22, 10);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.moveTo(34, -32);
+                ctx.lineTo(52, -21);
+                ctx.lineTo(34, -10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-52, -27, 8, 14);
+
+                drawWheel(-26, -7, 7.5, veh.wheelAngle);
+                drawWheel(22, -7, 7.5, veh.wheelAngle);
+
+            } else if (v.id === 'plasma_hovercraft') {
+                // Lv.7 플라즈마 호버크래프트
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 12;
+
+                // 하단 공기부양 에어쿠션 스커트
+                ctx.fillStyle = '#0e7490';
+                roundRect(ctx, -50, -14, 100, 9, 5);
+                ctx.fill();
+
+                // 플라즈마 부양 필드
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.75)';
+                ctx.fillRect(-46, -6, 92, 3);
+
+                // 상단 선체
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.moveTo(-46, -14);
+                ctx.lineTo(-38, -30);
+                ctx.lineTo(24, -30);
+                ctx.lineTo(50, -14);
+                ctx.closePath();
+                ctx.fill();
+
+                // 후면 대형 추진 터빈 팬
+                ctx.fillStyle = v.color;
+                roundRect(ctx, -48, -38, 14, 24, 4);
+                ctx.fill();
+
+                // 조종석 유리
+                ctx.fillStyle = '#0284c7';
+                roundRect(ctx, 2, -27, 22, 9, 4);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+            } else if (v.id === 'railgun_pod') {
+                // Lv.8 초전도 레일건 포드
+                ctx.shadowColor = '#818cf8';
+                ctx.shadowBlur = 14;
+
+                // 전자기 레일 추진 꼬리 불꽃
+                const arcLen = 22 + Math.random() * 14;
+                ctx.fillStyle = '#6366f1';
+                ctx.beginPath();
+                ctx.moveTo(-52, -23);
+                ctx.lineTo(-52 - arcLen, -18);
+                ctx.lineTo(-52, -13);
+                ctx.closePath();
+                ctx.fill();
+
+                // 날렵한 탄환형 초전도 캡슐
+                ctx.fillStyle = '#1e1b4b';
+                ctx.strokeStyle = '#818cf8';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-52, -10);
+                ctx.lineTo(-52, -28);
+                ctx.lineTo(18, -28);
+                ctx.lineTo(56, -18);
+                ctx.lineTo(52, -10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 초전도 전자석 코일 3개
+                ctx.fillStyle = '#a5b4fc';
+                for (let cxPos = -36; cxPos <= 4; cxPos += 18) {
+                    ctx.fillRect(cxPos, -29, 6, 20);
+                }
+
+                // 하단 자기 부상 슬라이더
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(-44, -8, 88, 3);
+                ctx.shadowBlur = 0;
+
+            } else if (v.id === 'antimatter_hypercar') {
+                // Lv.9 반물질 양자 하이퍼카
+                ctx.shadowColor = '#e879f9';
+                ctx.shadowBlur = 16;
+
+                // 양자 플라즈마 추진체
+                const plasmaLen = 26 + Math.random() * 16;
+                ctx.fillStyle = '#d946ef';
+                ctx.beginPath();
+                ctx.moveTo(-52, -24);
+                ctx.lineTo(-52 - plasmaLen, -18);
+                ctx.lineTo(-52, -12);
+                ctx.closePath();
+                ctx.fill();
+
+                // 미래형 유선형 차체
+                ctx.fillStyle = '#1e1b4b';
+                ctx.strokeStyle = '#e879f9';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-52, -10);
+                ctx.lineTo(-46, -26);
+                ctx.lineTo(-10, -35);
+                ctx.lineTo(24, -32);
+                ctx.lineTo(56, -16);
+                ctx.lineTo(52, -10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 반물질 코어 링
+                ctx.fillStyle = '#f0abfc';
+                ctx.beginPath();
+                ctx.arc(0, -21, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 반중력 에너지 휠
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(-28, -8, 8, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(28, -8, 8, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.shadowBlur = 0;
+            }
+
+            // 판매 모드 활성화 시 하이라이트 및 환급 금액(+70%) 툴팁 표시
+            if (state.isSellMode) {
+                const refund = Math.floor(v.cost * 0.7);
+                if (isHighlighted) {
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([5, 3]);
+                    roundRect(ctx, -v.width / 2 - 8, -v.height - 8, v.width + 16, v.height + 12, 10);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                const badgeText = `판매 +${formatCompactKorean(refund)}원`;
+                ctx.font = 'bold 11px "Noto Sans KR"';
+                const textW = ctx.measureText(badgeText).width + 14;
+                ctx.fillStyle = isHighlighted ? '#e11d48' : 'rgba(190, 18, 60, 0.88)';
+                roundRect(ctx, -textW / 2, -v.height - 28, textW, 20, 6);
+                ctx.fill();
+                if (isHighlighted) {
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.fillText(badgeText, 0, -v.height - 14);
+            } else if (isHighlighted) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                roundRect(ctx, -v.width / 2 - 6, -v.height - 6, v.width + 12, v.height + 10, 10);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            ctx.restore();
+        }
+
+        function drawWheel(x, y, r, angle) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-r + 2, 0);
+            ctx.lineTo(r - 2, 0);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        /**
+         * ============================================================================
+         * 10. 메인 시뮬레이션 루프 (60 FPS, 개발자 배속 반영)
+         * ============================================================================
+         */
+        function update(dt) {
+            // 개발자 모드 속도 배율(1.0x 또는 2.0x) 적용
+            const scaledDt = dt * state.speedMultiplier;
+
+            state.beltOffset += 80 * scaledDt;
+            state.gearAngle += 1.5 * scaledDt;
+            if (state.gateGlow > 0) {
+                state.gateGlow = Math.max(0, state.gateGlow - dt * 2.5);
+            }
+
+            const startX = 75;
+            const endX = Math.max(250, canvasWidth - 75);
+            const beltY = getBeltY();
+            let earnedThisFrame = false;
+
+            for (let i = 0; i < state.activeVehicles.length; i++) {
+                const veh = state.activeVehicles[i];
+                veh.x += veh.data.speedPxPerSec * scaledDt;
+                veh.wheelAngle += (veh.data.speedPxPerSec / 10) * scaledDt;
+                veh.bouncePhase += 12 * scaledDt;
+
+                // 오른쪽 에너지 변환 게이트 도달 시
+                if (veh.x >= endX) {
+                    state.money += veh.data.reward;
+                    state.gateGlow = 1.0;
+                    earnedThisFrame = true;
+
+                    addFloatingText(
+                        endX - 18,
+                        beltY - 68,
+                        `+${formatCompactKorean(veh.data.reward)}원 ⚡`,
+                        '#fbbf24'
+                    );
+                    createParticles(endX - 10, beltY - 35, '#34d399', 10);
+
+                    // 처음 위치로 이동하여 반복 주행
+                    veh.x = startX;
+                }
+            }
+
+            if (earnedThisFrame) {
+                playCoinSound();
+                updateUI();
+                // 개발자 모달이 열려 있으면 현재 잔액 실시간 동기화
+                if (!document.getElementById('dev-modal').classList.contains('hidden')) {
+                    updateDevModalUI();
+                }
+            }
+
+            // 떠다니는 텍스트 애니메이션
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= dt * 0.95;
+                if (ft.alpha <= 0) {
+                    state.floatingTexts.splice(i, 1);
+                }
+            }
+
+            // 파티클 애니메이션
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 220 * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life * 1.5);
+                if (p.life <= 0) {
+                    state.particles.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            const beltY = getBeltY();
+
+            drawFactoryBackground(beltY);
+            drawConveyorBelt(beltY);
+
+            const sortedVehicles = [...state.activeVehicles].sort((a, b) => a.laneOffset - b.laneOffset);
+            for (const veh of sortedVehicles) {
+                drawVehicle(veh, beltY);
+            }
+
+            for (const p of state.particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (const ft of state.floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = '18px "Jua"';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            updateUI();
+        });
+
+        window.onload = function () {
+            resizeCanvas();
+            renderShop();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
