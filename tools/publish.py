@@ -24,11 +24,18 @@ import thumbs  # noqa: E402
 
 
 # 공개되는 게임이 인터넷으로 요청을 보내거나 다른 곳으로 이동·전송하지 못하게 막는 보안 규칙.
-# 이미지·소리·글꼴은 파일 안에 포함된 것(data:, blob:)만 허용한다.
-CSP = ("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; "
-       "img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:; "
+# 이미지·소리는 파일 안에 포함된 것(data:, blob:)만 허용한다.
+# 외부 도구는 허용 목록(common.ALLOW_RE)만: three.js(cdnjs·jsdelivr·unpkg), tailwind, 구글 글꼴.
+# jsdelivr·unpkg 는 CSP 로는 주소 전체가 열리지만 점검에서 three@ 만 통과시킨다. 데이터를 보내는 길(connect-src)은 계속 막는다.
+# font-awesome·pretendard 는 style-src·font-src 에만(스크립트 금지). CSP 경로는 끝이 / 여야 아래 파일까지 맞으므로
+# pretendard 는 gh/orioncactus/ 로 열고, 점검(common.CSS_ALLOW_RE)에서 pretendard 저장소만 통과시킨다.
+CSP = ("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ "
+       "https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; "
+       "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; "
+       "img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; worker-src blob:; "
        "connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'")
-CSP_META = f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
+# 외부 도구를 부를 때 갤러리 주소(어느 반 게임인지)를 보내지 않게 한다
+CSP_META = f'<meta http-equiv="Content-Security-Policy" content="{CSP}"><meta name="referrer" content="no-referrer">'
 
 
 def harden(body):

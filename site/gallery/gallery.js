@@ -117,7 +117,7 @@
         box.replaceWith(m);
         return;
       }
-      var IMG_OK = /^thumbs\/\d\d\/[a-z0-9]{5}\.jpg$/;
+      var IMG_OK = /^thumbs\/\d\d\/[a-z0-9]{5,10}\.jpg$/;
       g.forEach(function (x, i) {
         var li = el('li'), a = el('a', 'card'), shot = el('span', 'shot');
         a.href = L('play.html?c=' + c + '&n=' + x.n);

@@ -35,6 +35,12 @@ def make(game_rels, out=print):
             todo.append((g, t))
     if not todo:
         return 0
+    return shoot(todo, out)
+
+
+def shoot(pairs, out=print):
+    """pairs: [(게임 파일, 저장할 그림 파일)]. 새로 찍은 개수를 돌려준다. playwright 가 없으면 None.
+    게임은 file: 주소로만 열고, 그 밖의 요청(인터넷)은 모두 막는다."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -48,20 +54,23 @@ def make(game_rels, out=print):
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort())
         page = ctx.new_page()
         page.on('dialog', lambda d: d.dismiss())          # alert/confirm 가 있어도 멈추지 않게
-        for i, (g, t) in enumerate(todo, 1):
+        for i, (g, t) in enumerate(pairs, 1):
             try:
-                page.goto(g.resolve().as_uri(), wait_until='load', timeout=10000)
+                page.goto(Path(g).resolve().as_uri(), wait_until='load', timeout=10000)
                 page.wait_for_timeout(WAIT_MS)
-                t.parent.mkdir(parents=True, exist_ok=True)
+                Path(t).parent.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(t), type='jpeg', quality=QUALITY, timeout=10000)
                 done += 1
             except Exception as e:  # 한 작품이 실패해도 나머지는 계속
-                out(f'  첫 화면 그림 실패: {g.name} ({type(e).__name__})')
-                page.close()
+                out(f'  첫 화면 그림 실패: {Path(g).name} ({type(e).__name__})')
+                try:
+                    page.close()
+                except Exception:
+                    pass
                 page = ctx.new_page()
                 page.on('dialog', lambda d: d.dismiss())
             if i % 50 == 0:
-                out(f'  첫 화면 그림 {i}/{len(todo)}')
+                out(f'  첫 화면 그림 {i}/{len(pairs)}')
         browser.close()
     return done
 

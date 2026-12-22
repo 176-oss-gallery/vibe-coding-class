@@ -73,6 +73,76 @@ class Checks(unittest.TestCase):
         self.assertIn('EXT_URL', self.codes(page(extra='<a href="https://x.com">x</a>')))
         self.assertNotIn('EXT_URL', self.codes(page(extra='<svg xmlns="http://www.w3.org/2000/svg"></svg>')))
         self.assertIn('EXT_FILE', self.codes(page(extra='<script src="a.js"></script>')))
+
+    def test_allowed_external_tools(self):
+        ok = ['<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+              '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>',
+              '<script src="https://unpkg.com/three@0.150.1/build/three.module.js" type="module"></script>',
+              '<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>',
+              '<script src="https://unpkg.com/tone@14.7.77/build/Tone.js"></script>',
+              '<script src="https://cdn.tailwindcss.com"></script>',
+              '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">',
+              '<style>@import url("https://fonts.googleapis.com/css2?family=Jua");</style>',
+              '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>']
+        for x in ok:
+            c = self.codes(page(extra=x))
+            self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
+        bad = ['<script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>',
+               '<script src="https://unpkg.com/react@18"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/toneX/1/a.js"></script>',
+               '<script src="http://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>',
+               '<script src="https://cdn.tailwindcss.com.evil.kr/a.js"></script>',
+               '<link href="https://fonts.googleapis.com.evil.example/x.css" rel="stylesheet">',
+               '<link rel="preconnect" href="https://fonts.gstatic.com.evil.example">',
+               '<script src="//cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
+               '<script src="game.js"></script>']
+        for x in bad:
+            c = self.codes(page(extra=x))
+            self.assertTrue('EXT_URL' in c or 'EXT_FILE' in c, x)
+        # 허용 도구를 써도 인터넷 연결 코드는 그대로 실패
+        self.assertIn('API', self.codes(page(extra=ok[0] + '<script>fetch("https://cdn.tailwindcss.com")</script>')))
+
+    def test_css_only_tools(self):
+        # font-awesome 아이콘·pretendard 글꼴은 CSS(link, @import)로만 통과, 스크립트로 부르면 실패
+        ok = ['<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">',
+              '<style>@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css");</style>',
+              '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">',
+              '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">']
+        for x in ok:
+            c = self.codes(page(extra=x))
+            self.assertNotIn('EXT_URL', c, x); self.assertNotIn('EXT_FILE', c, x); self.assertIn('EXT_OK', c, x)
+            self.assertNotIn('PII', c, x)
+        self.assertIn('PII', self.codes(page(extra=ok[2] + ' kid@school.kr')))
+        bad = ['<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>',
+               '<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></script>',
+               '<script>var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"</script>',
+               '<script src="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/x.js"></script>',
+               '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/someone-else/pretendard@v1/x.css">',
+               '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard-evil@v1/x.css">',
+               '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome-evil/1/x.css">',
+               '<script src="https://www.gstatic.com/x/a.js"></script>',
+               '<link rel="stylesheet" href="https://www.gstatic.com/x/a.css">',
+               '<script>var c={"gemini.google.com","proxieddomains"}</script><link href="https://gemini.google.com","proxieddomains">']
+        for x in bad:
+            c = self.codes(page(extra=x))
+            self.assertTrue('EXT_URL' in c or 'EXT_FILE' in c, x)
+        import publish
+        script_src = publish.CSP.split('script-src')[1].split(';')[0]
+        self.assertNotIn('font-awesome', script_src); self.assertNotIn('orioncactus', script_src)
+        for part in ('style-src', 'font-src'):
+            sec = publish.CSP.split(part)[1].split(';')[0]
+            self.assertIn('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/', sec)
+            self.assertIn('https://cdn.jsdelivr.net/gh/orioncactus/', sec)
+
+    def test_csp_allows_only_listed_tools(self):
+        import publish
+        csp = publish.CSP
+        self.assertIn("connect-src 'none'", csp)
+        for host in ('https://cdnjs.cloudflare.com/ajax/libs/three.js/', 'https://cdnjs.cloudflare.com/ajax/libs/tone/', 'https://cdn.tailwindcss.com', 'https://fonts.gstatic.com'):
+            self.assertIn(host, csp)
+        self.assertNotIn('https://cdnjs.cloudflare.com ', csp)
+        self.assertIn('no-referrer', publish.harden('<html><head></head></html>'))
         self.assertIn('API', self.codes(page(extra='<script>fetch("/x")</script>')))
         self.assertIn('NAME_IN_CODE', self.codes(page(extra='김하늘')))
         self.assertIn('NAME_IN_CODE', self.codes(page(extra='20315')))
@@ -251,6 +321,110 @@ class Pipeline(unittest.TestCase):
         self.assertIn('10반 (누른 학생 3명): 3번(3개), 2번(1개)', text)
         self.assertIn('자기 작품에 누른 좋아요 1건', text)
         self.assertNotIn('31001', text, '학번은 출력하지 않음')
+
+
+JPG = b'\xff\xd8\xff\xe0' + b'\x00' * 200 + b'\xff\xd9'
+
+
+def ci_site(base, games):
+    """games: {반: [(번호, 코드, html)]} → 배포용 site 폴더"""
+    site = base / 'site'
+    for c in range(1, 17):
+        lst = []
+        for n, code, html in games.get(c, []):
+            (site / 'games' / f'{c:02d}').mkdir(parents=True, exist_ok=True)
+            (site / 'games' / f'{c:02d}' / f'{code}.html').write_text(publish.harden(html), encoding='utf-8')
+            lst.append({'n': n, 'title': f'게임{n}', 'desc': '', 'code': code, 'size': 1})
+        (site / 'data').mkdir(parents=True, exist_ok=True)
+        (site / 'data' / f'class{c:02d}.json').write_text(json.dumps({'class': c, 'games': lst}), encoding='utf-8')
+    return site
+
+
+class CiThumbs(unittest.TestCase):
+    def setUp(self):
+        import ci_thumbs
+        self.ci = ci_thumbs
+        self.base = Path(tempfile.mkdtemp(prefix='vibe_ci_'))
+
+    def tearDown(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def imgs(self, site, c):
+        data = json.loads((site / 'data' / f'class{c:02d}.json').read_text(encoding='utf-8'))
+        return {g['code']: g.get('img') for g in data['games']}
+
+    def test_attach_only_checked_jpegs(self):
+        site = ci_site(self.base, {1: [(1, 'aaaaa', page()), (2, 'bbbbb', page()), (3, 'ccccc', page())], 2: [(1, 'ddddd', page())]})
+        inn = self.base / 'in' / 'thumbs'
+        (inn / '01').mkdir(parents=True)
+        (inn / '02').mkdir(parents=True)
+        (inn / '01' / 'aaaaa.jpg').write_bytes(JPG)                                  # 정상
+        (inn / '01' / 'bbbbb.jpg').write_bytes(b'<script>alert(1)</script>' * 10)    # JPEG 아님
+        (inn / '02' / 'ddddd.jpg').write_bytes(JPG[:-2] + b'\x00' * MAXPAD)          # 너무 큼
+        (inn / '01' / 'zzzzz.jpg').write_bytes(JPG)                                  # 목록에 없는 작품
+        (inn / '01' / 'x.html').write_text('<h1>x</h1>')
+        self.assertEqual(self.ci.attach(site, self.base / 'in'), 0)
+        self.assertEqual(self.imgs(site, 1), {'aaaaa': 'thumbs/01/aaaaa.jpg', 'bbbbb': None, 'ccccc': None})
+        self.assertEqual(self.imgs(site, 2), {'ddddd': None})
+        self.assertTrue((site / 'thumbs' / '01' / 'aaaaa.jpg').exists())
+        self.assertFalse((site / 'thumbs' / '01' / 'zzzzz.jpg').exists(), '목록에 없는 그림은 복사하지 않음')
+        self.assertFalse((site / 'thumbs' / '01' / 'bbbbb.jpg').exists())
+        self.assertFalse((site / 'thumbs' / '01' / 'x.html').exists())
+
+    def test_attach_without_artifact_gives_title_cards(self):
+        site = ci_site(self.base, {3: [(1, 'aaaaa', page())]})
+        data = json.loads((site / 'data' / 'class03.json').read_text(encoding='utf-8'))
+        data['games'][0]['img'] = 'thumbs/03/aaaaa.jpg'                             # 그림 파일은 없음
+        (site / 'data' / 'class03.json').write_text(json.dumps(data), encoding='utf-8')
+        self.assertEqual(self.ci.attach(site, self.base / 'none'), 0)
+        self.assertEqual(self.imgs(site, 3), {'aaaaa': None}, '그림이 없으면 img 를 빼서 제목 카드로')
+        index = site / 'data' / 'class03.json'
+        self.assertIn('"title"', index.read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(__import__('importlib').util.find_spec('playwright'), 'playwright 없음')
+    def test_shoot_makes_jpegs_offline_and_reuses_cache(self):
+        hit = []
+        import http.server
+        import threading
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hit.append(self.path)
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(('127.0.0.1', 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f'http://127.0.0.1:{srv.server_port}/leak'
+        sneaky = page(extra=f'<img src="{url}"><script>new Image().src="{url}2";</script>')
+        site = ci_site(self.base, {1: [(1, 'aaaaa', page(body='<h1 style="font-size:90px">A</h1>')), (2, 'bbbbb', sneaky)]})
+        out, cache = self.base / 'out', self.base / 'cache'
+        try:
+            self.assertEqual(self.ci.shoot(site, out, cache), 0)
+        finally:
+            srv.shutdown()
+        self.assertEqual(hit, [], '게임이 인터넷(밖) 요청을 보내면 안 됨')
+        for code in ('aaaaa', 'bbbbb'):
+            self.assertTrue(self.ci.is_jpeg(out / 'thumbs' / '01' / f'{code}.jpg'), code)
+        self.assertEqual(len(list(cache.glob('*.jpg'))), 2)
+        # 다시 돌리면 캐시를 써서 찍지 않음, 내려간 작품의 캐시는 지움
+        import thumbs
+        site2 = ci_site(self.base / 'b', {1: [(1, 'aaaaa', page(body='<h1 style="font-size:90px">A</h1>'))]})
+        orig, thumbs.shoot = thumbs.shoot, lambda *a, **k: self.fail('다시 찍으면 안 됨')
+        try:
+            self.assertEqual(self.ci.shoot(site2, self.base / 'out2', cache), 0)
+        finally:
+            thumbs.shoot = orig
+        self.assertTrue((self.base / 'out2' / 'thumbs' / '01' / 'aaaaa.jpg').exists())
+        self.assertEqual(len(list(cache.glob('*.jpg'))), 1)
+        # 찍은 그림은 attach 점검을 통과함
+        self.ci.attach(site, out)
+        self.assertEqual(self.imgs(site, 1), {'aaaaa': 'thumbs/01/aaaaa.jpg', 'bbbbb': 'thumbs/01/bbbbb.jpg'})
+
+
+MAXPAD = 300 * 1024
 
 
 if __name__ == '__main__':
