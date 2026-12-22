@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>블랙홀 3분어택 - 우주 과학 생존 게임</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040712;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at center, #0b132b 0%, #030610 100%);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* 공통 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      background: rgba(3, 6, 17, 0.84);
+      backdrop-filter: blur(8px);
+      z-index: 30;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 시작 및 결과 카드 (800px 기준 최적화) */
+    .panel-card {
+      width: 100%;
+      max-width: 740px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(9, 13, 28, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 22px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+
+    .game-title {
+      font-size: clamp(28px, 4.5vw, 42px);
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .rule-box {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .rule-box h3 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rule-box p {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .danger-note {
+      color: #fda4af !important;
+      font-weight: 700;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 36px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #0284c7, #7c3aed);
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(124, 58, 237, 0.45);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.5);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 인게임 HUD */
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hud-box {
+      background: rgba(10, 16, 32, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 9px 13px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .stage-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+
+    .mass-row {
+      font-size: 12px;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      width: 190px;
+      max-width: 34vw;
+      height: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a855f7);
+      transition: width 0.2s ease;
+    }
+
+    .timer-box {
+      text-align: center;
+      min-width: 138px;
+    }
+
+    .timer-value {
+      font-size: 24px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      letter-spacing: 0.5px;
+    }
+
+    .timer-value.urgent {
+      color: #fb7185;
+      animation: pulseText 0.7s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    .timer-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .leaderboard-box {
+      min-width: 175px;
+      max-width: 210px;
+    }
+
+    .lb-header {
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .lb-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      padding: 2px 0;
+      color: #cbd5e1;
+      gap: 6px;
+    }
+
+    .lb-item.me {
+      color: #38bdf8;
+      font-weight: 800;
+    }
+
+    .lb-item.dead {
+      color: #64748b;
+      text-decoration: line-through;
+    }
+
+    /* 상단 중앙 이벤트 배너 */
+    #event-banner {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: linear-gradient(90deg, rgba(234, 179, 8, 0.92), rgba(249, 115, 22, 0.92));
+      color: #0f172a;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45);
+      white-space: nowrap;
+      z-index: 15;
+    }
+
+    #battle-toast {
+      position: absolute;
+      top: 124px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      color: #fbcfe8;
+      white-space: nowrap;
+      z-index: 14;
+    }
+
+    /* 하단 과학 팁 & 업그레이드 패널 */
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .science-bar {
+      background: rgba(10, 16, 32, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 12px;
+      color: #bae6fd;
+      max-width: 720px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upgrade-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(10, 16, 32, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 16px;
+      padding: 8px 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .ep-pill {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.2);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #e9d5ff;
+      font-size: 13px;
+      font-weight: 800;
+      min-width: 96px;
+      text-align: center;
+    }
+
+    .upg-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 6px 11px;
+      border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(30, 41, 59, 0.88);
+      color: #f8fafc;
+      cursor: pointer;
+      min-width: 145px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .upg-btn:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+
+    .upg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .upg-btn.boosted {
+      border-color: #facc15;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
+    }
+
+    .upg-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+
+    .upg-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .sound-btn {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f8fafc;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* 결과 화면 통계 */
+    .result-reason {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fda4af;
+      margin-bottom: 14px;
+    }
+
+    .result-reason.win {
+      color: #6ee7b7;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 17px;
+      font-weight: 900;
+      color: #f8fafc;
+    }
+
+    .final-ranking {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .final-ranking h4 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .rank-row.me {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      font-weight: 800;
+    }
+
+    @media (max-width: 760px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .upg-btn {
+        min-width: 118px;
+        padding: 5px 8px;
+      }
+      .leaderboard-box {
+        min-width: 135px;
+      }
+      .science-bar {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 인게임 HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <!-- 좌측: 현재 천체 단계 및 질량 -->
+        <div class="hud-box">
+          <div id="hud-stage" class="stage-title">1단계 · 소행성 핵</div>
+          <div id="hud-mass" class="mass-row">질량: 100 M · 점수: 0</div>
+          <div class="progress-track">
+            <div id="hud-stage-bar" class="progress-fill"></div>
+          </div>
+          <div id="hud-combo" style="font-size:11px; color:#facc15; margin-top:4px; font-weight:700;">콤보 x1 · 피버 0%</div>
+        </div>
+
+        <!-- 중앙: 3분 타이머 및 집중 레벨업 안내 -->
+        <div class="hud-box timer-box">
+          <div id="hud-timer" class="timer-value">03:00</div>
+          <div id="hud-next-boost" class="timer-sub">다음 레벨업 타임: 60초 후</div>
+        </div>
+
+        <!-- 우측: 실시간 생존 순위 -->
+        <div class="hud-box leaderboard-box">
+          <div class="lb-header">
+            <span>실시간 블랙홀 순위</span>
+            <span id="hud-alive-count">생존 5/5</span>
+          </div>
+          <div id="hud-leaderboard"></div>
+        </div>
+      </div>
+
+      <!-- 집중 레벨업 / 피버 배너 -->
+      <div id="event-banner" class="hidden">⚡ 집중 레벨업 타임! 강화 비용 65% 할인 + 보너스 Lv.1 (15초)</div>
+      <div id="battle-toast" class="hidden"></div>
+
+      <!-- 하단: 과학 정보 및 EP 업그레이드 -->
+      <div class="hud-bottom">
+        <div id="hud-science-tip" class="science-bar">🔭 작은 천체와 나보다 작은 라이벌 블랙홀을 흡수해 초거대 블랙홀로 진화하세요!</div>
+        <div class="upgrade-dock">
+          <div id="hud-ep" class="ep-pill">⚡ 0 EP</div>
+          <button id="btn-upg-radius" class="upg-btn" type="button">
+            <div class="upg-top"><span>[1] 사건의 지평선</span><span id="lvl-radius">Lv.1</span></div>
+            <div id="cost-radius" class="upg-sub">중력 반경 확대 · 75 EP</div>
+          </button>
+          <button id="btn-upg-speed" class="upg-btn" type="button">
+            <div class="upg-top"><span>[2] 추진 가속기</span><span id="lvl-speed">Lv.1</span></div>
+            <div id="cost-speed" class="upg-sub">이동 속도 증가 · 75 EP</div>
+          </button>
+          <button id="btn-upg-suction" class="upg-btn" type="button">
+            <div class="upg-top"><span>[3] 강착 원반 코어</span><span id="lvl-suction">Lv.1</span></div>
+            <div id="cost-suction" class="upg-sub">흡수력·EP 효율 · 75 EP</div>
+          </button>
+          <button id="btn-sound" class="sound-btn" type="button" title="효과음 켜기/끄기">🔊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="start-overlay" class="overlay">
+      <div class="panel-card">
+        <div class="badge">🌌 우주 과학 중력 서바이벌 · 3분 타임어택</div>
+        <h1 class="game-title">블랙홀 3분어택</h1>
+        <p class="subtitle">
+          마우스 커서(또는 터치·방향키)로 블랙홀을 조종해 주변 천체와 라이벌 블랙홀을 삼키세요!<br />
+          3분 동안 가장 거대한 블랙홀로 진화하거나 모든 라이벌을 탈락시키면 승리합니다.
+        </p>
+
+        <div class="rules-grid">
+          <div class="rule-box">
+            <h3>🌀 흡수 & 진화 (1~11단계)</h3>
+            <p>나보다 작은 천체와 작은 AI 블랙홀을 끌어당겨 삼키면 질량과 <b>EP(에너지)</b>가 오르며 11단계까지 진화합니다.</p>
+          </div>
+          <div class="rule-box">
+            <h3>💀 피흡수 즉시 탈락</h3>
+            <p class="danger-note">나보다 질량이 큰 라이벌 블랙홀의 중심에 빨려 들어가면 즉시 탈락합니다! AI들끼리도 서로 사냥하며 탈락시킵니다.</p>
+          </div>
+          <div class="rule-box">
+            <h3>⚡ 스킬 강화 & 레벨업 타임</h3>
+            <p>AI도 똑같이 EP로 최대 <b>Lv.10</b>까지 강화합니다. <b>1분마다 15초간</b> 강화 비용이 65% 할인되고 보너스 +1레벨이 적용됩니다!</p>
+          </div>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">🚀 게임 시작</button>
+      </div>
+    </div>
+
+    <!-- 종료/결과 화면 오버레이 -->
+    <div id="end-overlay" class="overlay hidden">
+      <div class="panel-card">
+        <div class="badge">🏁 탐사 결과 리포트</div>
+        <h2 id="res-title" class="game-title">탐사 종료!</h2>
+        <div id="res-reason" class="result-reason">3분 타임어택이 종료되었습니다.</div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">최종 순위</div>
+            <div id="res-rank" class="stat-val">1위</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">최종 질량 / 점수</div>
+            <div id="res-score" class="stat-val">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">도달 진화 단계</div>
+            <div id="res-stage" class="stat-val">1단계</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">흡수한 라이벌</div>
+            <div id="res-rivals" class="stat-val">0기</div>
+          </div>
+        </div>
+
+        <div class="final-ranking">
+          <h4>🌌 최종 블랙홀 순위표</h4>
+          <div id="res-ranking-list"></div>
+        </div>
+
+        <button id="btn-restart" class="primary-btn" type="button">🔄 다시 도전하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // ==========================================
+    // 1. DOM 요소 참조
+    // ==========================================
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudEl = document.getElementById("hud");
+    const startOverlay = document.getElementById("start-overlay");
+    const endOverlay = document.getElementById("end-overlay");
+
+    const hudStage = document.getElementById("hud-stage");
+    const hudMass = document.getElementById("hud-mass");
+    const hudStageBar = document.getElementById("hud-stage-bar");
+    const hudCombo = document.getElementById("hud-combo");
+    const hudTimer = document.getElementById("hud-timer");
+    const hudNextBoost = document.getElementById("hud-next-boost");
+    const hudAliveCount = document.getElementById("hud-alive-count");
+    const hudLeaderboard = document.getElementById("hud-leaderboard");
+    const hudScienceTip = document.getElementById("hud-science-tip");
+    const hudEp = document.getElementById("hud-ep");
+
+    const eventBanner = document.getElementById("event-banner");
+    const battleToast = document.getElementById("battle-toast");
+
+    const btnStart = document.getElementById("btn-start");
+    const btnRestart = document.getElementById("btn-restart");
+    const btnSound = document.getElementById("btn-sound");
+
+    const upgButtons = {
+      radius: document.getElementById("btn-upg-radius"),
+      speed: document.getElementById("btn-upg-speed"),
+      suction: document.getElementById("btn-upg-suction")
+    };
+
+    const upgLvlEls = {
+      radius: document.getElementById("lvl-radius"),
+      speed: document.getElementById("lvl-speed"),
+      suction: document.getElementById("lvl-suction")
+    };
+
+    const upgCostEls = {
+      radius: document.getElementById("cost-radius"),
+      speed: document.getElementById("cost-speed"),
+      suction: document.getElementById("cost-suction")
+    };
+
+    // ==========================================
+    // 2. Web Audio API 효과음 (버튼 클릭 후 활성화)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, endFreq, duration, type, volume) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+        gain.gain.setValueAtTime(volume || 0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {
+        // 오디오 오류 무시
+      }
+    }
+
+    function sfxEat(combo) {
+      const base = 260 + Math.min(combo, 15) * 28;
+      playTone(base, base * 1.45, 0.09, "triangle", 0.07);
+    }
+
+    function sfxUpgrade() {
+      playTone(440, 880, 0.16, "sine", 0.09);
+    }
+
+    function sfxRivalKill() {
+      playTone(180, 520, 0.28, "sawtooth", 0.1);
+    }
+
+    function sfxGameOver(win) {
+      if (win) {
+        playTone(523, 1046, 0.4, "triangle", 0.11);
+      } else {
+        playTone(220, 65, 0.45, "sawtooth", 0.12);
+      }
+    }
+
+    // ==========================================
+    // 3. 게임 데이터 & 상수
+    // ==========================================
+    const MATCH_DURATION = 180; // 3분 (180초)
+    const WORLD_RADIUS = 2300;
+    const CELESTIAL_COUNT = 210;
+    const MAX_UPGRADE_LEVEL = 10;
+
+    // 11단계 우주 천체/블랙홀 진화 단계
+    const STAGES = [
+      { stage: 1, name: "원시 소행성 핵", minMass: 0, tip: "🔭 소행성(암석·얼음 조각)을 흡수해 초기 중력을 키우세요!" },
+      { stage: 2, name: "왜소행성 · 위성급", minMass: 220, tip: "🌑 질량이 커질수록 주변 천체를 끌어당기는 만유인력이 강해집니다." },
+      { stage: 3, name: "지구형 행성급", minMass: 460, tip: "🌍 암석 행성 단계! 나보다 작은 라이벌 블랙홀도 노려볼 수 있습니다." },
+      { stage: 4, name: "목성형 거대 행성", minMass: 820, tip: "🪐 수소와 헬륨으로 이루어진 거대 가스 행성 수준의 질량입니다." },
+      { stage: 5, name: "갈색왜성 · 원시별", minMass: 1350, tip: "🔥 중심부 온도와 압력이 높아지며 별의 씨앗이 형성됩니다." },
+      { stage: 6, name: "주계열성 (태양급)", minMass: 2100, tip: "☀️ 수소 핵융합 반응이 안정적으로 일어나는 주계열성 질량입니다!" },
+      { stage: 7, name: "적색거성 · 초거성", minMass: 3100, tip: "🔴 외곽층이 크게 팽창한 거대한 항성 질량 단계입니다." },
+      { stage: 8, name: "중성자별 · 펄서", minMass: 4400, tip: "⚡ 초신성 폭발 후 남은 초고밀도 천체! 강력한 중력장을 가집니다." },
+      { stage: 9, name: "항성질량 블랙홀", minMass: 6100, tip: "🕳️ 빛조차 빠져나올 수 없는 사건의 지평선이 완성되었습니다!" },
+      { stage: 10, name: "은하 중심 블랙홀", minMass: 8300, tip: "🌌 우리은하 중심의 궁수자리 A*처럼 수많은 별을 거느립니다." },
+      { stage: 11, name: "초거대 블랙홀 코어", minMass: 11200, tip: "👑 (상상 확장 단계) 우주의 모든 빛과 은하단을 삼키는 궁극의 블랙홀!" }
+    ];
+
+    const CELESTIAL_TYPES = [
+      { name: "소행성", emoji: "🪨", color: "#94a3b8", minM: 18, maxM: 42, ep: 7 },
+      { name: "혜성", emoji: "☄️", color: "#38bdf8", minM: 38, maxM: 76, ep: 12 },
+      { name: "위성", emoji: "🌑", color: "#cbd5e1", minM: 75, maxM: 145, ep: 18 },
+      { name: "암석행성", emoji: "🌍", color: "#34d399", minM: 140, maxM: 280, ep: 28 },
+      { name: "가스행성", emoji: "🪐", color: "#fbbf24", minM: 270, maxM: 540, ep: 42 },
+      { name: "주계열성", emoji: "☀️", color: "#fb923c", minM: 520, maxM: 1050, ep: 62 },
+      { name: "청색거성", emoji: "💠", color: "#60a5fa", minM: 1000, maxM: 1950, ep: 90 },
+      { name: "초신성 잔해", emoji: "💥", color: "#f472b6", minM: 1900, maxM: 3400, ep: 130 }
+    ];
+
+    const RIVAL_CONFIGS = [
+      { name: "안드로메다-X", color: "#f43f5e", startMass: 125, speedMult: 1.02, growthMult: 1.08 },
+      { name: "시그너스-V1", color: "#f97316", startMass: 155, speedMult: 0.98, growthMult: 1.12 },
+      { name: "케플러-99", color: "#a855f7", startMass: 185, speedMult: 0.95, growthMult: 1.16 },
+      { name: "궁수자리-A*", color: "#ec4899", startMass: 220, speedMult: 0.93, growthMult: 1.2 }
+    ];
+
+    // ==========================================
+    // 4. 게임 상태 변수
+    // ==========================================
+    let gameState = "START"; // START, PLAYING, ENDED
+    let timeRemaining = MATCH_DURATION;
+    let lastTimestamp = 0;
+
+    let player = null;
+    let rivals = [];
+    let celestials = [];
+    let stars = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    let upgradeWindowActive = false;
+    let upgradeWindowRemaining = 0;
+    let lastBoostMinuteTriggered = -1;
+
+    let toastTimer = 0;
+
+    // 입력 상태
+    const pointer = { active: false, screenX: 0, screenY: 0 };
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w: false, a: false, s: false, d: false };
+
+    // ==========================================
+    // 5. 유틸리티 함수
+    // ==========================================
+    function computeRadiusFromMass(mass) {
+      return 18 + Math.pow(Math.max(10, mass), 0.46) * 2.15;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function getStageInfo(mass) {
+      let current = STAGES[0];
+      let next = null;
+      for (let i = 0; i < STAGES.length; i++) {
+        if (mass >= STAGES[i].minMass) {
+          current = STAGES[i];
+          next = STAGES[i + 1] || null;
+        } else {
+          break;
+        }
+      }
+      return { current, next };
+    }
+
+    function getEffectiveUpgradeCost(upg) {
+      if (upg.level >= MAX_UPGRADE_LEVEL) return 0;
+      return upgradeWindowActive ? Math.max(15, Math.round(upg.cost * 0.35)) : upg.cost;
+    }
+
+    function showBattleAlert(msg) {
+      battleToast.textContent = msg;
+      battleToast.classList.remove("hidden");
+      toastTimer = 3.2;
+    }
+
+    function spawnParticles(x, y, color, count, speedMax) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 25 + Math.random() * (speedMax || 130);
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color,
+          size: 2 + Math.random() * 3.5,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color, duration) {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color: color || "#f8fafc",
+        life: duration || 1.0,
+        maxLife: duration || 1.0
+      });
+    }
+
+    // ==========================================
+    // 6. 엔티티 생성 및 초기화
+    // ==========================================
+    function initBackgroundStars() {
+      stars = [];
+      for (let i = 0; i < 240; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * (WORLD_RADIUS + 400);
+        stars.push({
+          x: Math.cos(ang) * dist,
+          y: Math.sin(ang) * dist,
+          size: 1 + Math.random() * 2.2,
+          alpha: 0.25 + Math.random() * 0.65,
+          parallax: 0.4 + Math.random() * 0.6
+        });
+      }
+    }
+
+    function createCelestialBody(forceSmall) {
+      const pMass = player ? player.mass : 100;
+      let maxAllowedTier = 2;
+      if (pMass >= 220) maxAllowedTier = 3;
+      if (pMass >= 500) maxAllowedTier = 4;
+      if (pMass >= 1100) maxAllowedTier = 5;
+      if (pMass >= 2200) maxAllowedTier = 6;
+      if (pMass >= 4000) maxAllowedTier = 7;
+
+      const tier = forceSmall
+        ? Math.floor(Math.random() * 2)
+        : Math.min(maxAllowedTier, Math.floor(Math.pow(Math.random(), 1.35) * (maxAllowedTier + 1)));
+
+      const tpl = CELESTIAL_TYPES[tier];
+      const mass = tpl.minM + Math.random() * (tpl.maxM - tpl.minM);
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 120 + Math.random() * (WORLD_RADIUS - 180);
+
+      return {
+        tier,
+        name: tpl.name,
+        emoji: tpl.emoji,
+        color: tpl.color,
+        epReward: tpl.ep,
+        mass,
+        radius: 8 + Math.pow(mass, 0.42) * 1.4,
+        x: Math.cos(ang) * dist,
+        y: Math.sin(ang) * dist,
+        vx: (Math.random() - 0.5) * 26,
+        vy: (Math.random() - 0.5) * 26,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 1.8
+      };
+    }
+
+    function createRival(cfg) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 520 + Math.random() * 880;
+      return {
+        name: cfg.name,
+        color: cfg.color,
+        x: Math.cos(angle) * dist,
+        y: Math.sin(angle) * dist,
+        vx: 0,
+        vy: 0,
+        mass: cfg.startMass,
+        radius: computeRadiusFromMass(cfg.startMass),
+        speedMult: cfg.speedMult,
+        growthMult: cfg.growthMult,
+        energyPoints: 0,
+        upgrades: {
+          radius: { level: 1, cost: 75, mult: 1.0 },
+          speed: { level: 1, cost: 75, mult: 1.0 },
+          suction: { level: 1, cost: 75, mult: 1.0 }
+        },
+        diskAngle: Math.random() * Math.PI * 2,
+        alive: true,
+        eliminated: false,
+        aiDecisionTimer: 0,
+        targetX: 0,
+        targetY: 0
+      };
+    }
+
+    function getRivalTotalUpgradeLevel(r) {
+      return r.upgrades.radius.level + r.upgrades.speed.level + r.upgrades.suction.level;
+    }
+
+    function tryRivalAutoUpgrade(r) {
+      const keys = ["radius", "speed", "suction"];
+      keys.sort((a, b) => r.upgrades[a].level - r.upgrades[b].level + (Math.random() - 0.5) * 0.6);
+
+      for (const key of keys) {
+        const upg = r.upgrades[key];
+        if (upg.level >= MAX_UPGRADE_LEVEL) continue;
+        const cost = getEffectiveUpgradeCost(upg);
+        if (r.energyPoints >= cost) {
+          r.energyPoints -= cost;
+          const bonusStep = upgradeWindowActive && upg.level < MAX_UPGRADE_LEVEL ? 1 : 0;
+          upg.level = Math.min(MAX_UPGRADE_LEVEL, upg.level + 1 + bonusStep);
+          upg.cost = upg.level >= MAX_UPGRADE_LEVEL ? 0 : Math.round(75 * Math.pow(1.42, upg.level - 1));
+
+          if (key === "radius") {
+            upg.mult = 1 + (upg.level - 1) * 0.14;
+          } else if (key === "speed") {
+            upg.mult = 1 + (upg.level - 1) * 0.13;
+          } else if (key === "suction") {
+            upg.mult = 1 + (upg.level - 1) * 0.2;
+          }
+
+          spawnParticles(r.x, r.y, r.color, 10, 120);
+          addFloatingText(
+            r.x,
+            r.y - r.radius - 14,
+            `⚡ ${r.name} 강화! (총 Lv.${getRivalTotalUpgradeLevel(r)})`,
+            r.color,
+            0.95
+          );
+          break;
+        }
+      }
+    }
+
+    function resetGame() {
+      timeRemaining = MATCH_DURATION;
+      upgradeWindowActive = false;
+      upgradeWindowRemaining = 0;
+      lastBoostMinuteTriggered = -1;
+      toastTimer = 0;
+      battleToast.classList.add("hidden");
+      eventBanner.classList.add("hidden");
+
+      player = {
+        name: "나 (플레이어)",
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        mass: 100,
+        radius: computeRadiusFromMass(100),
+        score: 0,
+        energyPoints: 0,
+        combo: 0,
+        comboTimer: 0,
+        feverMeter: 0,
+        feverActive: false,
+        feverTimer: 0,
+        rivalsEaten: 0,
+        highestStage: 1,
+        diskAngle: 0,
+        upgrades: {
+          radius: { level: 1, cost: 75, mult: 1.0 },
+          speed: { level: 1, cost: 75, mult: 1.0 },
+          suction: { level: 1, cost: 75, mult: 1.0 }
+        }
+      };
+
+      rivals = RIVAL_CONFIGS.map(cfg => createRival(cfg));
+      celestials = [];
+      for (let i = 0; i < CELESTIAL_COUNT; i++) {
+        celestials.push(createCelestialBody(i < 95));
+      }
+
+      particles = [];
+      floatingTexts = [];
+      initBackgroundStars();
+      updateHUD();
+    }
+
+    // ==========================================
+    // 7. 플레이어 업그레이드 & 흡수 로직
+    // ==========================================
+    function purchaseUpgrade(key) {
+      if (gameState !== "PLAYING" || !player) return;
+      const upg = player.upgrades[key];
+      if (!upg || upg.level >= MAX_UPGRADE_LEVEL) return;
+
+      const cost = getEffectiveUpgradeCost(upg);
+      if (player.energyPoints < cost) return;
+
+      player.energyPoints -= cost;
+      const bonusStep = upgradeWindowActive && upg.level < MAX_UPGRADE_LEVEL ? 1 : 0;
+      upg.level = Math.min(MAX_UPGRADE_LEVEL, upg.level + 1 + bonusStep);
+      upg.cost = upg.level >= MAX_UPGRADE_LEVEL ? 0 : Math.round(75 * Math.pow(1.42, upg.level - 1));
+
+      if (key === "radius") {
+        upg.mult = 1 + (upg.level - 1) * 0.15;
+      } else if (key === "speed") {
+        upg.mult = 1 + (upg.level - 1) * 0.14;
+      } else if (key === "suction") {
+        upg.mult = 1 + (upg.level - 1) * 0.22;
+      }
+
+      sfxUpgrade();
+      spawnParticles(player.x, player.y, "#38bdf8", 16, 150);
+      addFloatingText(
+        player.x,
+        player.y - player.radius - 16,
+        bonusStep > 0 ? `⚡ 보너스 강화 Lv.${upg.level}!` : `⚡ 강화 성공 Lv.${upg.level}!`,
+        "#7dd3fc",
+        1.0
+      );
+      updateHUD();
+    }
+
+    function checkStageEvolution() {
+      const info = getStageInfo(player.mass);
+      if (info.current.stage > player.highestStage) {
+        player.highestStage = info.current.stage;
+        spawnParticles(player.x, player.y, "#a855f7", 28, 200);
+        addFloatingText(player.x, player.y - player.radius - 26, `✨ ${info.current.stage}단계 진화: ${info.current.name}!`, "#e879f9", 1.5);
+        hudScienceTip.textContent = info.current.tip;
+      }
+    }
+
+    function absorbCelestialByPlayer(body, index) {
+      player.combo += 1;
+      player.comboTimer = 3.0;
+
+      const comboMult = 1 + Math.min(player.combo, 20) * 0.05;
+      const feverMult = player.feverActive ? 1.35 : 1.0;
+      const massGain = body.mass * 0.96 * feverMult;
+      const epGain = Math.round(body.epReward * player.upgrades.suction.mult * (1 + Math.min(player.combo, 10) * 0.04));
+
+      player.mass += massGain;
+      player.radius = computeRadiusFromMass(player.mass);
+      player.score += Math.round(massGain * 10 * comboMult);
+      player.energyPoints += epGain;
+
+      if (!player.feverActive) {
+        player.feverMeter = Math.min(100, player.feverMeter + 8);
+        if (player.feverMeter >= 100) {
+          player.feverActive = true;
+          player.feverTimer = 8.0;
+          addFloatingText(player.x, player.y - player.radius - 34, "🔥 피버 모드 발동! (8초간 속도·흡수 극대화)", "#facc15", 1.5);
+        }
+      }
+
+      sfxEat(player.combo);
+      spawnParticles(body.x, body.y, body.color, 9, 110);
+      addFloatingText(body.x, body.y, `+${Math.round(massGain)}M · +${epGain}EP`, body.color, 0.85);
+
+      checkStageEvolution();
+      celestials[index] = createCelestialBody(false);
+    }
+
+    function handlePlayerAbsorbRival(rival) {
+      rival.alive = false;
+      rival.eliminated = true;
+      const gainedMass = rival.mass * 0.65;
+      const gainedEp = 95 + getRivalTotalUpgradeLevel(rival) * 12;
+
+      player.mass += gainedMass;
+      player.radius = computeRadiusFromMass(player.mass);
+      player.score += Math.round(gainedMass * 16);
+      player.energyPoints += gainedEp;
+      player.rivalsEaten += 1;
+
+      sfxRivalKill();
+      spawnParticles(rival.x, rival.y, rival.color, 34, 230);
+      addFloatingText(rival.x, rival.y, `👑 ${rival.name} 흡수 탈락! +${Math.round(gainedMass)}M`, "#fde047", 1.6);
+      showBattleAlert(`💥 ${rival.name}을(를) 삼켜 영구 탈락시켰습니다!`);
+      checkStageEvolution();
+
+      // 모든 라이벌이 탈락했는지 확인
+      const remainingRivals = rivals.filter(r => r.alive).length;
+      if (remainingRivals === 0) {
+        endGame("ALL_RIVALS_ELIMINATED");
+      }
+    }
+
+    // ==========================================
+    // 8. 메인 업데이트 루프
+    // ==========================================
+    function update(dt) {
+      if (gameState !== "PLAYING") return;
+
+      // 타이머 및 1분마다 15초 집중 레벨업 타임 관리
+      timeRemaining -= dt;
+      if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        endGame("TIME_UP");
+        return;
+      }
+
+      const elapsed = MATCH_DURATION - timeRemaining;
+      const currentMinuteMark = Math.floor(elapsed / 60);
+      if (currentMinuteMark >= 1 && currentMinuteMark !== lastBoostMinuteTriggered) {
+        lastBoostMinuteTriggered = currentMinuteMark;
+        upgradeWindowActive = true;
+        upgradeWindowRemaining = 15.0;
+        sfxUpgrade();
+      }
+
+      if (upgradeWindowActive) {
+        upgradeWindowRemaining -= dt;
+        if (upgradeWindowRemaining <= 0) {
+          upgradeWindowActive = false;
+          upgradeWindowRemaining = 0;
+        }
+      }
+
+      if (toastTimer > 0) {
+        toastTimer -= dt;
+        if (toastTimer <= 0) {
+          battleToast.classList.add("hidden");
+        }
+      }
+
+      // 플레이어 콤보 & 피버 타이머
+      if (player.comboTimer > 0) {
+        player.comboTimer -= dt;
+        if (player.comboTimer <= 0) {
+          player.combo = 0;
+        }
+      }
+
+      if (player.feverActive) {
+        player.feverTimer -= dt;
+        if (player.feverTimer <= 0) {
+          player.feverActive = false;
+          player.feverMeter = 0;
+        }
+      }
+
+      // 플레이어 이동 처리 (키보드 또는 포인터)
+      let moveX = 0;
+      let moveY = 0;
+      if (keys.ArrowUp || keys.w) moveY -= 1;
+      if (keys.ArrowDown || keys.s) moveY += 1;
+      if (keys.ArrowLeft || keys.a) moveX -= 1;
+      if (keys.ArrowRight || keys.d) moveX += 1;
+
+      const maxSpeed = 290 * player.upgrades.speed.mult * (player.feverActive ? 1.24 : 1.0);
+
+      if (moveX !== 0 || moveY !== 0) {
+        const len = Math.hypot(moveX, moveY);
+        const desiredVx = (moveX / len) * maxSpeed;
+        const desiredVy = (moveY / len) * maxSpeed;
+        player.vx += (desiredVx - player.vx) * Math.min(1, dt * 8);
+        player.vy += (desiredVy - player.vy) * Math.min(1, dt * 8);
+      } else if (pointer.active) {
+        const dx = pointer.screenX - canvas.width / 2;
+        const dy = pointer.screenY - canvas.height / 2;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) {
+          const factor = Math.min(1, dist / 140);
+          const desiredVx = (dx / dist) * maxSpeed * factor;
+          const desiredVy = (dy / dist) * maxSpeed * factor;
+          player.vx += (desiredVx - player.vx) * Math.min(1, dt * 7.5);
+          player.vy += (desiredVy - player.vy) * Math.min(1, dt * 7.5);
+        } else {
+          player.vx *= Math.pow(0.05, dt);
+          player.vy *= Math.pow(0.05, dt);
+        }
+      } else {
+        player.vx *= Math.pow(0.08, dt);
+        player.vy *= Math.pow(0.08, dt);
+      }
+
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+      player.diskAngle += dt * (player.feverActive ? 4.2 : 2.1);
+
+      // 월드 원형 경계 제한
+      const pDistOrigin = Math.hypot(player.x, player.y);
+      if (pDistOrigin > WORLD_RADIUS - player.radius) {
+        player.x = (player.x / pDistOrigin) * (WORLD_RADIUS - player.radius);
+        player.y = (player.y / pDistOrigin) * (WORLD_RADIUS - player.radius);
+      }
+
+      // 주변 천체 이동 및 플레이어 중력 흡수
+      const pullRadius = (player.radius * 3.1 + 70) * player.upgrades.radius.mult * (player.feverActive ? 1.25 : 1.0);
+      const suctionForce = 280 * player.upgrades.suction.mult * (player.feverActive ? 1.35 : 1.0);
+
+      for (let i = 0; i < celestials.length; i++) {
+        const b = celestials[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot += b.rotSpeed * dt;
+
+        const bOrigin = Math.hypot(b.x, b.y);
+        if (bOrigin > WORLD_RADIUS - b.radius) {
+          b.vx = (-b.x / bOrigin) * 25;
+          b.vy = (-b.y / bOrigin) * 25;
+        }
+
+        const dx = player.x - b.x;
+        const dy = player.y - b.y;
+        const dist = Math.hypot(dx, dy);
+
+        const canEat = b.mass <= player.mass * 1.08 || (player.feverActive && b.mass <= player.mass * 1.3);
+        if (canEat && dist < pullRadius && dist > 0.1) {
+          b.vx += (dx / dist) * suctionForce * dt;
+          b.vy += (dy / dist) * suctionForce * dt;
+
+          if (dist <= player.radius + b.radius * 0.65) {
+            absorbCelestialByPlayer(b, i);
+          }
+        }
+      }
+
+      // AI 라이벌 업데이트
+      updateRivals(dt);
+
+      // 파티클 & 플로팅 텍스트 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function updateRivals(dt) {
+      const catchUpTarget = player.mass * 0.96;
+
+      for (let i = 0; i < rivals.length; i++) {
+        const r = rivals[i];
+        if (!r.alive) continue;
+
+        r.diskAngle += dt * 2.2;
+
+        // 추격 성장 보정 및 AI 자동 EP 획득·업그레이드
+        if (r.mass < catchUpTarget) {
+          const gap = catchUpTarget - r.mass;
+          r.mass += gap * 0.062 * r.growthMult * dt;
+          r.radius = computeRadiusFromMass(r.mass);
+        }
+        r.energyPoints += (6 + r.growthMult * 4) * dt;
+        tryRivalAutoUpgrade(r);
+
+        // AI 목표 탐색 (먹이/작은 AI 사냥 / 큰 블랙홀 회피)
+        r.aiDecisionTimer -= dt;
+        if (r.aiDecisionTimer <= 0) {
+          r.aiDecisionTimer = 0.35 + Math.random() * 0.25;
+          let bestScore = -Infinity;
+          let chosenX = r.x;
+          let chosenY = r.y;
+
+          // 1) 주변 천체 탐색
+          for (let c = 0; c < celestials.length; c += 2) {
+            const b = celestials[c];
+            if (b.mass > r.mass * 1.04) continue;
+            const d = Math.hypot(b.x - r.x, b.y - r.y);
+            if (d < 850) {
+              const sc = (b.mass * 1.4) / (d + 80);
+              if (sc > bestScore) {
+                bestScore = sc;
+                chosenX = b.x;
+                chosenY = b.y;
+              }
+            }
+          }
+
+          // 2) 다른 AI 사냥 또는 회피
+          for (let j = 0; j < rivals.length; j++) {
+            if (i === j || !rivals[j].alive) continue;
+            const other = rivals[j];
+            const d = Math.hypot(other.x - r.x, other.y - r.y);
+            if (d < 780) {
+              if (r.mass > other.mass * 1.12) {
+                const huntScore = (other.mass * 2.4) / (d + 90);
+                if (huntScore > bestScore) {
+                  bestScore = huntScore;
+                  chosenX = other.x;
+                  chosenY = other.y;
+                }
+              } else if (other.mass > r.mass * 1.12 && d < 360) {
+                chosenX = r.x - (other.x - r.x);
+                chosenY = r.y - (other.y - r.y);
+                bestScore = 9999;
+              }
+            }
+          }
+
+          // 3) 플레이어 사냥 또는 회피
+          const pd = Math.hypot(player.x - r.x, player.y - r.y);
+          if (pd < 700) {
+            if (r.mass > player.mass * 1.12) {
+              const huntP = (player.mass * 2.0) / (pd + 110);
+              if (huntP > bestScore) {
+                bestScore = huntP;
+                chosenX = player.x;
+                chosenY = player.y;
+              }
+            } else if (player.mass > r.mass * 1.12 && pd < 380) {
+              chosenX = r.x - (player.x - r.x);
+              chosenY = r.y - (player.y - r.y);
+            }
+          }
+
+          r.targetX = chosenX;
+          r.targetY = chosenY;
+        }
+
+        const dx = r.targetX - r.x;
+        const dy = r.targetY - r.y;
+        const dist = Math.hypot(dx, dy);
+        const rMaxSpeed = 258 * r.speedMult * r.upgrades.speed.mult;
+
+        if (dist > 6) {
+          const desiredVx = (dx / dist) * rMaxSpeed;
+          const desiredVy = (dy / dist) * rMaxSpeed;
+          r.vx += (desiredVx - r.vx) * Math.min(1, dt * 6.2);
+          r.vy += (desiredVy - r.vy) * Math.min(1, dt * 6.2);
+        }
+
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+
+        // 경계 유지
+        const rOriginDist = Math.hypot(r.x, r.y);
+        if (rOriginDist > WORLD_RADIUS - r.radius) {
+          r.x = (r.x / rOriginDist) * (WORLD_RADIUS - r.radius);
+          r.y = (r.y / rOriginDist) * (WORLD_RADIUS - r.radius);
+        }
+
+        // AI가 주변 천체 흡수
+        const rPullRange = (r.radius * 2.85 + 55) * r.upgrades.radius.mult;
+        const rSuctionForce = 215 * r.upgrades.suction.mult;
+        for (let c = 0; c < celestials.length; c++) {
+          const b = celestials[c];
+          if (b.mass > r.mass * 1.05) continue;
+          const bdx = r.x - b.x;
+          const bdy = r.y - b.y;
+          const bDist = Math.hypot(bdx, bdy);
+          if (bDist < rPullRange) {
+            b.vx += (bdx / Math.max(1, bDist)) * rSuctionForce * dt;
+            b.vy += (bdy / Math.max(1, bDist)) * rSuctionForce * dt;
+            if (bDist <= r.radius + b.radius * 0.45) {
+              r.mass += b.mass * 0.95 * r.growthMult;
+              r.energyPoints += Math.round((8 + b.tier * 6) * r.upgrades.suction.mult);
+              r.radius = computeRadiusFromMass(r.mass);
+              celestials[c] = createCelestialBody(false);
+              tryRivalAutoUpgrade(r);
+            }
+          }
+        }
+
+        // AI끼리 충돌 및 사냥·흡수 대결
+        for (let j = i + 1; j < rivals.length; j++) {
+          const other = rivals[j];
+          if (!other.alive) continue;
+          const odx = other.x - r.x;
+          const ody = other.y - r.y;
+          const oDist = Math.hypot(odx, ody);
+          const maxPull = Math.max(
+            r.radius * 2.7 * r.upgrades.radius.mult,
+            other.radius * 2.7 * other.upgrades.radius.mult
+          ) + 55;
+
+          if (oDist < maxPull && oDist > 1) {
+            if (r.mass > other.mass * 1.1) {
+              other.vx -= (odx / oDist) * (210 * r.upgrades.suction.mult) * dt;
+              other.vy -= (ody / oDist) * (210 * r.upgrades.suction.mult) * dt;
+              if (oDist <= r.radius * 0.92 + other.radius * 0.25) {
+                r.mass += other.mass * 0.52;
+                r.energyPoints += Math.round(55 * r.upgrades.suction.mult);
+                r.radius = computeRadiusFromMass(r.mass);
+                other.alive = false;
+                other.eliminated = true;
+                other.mass = 0;
+                spawnParticles(other.x, other.y, other.color, 22, 170);
+                showBattleAlert(`💥 ${r.name}이(가) ${other.name}을(를) 흡수해 탈락시켰습니다!`);
+                tryRivalAutoUpgrade(r);
+              }
+            } else if (other.mass > r.mass * 1.1) {
+              r.vx += (odx / oDist) * (210 * other.upgrades.suction.mult) * dt;
+              r.vy += (ody / oDist) * (210 * other.upgrades.suction.mult) * dt;
+              if (oDist <= other.radius * 0.92 + r.radius * 0.25) {
+                other.mass += r.mass * 0.52;
+                other.energyPoints += Math.round(55 * other.upgrades.suction.mult);
+                other.radius = computeRadiusFromMass(other.mass);
+                r.alive = false;
+                r.eliminated = true;
+                r.mass = 0;
+                spawnParticles(r.x, r.y, r.color, 22, 170);
+                showBattleAlert(`💥 ${other.name}이(가) ${r.name}을(를) 흡수해 탈락시켰습니다!`);
+                tryRivalAutoUpgrade(other);
+                break;
+              }
+            }
+          }
+        }
+
+        if (!r.alive) continue;
+
+        // 플레이어와 라이벌 블랙홀 간 중력 끌림 / 흡수 / 즉시 탈락 판정
+        const pdx = r.x - player.x;
+        const pdy = r.y - player.y;
+        const pDist = Math.hypot(pdx, pdy);
+        const pPullRange = Math.max(
+          player.radius * 2.55 * player.upgrades.radius.mult,
+          r.radius * 2.55 * r.upgrades.radius.mult
+        ) + 55;
+
+        if (pDist < pPullRange && pDist > 0.1) {
+          if (player.mass > r.mass * 1.06 || (player.feverActive && player.mass >= r.mass * 0.85)) {
+            r.vx -= (pdx / pDist) * 240 * dt;
+            r.vy -= (pdy / pDist) * 240 * dt;
+            if (pDist <= player.radius * 0.92 + r.radius * 0.25) {
+              handlePlayerAbsorbRival(r);
+              if (gameState === "ENDED") return;
+            }
+          } else if (r.mass > player.mass * 1.06) {
+            player.vx += (pdx / pDist) * (195 * r.upgrades.suction.mult) * dt;
+            player.vy += (pdy / pDist) * (195 * r.upgrades.suction.mult) * dt;
+            if (pDist <= r.radius * 0.72) {
+              spawnParticles(player.x, player.y, "#ef4444", 32, 220);
+              endGame("ABSORBED_BY_RIVAL", r.name);
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // 9. HUD 및 결과 화면 업데이트
+    // ==========================================
+    function getSortedParticipants(playerAlive) {
+      const list = [
+        {
+          name: player.name,
+          mass: playerAlive ? player.mass : 0,
+          alive: playerAlive,
+          isPlayer: true
+        }
+      ];
+      for (const r of rivals) {
+        list.push({
+          name: r.name,
+          mass: r.alive ? r.mass : 0,
+          alive: r.alive,
+          isPlayer: false
+        });
+      }
+      list.sort((a, b) => {
+        if (a.alive !== b.alive) return a.alive ? -1 : 1;
+        return b.mass - a.mass;
+      });
+      return list;
+    }
+
+    function updateHUD() {
+      if (!player) return;
+
+      const stageInfo = getStageInfo(player.mass);
+      hudStage.textContent = `${stageInfo.current.stage}단계 · ${stageInfo.current.name}`;
+      hudMass.textContent = `질량: ${Math.round(player.mass).toLocaleString()} M · 점수: ${player.score.toLocaleString()}`;
+
+      if (stageInfo.next) {
+        const span = stageInfo.next.minMass - stageInfo.current.minMass;
+        const prog = Math.min(100, Math.max(0, ((player.mass - stageInfo.current.minMass) / span) * 100));
+        hudStageBar.style.width = `${prog}%`;
+      } else {
+        hudStageBar.style.width = "100%";
+      }
+
+      hudCombo.textContent = player.feverActive
+        ? `🔥 피버 발동 중! (${Math.ceil(player.feverTimer)}초)`
+        : `콤보 x${Math.max(1, player.combo)} · 피버 ${Math.round(player.feverMeter)}%`;
+
+      // 타이머
+      hudTimer.textContent = formatTime(timeRemaining);
+      if (timeRemaining <= 20) {
+        hudTimer.classList.add("urgent");
+      } else {
+        hudTimer.classList.remove("urgent");
+      }
+
+      if (upgradeWindowActive) {
+        eventBanner.classList.remove("hidden");
+        eventBanner.textContent = `⚡ 집중 레벨업 타임! 65% 할인 + 보너스 Lv.1 (${Math.ceil(upgradeWindowRemaining)}초)`;
+        hudNextBoost.textContent = `레벨업 타임 진행 중 (${Math.ceil(upgradeWindowRemaining)}초)`;
+      } else {
+        eventBanner.classList.add("hidden");
+        const elapsed = MATCH_DURATION - timeRemaining;
+        const nextMark = (Math.floor(elapsed / 60) + 1) * 60;
+        if (nextMark < MATCH_DURATION) {
+          hudNextBoost.textContent = `다음 레벨업 타임: ${Math.ceil(nextMark - elapsed)}초 후`;
+        } else {
+          hudNextBoost.textContent = "마지막 스퍼트 구간!";
+        }
+      }
+
+      // 실시간 리더보드
+      const ranking = getSortedParticipants(true);
+      const aliveTotal = ranking.filter(p => p.alive).length;
+      hudAliveCount.textContent = `생존 ${aliveTotal}/${ranking.length}`;
+
+      hudLeaderboard.innerHTML = ranking
+        .map((item, idx) => {
+          const cls = item.isPlayer ? "lb-item me" : item.alive ? "lb-item" : "lb-item dead";
+          const valText = item.alive ? `${Math.round(item.mass)}M` : "탈락";
+          return `<div class="${cls}"><span>${idx + 1}. ${item.name}</span><span>${valText}</span></div>`;
+        })
+        .join("");
+
+      // 하단 업그레이드 버튼 상태
+      hudEp.textContent = `⚡ ${player.energyPoints} EP`;
+      const labels = {
+        radius: "중력 반경 확대",
+        speed: "이동 속도 증가",
+        suction: "흡수력·EP 효율"
+      };
+
+      for (const key of ["radius", "speed", "suction"]) {
+        const upg = player.upgrades[key];
+        const btn = upgButtons[key];
+        if (upg.level >= MAX_UPGRADE_LEVEL) {
+          upgLvlEls[key].textContent = "Lv.10 MAX";
+          upgCostEls[key].textContent = `${labels[key]} · 최고 단계`;
+          btn.disabled = true;
+          btn.classList.remove("boosted");
+        } else {
+          const cost = getEffectiveUpgradeCost(upg);
+          upgLvlEls[key].textContent = `Lv.${upg.level}`;
+          upgCostEls[key].textContent = `${labels[key]} · ${cost} EP`;
+          btn.disabled = player.energyPoints < cost;
+          btn.classList.toggle("boosted", upgradeWindowActive);
+        }
+      }
+    }
+
+    function endGame(reason, killerName) {
+      gameState = "ENDED";
+      hudEl.classList.add("hidden");
+      endOverlay.classList.remove("hidden");
+
+      const wasAbsorbed = reason === "ABSORBED_BY_RIVAL";
+      const ranking = getSortedParticipants(!wasAbsorbed);
+      const myRank = ranking.findIndex(p => p.isPlayer) + 1;
+      const isWin = !wasAbsorbed && myRank === 1;
+
+      sfxGameOver(isWin);
+
+      const resTitle = document.getElementById("res-title");
+      const resReason = document.getElementById("res-reason");
+
+      if (wasAbsorbed) {
+        resTitle.textContent = "블랙홀 흡수 탈락!";
+        resReason.textContent = `💀 라이벌 블랙홀 [${killerName}]의 사건의 지평선 안쪽으로 빨려 들어가 즉시 탈락했습니다!`;
+        resReason.className = "result-reason";
+      } else if (reason === "ALL_RIVALS_ELIMINATED") {
+        resTitle.textContent = "우주 패권 달성! (전원 탈락 승리)";
+        resReason.textContent = "👑 모든 라이벌 블랙홀을 흡수하여 최후의 지배자가 되었습니다!";
+        resReason.className = "result-reason win";
+      } else {
+        resTitle.textContent = isWin ? "3분 대결 1위 우승!" : "3분 탐사 종료!";
+        resReason.textContent = isWin
+          ? "🏆 3분 동안 가장 거대한 블랙홀로 성장해 1위를 차지했습니다!"
+          : `⏱️ 3분 제한 시간이 종료되었습니다. 최종 ${myRank}위를 기록했습니다.`;
+        resReason.className = isWin ? "result-reason win" : "result-reason";
+      }
+
+      document.getElementById("res-rank").textContent = wasAbsorbed ? `탈락 (${myRank}위)` : `${myRank}위`;
+      document.getElementById("res-score").textContent = `${Math.round(player.mass).toLocaleString()}M / ${player.score.toLocaleString()}`;
+      document.getElementById("res-stage").textContent = `${player.highestStage}단계`;
+      document.getElementById("res-rivals").textContent = `${player.rivalsEaten}기`;
+
+      const listEl = document.getElementById("res-ranking-list");
+      listEl.innerHTML = ranking
+        .map((item, idx) => {
+          const rowCls = item.isPlayer ? "rank-row me" : "rank-row";
+          const status = item.alive ? `질량 ${Math.round(item.mass).toLocaleString()} M` : "흡수 탈락";
+          return `<div class="${rowCls}"><span>${idx + 1}위 · ${item.name}</span><span>${status}</span></div>`;
+        })
+        .join("");
+    }
+
+    // ==========================================
+    // 10. 렌더링 (Canvas 2D)
+    // ==========================================
+    function drawBlackHole(x, y, radius, diskAngle, primaryColor, ringColor, isPlayer, label, labelColor) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // 중력 렌즈 외곽 광채
+      const outerGlow = ctx.createRadialGradient(0, 0, radius * 0.85, 0, 0, radius * 2.3);
+      outerGlow.addColorStop(0, primaryColor + "55");
+      outerGlow.addColorStop(0.55, primaryColor + "18");
+      outerGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = outerGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 회전하는 강착 원반 (타원 궤도)
+      ctx.save();
+      ctx.rotate(diskAngle);
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = Math.max(2.5, radius * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.55, radius * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = Math.max(1.5, radius * 0.08);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.85, radius * 0.78, Math.PI / 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 사건의 지평선 (칠흑 같은 중심)
+      ctx.fillStyle = "#02040a";
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 광자구 테두리
+      ctx.strokeStyle = isPlayer ? "#7dd3fc" : ringColor;
+      ctx.lineWidth = isPlayer ? 3 : 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 이름표
+      ctx.fillStyle = labelColor || "#f8fafc";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, 0, radius + 18);
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const camX = player ? player.x : 0;
+      const camY = player ? player.y : 0;
+      const zoom = player ? Math.max(0.42, Math.min(1.0, 120 / (player.radius + 95))) : 0.85;
+
+      // 배경 우주 그리드 & 별
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const sx = (s.x - camX * s.parallax) * zoom;
+        const sy = (s.y - camY * s.parallax) * zoom;
+        if (Math.abs(sx) > canvas.width * 0.65 || Math.abs(sy) > canvas.height * 0.65) continue;
+        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX, -camY);
+
+      // 우주 구역 경계선
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 좌표 격자선
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+      ctx.lineWidth = 1.5;
+      const step = 300;
+      for (let gx = -WORLD_RADIUS; gx <= WORLD_RADIUS; gx += step) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -WORLD_RADIUS);
+        ctx.lineTo(gx, WORLD_RADIUS);
+        ctx.stroke();
+      }
+      for (let gy = -WORLD_RADIUS; gy <= WORLD_RADIUS; gy += step) {
+        ctx.beginPath();
+        ctx.moveTo(-WORLD_RADIUS, gy);
+        ctx.lineTo(WORLD_RADIUS, gy);
+        ctx.stroke();
+      }
+
+      // 천체(먹이) 렌더링
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < celestials.length; i++) {
+        const b = celestials[i];
+        const eatable = player && (b.mass <= player.mass * 1.08 || player.feverActive);
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.fillStyle = b.color + (eatable ? "44" : "1c");
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = `${Math.round(b.radius * 1.65)}px sans-serif`;
+        ctx.fillText(b.emoji, 0, 1);
+        ctx.restore();
+      }
+
+      // AI 라이벌 블랙홀 그리기
+      for (let i = 0; i < rivals.length; i++) {
+        const r = rivals[i];
+        if (!r.alive) continue;
+        const isDanger = player && r.mass > player.mass * 1.06;
+        const rTotalLv = getRivalTotalUpgradeLevel(r);
+        drawBlackHole(
+          r.x,
+          r.y,
+          r.radius,
+          r.diskAngle,
+          r.color,
+          isDanger ? "#fca5a5" : "#6ee7b7",
+          false,
+          `${r.name} [강화Lv.${rTotalLv}] (${Math.round(r.mass)})`,
+          isDanger ? "#fda4af" : "#bbf7d0"
+        );
+      }
+
+      // 플레이어 블랙홀 그리기
+      if (player && gameState !== "ENDED") {
+        // 중력 흡인 범위 링 표시
+        const pullR = (player.radius * 3.1 + 70) * player.upgrades.radius.mult * (player.feverActive ? 1.25 : 1.0);
+        ctx.strokeStyle = player.feverActive ? "rgba(250, 204, 21, 0.28)" : "rgba(56, 189, 248, 0.16)";
+        ctx.setLineDash([8, 8]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, pullR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawBlackHole(
+          player.x,
+          player.y,
+          player.radius,
+          player.diskAngle,
+          player.feverActive ? "#facc15" : "#38bdf8",
+          player.feverActive ? "#fef08a" : "#c084fc",
+          true,
+          `나 (${Math.round(player.mass)} M)`,
+          "#7dd3fc"
+        );
+      }
+
+      // 파티클 렌더링
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 플로팅 텍스트 렌더링
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      for (let i = 0; i < floatingTexts.length; i++) {
+        const ft = floatingTexts[i];
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 11. 이벤트 바인딩 & 초기화
+    // ==========================================
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    canvas.addEventListener("mousemove", e => {
+      pointer.active = true;
+      pointer.screenX = e.clientX;
+      pointer.screenY = e.clientY;
+    });
+
+    canvas.addEventListener("touchstart", e => {
+      if (e.touches.length > 0) {
+        pointer.active = true;
+        pointer.screenX = e.touches[0].clientX;
+        pointer.screenY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", e => {
+      if (e.touches.length > 0) {
+        pointer.active = true;
+        pointer.screenX = e.touches[0].clientX;
+        pointer.screenY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", e => {
+      if (e.key in keys) {
+        keys[e.key] = true;
+        pointer.active = false;
+      }
+      if (gameState === "PLAYING") {
+        if (e.key === "1") purchaseUpgrade("radius");
+        if (e.key === "2") purchaseUpgrade("speed");
+        if (e.key === "3") purchaseUpgrade("suction");
+      }
+    });
+
+    window.addEventListener("keyup", e => {
+      if (e.key in keys) {
+        keys[e.key] = false;
+      }
+    });
+
+    upgButtons.radius.addEventListener("click", () => {
+      unlockAudio();
+      purchaseUpgrade("radius");
+    });
+
+    upgButtons.speed.addEventListener("click", () => {
+      unlockAudio();
+      purchaseUpgrade("speed");
+    });
+
+    upgButtons.suction.addEventListener("click", () => {
+      unlockAudio();
+      purchaseUpgrade("suction");
+    });
+
+    btnSound.addEventListener("click", () => {
+      unlockAudio();
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? "🔊" : "🔇";
+    });
+
+    function startNewMatch() {
+      unlockAudio();
+      resetGame();
+      gameState = "PLAYING";
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+      hudEl.classList.remove("hidden");
+      sfxUpgrade();
+    }
+
+    btnStart.addEventListener("click", startNewMatch);
+    btnRestart.addEventListener("click", startNewMatch);
+
+    window.onload = function () {
+      resizeCanvas();
+      initBackgroundStars();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

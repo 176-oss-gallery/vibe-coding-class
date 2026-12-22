@@ -1,0 +1,1974 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>저택 탈출 - 3-14반 과학 방탈출</title>
+<style>
+  :root {
+    --bg-dark: #0b090e;
+    --panel-bg: #1a1520;
+    --panel-border: #4d3c59;
+    --gold-accent: #e8bc6b;
+    --warm-candle: rgba(255, 196, 107, 0.16);
+    --danger-red: #e04848;
+    --safe-green: #43b581;
+    --text-main: #f4eee6;
+    --text-muted: #b3a7bd;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* 가로 820px 기준 최적화된 메인 컨테이너 */
+  #game-wrapper {
+    width: 820px;
+    max-width: 98vw;
+    background: var(--panel-bg);
+    border: 3px solid var(--panel-border);
+    border-radius: 14px;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.9), inset 0 0 28px rgba(232, 188, 107, 0.08);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* 메인 플레이 영역: 맨 왼쪽 사이드바(스태미나+타이머+층수+인벤토리) + 우측 캔버스 */
+  #main-stage {
+    display: flex;
+    height: 520px;
+    background: #08070a;
+    position: relative;
+  }
+
+  /* 맨 왼쪽 UI 사이드바 */
+  #left-sidebar {
+    width: 148px;
+    background: linear-gradient(180deg, #1f1926 0%, #141019 100%);
+    border-right: 2px solid var(--panel-border);
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 6;
+  }
+
+  .side-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #42334d;
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .side-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+    font-weight: bold;
+  }
+
+  #floor-text {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold-accent);
+  }
+
+  #timer-box {
+    font-size: 18px;
+    font-weight: 900;
+    color: #ffd166;
+    background: #2b171d;
+    border: 1px solid #7a3540;
+    border-radius: 6px;
+    padding: 3px 0;
+    letter-spacing: 1px;
+  }
+
+  #timer-box.danger {
+    color: #ff4d4d;
+    border-color: #ff4d4d;
+    animation: pulseDanger 0.75s infinite alternate;
+  }
+
+  @keyframes pulseDanger {
+    from { transform: scale(1); background: #3d1218; }
+    to { transform: scale(1.04); background: #691722; }
+  }
+
+  /* 스태미나 세로 게이지 영역 (맨 왼쪽 강조) */
+  .stamina-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid #42334d;
+    border-radius: 8px;
+    padding: 8px 6px;
+    flex: 1;
+    min-height: 150px;
+  }
+
+  .stamina-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: space-between;
+  }
+
+  #stamina-track {
+    width: 20px;
+    height: 115px;
+    background: #0d0a10;
+    border: 2px solid #594766;
+    border-radius: 10px;
+    padding: 2px;
+    display: flex;
+    flex-direction: column-reverse;
+    overflow: hidden;
+  }
+
+  #stamina-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(0deg, #2d8a56 0%, #52d681 65%, #b5ff7d 100%);
+    border-radius: 6px;
+    transition: height 0.08s linear;
+  }
+
+  #stamina-fill.low {
+    background: linear-gradient(0deg, #a82020 0%, #ff5e5e 100%);
+  }
+
+  .side-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    font-size: 12px;
+  }
+
+  /* 보유 열쇠/인장 미니 인벤토리 */
+  #inv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 110px;
+    overflow-y: auto;
+    text-align: left;
+  }
+
+  .inv-chip {
+    background: #2f2538;
+    border: 1px solid #634e75;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 11px;
+    color: #ffe8a3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #sound-btn {
+    width: 100%;
+    background: #32283d;
+    color: var(--text-main);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  #sound-btn:hover { background: #453754; }
+
+  /* 캔버스 영역 */
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    cursor: crosshair;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 상단 플로팅 목표 & 상태 배너 */
+  #floating-goal {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .goal-pill {
+    background: rgba(20, 16, 26, 0.85);
+    border: 1px solid rgba(232, 188, 107, 0.45);
+    color: #f5e6c8;
+    padding: 5px 12px;
+    border-radius: 16px;
+    font-size: 12px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+  }
+
+  #status-banner {
+    position: absolute;
+    top: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    display: none;
+    z-index: 8;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.75);
+    pointer-events: none;
+  }
+  #status-banner.dizzy {
+    display: block;
+    background: rgba(130, 56, 168, 0.94);
+    border: 1px solid #e6b8ff;
+    color: #fff;
+  }
+  #status-banner.chase {
+    display: block;
+    background: rgba(196, 45, 45, 0.96);
+    border: 1px solid #ffadad;
+    color: #fff;
+    animation: pulseDanger 0.55s infinite alternate;
+  }
+
+  /* 하단 쯔꾸르 스타일 대화창 */
+  #dialogue-bar {
+    background: linear-gradient(180deg, #1b1622 0%, #130f18 100%);
+    border-top: 2px solid var(--panel-border);
+    padding: 10px 16px;
+    min-height: 78px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  #dialogue-speaker {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold-accent);
+    margin-bottom: 3px;
+  }
+
+  #dialogue-text {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #efe9f5;
+  }
+
+  /* 퍼즐 모달 (주변을 매우 어둡게 처리하고 화면 중앙에 크게 배치) */
+  #puzzle-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(3, 2, 6, 0.9);
+    backdrop-filter: blur(4px);
+    z-index: 25;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+  }
+
+  #puzzle-modal {
+    width: 670px;
+    max-width: 96%;
+    background: linear-gradient(180deg, #261f30 0%, #181320 100%);
+    border: 3px solid var(--gold-accent);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.98), 0 0 30px rgba(232, 188, 107, 0.18);
+  }
+
+  .puzzle-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #4d3e5c;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  .puzzle-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--gold-accent);
+  }
+
+  .puzzle-timer {
+    background: #3d1922;
+    border: 1px solid #ff6b6b;
+    color: #ffa3a3;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 13px;
+  }
+
+  .puzzle-desc {
+    font-size: 13.5px;
+    color: #ebe4f2;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    background: rgba(0, 0, 0, 0.32);
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--gold-accent);
+  }
+
+  .pathway-slots {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    background: #110d17;
+    border: 2px dashed #634f75;
+    border-radius: 10px;
+    padding: 11px;
+    min-height: 58px;
+    margin-bottom: 12px;
+  }
+
+  .slot-chip {
+    background: #356b4e;
+    border: 1px solid #75db9f;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .slot-arrow {
+    color: var(--gold-accent);
+    font-weight: bold;
+  }
+
+  .block-pool {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .pool-chip {
+    background: #342940;
+    border: 1px solid #7a6391;
+    color: #f6f0fc;
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.12s, transform 0.1s;
+  }
+  .pool-chip:hover:not(:disabled) {
+    background: #4e3e61;
+    transform: translateY(-2px);
+  }
+  .pool-chip:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .quiz-opt-btn {
+    background: #2e2438;
+    border: 1px solid #665278;
+    color: #f5effa;
+    padding: 10px 14px;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 13.5px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .quiz-opt-btn:hover {
+    background: #443554;
+    border-color: var(--gold-accent);
+  }
+
+  .puzzle-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  #puzzle-feedback {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ff7a7a;
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sec-btn {
+    background: #382e42;
+    color: #e2dce8;
+    border: 1px solid #69577a;
+    padding: 7px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .sec-btn:hover { background: #4c3e59; }
+
+  .ok-btn {
+    background: #358a57;
+    color: #fff;
+    border: 1px solid #6ee09b;
+    padding: 7px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .ok-btn:hover { background: #44ab6d; }
+
+  /* 시작 & 엔딩 화면 */
+  .full-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(34, 26, 44, 0.97) 0%, rgba(10, 8, 13, 0.99) 100%);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .title-badge {
+    background: #3b2530;
+    border: 1px solid var(--gold-accent);
+    color: var(--gold-accent);
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+    font-weight: bold;
+  }
+
+  .main-title {
+    font-size: 36px;
+    font-weight: 900;
+    color: #faebc8;
+    text-shadow: 0 4px 18px rgba(232, 188, 107, 0.4);
+    margin-bottom: 6px;
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    max-width: 710px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+
+  .info-card {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid #483954;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .info-card h3 {
+    color: var(--gold-accent);
+    font-size: 13.5px;
+    margin-bottom: 5px;
+  }
+
+  .primary-btn {
+    background: linear-gradient(135deg, #dba146 0%, #a66921 100%);
+    color: #140f0a;
+    border: 2px solid #ffe4a8;
+    border-radius: 10px;
+    padding: 11px 32px;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(219, 161, 70, 0.42);
+    transition: transform 0.12s, filter 0.12s;
+  }
+  .primary-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+  }
+
+  /* 모바일/좁은 화면 터치 보조 */
+  #touch-bar {
+    display: none;
+    justify-content: space-between;
+    padding: 7px 14px;
+    background: #130f18;
+    border-top: 1px solid #352b40;
+  }
+  @media (max-width: 780px) {
+    #touch-bar { display: flex; }
+  }
+  .t-btn {
+    background: #2e2438;
+    color: #fff;
+    border: 1px solid #5c496e;
+    border-radius: 7px;
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- 메인 스테이지 (맨 왼쪽 사이드바 + 우측 게임 캔버스) -->
+  <div id="main-stage">
+    <!-- 맨 왼쪽 UI 사이드바 -->
+    <aside id="left-sidebar">
+      <div class="side-card">
+        <div class="side-label">현재 위치</div>
+        <div id="floor-text">🏰 3층 창고</div>
+      </div>
+
+      <div class="side-card">
+        <div class="side-label">제한 시간 (5분)</div>
+        <div id="timer-box">05:00</div>
+      </div>
+
+      <!-- 맨 왼쪽 세로 스태미나 게이지 & 점수 -->
+      <div class="stamina-section">
+        <div class="stamina-bar-wrap">
+          <span style="font-size:11px; font-weight:bold; color:var(--gold-accent);">⚡스태미나</span>
+          <div id="stamina-track">
+            <div id="stamina-fill"></div>
+          </div>
+          <span id="stamina-val" style="font-size:11px; font-weight:bold; color:#d7cde0;">100%</span>
+        </div>
+        <div class="side-stats">
+          <div>
+            <div class="side-label" style="text-align:left;">탐험 점수</div>
+            <div style="font-size:15px; font-weight:900; color:#80ed99;"><span id="score-val">0</span>점</div>
+          </div>
+          <div>
+            <div class="side-label" style="text-align:left;">퍼즐 해결</div>
+            <div style="font-size:13px; font-weight:bold; color:#f4e3b8;"><span id="solved-count">0</span> / 5</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-card" style="flex:0.85; display:flex; flex-direction:column;">
+        <div class="side-label" style="text-align:left;">🎒 보유 열쇠·인장</div>
+        <div id="inv-list">
+          <div class="inv-chip">🔦 손전등</div>
+        </div>
+      </div>
+
+      <button type="button" id="sound-btn">🔊 소리 켬</button>
+    </aside>
+
+    <!-- 게임 캔버스 영역 -->
+    <div id="canvas-wrap">
+      <div id="floating-goal">
+        <span class="goal-pill" id="quest-hint">목표: 3층 우측 '주인의 방'에서 시각 경로 퍼즐을 풀어 2층 열쇠 획득</span>
+        <span class="goal-pill">이동: 방향키/WASD · 달리기: Shift · 조사: Space/클릭</span>
+      </div>
+      <div id="status-banner"></div>
+      <canvas id="game-canvas" width="666" height="520"></canvas>
+    </div>
+
+    <!-- 화면 중앙 대형 퍼즐 모달 (배경 어둡게) -->
+    <div id="puzzle-backdrop">
+      <div id="puzzle-modal">
+        <div class="puzzle-header">
+          <div class="puzzle-title" id="pz-title">퍼즐 제목</div>
+          <div class="puzzle-timer" id="pz-timer">제한 시간: 45초</div>
+        </div>
+        <div class="puzzle-desc" id="pz-desc">퍼즐 설명</div>
+        <div id="pz-body"></div>
+        <div class="puzzle-footer">
+          <div id="puzzle-feedback"></div>
+          <div class="btn-group">
+            <button type="button" class="sec-btn" id="pz-reset-btn">초기화</button>
+            <button type="button" class="sec-btn" id="pz-close-btn">닫기 (ESC)</button>
+            <button type="button" class="ok-btn" id="pz-submit-btn">정답 확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 첫 화면 (제목 & 시작 버튼) -->
+    <div class="full-overlay" id="start-screen">
+      <div class="title-badge">🏫 3-14반 중학교 과학 · 감각 기관 방탈출</div>
+      <h1 class="main-title">🕯️ 저택 탈출 🕯️</h1>
+      <p class="subtitle">아늑한 촛불과 서늘한 어둠이 공존하는 3층 저택! 감각 기관의 원리를 풀어 <b>5분</b> 안에 탈출하세요.</p>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <h3>🎮 조작법 및 생존 규칙</h3>
+          • <b>이동 / 달리기:</b> 방향키(또는 WASD) / <b>Shift</b> (왼쪽 스태미나 소모)<br>
+          • <b>손전등 시야:</b> 마우스 커서 위치만 밝게 비춰 어둠 속 단서 탐색<br>
+          • <b>상호작용:</b> 단서 근처에서 <b>Space / Enter</b> 또는 마우스 클릭<br>
+          • <b>5분 제한 시간:</b> 시간 초과 시 <b>저택 주인(👻)</b>이 추격합니다!
+        </div>
+        <div class="info-card">
+          <h3>🧠 다루는 과학 개념 (감각 기관)</h3>
+          • <b>시각 경로:</b> 빛→각막→동공→수정체→유리체→망막→시각신경→대뇌<br>
+          • <b>청각 경로:</b> 소리→귓바퀴→외이도→고막→귓속뼈→달팽이관→청각신경→대뇌<br>
+          • <b>평형 감각:</b> 반고리관(회전), 전정 기관(기울기 및 위치 변화)<br>
+          • <b>피부·미각·후각:</b> 통점 가장 많음 / 기본 5가지 맛 / 후각 쉽게 피로
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px; font-size:12.5px; color:#d8c9e6;">
+        난이도: <b>중간 (Normal)</b> &nbsp;|&nbsp; 제한 시간: <b>05:00</b> &nbsp;|&nbsp; 구성: <b>3층(창고·주인의 방) → 2층(3개 방) → 1층(2개 방)</b>
+      </div>
+      <button type="button" class="primary-btn" id="start-game-btn">🔦 저택 탈출 시작하기</button>
+    </div>
+
+    <!-- 엔딩 화면 -->
+    <div class="full-overlay" id="end-screen" style="display:none;">
+      <div class="title-badge" id="end-badge">탐험 결과</div>
+      <h1 class="main-title" id="end-title">저택 탈출 성공!</h1>
+      <p class="subtitle" id="end-desc">감각 기관의 과학적 원리를 완벽히 활용하여 저택을 빠져나왔습니다.</p>
+      <div class="info-card" style="max-width:640px; width:100%; margin-bottom:18px; text-align:left;" id="end-summary"></div>
+      <button type="button" class="primary-btn" id="restart-game-btn">🔄 다시 도전하기</button>
+    </div>
+  </div>
+
+  <!-- 하단 대화창 -->
+  <div id="dialogue-bar">
+    <div id="dialogue-speaker">📢 안내</div>
+    <div id="dialogue-text">마우스를 움직여 손전등으로 어두운 저택 내부를 비추고, 빛나는 단서 가까이에서 Space 또는 클릭으로 조사하세요.</div>
+  </div>
+
+  <!-- 좁은 화면용 터치 보조 패드 -->
+  <div id="touch-bar">
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="t-btn" data-key="ArrowLeft">◀</button>
+      <button type="button" class="t-btn" data-key="ArrowUp">▲</button>
+      <button type="button" class="t-btn" data-key="ArrowDown">▼</button>
+      <button type="button" class="t-btn" data-key="ArrowRight">▶</button>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="t-btn" id="t-sprint">⚡달리기</button>
+      <button type="button" class="t-btn" id="t-interact">🔍조사</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ==========================================
+  // 1. Web Audio API 효과음 시스템 (시작 버튼 클릭 후 동작)
+  // ==========================================
+  const SoundEngine = {
+    ctx: null,
+    enabled: true,
+    stepTimer: 0,
+    heartbeatTimer: 0,
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    },
+
+    playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+      if (!this.enabled || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {}
+    },
+
+    step(isRunning) {
+      this.playTone(isRunning ? 160 : 125, "triangle", 0.055, 0.055, 68);
+    },
+
+    click() {
+      this.playTone(620, "sine", 0.07, 0.09, 740);
+    },
+
+    success() {
+      this.playTone(523.25, "sine", 0.14, 0.14);
+      setTimeout(() => this.playTone(659.25, "sine", 0.14, 0.14), 105);
+      setTimeout(() => this.playTone(783.99, "sine", 0.28, 0.16), 210);
+    },
+
+    error() {
+      this.playTone(185, "sawtooth", 0.22, 0.13, 125);
+    },
+
+    dizzy() {
+      this.playTone(460, "sine", 0.36, 0.14, 195);
+    },
+
+    alarm() {
+      this.playTone(230, "sawtooth", 0.32, 0.18, 460);
+      setTimeout(() => this.playTone(460, "sawtooth", 0.32, 0.18, 230), 340);
+    },
+
+    heartbeat() {
+      this.playTone(72, "sine", 0.12, 0.16, 48);
+      setTimeout(() => this.playTone(64, "sine", 0.14, 0.13, 44), 150);
+    },
+
+    door() {
+      this.playTone(175, "square", 0.16, 0.09, 255);
+    }
+  };
+
+  // ==========================================
+  // 2. 게임 상태 및 과학 퍼즐 정의
+  // ==========================================
+  const CANVAS_W = 666;
+  const CANVAS_H = 520;
+
+  const state = {
+    started: false,
+    ended: false,
+    floor: 3, // 3층 -> 2층 -> 1층
+    timeLeft: 300, // 제한 시간 5분 = 300초
+    score: 0,
+    stamina: 100,
+    isDizzy: false,
+    chaseMode: false,
+    puzzleOpen: false,
+    activePuzzleId: null,
+    puzzleTimeLeft: 45,
+    puzzleSelection: [],
+    solvedPuzzles: {
+      visualPath: false,   // 3층 주인의 방 (시각 경로 조립)
+      auditoryPath: false, // 2층 청각의 방 (청각 경로 조립)
+      balanceMaze: false,  // 2층 평형감각 미로 방 (반고리관/전정기관)
+      otherSenses: false,  // 2층 약제실·서재 (피부·미각·후각)
+      finalGate: false     // 1층 응접실/현관 최종 잠금장치
+    },
+    items: ["🔦 손전등"],
+    mouse: { x: CANVAS_W / 2, y: CANVAS_H / 2 },
+    keys: {},
+    player: {
+      x: 110,
+      y: 260,
+      r: 14,
+      speed: 2.65,
+      bob: 0
+    },
+    owner: {
+      active: false,
+      x: 580,
+      y: 260,
+      speed: 2.35
+    }
+  };
+
+  // 중학교 2학년 과학 '감각 기관' 정확한 교육과정 기반 퍼즐
+  const PUZZLES = {
+    visualPath: {
+      title: "👁️ 시각 자극 전달 경로 조립 퍼즐",
+      timeLimit: 45,
+      type: "sequence",
+      desc: "어두운 저택에서 손전등 빛을 볼 때, <b>빛 자극이 대뇌까지 전달되는 올바른 순서</b>대로 블록을 클릭해 연결하세요!",
+      correct: ["빛", "각막", "동공", "수정체", "유리체", "망막(시각 세포)", "시각 신경", "대뇌"],
+      distractors: ["달팽이관", "홍채(조절막)"],
+      rewardItem: "🗝️ 2층 계단 열쇠",
+      rewardScore: 250,
+      successMsg: "정답입니다! 빛은 각막→동공→수정체→유리체를 거쳐 망막의 시각 세포를 자극하고 시각 신경을 통해 대뇌로 전달됩니다. [2층 계단 열쇠] 획득!"
+    },
+    auditoryPath: {
+      title: "👂 청각 자극 전달 경로 조립 퍼즐",
+      timeLimit: 45,
+      type: "sequence",
+      desc: "저택 복도에서 발소리가 들렸습니다! <b>소리가 대뇌까지 전달되는 올바른 경로</b>대로 블록을 순서대로 연결하세요!",
+      correct: ["소리(음파)", "귓바퀴", "외이도", "고막", "귓속뼈", "달팽이관(청각 세포)", "청각 신경", "대뇌"],
+      distractors: ["반고리관", "귀인두관"],
+      rewardItem: "🎵 청각의 인장",
+      rewardScore: 250,
+      successMsg: "정답입니다! 소리는 고막을 진동시키고 귓속뼈에서 증폭되어 달팽이관의 청각 세포를 자극합니다. [청각의 인장] 획득!"
+    },
+    balanceMaze: {
+      title: "🌀 평형 감각 제어 장치 (반고리관 & 전정 기관)",
+      timeLimit: 50,
+      type: "quiz",
+      desc: "회전 함정으로 <b>반고리관</b> 속 림프액이 흔들려 어지러움(방향키 반전)이 발생했습니다! <b>귀의 평형 감각 기관</b>에 대한 설명으로 옳은 것을 고르세요.",
+      options: [
+        "① 달팽이관은 몸의 회전 감각을 담당하고, 고막은 몸의 기울기를 감지한다.",
+        "② 반고리관은 몸의 회전을 감지하고, 전정 기관은 몸의 기울어짐과 위치 변화를 감지한다.",
+        "③ 전정 기관은 소리의 높낮이를 구별하고, 귀인두관은 회전 속도를 조절한다.",
+        "④ 반고리관과 전정 기관은 모두 시각 신경과 연결되어 눈의 초점을 맞춘다."
+      ],
+      answerIdx: 1,
+      rewardItem: "🧭 평형의 인장",
+      rewardScore: 250,
+      successMsg: "정확합니다! 반고리관(회전)과 전정 기관(기울기·위치)의 역할을 맞혀 어지럼증이 해제되고 [평형의 인장]을 획득했습니다!"
+    },
+    otherSenses: {
+      title: "🧪 약제실 감각 기관 자물쇠 (피부·미각·후각)",
+      timeLimit: 50,
+      type: "quiz",
+      desc: "1층 계단 열쇠가 든 자물쇠입니다. <b>피부 감각·미각·후각</b>에 대한 설명 중 <b>과학적으로 옳은 것</b>을 선택하세요.",
+      options: [
+        "① 피부 감각점 중 가장 많이 분포하는 것은 온점이며, 매운맛은 혀의 맛봉오리가 느끼는 기본 맛이다.",
+        "② 후각 세포는 같은 냄새를 오래 맡아도 쉽게 피로해지지 않아 항상 예민하게 반응한다.",
+        "③ 혀가 느끼는 기본 맛은 단맛·짠맛·신맛·쓴맛·감칠맛이며, 매운맛은 피부 감각(통각)이다.",
+        "④ 떫은맛은 후각과 미각이 합쳐진 맛이며, 피부 감각점은 몸 전체에 동일한 밀도로 분포한다."
+      ],
+      answerIdx: 2,
+      rewardItem: "🗝️ 1층 계단 열쇠",
+      rewardScore: 250,
+      successMsg: "완벽합니다! 기본 맛 5가지 외에 매운맛은 통각, 떫은맛은 압각이며, 후각은 가장 쉽게 피로해집니다. [1층 계단 열쇠] 획득!"
+    },
+    finalGate: {
+      title: "🚪 1층 응접실·현관 최종 감각 기관 잠금장치",
+      timeLimit: 45,
+      type: "quiz",
+      desc: "마지막 보안 장치입니다! <b>감각 기관에서 대뇌로 자극이 전달되는 공통 원리</b>로 가장 옳은 것은?",
+      options: [
+        "① 자극 → 감각 신경 → 감각 세포 → 대뇌 순서로 전달되어 감각을 느낀다.",
+        "② 각 감각 기관에는 받아들일 수 있는 특정한 자극(적합 자극)이 있으며, 감각 신경을 통해 대뇌로 전달된다.",
+        "③ 수정체와 고막이 직접 신경 신호를 만들어 척수를 거치지 않고 근육으로 보낸다.",
+        "④ 모든 감각 기관은 액체 상태의 화학 물질만을 자극으로 받아들인다."
+      ],
+      answerIdx: 1,
+      rewardItem: "🏆 저택 탈출 인증서",
+      rewardScore: 300,
+      successMsg: "철컥! 육중한 1층 현관문의 자물쇠가 완전히 열렸습니다!"
+    }
+  };
+
+  // ==========================================
+  // 3. 3층 저택 맵 설계 (아늑하고 으스스한 인테리어)
+  // ==========================================
+  const FLOORS = {
+    3: {
+      shortName: "🏰 3층 창고·주인의 방",
+      bgFloor: "#261c18",
+      walls: [
+        { x: 0, y: 0, w: 666, h: 22 },
+        { x: 0, y: 498, w: 666, h: 22 },
+        { x: 0, y: 0, w: 22, h: 520 },
+        { x: 644, y: 0, w: 22, h: 520 },
+        // 좌측 창고 & 우측 저택 주인의 방 경계벽 (중앙 통로 개방)
+        { x: 305, y: 22, w: 20, h: 175 },
+        { x: 305, y: 315, w: 20, h: 183 }
+      ],
+      decor: [
+        { x: 48, y: 52, w: 72, h: 44, color: "#4d3426", label: "창고 나무상자" },
+        { x: 48, y: 405, w: 86, h: 52, color: "#3d281d", label: "낡은 책장" },
+        { x: 375, y: 52, w: 112, h: 70, color: "#5c252e", label: "주인의 침대" },
+        { x: 525, y: 55, w: 92, h: 46, color: "#473022", label: "고풍스러운 책상" },
+        { x: 425, y: 215, w: 130, h: 95, color: "#4a2228", label: "붉은 융단" }
+      ],
+      candles: [
+        { x: 205, y: 385 },
+        { x: 355, y: 155 }
+      ],
+      traps: [],
+      objects: [
+        {
+          id: "f3_crate",
+          x: 125, y: 115, r: 21,
+          emoji: "📦",
+          name: "창고의 오래된 일지",
+          action: () => {
+            showDialogue("📜 오래된 일지", "『어두운 곳에서는 눈의 [동공]이 커져 더 많은 빛을 [망막]의 시각 세포로 보낸다. 오른쪽 [저택 주인의 방] 책상 위 광학 장치를 조사하라.』");
+            addScore(30);
+          }
+        },
+        {
+          id: "f3_candle",
+          x: 205, y: 385, r: 21,
+          emoji: "🕯️",
+          name: "벽난로 앞 촛대",
+          action: () => {
+            showDialogue("🕯️ 아늑한 촛불", "은은한 온기가 느껴진다. 피부의 온점이 열 자극을 받아들이고 있다. 오른쪽 통로 너머 주인의 방으로 가보자.");
+          }
+        },
+        {
+          id: "f3_visual_desk",
+          x: 565, y: 130, r: 23,
+          emoji: "👁️",
+          name: "시각 경로 조립 장치",
+          action: () => {
+            if (state.solvedPuzzles.visualPath) {
+              showDialogue("👁️ 시각 장치", "이미 풀린 장치다. 획득한 [2층 계단 열쇠]로 아래쪽 계단을 내려가자!");
+            } else {
+              openPuzzle("visualPath");
+            }
+          }
+        },
+        {
+          id: "f3_stairs_down",
+          x: 580, y: 435, r: 25,
+          emoji: "🪜",
+          name: "2층으로 내려가는 계단",
+          action: () => {
+            if (!state.solvedPuzzles.visualPath) {
+              SoundEngine.error();
+              showDialogue("🔒 잠긴 계단 문", "2층으로 내려가는 문이 잠겨 있다. 주인의 방에서 [시각 경로 퍼즐]을 풀어 열쇠를 얻어야 한다.");
+            } else {
+              SoundEngine.door();
+              changeFloor(2, 580, 415);
+              showDialogue("🏰 2층 복도", "2층에 도착했다! 3개의 방(청각의 방, 평형감각 미로 방, 약제실·서재)이 보인다.");
+            }
+          }
+        }
+      ]
+    },
+
+    2: {
+      shortName: "🏰 2층 (3개 방)",
+      bgFloor: "#211d28",
+      // 방 3개: 좌상단(청각의 방), 좌하단(평형감각 미로 방), 우측(약제실·서재)
+      walls: [
+        { x: 0, y: 0, w: 666, h: 22 },
+        { x: 0, y: 498, w: 666, h: 22 },
+        { x: 0, y: 0, w: 22, h: 520 },
+        { x: 644, y: 0, w: 22, h: 520 },
+        // 좌측 상/하 방 분리벽
+        { x: 22, y: 245, w: 225, h: 18 },
+        // 좌측 방들과 중앙 복도 분리벽 (상단 방 문, 하단 방 문 개방)
+        { x: 292, y: 22, w: 18, h: 72 },
+        { x: 292, y: 170, w: 18, h: 168 },
+        { x: 292, y: 412, w: 18, h: 86 },
+        // 우측 약제실·서재 분리벽
+        { x: 442, y: 22, w: 18, h: 182 },
+        { x: 442, y: 285, w: 18, h: 213 },
+        // 좌하단 평형감각 미로 내부 칸막이
+        { x: 102, y: 332, w: 16, h: 166 },
+        { x: 192, y: 263, w: 16, h: 152 }
+      ],
+      decor: [
+        { x: 46, y: 48, w: 86, h: 46, color: "#3b2b47", label: "축음기 테이블" },
+        { x: 495, y: 50, w: 120, h: 50, color: "#2c4239", label: "약초 서재 책장" },
+        { x: 342, y: 210, w: 65, h: 88, color: "#4a2a35", label: "복도 카펫" }
+      ],
+      candles: [
+        { x: 335, y: 120 },
+        { x: 490, y: 185 }
+      ],
+      // 어지러움(회전) 함정 타일
+      traps: [
+        { x: 155, y: 308, r: 20, active: true },
+        { x: 242, y: 445, r: 20, active: true }
+      ],
+      objects: [
+        {
+          id: "f2_auditory",
+          x: 98, y: 130, r: 23,
+          emoji: "👂",
+          name: "청각 경로 조립 축음기",
+          action: () => {
+            if (state.solvedPuzzles.auditoryPath) {
+              showDialogue("👂 청각 축음기", "이미 해결했다! [청각의 인장]을 보유 중이다.");
+            } else {
+              openPuzzle("auditoryPath");
+            }
+          }
+        },
+        {
+          id: "f2_balance_panel",
+          x: 62, y: 442, r: 23,
+          emoji: "🌀",
+          name: "반고리관 & 전정기관 제어반",
+          action: () => {
+            if (state.solvedPuzzles.balanceMaze) {
+              showDialogue("🧭 평형 제어반", "평형 감각 퍼즐을 해결하여 회전 함정이 모두 비활성화되었다.");
+            } else {
+              openPuzzle("balanceMaze");
+            }
+          }
+        },
+        {
+          id: "f2_herbs_note",
+          x: 555, y: 128, r: 21,
+          emoji: "📖",
+          name: "약제사의 감각 연구노트",
+          action: () => {
+            showDialogue("📖 감각 연구노트", "『피부 감각점은 통점>압점>촉점>냉점>온점 순으로 많다. 혀는 단·짠·신·쓴·감칠맛을 느끼며, 후각은 가장 쉽게 피로해진다.』");
+            addScore(30);
+          }
+        },
+        {
+          id: "f2_alchemy_box",
+          x: 568, y: 265, r: 23,
+          emoji: "🧪",
+          name: "약제실 감각 자물쇠 상자",
+          action: () => {
+            if (state.solvedPuzzles.otherSenses) {
+              showDialogue("🧪 약제실 상자", "이미 열렸다! [1층 계단 열쇠]를 획득했다.");
+            } else {
+              openPuzzle("otherSenses");
+            }
+          }
+        },
+        {
+          id: "f2_stairs_up",
+          x: 590, y: 438, r: 23,
+          emoji: "🪜",
+          name: "3층으로 올라가는 계단",
+          action: () => {
+            SoundEngine.door();
+            changeFloor(3, 530, 425);
+            showDialogue("🏰 3층", "3층으로 다시 올라왔다.");
+          }
+        },
+        {
+          id: "f2_stairs_down",
+          x: 368, y: 62, r: 24,
+          emoji: "🔽",
+          name: "1층으로 내려가는 계단",
+          action: () => {
+            if (!state.solvedPuzzles.otherSenses) {
+              SoundEngine.error();
+              showDialogue("🔒 잠긴 1층 계단", "우측 약제실·서재의 [피부·미각·후각 자물쇠]를 풀어야 1층 열쇠를 얻을 수 있다!");
+            } else {
+              SoundEngine.door();
+              changeFloor(1, 368, 108);
+              showDialogue("🏰 1층 응접실 & 현관", "1층에 도착했다! 왼쪽 응접실의 단서를 확인하고, 오른쪽 현관문으로 탈출하자!");
+            }
+          }
+        }
+      ]
+    },
+
+    1: {
+      shortName: "🏰 1층 (2개 방)",
+      bgFloor: "#291f1b",
+      // 방 2개: 좌측 응접실, 우측 현관 홀
+      walls: [
+        { x: 0, y: 0, w: 666, h: 22 },
+        { x: 0, y: 498, w: 666, h: 22 },
+        { x: 0, y: 0, w: 22, h: 520 },
+        { x: 644, y: 0, w: 22, h: 520 },
+        // 응접실(좌)과 현관 홀(우) 구분 벽
+        { x: 312, y: 22, w: 20, h: 170 },
+        { x: 312, y: 295, w: 20, h: 203 }
+      ],
+      decor: [
+        { x: 58, y: 65, w: 112, h: 58, color: "#4f2c24", label: "응접실 소파" },
+        { x: 82, y: 215, w: 82, h: 54, color: "#3d241d", label: "고풍 티테이블" },
+        { x: 425, y: 220, w: 155, h: 105, color: "#612424", label: "현관 레드카펫" }
+      ],
+      candles: [
+        { x: 125, y: 170 },
+        { x: 410, y: 175 }
+      ],
+      traps: [],
+      objects: [
+        {
+          id: "f1_sofa_clue",
+          x: 125, y: 170, r: 23,
+          emoji: "🕯️",
+          name: "응접실 촛불과 봉인 석판",
+          action: () => {
+            const hasAuditory = state.solvedPuzzles.auditoryPath;
+            const hasBalance = state.solvedPuzzles.balanceMaze;
+            showDialogue(
+              "📜 현관 봉인 안내판",
+              `현관문을 열려면 2층에서 얻은 [청각의 인장(${hasAuditory ? "보유✔" : "미보유❌"})]과 [평형의 인장(${hasBalance ? "보유✔" : "미보유❌"})]이 모두 필요합니다!`
+            );
+          }
+        },
+        {
+          id: "f1_stairs_up",
+          x: 368, y: 62, r: 23,
+          emoji: "🔼",
+          name: "2층으로 올라가는 계단",
+          action: () => {
+            SoundEngine.door();
+            changeFloor(2, 368, 112);
+            showDialogue("🏰 2층 복도", "2층으로 돌아왔다.");
+          }
+        },
+        {
+          id: "f1_exit_door",
+          x: 502, y: 455, r: 28,
+          emoji: "🚪",
+          name: "저택 정문 (최종 탈출구)",
+          action: () => {
+            if (!state.solvedPuzzles.auditoryPath || !state.solvedPuzzles.balanceMaze) {
+              SoundEngine.error();
+              showDialogue("🔒 굳게 닫힌 정문", "문이 열리지 않는다! 2층 [청각의 방]과 [평형감각 미로 방]의 인장을 모두 모아야 보안 장치가 작동한다.");
+            } else {
+              openPuzzle("finalGate");
+            }
+          }
+        }
+      ]
+    }
+  };
+
+  // ==========================================
+  // 4. DOM 참조 및 UI 갱신
+  // ==========================================
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const floorText = document.getElementById("floor-text");
+  const questHint = document.getElementById("quest-hint");
+  const scoreVal = document.getElementById("score-val");
+  const solvedCountEl = document.getElementById("solved-count");
+  const timerBox = document.getElementById("timer-box");
+  const staminaFill = document.getElementById("stamina-fill");
+  const staminaVal = document.getElementById("stamina-val");
+  const statusBanner = document.getElementById("status-banner");
+  const dialogueSpeaker = document.getElementById("dialogue-speaker");
+  const dialogueText = document.getElementById("dialogue-text");
+  const invList = document.getElementById("inv-list");
+
+  const puzzleBackdrop = document.getElementById("puzzle-backdrop");
+  const pzTitle = document.getElementById("pz-title");
+  const pzTimer = document.getElementById("pz-timer");
+  const pzDesc = document.getElementById("pz-desc");
+  const pzBody = document.getElementById("pz-body");
+  const puzzleFeedback = document.getElementById("puzzle-feedback");
+
+  function showDialogue(speaker, text) {
+    dialogueSpeaker.textContent = speaker;
+    dialogueText.textContent = text;
+  }
+
+  function addScore(pts) {
+    state.score += pts;
+    scoreVal.textContent = state.score;
+  }
+
+  function addItem(itemName) {
+    if (!state.items.includes(itemName)) {
+      state.items.push(itemName);
+      renderInventory();
+    }
+  }
+
+  function renderInventory() {
+    invList.innerHTML = "";
+    state.items.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "inv-chip";
+      div.textContent = item;
+      invList.appendChild(div);
+    });
+  }
+
+  function updateProgressUI() {
+    const count = Object.values(state.solvedPuzzles).filter(Boolean).length;
+    solvedCountEl.textContent = count;
+
+    if (!state.solvedPuzzles.visualPath) {
+      questHint.textContent = "목표: 3층 우측 '주인의 방'에서 시각 경로 퍼즐을 풀어 2층 열쇠 획득";
+    } else if (!state.solvedPuzzles.auditoryPath || !state.solvedPuzzles.balanceMaze || !state.solvedPuzzles.otherSenses) {
+      questHint.textContent = "목표: 2층 3개 방의 퍼즐(청각 경로·평형 미로·약제실) 해결";
+    } else {
+      questHint.textContent = "목표: 1층 현관문 보안 장치를 해제하고 저택 탈출!";
+    }
+  }
+
+  function changeFloor(newFloor, spawnX, spawnY) {
+    state.floor = newFloor;
+    state.player.x = spawnX;
+    state.player.y = spawnY;
+    floorText.textContent = FLOORS[newFloor].shortName;
+
+    if (state.chaseMode) {
+      state.owner.active = true;
+      state.owner.x = 85;
+      state.owner.y = 85;
+    }
+  }
+
+  function updateStatusBanner() {
+    if (state.chaseMode) {
+      statusBanner.className = "chase";
+      statusBanner.textContent = "⚠️ 5분 초과! 저택 주인(👻)이 추격 중입니다! 잡히기 전에 1층 정문으로 탈출하세요!";
+    } else if (state.isDizzy) {
+      statusBanner.className = "dizzy";
+      statusBanner.textContent = "🌀 반고리관 회전 자극(어지러움)! 방향키가 반대로 작동합니다! 제어반에서 퍼즐을 푸세요!";
+    } else {
+      statusBanner.className = "";
+      statusBanner.style.display = "none";
+    }
+  }
+
+  // ==========================================
+  // 5. 퍼즐 모달 (정답 시 자동 닫힘)
+  // ==========================================
+  let selectedQuizIndex = null;
+
+  function openPuzzle(puzzleId) {
+    const pz = PUZZLES[puzzleId];
+    if (!pz) return;
+
+    SoundEngine.click();
+    state.puzzleOpen = true;
+    state.activePuzzleId = puzzleId;
+    state.puzzleTimeLeft = pz.timeLimit;
+    state.puzzleSelection = [];
+    selectedQuizIndex = null;
+
+    pzTitle.textContent = pz.title;
+    pzTimer.textContent = `제한 시간: ${state.puzzleTimeLeft}초`;
+    pzDesc.innerHTML = pz.desc;
+    puzzleFeedback.textContent = "";
+
+    renderPuzzleBody(pz);
+    puzzleBackdrop.style.display = "flex";
+  }
+
+  function closePuzzle() {
+    state.puzzleOpen = false;
+    state.activePuzzleId = null;
+    puzzleBackdrop.style.display = "none";
+  }
+
+  function renderPuzzleBody(pz) {
+    pzBody.innerHTML = "";
+
+    if (pz.type === "sequence") {
+      const slotArea = document.createElement("div");
+      slotArea.className = "pathway-slots";
+      if (state.puzzleSelection.length === 0) {
+        slotArea.innerHTML = `<span style="color:#9180a1; font-size:13px;">아래 감각 기관 블록을 순서대로 클릭하여 연결하세요...</span>`;
+      } else {
+        state.puzzleSelection.forEach((step, idx) => {
+          const chip = document.createElement("span");
+          chip.className = "slot-chip";
+          chip.textContent = `${idx + 1}. ${step}`;
+          chip.title = "클릭하면 제거됩니다";
+          chip.onclick = () => {
+            state.puzzleSelection.splice(idx, 1);
+            renderPuzzleBody(pz);
+          };
+          slotArea.appendChild(chip);
+
+          if (idx < state.puzzleSelection.length - 1) {
+            const arr = document.createElement("span");
+            arr.className = "slot-arrow";
+            arr.textContent = "→";
+            slotArea.appendChild(arr);
+          }
+        });
+      }
+      pzBody.appendChild(slotArea);
+
+      if (!pz._shuffled) {
+        const all = [...pz.correct, ...pz.distractors];
+        for (let i = all.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [all[i], all[j]] = [all[j], all[i]];
+        }
+        pz._shuffled = all;
+      }
+
+      const pool = document.createElement("div");
+      pool.className = "block-pool";
+      pz._shuffled.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pool-chip";
+        btn.textContent = item;
+        btn.disabled = state.puzzleSelection.includes(item);
+        btn.onclick = () => {
+          SoundEngine.click();
+          state.puzzleSelection.push(item);
+          puzzleFeedback.textContent = "";
+          renderPuzzleBody(pz);
+        };
+        pool.appendChild(btn);
+      });
+      pzBody.appendChild(pool);
+
+    } else if (pz.type === "quiz") {
+      const optWrap = document.createElement("div");
+      optWrap.className = "quiz-options";
+      pz.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quiz-opt-btn";
+        btn.textContent = optText;
+        if (selectedQuizIndex === idx) {
+          btn.style.borderColor = "#e8bc6b";
+          btn.style.background = "#4d3c5e";
+        }
+        btn.onclick = () => {
+          SoundEngine.click();
+          selectedQuizIndex = idx;
+          puzzleFeedback.textContent = "";
+          renderPuzzleBody(pz);
+        };
+        optWrap.appendChild(btn);
+      });
+      pzBody.appendChild(optWrap);
+    }
+  }
+
+  function submitPuzzle() {
+    const id = state.activePuzzleId;
+    const pz = PUZZLES[id];
+    if (!pz) return;
+
+    let isCorrect = false;
+    if (pz.type === "sequence") {
+      if (state.puzzleSelection.length === pz.correct.length &&
+          state.puzzleSelection.every((val, i) => val === pz.correct[i])) {
+        isCorrect = true;
+      }
+    } else if (pz.type === "quiz") {
+      if (selectedQuizIndex === pz.answerIdx) {
+        isCorrect = true;
+      }
+    }
+
+    if (isCorrect) {
+      SoundEngine.success();
+      state.solvedPuzzles[id] = true;
+      addItem(pz.rewardItem);
+      addScore(pz.rewardScore);
+      updateProgressUI();
+
+      // 평형 감각 퍼즐 정답 시 어지러움 해제 및 함정 비활성화
+      if (id === "balanceMaze") {
+        state.isDizzy = false;
+        FLOORS[2].traps.forEach(t => t.active = false);
+        updateStatusBanner();
+      }
+
+      // 정답 시 퍼즐 모달 자동 닫기
+      closePuzzle();
+      showDialogue("✨ 퍼즐 해결!", pz.successMsg);
+
+      if (id === "finalGate") {
+        setTimeout(() => endGame(true), 650);
+      }
+    } else {
+      SoundEngine.error();
+      puzzleFeedback.textContent = "❌ 오답입니다! 감각 기관의 정확한 경로와 기능을 다시 확인해보세요.";
+    }
+  }
+
+  document.getElementById("pz-reset-btn").addEventListener("click", () => {
+    const pz = PUZZLES[state.activePuzzleId];
+    if (!pz) return;
+    state.puzzleSelection = [];
+    selectedQuizIndex = null;
+    puzzleFeedback.textContent = "";
+    renderPuzzleBody(pz);
+  });
+
+  document.getElementById("pz-close-btn").addEventListener("click", closePuzzle);
+  document.getElementById("pz-submit-btn").addEventListener("click", submitPuzzle);
+
+  // ==========================================
+  // 6. 물리 충돌, 함정 및 추격 로직
+  // ==========================================
+  function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return (dx * dx + dy * dy) < (cr * cr);
+  }
+
+  function moveEntityWithWalls(entity, dx, dy, walls) {
+    entity.x += dx;
+    for (const w of walls) {
+      if (circleRectCollide(entity.x, entity.y, entity.r, w.x, w.y, w.w, w.h)) {
+        entity.x -= dx;
+        break;
+      }
+    }
+    entity.y += dy;
+    for (const w of walls) {
+      if (circleRectCollide(entity.x, entity.y, entity.r, w.x, w.y, w.w, w.h)) {
+        entity.y -= dy;
+        break;
+      }
+    }
+  }
+
+  function interactNearest() {
+    if (!state.started || state.ended || state.puzzleOpen) return;
+    const floorData = FLOORS[state.floor];
+    let nearest = null;
+    let minDist = 60;
+
+    for (const obj of floorData.objects) {
+      const dist = Math.hypot(state.player.x - obj.x, state.player.y - obj.y);
+      if (dist < minDist) {
+        minDist = dist;
+        nearest = obj;
+      }
+    }
+
+    if (nearest) {
+      nearest.action();
+    } else {
+      showDialogue("🔦 주변 탐색", "손전등 빛으로 방 안을 비추고 빛나는 단서 근처로 다가가 조사해보자.");
+    }
+  }
+
+  function update(dt) {
+    if (!state.started || state.ended) return;
+
+    // 퍼즐 타이머
+    if (state.puzzleOpen && state.activePuzzleId) {
+      state.puzzleTimeLeft -= dt;
+      if (state.puzzleTimeLeft <= 0) {
+        SoundEngine.error();
+        closePuzzle();
+        showDialogue("⏰ 퍼즐 시간 초과", "제한 시간이 지나 자물쇠가 초기화되었습니다. 다시 시도하세요!");
+      } else {
+        pzTimer.textContent = `제한 시간: ${Math.ceil(state.puzzleTimeLeft)}초`;
+      }
+    }
+
+    // 전체 5분(300초) 타이머
+    if (!state.chaseMode) {
+      state.timeLeft -= dt;
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        state.chaseMode = true;
+        state.owner.active = true;
+        state.owner.x = 65;
+        state.owner.y = 65;
+        SoundEngine.alarm();
+        timerBox.classList.add("danger");
+        updateStatusBanner();
+        showDialogue("👻 저택 주인 등장!", "5분이 경과했습니다!! 저택 주인이 당신을 쫓아옵니다! 잡히기 전에 1층 현관으로 탈출하세요!");
+      }
+    } else {
+      // 추격 모드 심장박동 효과음
+      SoundEngine.heartbeatTimer -= dt;
+      if (SoundEngine.heartbeatTimer <= 0) {
+        SoundEngine.heartbeat();
+        SoundEngine.heartbeatTimer = 1.15;
+      }
+    }
+
+    const mins = Math.floor(state.timeLeft / 60);
+    const secs = Math.floor(state.timeLeft % 60);
+    timerBox.textContent = state.chaseMode
+      ? "추격 중!"
+      : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+    if (state.puzzleOpen) return;
+
+    // 이동 입력
+    let ix = 0;
+    let iy = 0;
+    if (state.keys["ArrowUp"] || state.keys["KeyW"]) iy -= 1;
+    if (state.keys["ArrowDown"] || state.keys["KeyS"]) iy += 1;
+    if (state.keys["ArrowLeft"] || state.keys["KeyA"]) ix -= 1;
+    if (state.keys["ArrowRight"] || state.keys["KeyD"]) ix += 1;
+
+    // 반고리관 회전 함정 디버프: 조작키 반전
+    if (state.isDizzy) {
+      ix = -ix;
+      iy = -iy;
+    }
+
+    const isMoving = (ix !== 0 || iy !== 0);
+    const wantsSprint = (state.keys["ShiftLeft"] || state.keys["ShiftRight"]) && isMoving && state.stamina > 2;
+
+    if (wantsSprint) {
+      state.stamina = Math.max(0, state.stamina - 30 * dt);
+    } else {
+      state.stamina = Math.min(100, state.stamina + (isMoving ? 11 : 24) * dt);
+    }
+
+    // 맨 왼쪽 스태미나 바 업데이트
+    staminaFill.style.height = `${state.stamina}%`;
+    staminaVal.textContent = `${Math.round(state.stamina)}%`;
+    if (state.stamina < 25) staminaFill.classList.add("low");
+    else staminaFill.classList.remove("low");
+
+    if (isMoving) {
+      const len = Math.hypot(ix, iy);
+      ix /= len;
+      iy /= len;
+      const spd = wantsSprint ? state.player.speed * 1.65 : state.player.speed;
+      moveEntityWithWalls(state.player, ix * spd, iy * spd, FLOORS[state.floor].walls);
+      state.player.bob += dt * (wantsSprint ? 14 : 9);
+
+      SoundEngine.stepTimer -= dt;
+      if (SoundEngine.stepTimer <= 0) {
+        SoundEngine.step(wantsSprint);
+        SoundEngine.stepTimer = wantsSprint ? 0.23 : 0.37;
+      }
+    }
+
+    // 2층 평형감각 미로 회전 함정 체크 -> 밟으면 조작키 반전 + 평형 감각 퍼즐 즉시 팝업
+    const floorData = FLOORS[state.floor];
+    if (!state.isDizzy) {
+      for (const trap of floorData.traps) {
+        if (trap.active && Math.hypot(state.player.x - trap.x, state.player.y - trap.y) < trap.r + 6) {
+          state.isDizzy = true;
+          SoundEngine.dizzy();
+          updateStatusBanner();
+          showDialogue("🌀 어지러움 함정 발동!", "회전 발판을 밟아 반고리관 속 림프액이 흔들렸다! 조작키가 반대로 바뀝니다. 문제를 맞혀 함정을 해제하세요!");
+          openPuzzle("balanceMaze");
+          break;
+        }
+      }
+    }
+
+    // 저택 주인 추격 AI
+    if (state.chaseMode && state.owner.active) {
+      const dx = state.player.x - state.owner.x;
+      const dy = state.player.y - state.owner.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1) {
+        state.owner.x += (dx / dist) * state.owner.speed * 0.85;
+        state.owner.y += (dy / dist) * state.owner.speed * 0.85;
+      }
+      if (dist < state.player.r + 15) {
+        endGame(false);
+      }
+    }
+  }
+
+  // ==========================================
+  // 7. 렌더링 (아늑+으스스 저택 & 마우스 손전등 시야 제한)
+  // ==========================================
+  function render() {
+    const floorData = FLOORS[state.floor];
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // 1. 나무 마룻바닥
+    ctx.fillStyle = floorData.bgFloor;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    ctx.lineWidth = 1;
+    for (let y = 0; y < CANVAS_H; y += 26) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_W, y);
+      ctx.stroke();
+    }
+
+    // 2. 가구 & 카펫
+    for (const dec of floorData.decor) {
+      ctx.fillStyle = dec.color;
+      ctx.beginPath();
+      ctx.roundRect(dec.x, dec.y, dec.w, dec.h, 8);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(232, 188, 107, 0.25)";
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(dec.label, dec.x + dec.w / 2, dec.y + dec.h / 2 + 4);
+    }
+
+    // 3. 회전 함정 타일
+    for (const trap of floorData.traps) {
+      ctx.save();
+      ctx.translate(trap.x, trap.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, trap.r, 0, Math.PI * 2);
+      ctx.fillStyle = trap.active ? "rgba(155, 89, 182, 0.38)" : "rgba(67, 181, 129, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = trap.active ? "#d08aff" : "#43b581";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.font = "17px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(trap.active ? "🌀" : "✅", 0, 0);
+      ctx.restore();
+    }
+
+    // 4. 벽면
+    for (const w of floorData.walls) {
+      ctx.fillStyle = "#151019";
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = "#4c3b57";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+    }
+
+    // 5. 상호작용 오브젝트
+    for (const obj of floorData.objects) {
+      const dist = Math.hypot(state.player.x - obj.x, state.player.y - obj.y);
+      const isNear = dist < 60;
+
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.r, 0, Math.PI * 2);
+      ctx.fillStyle = isNear ? "rgba(232, 188, 107, 0.34)" : "rgba(255, 255, 255, 0.08)";
+      ctx.fill();
+      ctx.strokeStyle = isNear ? "#ffd166" : "rgba(232, 188, 107, 0.45)";
+      ctx.lineWidth = isNear ? 2.5 : 1.2;
+      ctx.stroke();
+
+      ctx.font = "19px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(obj.emoji, obj.x, obj.y);
+
+      if (isNear) {
+        ctx.fillStyle = "#ffe8ab";
+        ctx.font = "bold 11.5px sans-serif";
+        ctx.fillText(`[Space] ${obj.name}`, obj.x, obj.y - 28);
+      }
+    }
+
+    // 6. 플레이어 캐릭터
+    const bobOffset = Math.sin(state.player.bob) * 2.4;
+    ctx.save();
+    ctx.translate(state.player.x, state.player.y + bobOffset);
+
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, state.player.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#4ea8de";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.font = "17px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🧑‍🎓", 0, 0);
+
+    if (state.isDizzy) {
+      ctx.font = "14px sans-serif";
+      ctx.fillText("💫", 0, -21);
+    }
+    ctx.restore();
+
+    // 7. 추격자 (저택 주인)
+    if (state.chaseMode && state.owner.active) {
+      ctx.save();
+      ctx.translate(state.owner.x, state.owner.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(224, 72, 72, 0.36)";
+      ctx.fill();
+      ctx.font = "27px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("👻", 0, 0);
+      ctx.restore();
+    }
+
+    // 8. 손전등 시야 제한 시스템
+    renderFlashlightDarkness(floorData);
+  }
+
+  function renderFlashlightDarkness(floorData) {
+    if (!renderFlashlightDarkness.darkCanvas) {
+      renderFlashlightDarkness.darkCanvas = document.createElement("canvas");
+      renderFlashlightDarkness.darkCanvas.width = CANVAS_W;
+      renderFlashlightDarkness.darkCanvas.height = CANVAS_H;
+    }
+    const dCanvas = renderFlashlightDarkness.darkCanvas;
+    const dCtx = dCanvas.getContext("2d");
+
+    // 화면 전체 어둠
+    dCtx.globalCompositeOperation = "source-over";
+    dCtx.fillStyle = "rgba(5, 4, 9, 0.94)";
+    dCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    dCtx.globalCompositeOperation = "destination-out";
+
+    // (A) 캐릭터 주변 희미한 기본 시야
+    const pGrad = dCtx.createRadialGradient(
+      state.player.x, state.player.y, 8,
+      state.player.x, state.player.y, 68
+    );
+    pGrad.addColorStop(0, "rgba(0, 0, 0, 0.88)");
+    pGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    dCtx.fillStyle = pGrad;
+    dCtx.beginPath();
+    dCtx.arc(state.player.x, state.player.y, 68, 0, Math.PI * 2);
+    dCtx.fill();
+
+    // (B) 마우스 커서가 움직이는 위치만 밝게 비추는 손전등
+    const mGrad = dCtx.createRadialGradient(
+      state.mouse.x, state.mouse.y, 16,
+      state.mouse.x, state.mouse.y, 138
+    );
+    mGrad.addColorStop(0, "rgba(0, 0, 0, 1)");
+    mGrad.addColorStop(0.65, "rgba(0, 0, 0, 0.85)");
+    mGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    dCtx.fillStyle = mGrad;
+    dCtx.beginPath();
+    dCtx.arc(state.mouse.x, state.mouse.y, 138, 0, Math.PI * 2);
+    dCtx.fill();
+
+    // (C) 아늑한 저택 분위기용 작은 촛불 은은한 빛 구멍
+    if (floorData.candles) {
+      for (const c of floorData.candles) {
+        const cGrad = dCtx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 46);
+        cGrad.addColorStop(0, "rgba(0, 0, 0, 0.55)");
+        cGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        dCtx.fillStyle = cGrad;
+        dCtx.beginPath();
+        dCtx.arc(c.x, c.y, 46, 0, Math.PI * 2);
+        dCtx.fill();
+      }
+    }
+
+    ctx.drawImage(dCanvas, 0, 0);
+
+    // 손전등 따뜻한 빛 글로우
+    const glow = ctx.createRadialGradient(
+      state.mouse.x, state.mouse.y, 10,
+      state.mouse.x, state.mouse.y, 125
+    );
+    glow.addColorStop(0, "rgba(255, 232, 165, 0.14)");
+    glow.addColorStop(1, "rgba(255, 232, 165, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(state.mouse.x, state.mouse.y, 125, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ==========================================
+  // 8. 종료 및 초기화
+  // ==========================================
+  function endGame(isVictory) {
+    state.ended = true;
+    closePuzzle();
+
+    const endScreen = document.getElementById("end-screen");
+    const endBadge = document.getElementById("end-badge");
+    const endTitle = document.getElementById("end-title");
+    const endDesc = document.getElementById("end-desc");
+    const endSummary = document.getElementById("end-summary");
+
+    if (isVictory) {
+      SoundEngine.success();
+      const timeBonus = Math.floor(state.timeLeft) * 3;
+      addScore(timeBonus);
+      endBadge.textContent = "🎉 3-14반 과학 방탈출 성공!";
+      endTitle.textContent = "저택 탈출 성공!";
+      endTitle.style.color = "#80ed99";
+      endDesc.textContent = "감각 기관의 과학적 원리를 완벽히 이해하고 5분 안에 저택을 탈출했습니다!";
+    } else {
+      SoundEngine.error();
+      endBadge.textContent = "👻 저택 주인에게 붙잡혔습니다";
+      endTitle.textContent = "탈출 실패...";
+      endTitle.style.color = "#ff6b6b";
+      endDesc.textContent = "5분 제한 시간이 지나 저택 주인에게 잡혔습니다. 다시 도전해보세요!";
+    }
+
+    const mins = Math.floor(state.timeLeft / 60);
+    const secs = Math.floor(state.timeLeft % 60);
+    endSummary.innerHTML = `
+      <h3 style="color:#e8bc6b; margin-bottom:6px;">📊 탐험 결과 및 감각 기관 핵심 정리</h3>
+      • <b>최종 점수:</b> ${state.score}점 &nbsp;|&nbsp; <b>남은 시간:</b> ${mins}분 ${secs}초<br>
+      • <b>시각 경로:</b> 빛 → 각막 → 동공 → 수정체 → 유리체 → 망막(시각 세포) → 시각 신경 → 대뇌<br>
+      • <b>청각 경로:</b> 소리 → 귓바퀴 → 외이도 → 고막 → 귓속뼈 → 달팽이관(청각 세포) → 청각 신경 → 대뇌<br>
+      • <b>평형 감각:</b> 반고리관(회전 감각), 전정 기관(기울기 및 위치 변화 감각)<br>
+      • <b>피부·미각·후각:</b> 통점이 가장 많음 / 기본 5가지 맛(단·짠·신·쓴·감칠맛) / 후각은 쉽게 피로해짐
+    `;
+
+    endScreen.style.display = "flex";
+  }
+
+  function resetGame() {
+    state.started = true;
+    state.ended = false;
+    state.floor = 3;
+    state.timeLeft = 300; // 5분
+    state.score = 0;
+    state.stamina = 100;
+    state.isDizzy = false;
+    state.chaseMode = false;
+    state.puzzleOpen = false;
+    state.activePuzzleId = null;
+    state.items = ["🔦 손전등"];
+    state.player.x = 110;
+    state.player.y = 260;
+    state.owner.active = false;
+
+    Object.keys(state.solvedPuzzles).forEach(k => state.solvedPuzzles[k] = false);
+    Object.values(PUZZLES).forEach(p => { delete p._shuffled; });
+    FLOORS[2].traps.forEach(t => t.active = true);
+
+    scoreVal.textContent = "0";
+    timerBox.classList.remove("danger");
+    floorText.textContent = FLOORS[3].shortName;
+    renderInventory();
+    updateProgressUI();
+    updateStatusBanner();
+    closePuzzle();
+
+    document.getElementById("start-screen").style.display = "none";
+    document.getElementById("end-screen").style.display = "none";
+    showDialogue("🔦 탐험 시작", "3층 어두운 창고에서 깨어났다. 5분 안에 감각 기관 퍼즐을 풀어 1층 현관으로 탈출하자!");
+  }
+
+  // ==========================================
+  // 9. 이벤트 리스너
+  // ==========================================
+  document.getElementById("start-game-btn").addEventListener("click", () => {
+    SoundEngine.init();
+    SoundEngine.click();
+    resetGame();
+  });
+
+  document.getElementById("restart-game-btn").addEventListener("click", () => {
+    SoundEngine.init();
+    SoundEngine.click();
+    resetGame();
+  });
+
+  document.getElementById("sound-btn").addEventListener("click", (e) => {
+    SoundEngine.init();
+    SoundEngine.enabled = !SoundEngine.enabled;
+    e.target.textContent = SoundEngine.enabled ? "🔊 소리 켬" : "🔇 소리 끔";
+    if (SoundEngine.enabled) SoundEngine.click();
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    state.mouse.x = (e.clientX - rect.left) * (CANVAS_W / rect.width);
+    state.mouse.y = (e.clientY - rect.top) * (CANVAS_H / rect.height);
+  });
+
+  canvas.addEventListener("click", (e) => {
+    SoundEngine.init();
+    const rect = canvas.getBoundingClientRect();
+    state.mouse.x = (e.clientX - rect.left) * (CANVAS_W / rect.width);
+    state.mouse.y = (e.clientY - rect.top) * (CANVAS_H / rect.height);
+    interactNearest();
+  });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches.length > 0) {
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = (e.touches[0].clientX - rect.left) * (CANVAS_W / rect.width);
+      state.mouse.y = (e.touches[0].clientY - rect.top) * (CANVAS_H / rect.height);
+    }
+  }, { passive: true });
+
+  window.addEventListener("keydown", (e) => {
+    state.keys[e.code] = true;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      if (state.started && !state.ended) e.preventDefault();
+    }
+    if (e.code === "Escape" && state.puzzleOpen) {
+      closePuzzle();
+    } else if ((e.code === "Space" || e.code === "Enter") && state.started && !state.ended && !state.puzzleOpen) {
+      SoundEngine.init();
+      interactNearest();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    state.keys[e.code] = false;
+  });
+
+  document.querySelectorAll(".t-btn[data-key]").forEach(btn => {
+    const k = btn.dataset.key;
+    btn.addEventListener("touchstart", (e) => { e.preventDefault(); SoundEngine.init(); state.keys[k] = true; });
+    btn.addEventListener("touchend", (e) => { e.preventDefault(); state.keys[k] = false; });
+    btn.addEventListener("mousedown", () => { SoundEngine.init(); state.keys[k] = true; });
+    btn.addEventListener("mouseup", () => { state.keys[k] = false; });
+  });
+
+  const tSprint = document.getElementById("t-sprint");
+  tSprint.addEventListener("touchstart", (e) => { e.preventDefault(); state.keys["ShiftLeft"] = true; });
+  tSprint.addEventListener("touchend", (e) => { e.preventDefault(); state.keys["ShiftLeft"] = false; });
+  document.getElementById("t-interact").addEventListener("click", () => { SoundEngine.init(); interactNearest(); });
+
+  let lastTime = performance.now();
+  function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = () => {
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원소 주기율표 추리 퀴즈 🧪</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans KR & Jua) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 50%, #f0fdf4 100%);
+            min-height: 100vh;
+        }
+        .title-font {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 힌트 카드 플립 및 호버 애니메이션 */
+        .hint-card {
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .hint-card:hover {
+            transform: translateY(-4px);
+        }
+        .hint-locked {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            cursor: pointer;
+        }
+        .hint-locked:hover {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border-color: #60a5fa;
+        }
+        /* 애니메이션 효과 */
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s ease-out forwards;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+        /* 미니 주기율표 버튼 스타일 */
+        .pt-btn {
+            transition: all 0.15s ease;
+        }
+        .pt-btn:hover:not(:disabled) {
+            transform: scale(1.08);
+            z-index: 10;
+        }
+        /* 화면 중앙 큰 O / X 오버레이 애니메이션 */
+        @keyframes bigOXPop {
+            0% {
+                transform: scale(0.2);
+                opacity: 0;
+            }
+            25% {
+                transform: scale(1.12);
+                opacity: 1;
+            }
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            80% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.15);
+                opacity: 0;
+            }
+        }
+        @keyframes bigXShakePop {
+            0% {
+                transform: scale(0.2) rotate(0deg);
+                opacity: 0;
+            }
+            20% {
+                transform: scale(1.12) rotate(-6deg);
+                opacity: 1;
+            }
+            30% {
+                transform: scale(1.05) rotate(6deg);
+                opacity: 1;
+            }
+            40% {
+                transform: scale(1) rotate(-3deg);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+            80% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(0.95);
+                opacity: 0;
+            }
+        }
+        .animate-big-o {
+            animation: bigOXPop 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .animate-big-x {
+            animation: bigXShakePop 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-6">
+
+    <!-- 화면 중앙 큰 O / X 시각 피드백 오버레이 (클릭 방해 없도록 pointer-events-none 적용) -->
+    <div id="ox-overlay" class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none hidden">
+        <!-- 정답 시 초록색 큰 동그라미 (SVG) -->
+        <div id="big-o-graphic" class="hidden flex flex-col items-center justify-center drop-shadow-[0_12px_28px_rgba(16,185,129,0.45)]">
+            <svg class="w-56 h-56 sm:w-72 sm:h-72 text-emerald-500" viewBox="0 0 120 120" fill="none">
+                <circle cx="60" cy="60" r="46" stroke="white" stroke-width="22" opacity="0.9"/>
+                <circle cx="60" cy="60" r="46" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+            </svg>
+            <span class="mt-2 bg-emerald-600 text-white font-black text-xl sm:text-2xl px-6 py-1.5 rounded-full shadow-lg border-2 border-white">
+                정답! +10점
+            </span>
+        </div>
+
+        <!-- 오답 시 빨간색 큰 엑스 (SVG) -->
+        <div id="big-x-graphic" class="hidden flex flex-col items-center justify-center drop-shadow-[0_12px_28px_rgba(244,63,94,0.45)]">
+            <svg class="w-56 h-56 sm:w-72 sm:h-72 text-rose-500" viewBox="0 0 120 120" fill="none">
+                <path d="M28 28L92 92M92 28L28 92" stroke="white" stroke-width="22" stroke-linecap="round" opacity="0.9"/>
+                <path d="M28 28L92 92M92 28L28 92" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
+            </svg>
+            <span class="mt-2 bg-rose-600 text-white font-black text-xl sm:text-2xl px-6 py-1.5 rounded-full shadow-lg border-2 border-white">
+                땡! 아쉽네요
+            </span>
+        </div>
+    </div>
+
+    <!-- 전체 게임 컨테이너 -->
+    <div id="app" class="w-full max-w-4xl flex flex-col gap-4 sm:gap-5 my-auto">
+
+        <!-- 1. 상단 헤더: 게임 타이틀, 효과음 토글, 현재 문제 번호, 점수판 -->
+        <header class="bg-white/90 backdrop-blur-md rounded-2xl shadow-md border border-indigo-100 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl sm:text-3xl">🧪</span>
+                <div>
+                    <h1 class="title-font text-xl sm:text-2xl text-indigo-700 tracking-wide">원소 주기율표 탐험대</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">3가지 힌트를 보고 어떤 원소인지 맞혀보세요!</p>
+                </div>
+            </div>
+
+            <!-- 효과음 버튼 & 문제 번호 & 점수판 -->
+            <div class="flex items-center gap-2.5 sm:gap-3.5">
+                <button
+                    id="sound-toggle-btn"
+                    type="button"
+                    onclick="toggleSound()"
+                    title="효과음 켜기/끄기"
+                    class="bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-1"
+                >
+                    <span id="sound-icon">🔊</span>
+                    <span class="hidden sm:inline" id="sound-label">효과음 켜짐</span>
+                </button>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-1.5 text-center">
+                    <span class="text-xs text-indigo-500 font-bold block">현재 문제</span>
+                    <span id="question-counter" class="text-base sm:text-lg font-black text-indigo-800">1 / 10</span>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-1.5 text-center">
+                    <span class="text-xs text-amber-600 font-bold block">내 점수</span>
+                    <span id="score-display" class="text-base sm:text-lg font-black text-amber-600">0점</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2. 메인 게임 화면 (퀴즈 진행 중 표시) -->
+        <main id="quiz-screen" class="flex flex-col gap-4 sm:gap-5">
+
+            <!-- 상단 컨트롤 바: 안내 문구 + 힌트 모두 보기 + 다음 문제 버튼 -->
+            <div class="bg-white/80 backdrop-blur-sm rounded-2xl p-3 sm:px-4 shadow-sm border border-indigo-100 flex flex-wrap items-center justify-between gap-2.5">
+                <span class="text-xs sm:text-sm font-semibold text-slate-600 flex items-center gap-1.5">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                    힌트 카드를 클릭하면 다음 힌트가 열려요!
+                </span>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button id="reveal-all-btn" onclick="revealAllHints()" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 bg-white hover:bg-indigo-50 px-3 py-2 rounded-xl border border-indigo-200 shadow-sm transition">
+                        💡 힌트 모두 보기
+                    </button>
+                    <button
+                        id="next-btn"
+                        onclick="nextQuestion()"
+                        disabled
+                        class="bg-slate-300 text-slate-500 font-bold py-2 px-4 sm:px-5 rounded-xl shadow-sm transition text-xs sm:text-sm cursor-not-allowed flex items-center justify-center gap-1.5"
+                    >
+                        <span>다음 문제</span>
+                        <span>➡️</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 정답/오답 피드백 박스 (큰 정답 원소 카드 + 쉬운 해설 한눈에 보기) -->
+            <div id="feedback-box" class="hidden rounded-2xl p-4 border-2 shadow-sm animate-pop">
+                <div class="flex flex-col sm:flex-row items-center sm:items-stretch gap-3.5">
+                    <!-- 정답 원소 기호/이름 강조 배지 -->
+                    <div id="answer-badge" class="w-full sm:w-28 shrink-0 rounded-xl p-2.5 border-2 flex flex-col items-center justify-center text-center bg-white shadow-sm">
+                        <span id="badge-number" class="text-xs font-extrabold opacity-75">1번</span>
+                        <span id="badge-symbol" class="text-3xl font-black leading-tight my-0.5">H</span>
+                        <span id="badge-name" class="text-sm font-extrabold">수소</span>
+                    </div>
+                    <!-- 정오답 문구 및 해설 -->
+                    <div class="flex-1 flex flex-col justify-center text-center sm:text-left">
+                        <div class="flex items-center justify-center sm:justify-start gap-2">
+                            <span id="feedback-icon" class="text-xl sm:text-2xl">🎉</span>
+                            <h3 id="feedback-title" class="font-black text-base sm:text-lg">정답입니다!</h3>
+                        </div>
+                        <p id="feedback-desc" class="text-sm text-slate-700 mt-1.5 leading-relaxed break-keep"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 중앙: 힌트 3장 영역 -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+                <!-- 힌트 1: 쉬운 일상 특징 (기본 공개) -->
+                <div id="hint-card-1" class="hint-card bg-white rounded-2xl p-4 sm:p-5 shadow-md border-2 border-emerald-200 flex flex-col justify-between min-h-[145px]">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="bg-emerald-100 text-emerald-700 text-xs font-extrabold px-2.5 py-1 rounded-lg">힌트 1 · 일상 속 특징</span>
+                            <span class="text-lg">🌱</span>
+                        </div>
+                        <p id="hint-text-1" class="text-slate-700 text-sm sm:text-base font-medium leading-relaxed break-keep">
+                            로딩 중...
+                        </p>
+                    </div>
+                    <div class="mt-3 text-[11px] text-emerald-600 font-semibold">가장 쉬운 첫 번째 단서!</div>
+                </div>
+
+                <!-- 힌트 2: 성질과 반응 (클릭 시 공개) -->
+                <div id="hint-card-2" onclick="unlockHint(2)" class="hint-card hint-locked rounded-2xl p-4 sm:p-5 shadow-md border-2 border-slate-200 flex flex-col justify-between min-h-[145px]">
+                    <div id="hint-locked-2" class="h-full flex flex-col items-center justify-center text-center py-2">
+                        <span class="text-2xl mb-1.5">🔒</span>
+                        <span class="font-bold text-slate-600 text-sm">힌트 2 열어보기</span>
+                        <span class="text-xs text-slate-400 mt-0.5">(성질과 상태 단서)</span>
+                    </div>
+                    <div id="hint-content-2" class="hidden h-full flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-sky-100 text-sky-700 text-xs font-extrabold px-2.5 py-1 rounded-lg">힌트 2 · 원소의 성질</span>
+                                <span class="text-lg">⚗️</span>
+                            </div>
+                            <p id="hint-text-2" class="text-slate-700 text-sm sm:text-base font-medium leading-relaxed break-keep"></p>
+                        </div>
+                        <div class="mt-3 text-[11px] text-sky-600 font-semibold">화학적·물리적 성질 단서</div>
+                    </div>
+                </div>
+
+                <!-- 힌트 3: 주기율표 위치 (클릭 시 공개) -->
+                <div id="hint-card-3" onclick="unlockHint(3)" class="hint-card hint-locked rounded-2xl p-4 sm:p-5 shadow-md border-2 border-slate-200 flex flex-col justify-between min-h-[145px]">
+                    <div id="hint-locked-3" class="h-full flex flex-col items-center justify-center text-center py-2">
+                        <span class="text-2xl mb-1.5">🧭</span>
+                        <span class="font-bold text-slate-600 text-sm">힌트 3 열어보기</span>
+                        <span class="text-xs text-slate-400 mt-0.5">(주기율표 위치 단서)</span>
+                    </div>
+                    <div id="hint-content-3" class="hidden h-full flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-purple-100 text-purple-700 text-xs font-extrabold px-2.5 py-1 rounded-lg">힌트 3 · 주기율표 위치</span>
+                                <span class="text-lg">📍</span>
+                            </div>
+                            <p id="hint-text-3" class="text-slate-700 text-sm sm:text-base font-medium leading-relaxed break-keep"></p>
+                        </div>
+                        <div class="mt-3 text-[11px] text-purple-600 font-semibold">주기와 족 위치 단서</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 중앙 하단: 정답 입력칸 및 원소 선택 보드 -->
+            <section class="bg-white/95 rounded-2xl p-4 sm:p-6 shadow-md border border-indigo-100 flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div class="relative flex-1">
+                        <input
+                            type="text"
+                            id="answer-input"
+                            placeholder="원소 이름(예: 수소) 또는 원소기호(예: H) 입력"
+                            autocomplete="off"
+                            class="w-full px-4 py-3.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:outline-none text-base sm:text-lg font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 transition"
+                        />
+                    </div>
+                    <button
+                        id="submit-btn"
+                        onclick="checkAnswer()"
+                        class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-6 py-3.5 rounded-xl shadow-md transition text-base sm:text-lg whitespace-nowrap"
+                    >
+                        정답 확인 ✨
+                    </button>
+                </div>
+
+                <!-- 빠른 선택: 주요 원소 보기 (클릭해서 바로 선택/입력 가능) -->
+                <div class="border-t border-slate-100 pt-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-slate-500">👇 아래 원소 버튼을 클릭해서 바로 선택할 수도 있어요!</span>
+                        <button type="button" onclick="toggleElementBoard()" id="toggle-board-btn" class="text-xs font-bold text-indigo-600 hover:underline">
+                            선택판 접기 ▲
+                        </button>
+                    </div>
+                    <div id="element-board" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5 sm:gap-2">
+                        <!-- 자바스크립트로 원소 버튼 자동 생성 -->
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 4. 최종 결과 화면 (10문제 완료 후 표시) -->
+        <section id="result-screen" class="hidden bg-white rounded-3xl p-6 sm:p-10 shadow-xl border-2 border-indigo-100 text-center animate-pop">
+            <div class="text-5xl sm:text-6xl mb-3" id="result-emoji">🏆</div>
+            <span class="inline-block bg-indigo-100 text-indigo-700 font-extrabold text-xs sm:text-sm px-3.5 py-1 rounded-full mb-2">
+                퀴즈 완료!
+            </span>
+            <h2 id="result-rank" class="title-font text-2xl sm:text-4xl text-slate-800 mb-2">
+                주기율표 마스터 과학자!
+            </h2>
+            <p id="result-message" class="text-slate-600 text-sm sm:text-base mb-6">
+                중학교 핵심 원소들의 위치와 성질을 완벽하게 이해하고 있네요!
+            </p>
+
+            <!-- 최종 점수 카드 -->
+            <div class="bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 rounded-2xl p-5 mb-6 border border-indigo-100 max-w-md mx-auto">
+                <div class="text-xs font-bold text-slate-500 mb-1">최종 획득 점수</div>
+                <div class="text-4xl sm:text-5xl font-black text-indigo-600" id="final-score">100점</div>
+                <div class="text-xs sm:text-sm text-slate-600 mt-2 font-medium" id="final-stats">
+                    총 10문제 중 10문제 정답!
+                </div>
+            </div>
+
+            <!-- 풀이한 문제 요약 리스트 -->
+            <div class="text-left max-w-2xl mx-auto mb-7">
+                <h3 class="text-sm font-bold text-slate-700 mb-2.5 px-1">📋 이번 라운드 복습 노트</h3>
+                <div id="review-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                    <!-- 자바스크립트로 풀이 기록 렌더링 -->
+                </div>
+            </div>
+
+            <button
+                onclick="startGame()"
+                class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold py-4 px-10 rounded-2xl shadow-lg transition text-lg"
+            >
+                🔄 새로운 문제로 다시 도전하기
+            </button>
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * 중학교 과학 교육과정 핵심 원소 데이터베이스 (총 24종: 1~20번 + 생활 속 주요 금속 4종)
+         * - hint1: 이해하기 쉬운 일상 속 특징 및 쓰임새
+         * - hint2: 물리적·화학적 성질
+         * - hint3: 주기율표 위치 (주기, 족, 금속/비금속 구분)
+         */
+        const ELEMENTS_DATA = [
+            {
+                number: 1, symbol: "H", name: "수소", category: "비금속",
+                hint1: "우주에서 가장 많고 가벼운 기체예요. 미래의 친환경 '수소 자동차' 연료로도 쓰여요!",
+                hint2: "색깔과 냄새가 없으며, 성냥불을 갖다 대면 '펑' 소리를 내며 스스로 타는 성질이 있어요.",
+                hint3: "주기율표의 맨 첫 번째 칸인 '1주기 1족'에 위치하지만, 예외적으로 비금속 원소예요."
+            },
+            {
+                number: 2, symbol: "He", name: "헬륨", category: "비금속",
+                hint1: "놀이공원 풍선에 넣으면 하늘로 둥둥 떠오르고, 마시면 목소리가 우스꽝스럽게 변해요.",
+                hint2: "불에 타지 않아 매우 안전하며, 공기보다 훨씬 가벼운 기체예요.",
+                hint3: "주기율표 오른쪽 맨 위인 '1주기 18족'에 있는 비활성 기체예요."
+            },
+            {
+                number: 3, symbol: "Li", name: "리튬", category: "금속",
+                hint1: "스마트폰이나 노트북, 전기차에 들어가는 '충전용 배터리'의 핵심 재료예요!",
+                hint2: "은백색의 무른 금속으로, 물에 뜨고 물과 만나면 격렬하게 반응해요.",
+                hint3: "주기율표의 '2주기 1족'에 위치한 알칼리 금속이에요."
+            },
+            {
+                number: 6, symbol: "C", name: "탄소", category: "비금속",
+                hint1: "연필심(흑연)과 반짝이는 보석(다이아몬드)은 모두 이 원소로만 이루어져 있어요!",
+                hint2: "생명체를 이루는 기본 뼈대가 되며, 다른 원소들과 매우 다양한 화합물을 만들어요.",
+                hint3: "주기율표의 '2주기 14족'에 위치한 비금속 원소예요."
+            },
+            {
+                number: 7, symbol: "N", name: "질소", category: "비금속",
+                hint1: "우리가 숨 쉬는 공기의 약 78%를 차지하고, 과자 봉지를 빵빵하게 채우는 기체예요!",
+                hint2: "다른 물질과 잘 반응하지 않아 음식이 상하는 것을 막아주는 성질이 있어요.",
+                hint3: "주기율표의 '2주기 15족'에 위치한 비금속 기체 원소예요."
+            },
+            {
+                number: 8, symbol: "O", name: "산소", category: "비금속",
+                hint1: "사람과 동물이 숨을 쉴 때 꼭 필요하고, 공기의 약 21%를 차지하는 기체예요!",
+                hint2: "다른 물질이 잘 타도록 도와주는 성질(조연성)이 있고, 철을 녹슬게 해요.",
+                hint3: "주기율표의 '2주기 16족'에 위치한 비금속 원소예요."
+            },
+            {
+                number: 9, symbol: "F", name: "플루오린", category: "비금속",
+                hint1: "충치를 예방하기 위해 치약에 넣는 성분('불소')의 원래 원소 이름이에요!",
+                hint2: "반응성이 매우 큰 비금속 원소로, 상온에서 옅은 노란색 기체로 존재해요.",
+                hint3: "주기율표의 '2주기 17족'에 위치한 할로젠 원소예요."
+            },
+            {
+                number: 10, symbol: "Ne", name: "네온", category: "비금속",
+                hint1: "밤거리를 화려하게 비추는 붉은빛 간판인 '네온사인'에 들어가는 기체예요!",
+                hint2: "다른 원소와 거의 반응하지 않는 매우 안정한 기체예요.",
+                hint3: "주기율표의 '2주기 18족'에 위치한 비활성 기체예요."
+            },
+            {
+                number: 11, symbol: "Na", name: "나트륨", category: "금속",
+                hint1: "소금(염화 나트륨)을 이루는 원소 중 하나이고, 노란색 가로등에도 쓰여요!",
+                hint2: "칼로 잘릴 만큼 무른 금속이며, 물에 넣으면 격렬하게 반응해 수소 기체가 발생해요.",
+                hint3: "주기율표의 '3주기 1족'에 위치한 대표적인 알칼리 금속이에요."
+            },
+            {
+                number: 12, symbol: "Mg", name: "마그네슘", category: "금속",
+                hint1: "가볍고 튼튼해서 노트북 케이스나 자전거 프레임, 캠핑용 불쏘시개에 쓰여요!",
+                hint2: "불을 붙이면 눈부신 하얀 빛을 내며 타고, 묽은 염산과 만나면 기포가 발생해요.",
+                hint3: "주기율표의 '3주기 2족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 13, symbol: "Al", name: "알루미늄", category: "금속",
+                hint1: "음료수 캔, 주방에서 쓰는 은박지(호일), 가벼운 창틀을 만드는 데 쓰여요!",
+                hint2: "가볍고 녹이 잘 슬지 않으며, 열과 전기를 잘 전달하는 은백색 금속이에요.",
+                hint3: "주기율표의 '3주기 13족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 14, symbol: "Si", name: "규소", category: "준금속",
+                hint1: "스마트폰과 컴퓨터의 두뇌인 '반도체 칩'과 유리를 만드는 핵심 원료예요!",
+                hint2: "지각(땅)에 산소 다음으로 많이 들어 있으며, 금속과 비금속의 중간 성질을 가져요.",
+                hint3: "주기율표의 '3주기 14족'에 위치한 준금속 원소예요."
+            },
+            {
+                number: 15, symbol: "P", name: "인", category: "비금속",
+                hint1: "성냥갑 옆면의 마찰면이나 농작물 비료, 우리 몸의 뼈와 DNA를 이루는 원소예요!",
+                hint2: "불이 잘 붙는 성질이 있으며, 흰색이나 붉은색 고체 형태로 존재해요.",
+                hint3: "주기율표의 '3주기 15족'에 위치한 비금속 원소예요."
+            },
+            {
+                number: 16, symbol: "S", name: "황", category: "비금속",
+                hint1: "화산 지대나 온천 주변에서 볼 수 있는 노란색 가루로, 특유의 달걀 썩는 냄새가 나요!",
+                hint2: "상온에서 노란색 고체이며, 고무를 단단하게 만들거나 화약을 만드는 데 쓰여요.",
+                hint3: "주기율표의 '3주기 16족'에 위치한 비금속 원소예요."
+            },
+            {
+                number: 17, symbol: "Cl", name: "염소", category: "비금속",
+                hint1: "수영장 물이나 수돗물을 소독할 때 쓰이고, 소금(염화 나트륨)의 성분이에요!",
+                hint2: "독특한 냄새가 나는 황록색 기체로, 살균 및 표백 작용이 강해요.",
+                hint3: "주기율표의 '3주기 17족'에 위치한 할로젠 원소예요."
+            },
+            {
+                number: 18, symbol: "Ar", name: "아르곤", category: "비금속",
+                hint1: "전구 속 필라멘트가 타지 않도록 채워 넣는 기체로, 공기 중에 약 0.9% 들어 있어요!",
+                hint2: "색깔과 냄새가 없으며, 다른 물질과 거의 반응하지 않는 안정한 기체예요.",
+                hint3: "주기율표의 '3주기 18족'에 위치한 비활성 기체예요."
+            },
+            {
+                number: 19, symbol: "K", name: "칼륨", category: "금속",
+                hint1: "바나나나 감자 같은 채소·과일에 많이 들어 있고, 식물 비료의 3대 영양소 중 하나예요!",
+                hint2: "나트륨보다 물과 더 격렬하게 반응하는 알칼리 금속으로, 불꽃 반응색은 보라색이에요.",
+                hint3: "주기율표의 '4주기 1족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 20, symbol: "Ca", name: "칼슘", category: "금속",
+                hint1: "우유나 멸치에 많이 들어 있고, 우리 몸의 뼈와 이를 튼튼하게 만들어 줘요!",
+                hint2: "석회암이나 조개껍데기의 주성분이며, 불꽃 반응 시 주황색을 띠어요.",
+                hint3: "주기율표의 '4주기 2족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 26, symbol: "Fe", name: "철", category: "금속",
+                hint1: "자동차, 다리, 건물 뼈대 등 우리 주변에서 가장 많이 쓰이는 단단한 금속이에요!",
+                hint2: "자석에 잘 달라붙고, 공기 중의 산소와 물과 만나면 붉은 녹이 슬어요.",
+                hint3: "주기율표의 '4주기 8족'에 위치한 대표적인 금속 원소예요."
+            },
+            {
+                number: 29, symbol: "Cu", name: "구리", category: "금속",
+                hint1: "전기가 아주 잘 통해서 전선 속 구리선이나 10원짜리 동전을 만드는 데 쓰여요!",
+                hint2: "붉은빛을 띠는 금속으로, 불꽃 반응색이 청록색이에요.",
+                hint3: "주기율표의 '4주기 11족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 47, symbol: "Ag", name: "은", category: "금속",
+                hint1: "반지나 목걸이 같은 장신구, 거울의 뒷면 반사판, 고급 수저에 쓰이는 귀금속이에요!",
+                hint2: "모든 금속 중에서 전기와 열을 가장 잘 전달하는 반짝이는 백색 금속이에요.",
+                hint3: "주기율표의 '5주기 11족'에 위치한 금속 원소예요."
+            },
+            {
+                number: 79, symbol: "Au", name: "금", category: "금속",
+                hint1: "올림픽 1등 메달이나 돌반지, 스마트폰의 정밀 회로에 쓰이는 귀한 노란색 금속이에요!",
+                hint2: "공기나 물에 전혀 녹슬지 않고, 아주 얇게 펴지는 성질이 뛰어나요.",
+                hint3: "주기율표의 '6주기 11족'에 위치한 금속 원소예요."
+            }
+        ];
+
+        // 게임 상태 변수
+        const TOTAL_QUESTIONS = 10;
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let correctCount = 0;
+        let isAnswered = false;
+        let historyLog = [];
+        let isBoardOpen = true;
+        let soundEnabled = true;
+        let oxTimeout = null;
+        let audioCtx = null;
+
+        // DOM 요소 참조
+        const questionCounterEl = document.getElementById('question-counter');
+        const scoreDisplayEl = document.getElementById('score-display');
+        const hintText1El = document.getElementById('hint-text-1');
+        const answerInputEl = document.getElementById('answer-input');
+        const submitBtnEl = document.getElementById('submit-btn');
+        const feedbackBoxEl = document.getElementById('feedback-box');
+        const feedbackIconEl = document.getElementById('feedback-icon');
+        const feedbackTitleEl = document.getElementById('feedback-title');
+        const feedbackDescEl = document.getElementById('feedback-desc');
+        const nextBtnEl = document.getElementById('next-btn');
+        const elementBoardEl = document.getElementById('element-board');
+        const quizScreenEl = document.getElementById('quiz-screen');
+        const resultScreenEl = document.getElementById('result-screen');
+        const oxOverlayEl = document.getElementById('ox-overlay');
+        const bigOGraphicEl = document.getElementById('big-o-graphic');
+        const bigXGraphicEl = document.getElementById('big-x-graphic');
+        const answerBadgeEl = document.getElementById('answer-badge');
+        const badgeNumberEl = document.getElementById('badge-number');
+        const badgeSymbolEl = document.getElementById('badge-symbol');
+        const badgeNameEl = document.getElementById('badge-name');
+
+        // 효과음 켜기/끄기 토글
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const iconEl = document.getElementById('sound-icon');
+            const labelEl = document.getElementById('sound-label');
+            if (soundEnabled) {
+                iconEl.textContent = '🔊';
+                labelEl.textContent = '효과음 켜짐';
+            } else {
+                iconEl.textContent = '🔇';
+                labelEl.textContent = '효과음 꺼짐';
+            }
+        }
+
+        // Web Audio API 기반 정답/오답 효과음 재생
+        function playFeedbackSound(isCorrect) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                if (isCorrect) {
+                    // 경쾌한 딩-동-댕 3음 화음 상승
+                    const notes = [523.25, 659.25, 783.99]; // 도, 미, 솔
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+                        gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+                        gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.09 + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.28);
+
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.09);
+                        osc.stop(now + idx * 0.09 + 0.3);
+                    });
+                } else {
+                    // 짧은 띠- 낮은 오답 알림음
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.linearRampToValueAtTime(145, now + 0.28);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.34);
+                }
+            } catch (e) {
+                // 오디오 차단 환경에서는 조용히 무시
+            }
+        }
+
+        // 화면 중앙에 큰 O 또는 X 애니메이션 표시
+        function showBigOX(isCorrect) {
+            if (oxTimeout) {
+                clearTimeout(oxTimeout);
+            }
+
+            // 초기화 후 재실행
+            oxOverlayEl.classList.remove('hidden');
+            bigOGraphicEl.classList.add('hidden');
+            bigXGraphicEl.classList.add('hidden');
+            bigOGraphicEl.classList.remove('animate-big-o');
+            bigXGraphicEl.classList.remove('animate-big-x');
+
+            // 리플로우 강제 발생으로 연속 문제에서도 애니메이션 재시작 보장
+            void oxOverlayEl.offsetWidth;
+
+            if (isCorrect) {
+                bigOGraphicEl.classList.remove('hidden');
+                bigOGraphicEl.classList.add('animate-big-o');
+            } else {
+                bigXGraphicEl.classList.remove('hidden');
+                bigXGraphicEl.classList.add('animate-big-x');
+            }
+
+            oxTimeout = setTimeout(() => {
+                oxOverlayEl.classList.add('hidden');
+                bigOGraphicEl.classList.add('hidden');
+                bigXGraphicEl.classList.add('hidden');
+            }, 1150);
+        }
+
+        // 배열 무작위 셔플 함수
+        function shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // 선택용 원소 버튼 보드 생성 (원자번호 순 정렬)
+        function renderElementBoard() {
+            elementBoardEl.innerHTML = '';
+            const sorted = [...ELEMENTS_DATA].sort((a, b) => a.number - b.number);
+
+            sorted.forEach(el => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                // 금속/비금속/준금속에 따른 은은한 색상 구분
+                let colorClass = 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-sky-900';
+                if (el.category === '비금속') {
+                    colorClass = 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-900';
+                } else if (el.category === '준금속') {
+                    colorClass = 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-900';
+                }
+
+                btn.className = `pt-btn ${colorClass} border rounded-xl py-1.5 px-1 flex flex-col items-center justify-center shadow-sm cursor-pointer`;
+                btn.innerHTML = `
+                    <span class="text-[10px] opacity-60 font-bold leading-none">${el.number}</span>
+                    <span class="text-sm sm:text-base font-black leading-tight">${el.symbol}</span>
+                    <span class="text-[11px] font-medium truncate max-w-full">${el.name}</span>
+                `;
+                btn.onclick = () => selectElementFromBoard(el);
+                elementBoardEl.appendChild(btn);
+            });
+        }
+
+        // 선택판 접기/펼치기 토글
+        function toggleElementBoard() {
+            isBoardOpen = !isBoardOpen;
+            const toggleBtn = document.getElementById('toggle-board-btn');
+            if (isBoardOpen) {
+                elementBoardEl.classList.remove('hidden');
+                toggleBtn.textContent = '선택판 접기 ▲';
+            } else {
+                elementBoardEl.classList.add('hidden');
+                toggleBtn.textContent = '선택판 펼치기 ▼';
+            }
+        }
+
+        // 선택판에서 원소를 클릭했을 때 입력칸에 채우고 바로 정답 확인
+        function selectElementFromBoard(element) {
+            if (isAnswered) return;
+            answerInputEl.value = element.name;
+            checkAnswer();
+        }
+
+        // 게임 시작 및 초기화
+        function startGame() {
+            currentQuestions = shuffleArray(ELEMENTS_DATA).slice(0, TOTAL_QUESTIONS);
+            currentIndex = 0;
+            score = 0;
+            correctCount = 0;
+            historyLog = [];
+
+            updateScoreBoard();
+            renderElementBoard();
+
+            resultScreenEl.classList.add('hidden');
+            quizScreenEl.classList.remove('hidden');
+
+            loadQuestion();
+        }
+
+        // 현재 문제 화면 로드
+        function loadQuestion() {
+            isAnswered = false;
+            const q = currentQuestions[currentIndex];
+
+            // 상단 번호 업데이트
+            questionCounterEl.textContent = `${currentIndex + 1} / ${TOTAL_QUESTIONS}`;
+
+            // 힌트 1 세팅
+            hintText1El.textContent = q.hint1;
+
+            // 힌트 2, 3 잠금 상태로 초기화
+            resetHintCard(2, q.hint2, 'border-sky-200');
+            resetHintCard(3, q.hint3, 'border-purple-200');
+
+            // 입력창 및 버튼 초기화
+            answerInputEl.value = '';
+            answerInputEl.disabled = false;
+            answerInputEl.focus();
+
+            submitBtnEl.disabled = false;
+            submitBtnEl.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // 선택판 버튼 활성화
+            document.querySelectorAll('.pt-btn').forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+
+            // 피드백 숨김
+            feedbackBoxEl.classList.add('hidden');
+
+            // 이전 문제의 O/X 오버레이가 남아있다면 즉시 정리
+            if (oxTimeout) clearTimeout(oxTimeout);
+            oxOverlayEl.classList.add('hidden');
+            bigOGraphicEl.classList.add('hidden');
+            bigXGraphicEl.classList.add('hidden');
+
+            // 상단 다음 문제 버튼 비활성화
+            nextBtnEl.disabled = true;
+            nextBtnEl.className = "bg-slate-300 text-slate-500 font-bold py-2 px-4 sm:px-5 rounded-xl shadow-sm transition text-xs sm:text-sm cursor-not-allowed flex items-center justify-center gap-1.5";
+            nextBtnEl.innerHTML = currentIndex === TOTAL_QUESTIONS - 1
+                ? `<span>결과 보기</span><span>🏁</span>`
+                : `<span>다음 문제</span><span>➡️</span>`;
+        }
+
+        // 힌트 카드 초기화 헬퍼
+        function resetHintCard(num, text, activeBorderClass) {
+            const card = document.getElementById(`hint-card-${num}`);
+            const lockedView = document.getElementById(`hint-locked-${num}`);
+            const contentView = document.getElementById(`hint-content-${num}`);
+            const textEl = document.getElementById(`hint-text-${num}`);
+
+            card.className = "hint-card hint-locked rounded-2xl p-4 sm:p-5 shadow-md border-2 border-slate-200 flex flex-col justify-between min-h-[145px]";
+            card.setAttribute('data-border', activeBorderClass);
+            lockedView.classList.remove('hidden');
+            contentView.classList.add('hidden');
+            textEl.textContent = text;
+        }
+
+        // 개별 힌트 카드 열기
+        function unlockHint(num) {
+            const card = document.getElementById(`hint-card-${num}`);
+            const lockedView = document.getElementById(`hint-locked-${num}`);
+            const contentView = document.getElementById(`hint-content-${num}`);
+
+            if (!lockedView.classList.contains('hidden')) {
+                lockedView.classList.add('hidden');
+                contentView.classList.remove('hidden');
+                contentView.classList.add('animate-pop');
+                card.classList.remove('hint-locked', 'border-slate-200');
+                card.classList.add('bg-white', card.getAttribute('data-border'));
+            }
+        }
+
+        // 모든 힌트 한 번에 열기
+        function revealAllHints() {
+            unlockHint(2);
+            unlockHint(3);
+        }
+
+        // 점수판 UI 업데이트
+        function updateScoreBoard() {
+            scoreDisplayEl.textContent = `${score}점`;
+        }
+
+        // 정답 확인 처리
+        function checkAnswer() {
+            if (isAnswered) return;
+
+            const userRaw = answerInputEl.value.trim();
+            if (!userRaw) {
+                answerInputEl.classList.add('animate-shake', 'border-rose-400');
+                setTimeout(() => answerInputEl.classList.remove('animate-shake', 'border-rose-400'), 350);
+                answerInputEl.focus();
+                return;
+            }
+
+            isAnswered = true;
+            const q = currentQuestions[currentIndex];
+
+            // 원소 이름(한글) 또는 원소기호(대소문자 무관) 일치 여부 확인
+            const normalizedInput = userRaw.toLowerCase().replace(/\s+/g, '');
+            const isCorrect =
+                normalizedInput === q.name.toLowerCase() ||
+                normalizedInput === q.symbol.toLowerCase();
+
+            // 모든 힌트 공개하여 복습 돕기
+            revealAllHints();
+
+            // 입력창 및 선택 버튼 잠금
+            answerInputEl.disabled = true;
+            submitBtnEl.disabled = true;
+            submitBtnEl.classList.add('opacity-50', 'cursor-not-allowed');
+            document.querySelectorAll('.pt-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            });
+
+            // 피드백 표시
+            feedbackBoxEl.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-rose-50', 'border-rose-300');
+            answerBadgeEl.classList.remove('border-emerald-400', 'text-emerald-800', 'border-rose-400', 'text-rose-800');
+
+            // 정답 원소 배지 정보 채우기
+            badgeNumberEl.textContent = `원자번호 ${q.number}번`;
+            badgeSymbolEl.textContent = q.symbol;
+            badgeNameEl.textContent = q.name;
+
+            // 화면 중앙 큰 O / X 표시 및 효과음 재생
+            showBigOX(isCorrect);
+            playFeedbackSound(isCorrect);
+
+            if (isCorrect) {
+                score += 10;
+                correctCount += 1;
+                updateScoreBoard();
+
+                feedbackBoxEl.classList.add('bg-emerald-50', 'border-emerald-300');
+                answerBadgeEl.classList.add('border-emerald-400', 'text-emerald-800');
+                feedbackIconEl.textContent = '⭕';
+                feedbackTitleEl.className = 'font-black text-base sm:text-lg text-emerald-800';
+                feedbackTitleEl.textContent = `정답입니다! (+10점) — ${q.name} (${q.symbol})`;
+                feedbackDescEl.textContent = `${q.hint3} ${q.hint1}`;
+            } else {
+                feedbackBoxEl.classList.add('bg-rose-50', 'border-rose-300');
+                answerBadgeEl.classList.add('border-rose-400', 'text-rose-800');
+                feedbackIconEl.textContent = '❌';
+                feedbackTitleEl.className = 'font-black text-base sm:text-lg text-rose-800';
+                feedbackTitleEl.textContent = `아쉬워요! 정답은 '${q.name} (${q.symbol})' 입니다. (입력한 답: ${userRaw})`;
+                feedbackDescEl.textContent = `${q.hint3} ${q.hint1}`;
+            }
+
+            // 기록 저장
+            historyLog.push({
+                element: q,
+                isCorrect: isCorrect,
+                userAnswer: userRaw
+            });
+
+            // 상단 다음 문제 버튼 활성화
+            nextBtnEl.disabled = false;
+            nextBtnEl.className = "bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-2 px-4 sm:px-5 rounded-xl shadow-md transition text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-1.5 animate-pop";
+        }
+
+        // 다음 문제 이동 또는 결과 화면 표시
+        function nextQuestion() {
+            if (!isAnswered) return;
+
+            currentIndex++;
+            if (currentIndex < TOTAL_QUESTIONS) {
+                loadQuestion();
+            } else {
+                showResultScreen();
+            }
+        }
+
+        // 최종 결과 화면 표시
+        function showResultScreen() {
+            quizScreenEl.classList.add('hidden');
+            resultScreenEl.classList.remove('hidden');
+
+            document.getElementById('final-score').textContent = `${score}점`;
+            document.getElementById('final-stats').textContent = `총 ${TOTAL_QUESTIONS}문제 중 ${correctCount}문제를 맞혔어요!`;
+
+            const emojiEl = document.getElementById('result-emoji');
+            const rankEl = document.getElementById('result-rank');
+            const msgEl = document.getElementById('result-message');
+
+            if (score === 100) {
+                emojiEl.textContent = '👑';
+                rankEl.textContent = '완벽한 주기율표 마스터!';
+                msgEl.textContent = '모든 원소의 특징과 위치를 정확히 꿰뚫고 있네요! 정말 대단해요!';
+            } else if (score >= 70) {
+                emojiEl.textContent = '🏆';
+                rankEl.textContent = '우수한 화학 탐험가!';
+                msgEl.textContent = '중학교 핵심 원소들을 아주 잘 알고 있어요. 조금만 더 하면 만점이에요!';
+            } else if (score >= 40) {
+                emojiEl.textContent = '🔬';
+                rankEl.textContent = '성장하는 꼬마 과학자!';
+                msgEl.textContent = '좋은 출발이에요! 힌트 3장의 주기율표 위치와 성질을 한 번 더 복습해 볼까요?';
+            } else {
+                emojiEl.textContent = '🌱';
+                rankEl.textContent = '호기심 가득 원소 입문자!';
+                msgEl.textContent = '괜찮아요! 문제를 다시 풀면서 원소 기호와 특징을 하나씩 익혀보아요!';
+            }
+
+            // 복습 리스트 렌더링
+            const reviewListEl = document.getElementById('review-list');
+            reviewListEl.innerHTML = '';
+            historyLog.forEach((item, idx) => {
+                const badgeClass = item.isCorrect
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800';
+                const statusIcon = item.isCorrect ? '⭕' : '❌';
+
+                const div = document.createElement('div');
+                div.className = `${badgeClass} border rounded-xl p-3 flex items-center justify-between text-xs sm:text-sm`;
+                div.innerHTML = `
+                    <div>
+                        <span class="font-bold mr-1">${idx + 1}.</span>
+                        <span class="font-black">${item.element.name} (${item.element.symbol})</span>
+                        <span class="text-xs opacity-75 ml-1">· ${item.element.number}번</span>
+                    </div>
+                    <span class="font-bold">${statusIcon}</span>
+                `;
+                reviewListEl.appendChild(div);
+            });
+        }
+
+        // 엔터키 입력 지원
+        answerInputEl.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!isAnswered) {
+                    checkAnswer();
+                } else {
+                    nextQuestion();
+                }
+            }
+        });
+
+        // 페이지 로드 시 게임 자동 시작
+        window.onload = startGame;
+    </script>
+</body>
+</html>

@@ -1,0 +1,3646 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>소화관 트랙 타워 디펜스 - 소화 기관 학습 시뮬레이터</title>
+<style>
+  :root {
+    --bg-main: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-card: #263349;
+    --border-subtle: #334155;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --accent-gold: #fbbf24;
+    --accent-cyan: #38bdf8;
+    --accent-emerald: #34d399;
+    --accent-rose: #fb7185;
+    --accent-purple: #c084fc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-main);
+    color: var(--text-primary);
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ================= 상단 HUD ================= */
+  .top-hud {
+    height: 54px;
+    background: linear-gradient(180deg, #1e293b 0%, #151e2e 100%);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 8px;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 5px 11px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: #e0f2fe;
+    white-space: nowrap;
+  }
+
+  .mode-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #334155;
+    color: #fde68a;
+    font-weight: 700;
+  }
+
+  .stat-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    padding: 5px 11px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .stat-pill.atp-gold {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(217, 119, 6, 0.16));
+    border: 1.5px solid #fbbf24;
+    color: #fef08a;
+    font-size: 15px;
+    font-weight: 900;
+    padding: 5px 14px;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+    transition: transform 0.15s ease;
+  }
+
+  .stat-pill.atp-gold.pulse {
+    transform: scale(1.08);
+  }
+
+  .stat-pill.health {
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fecdd3;
+  }
+
+  .hud-btn {
+    border: none;
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .hud-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+
+  .hud-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-wave {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+  }
+
+  .btn-wave.early {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+  }
+
+  .btn-neutral {
+    background: #334155;
+    color: #f1f5f9;
+  }
+
+  .btn-neutral.active {
+    background: #0284c7;
+    color: #fff;
+  }
+
+  /* ================= 라운드 핵심 추천 & 상성 바 ================= */
+  .advisor-bar {
+    height: 36px;
+    background: #131c2e;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+    font-size: 12px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 19;
+  }
+
+  .advisor-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .wave-comp-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+
+  .comp-chip {
+    background: #1e293b;
+    border: 1px solid #334155;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11.5px;
+  }
+
+  .core-rec-pill {
+    background: linear-gradient(90deg, rgba(251, 191, 36, 0.2), rgba(56, 189, 248, 0.2));
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .type-chart-btn {
+    background: #263349;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 3px 9px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .type-chart-btn:hover {
+    background: #334155;
+  }
+
+  .type-chart-popover {
+    position: absolute;
+    top: 38px;
+    right: 14px;
+    width: 390px;
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+    z-index: 40;
+    display: none;
+  }
+
+  .type-chart-popover.open {
+    display: block;
+  }
+
+  .type-chart-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  .type-chart-table th, .type-chart-table td {
+    border: 1px solid #334155;
+    padding: 5px 4px;
+  }
+
+  .type-chart-table th {
+    background: #0f172a;
+    color: #cbd5e1;
+  }
+
+  .eff-weak { color: #fbbf24; font-weight: 900; }
+  .eff-norm { color: #38bdf8; font-weight: 700; }
+  .eff-res  { color: #64748b; }
+
+  /* ================= 메인 작업 영역 ================= */
+  .main-stage {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .left-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+  }
+
+  .canvas-wrapper {
+    flex: 1;
+    position: relative;
+    background: #121826;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  /* 보스 체력/외피 상단 배너 */
+  .boss-banner {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(440px, 88%);
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid #fb7185;
+    border-radius: 12px;
+    padding: 7px 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    display: none;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .boss-banner.visible {
+    display: block;
+  }
+
+  .boss-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 5px;
+    color: #fecdd3;
+  }
+
+  .boss-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 8px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill-hp {
+    height: 100%;
+    background: linear-gradient(90deg, #e11d48, #fb7185);
+    transition: width 0.08s linear;
+  }
+
+  .bar-fill-shield {
+    height: 100%;
+    background: linear-gradient(90deg, #d97706, #fbbf24);
+    transition: width 0.08s linear;
+  }
+
+  /* 슬롯 선택/건설 가이드 토스트 */
+  .guide-toast {
+    position: absolute;
+    bottom: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 12;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 능동 생체 스킬 도크 */
+  .bio-skills-dock {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+    z-index: 13;
+  }
+
+  .skill-btn {
+    background: rgba(30, 41, 59, 0.94);
+    border: 1.5px solid #475569;
+    color: #f8fafc;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    transition: all 0.15s ease;
+  }
+
+  .skill-btn:hover:not(:disabled) {
+    border-color: #38bdf8;
+    transform: translateY(-1px);
+  }
+
+  .skill-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .skill-cd {
+    background: #0f172a;
+    color: #38bdf8;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 10.5px;
+  }
+
+  /* ================= 하단 4대 소화 타워 건설 덱 ================= */
+  .bottom-deck {
+    height: 112px;
+    background: #172033;
+    border-top: 1px solid var(--border-subtle);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 8px 12px;
+    flex-shrink: 0;
+    z-index: 15;
+  }
+
+  .tower-card {
+    background: var(--bg-card);
+    border: 1.5px solid #334155;
+    border-radius: 12px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.14s ease;
+    text-align: left;
+  }
+
+  .tower-card:hover:not(.disabled) {
+    border-color: #38bdf8;
+    transform: translateY(-2px);
+    background: #2c3b54;
+  }
+
+  .tower-card.selected {
+    border-color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+  }
+
+  .tower-card.recommended {
+    border-color: rgba(251, 191, 36, 0.7);
+  }
+
+  .tower-card.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .rec-ribbon {
+    position: absolute;
+    top: -7px;
+    right: 8px;
+    background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 5px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #f8fafc;
+  }
+
+  .hotkey-badge {
+    font-size: 10px;
+    background: #0f172a;
+    color: #94a3b8;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+  }
+
+  .card-cost {
+    font-size: 12px;
+    font-weight: 900;
+    color: #fbbf24;
+  }
+
+  .card-strong {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.55);
+    display: inline-block;
+    width: fit-content;
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+
+  .afford-ok {
+    color: #34d399;
+    font-weight: 800;
+  }
+
+  .afford-no {
+    color: #fb7185;
+    font-weight: 700;
+  }
+
+  /* ================= 우측 인스펙터 패널 ================= */
+  .right-inspector {
+    width: 315px;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    padding: 11px;
+    gap: 9px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .panel-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 10px;
+  }
+
+  .panel-heading {
+    font-size: 12px;
+    font-weight: 800;
+    color: #cbd5e1;
+    margin-bottom: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .slot-zone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+
+  .zone-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e293b;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid #334155;
+  }
+
+  /* 선택된 타워 정보 */
+  .tower-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 8px;
+  }
+
+  .tower-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #0f172a;
+    border: 1.5px solid #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .tower-name-row {
+    font-size: 13.5px;
+    font-weight: 900;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .lv-pill {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #0284c7;
+    color: #fff;
+  }
+
+  .lv-pill.lv5 {
+    background: linear-gradient(90deg, #d97706, #f59e0b);
+    color: #0f172a;
+  }
+
+  .synergy-badge {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #fde047;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .stat-cell {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 5px;
+    text-align: center;
+  }
+
+  .stat-cell .lbl {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+
+  .stat-cell .val {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-top: 1px;
+  }
+
+  .target-ai-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .ai-btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 2px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .ai-btn.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  .upgrade-main-btn {
+    width: 100%;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 900;
+    cursor: pointer;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.3);
+    transition: all 0.15s ease;
+  }
+
+  .upgrade-main-btn:disabled {
+    background: #334155;
+    color: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .upgrade-sub {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.9;
+  }
+
+  /* Lv.5 A/B 초월 전문화 선택 카드 */
+  .transcend-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .transcend-card {
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    border-radius: 10px;
+    padding: 7px;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    transition: all 0.15s ease;
+  }
+
+  .transcend-card.route-a {
+    border-color: rgba(56, 189, 248, 0.65);
+  }
+
+  .transcend-card.route-b {
+    border-color: rgba(251, 191, 36, 0.65);
+  }
+
+  .transcend-card:hover:not(.disabled) {
+    transform: translateY(-2px);
+    background: #28354b;
+  }
+
+  .transcend-card.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .t-route-tag {
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+    display: inline-block;
+    width: fit-content;
+  }
+
+  .route-a .t-route-tag { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+  .route-b .t-route-tag { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+
+  .t-name {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.25;
+  }
+
+  .t-desc {
+    font-size: 10px;
+    color: #cbd5e1;
+    line-height: 1.3;
+  }
+
+  .t-cost {
+    font-size: 11px;
+    font-weight: 900;
+    color: #fbbf24;
+    margin-top: 2px;
+  }
+
+  .sell-btn {
+    width: 100%;
+    margin-top: 7px;
+    background: rgba(225, 29, 72, 0.16);
+    border: 1px solid rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+    border-radius: 8px;
+    padding: 5px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .sell-btn:hover {
+    background: rgba(225, 29, 72, 0.28);
+  }
+
+  .chain-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+
+  .chain-item {
+    background: #1e293b;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border-left: 3px solid #38bdf8;
+    line-height: 1.35;
+  }
+
+  /* ================= 모달 (시작 & 결과 리포트) ================= */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 13, 22, 0.86);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+
+  .modal-backdrop.hidden {
+    display: none;
+  }
+
+  .modal-card {
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    border-radius: 18px;
+    max-width: 620px;
+    width: 100%;
+    padding: 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+
+  .modal-title {
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-sub {
+    font-size: 13px;
+    color: #cbd5e1;
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .mode-card {
+    background: #263349;
+    border: 1.5px solid #475569;
+    border-radius: 13px;
+    padding: 13px 11px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mode-card:hover {
+    border-color: #38bdf8;
+    transform: translateY(-2px);
+    background: #2f3f59;
+  }
+
+  .mode-card.endless:hover {
+    border-color: #c084fc;
+  }
+
+  .mode-card h3 {
+    font-size: 14px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  .mode-card p {
+    font-size: 11.5px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+
+  .mvp-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+
+  .mvp-row {
+    background: #263349;
+    padding: 8px 11px;
+    border-radius: 10px;
+  }
+
+  .mvp-row-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 800;
+    margin-bottom: 5px;
+  }
+
+  .mvp-bar-bg {
+    height: 8px;
+    background: #0f172a;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .mvp-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- 상단 HUD -->
+  <header class="top-hud">
+    <div class="hud-group">
+      <div class="brand-badge">
+        <span>🧬 소화관 트랙 타워 디펜스</span>
+        <span class="mode-tag" id="hudModeLabel">표준 학습</span>
+      </div>
+      <div class="stat-pill atp-gold" id="atpBadge" title="보유 소화 에너지 (ATP)">
+        <span>⚡ ATP</span>
+        <span id="atpValue">180</span>
+      </div>
+      <div class="stat-pill health" title="소화 건강도 (미소화 음식물이 대장 끝에 도달하면 감소)">
+        <span>❤️ 건강도</span>
+        <span id="healthValue">20 / 20</span>
+      </div>
+      <div class="stat-pill" title="진행 라운드">
+        <span>🌊 라운드</span>
+        <span id="waveValue">0 / 5</span>
+      </div>
+      <div class="stat-pill" id="endlessBestPill" style="display:none; color:#e9d5ff;">
+        <span>🏆 최고</span>
+        <span id="endlessBestValue">0R</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="hud-btn btn-wave" id="nextWaveBtn">▶ 1라운드 시작</button>
+      <button class="hud-btn btn-neutral" id="speedBtn">⏩ 1x</button>
+      <button class="hud-btn btn-neutral" id="pauseBtn">⏸ 일시정지</button>
+      <button class="hud-btn btn-neutral" id="soundBtn">🔊 효과음</button>
+      <button class="hud-btn btn-neutral" id="resetBtn">🔄 모드</button>
+    </div>
+  </header>
+
+  <!-- 라운드 핵심 추천 & 상성 가이드 바 -->
+  <div class="advisor-bar">
+    <div class="advisor-left">
+      <div class="wave-comp-badges" id="waveCompBadges">
+        <span>다음 식단:</span>
+        <span class="comp-chip">🌾 탄수화물 100%</span>
+      </div>
+      <div class="core-rec-pill" id="coreRecText">
+        이번 라운드 핵심 추천 👉 💧 침샘(아밀레이스)
+      </div>
+    </div>
+    <div>
+      <button class="type-chart-btn" id="toggleChartBtn">📊 소화 효소 상성표</button>
+    </div>
+
+    <!-- 상성표 팝오버 -->
+    <div class="type-chart-popover" id="typeChartPopover">
+      <div style="font-size:12.5px; font-weight:900; color:#f8fafc; display:flex; justify-content:space-between;">
+        <span>🔬 3대 영양소 ↔ 소화 효소 상성표</span>
+        <span style="color:#94a3b8; font-size:11px;">클릭하여 닫기</span>
+      </div>
+      <table class="type-chart-table">
+        <thead>
+          <tr>
+            <th>소화 타워</th>
+            <th>🌾 탄수화물</th>
+            <th>🥩 단백질</th>
+            <th>🧈 지방</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>💧 침샘 (아밀레이스)</strong></td>
+            <td class="eff-weak">약점 1.75x</td>
+            <td class="eff-res">저항 0.65x</td>
+            <td class="eff-res">저항 0.65x</td>
+          </tr>
+          <tr>
+            <td><strong>🧪 위샘 (펩신·염산)</strong></td>
+            <td class="eff-res">저항 0.65x</td>
+            <td class="eff-weak">약점 1.75x</td>
+            <td class="eff-res">저항 0.65x</td>
+          </tr>
+          <tr>
+            <td><strong>💛 쓸개·융털 (리파아제)</strong></td>
+            <td class="eff-res">저항 0.65x</td>
+            <td class="eff-res">저항 0.65x</td>
+            <td class="eff-weak">약점 1.75x</td>
+          </tr>
+          <tr>
+            <td><strong>⚗️ 이자·장샘 (3대 효소)</strong></td>
+            <td class="eff-norm">안정 1.15x</td>
+            <td class="eff-norm">안정 1.15x</td>
+            <td class="eff-norm">안정 1.15x</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:11px; color:#94a3b8; margin-top:7px; line-height:1.4;">
+        💡 <strong>해부학적 기관 명당 보너스:</strong> 각 효소가 분비되는 본래 구역(입·식도 / 위 / 소장) 슬롯에 배치하면 공격 효율이 <strong>+15%</strong> 추가 상승합니다!
+      </p>
+    </div>
+  </div>
+
+  <!-- 메인 스테이지 -->
+  <div class="main-stage">
+    <div class="left-column">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 보스 상단 체력바 -->
+        <div class="boss-banner" id="bossBanner">
+          <div class="boss-header">
+            <span id="bossNameLabel">👑 1R 보스: 왕왕 왕만두</span>
+            <span id="bossHpLabel">800 / 800</span>
+          </div>
+          <div class="boss-bars">
+            <div class="bar-track">
+              <div class="bar-fill-hp" id="bossHpFill" style="width:100%;"></div>
+            </div>
+            <div class="bar-track" id="bossShieldTrack" style="height:6px; display:none;">
+              <div class="bar-fill-shield" id="bossShieldFill" style="width:100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 슬롯 선택/건설 안내 토스트 -->
+        <div class="guide-toast" id="guideToast">
+          💡 맵 위의 빈 슬롯을 클릭한 뒤 하단 타워를 고르거나, 타워를 먼저 선택 후 원하는 슬롯에 배치하세요!
+        </div>
+
+        <!-- 능동 생체 스킬 도크 -->
+        <div class="bio-skills-dock">
+          <button class="skill-btn" id="skillPeristalsisBtn" title="소화관 연동 운동으로 음식물을 뒤로 밀어내고 1.5초 기절시킵니다">
+            <span>🌊 연동 운동 가속</span>
+            <span class="skill-cd" id="skillPeristalsisCd">준비됨</span>
+          </button>
+          <button class="skill-btn" id="skillSurgeBtn" title="6초간 모든 소화 효소 타워의 분비 속도가 45% 증가합니다">
+            <span>⚡ 효소 분비 촉진</span>
+            <span class="skill-cd" id="skillSurgeCd">준비됨</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 하단 4대 소화 타워 덱 -->
+      <div class="bottom-deck" id="towerDeck"></div>
+    </div>
+
+    <!-- 우측 인스펙터 패널 -->
+    <aside class="right-inspector">
+      <!-- 슬롯/타워 미선택 시 안내 -->
+      <div class="panel-box" id="emptyInspectorBox">
+        <div class="panel-heading">
+          <span>📍 소화관 전략 슬롯 안내 (총 12슬롯)</span>
+        </div>
+        <p style="font-size:11.5px; color:#cbd5e1; line-height:1.45; margin-bottom:8px;">
+          원하는 <strong>빈 원형 슬롯</strong>을 클릭해 건설 자리를 고르세요! 각 구역에 맞는 소화 기관을 배치하면 <strong>명당 보너스(+15%)</strong>가 발동합니다.
+        </p>
+        <div class="slot-zone-list">
+          <div class="zone-row">
+            <span>👄 <strong>입·식도 구역</strong> (3슬롯)</span>
+            <span style="color:#38bdf8; font-weight:800;">💧 침샘 +15%</span>
+          </div>
+          <div class="zone-row">
+            <span>🫁 <strong>위 구역</strong> (3슬롯)</span>
+            <span style="color:#fb7185; font-weight:800;">🧪 위샘 +15%</span>
+          </div>
+          <div class="zone-row">
+            <span>🌀 <strong>소장 구역</strong> (6슬롯)</span>
+            <span style="color:#fbbf24; font-weight:800;">💛쓸개 · ⚗️이자 +15%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 선택된 타워 상세 인스펙터 -->
+      <div class="panel-box" id="towerInspectorBox" style="display:none;">
+        <div class="tower-header">
+          <div class="tower-avatar" id="inspAvatar">💧</div>
+          <div>
+            <div class="tower-name-row">
+              <span id="inspName">침샘 아밀레이스</span>
+              <span class="lv-pill" id="inspLvPill">Lv.1</span>
+            </div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:2px;" id="inspZoneText">👄 입·식도 구역 슬롯</div>
+            <div class="synergy-badge" id="inspSynergyBadge" style="display:none;">✨ 기관 명당 보너스 +15%</div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-cell">
+            <div class="lbl">분해력</div>
+            <div class="val" id="inspDmg">24</div>
+          </div>
+          <div class="stat-cell">
+            <div class="lbl">분비 속도</div>
+            <div class="val" id="inspSpd">1.1/s</div>
+          </div>
+          <div class="stat-cell">
+            <div class="lbl">누적 소화</div>
+            <div class="val" id="inspTotalDmg" style="color:#34d399;">0</div>
+          </div>
+        </div>
+
+        <div class="panel-heading" style="margin-bottom:4px;">
+          <span>🎯 표적 우선순위 AI</span>
+        </div>
+        <div class="target-ai-row" id="targetAiRow">
+          <button class="ai-btn active" data-mode="first">선두</button>
+          <button class="ai-btn" data-mode="strong">강적</button>
+          <button class="ai-btn" data-mode="shield">외피·기름</button>
+          <button class="ai-btn" data-mode="last">후미</button>
+        </div>
+
+        <!-- 일반 강화 버튼 (Lv.1 ~ Lv.3 -> Lv.4) -->
+        <div id="standardUpgradeArea">
+          <button class="upgrade-main-btn" id="upgradeBtn">
+            <span id="upgradeBtnTitle">▲ Lv.2 업그레이드</span>
+            <span class="upgrade-sub" id="upgradeBtnSub">필요 55 ATP / 보유 180 ATP</span>
+          </button>
+        </div>
+
+        <!-- Lv.4 -> Lv.5 초월 전문화 A/B 선택 영역 -->
+        <div id="transcendChoiceArea" style="display:none;">
+          <div class="panel-heading" style="color:#fbbf24; margin-bottom:4px;">
+            <span>🌟 Lv.5 초월 궁극체 선택</span>
+          </div>
+          <div class="transcend-grid" id="transcendGrid"></div>
+        </div>
+
+        <button class="sell-btn" id="sellBtn">♻️ 타워 철거 및 ATP 회수 (+44 ATP)</button>
+      </div>
+
+      <!-- 3대 소화 효소 연쇄 반응 가이드 -->
+      <div class="panel-box">
+        <div class="panel-heading">
+          <span>⚡ 3대 효소 연쇄 반응 (쿨다운 5.5초)</span>
+        </div>
+        <div class="chain-list">
+          <div class="chain-item" style="border-left-color:#38bdf8;">
+            <strong>❄️ 당분 쇄빙 충격파:</strong> [침샘]이 탄수화물 외피 파괴 시 주변 적에게 쇄빙 피해 및 1.2초 둔화
+          </div>
+          <div class="chain-item" style="border-left-color:#fb7185;">
+            <strong>🧪 산성 변성 연쇄 절단:</strong> [위샘]으로 산성 변성된 적을 [이자·장샘]이 타격 시 1.35배 치명타 + 주변 전이
+          </div>
+          <div class="chain-item" style="border-left-color:#fbbf24;">
+            <strong>💥 유화 미셀 폭발:</strong> [쓸개·융털]로 지방 기름막이 유화된 적 타격 시 범위 유화 폭발 발생
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 시작 모드 선택 모달 -->
+<div class="modal-backdrop" id="startModal">
+  <div class="modal-card">
+    <div class="modal-title">🧬 소화관 트랙 타워 디펜스</div>
+    <p class="modal-sub">
+      입 → 식도 → 위 → 소장 → 대장으로 이동하는 음식물 덩어리를 소화 효소 타워로 분해하세요!<br/>
+      맵 위의 <strong>12개 전략 슬롯</strong> 중 원하는 자리를 골라 배치하고, <strong>영양소 상성(1.75배 약점)</strong>과 <strong>Lv.5 초월 궁극체</strong>를 활용해 보세요.
+    </p>
+    <div class="mode-grid">
+      <div class="mode-card" data-start-mode="standard">
+        <h3>🌱 표준 학습 모드</h3>
+        <p>총 5라운드 구성. 소화 기관별 상성과 슬롯 배치를 익히기 좋은 쾌적한 난이도입니다.</p>
+      </div>
+      <div class="mode-card" data-start-mode="master">
+        <h3>🔥 심화 마스터 모드</h3>
+        <p>총 5라운드 구성. 고밀도 외피와 지방 코팅 음식물이 강화되어 전략적 조합이 중요합니다.</p>
+      </div>
+      <div class="mode-card endless" data-start-mode="endless">
+        <h3>♾️ 무한 도전 모드</h3>
+        <p>5라운드 이후 6R~∞까지 끝없이 몰려오는 야식 웨이브를 막아내며 최고 라운드에 도전합니다.</p>
+      </div>
+    </div>
+    <div style="font-size:11.5px; color:#94a3b8; text-align:right;">
+      💡 단축키: <strong>1~4</strong> 타워 선택 · <strong>Space</strong> 웨이브 시작 · <strong>ESC</strong> 선택 해제
+    </div>
+  </div>
+</div>
+
+<!-- 종료 / 승리 MVP 리포트 모달 -->
+<div class="modal-backdrop hidden" id="resultModal">
+  <div class="modal-card">
+    <div class="modal-title" id="resultTitle">🏆 소화 시뮬레이션 완료!</div>
+    <p class="modal-sub" id="resultDesc">모든 음식물 영양소를 성공적으로 분해했습니다.</p>
+    <div style="font-size:12.5px; font-weight:800; color:#fbbf24;">📊 소화 기관별 누적 분해 기여도 리포트</div>
+    <div class="mvp-bars" id="mvpBars"></div>
+    <div class="modal-actions">
+      <button class="hud-btn btn-wave" id="continueEndlessBtn" style="display:none;">♾️ 무한 모드(6R~) 계속 도전</button>
+      <button class="hud-btn btn-neutral active" id="restartModalBtn">🔄 새 게임 시작</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+     1. Web Audio API 합성 효과음 (외부 사운드 URL 미사용)
+     ========================================================================== */
+  const SoundFX = {
+    ctx: null,
+    muted: false,
+    ensure() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    },
+    play(type) {
+      if (this.muted) return;
+      this.ensure();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      if (type === 'build') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else if (type === 'upgrade') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.07);
+        osc.frequency.setValueAtTime(659, now + 0.14);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'shoot') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.06);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === 'chain') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.18);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'skill') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.3);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } else if (type === 'hurt') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(85, now + 0.25);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+    }
+  };
+
+  /* ==========================================================================
+     2. 소화 효소 타워 & 3대 영양소 상성 데이터 정의
+     ========================================================================== */
+  const NUTRIENT_INFO = {
+    carb:    { name: '탄수화물', icon: '🌾', color: '#38bdf8' },
+    protein: { name: '단백질',   icon: '🥩', color: '#fb7185' },
+    fat:     { name: '지방',     color: '#fbbf24', icon: '🧈' },
+    hybrid:  { name: '3대 복합', icon: '👑', color: '#c084fc' }
+  };
+
+  const TOWER_DEFS = {
+    saliva: {
+      id: 'saliva',
+      hotkey: '1',
+      name: '침샘 아밀레이스',
+      shortName: '침샘',
+      icon: '💧',
+      color: '#38bdf8',
+      nativeZone: 'mouth',
+      strongAgainst: 'carb',
+      strongLabel: '🌾 탄수화물 1.75x',
+      cost: 55,
+      upgradeCosts: [0, 55, 75, 105, 145],
+      damage: 24,
+      fireRate: 1.15,
+      range: 145,
+      projSpeed: 430,
+      ultimates: {
+        A: {
+          name: '극저온 아밀레이스 캐논',
+          desc: '관통 냉기 광선으로 탄수화물 외피 2.2배 분쇄 + 1.5초 빙결',
+          weapon: '❄️ 관통 빙결 레이저'
+        },
+        B: {
+          name: '고압 연쇄 침샘 터빈',
+          desc: '분비 속도 +45% 증가 & 3회 도탄 탄환으로 다수 적 동시 타격',
+          weapon: '🔱 3연쇄 도탄 탄환'
+        }
+      }
+    },
+    gastric: {
+      id: 'gastric',
+      hotkey: '2',
+      name: '위샘 펩신·염산',
+      shortName: '위샘',
+      icon: '🧪',
+      color: '#fb7185',
+      nativeZone: 'stomach',
+      strongAgainst: 'protein',
+      strongLabel: '🥩 단백질 1.75x',
+      cost: 65,
+      upgradeCosts: [0, 65, 85, 115, 155],
+      damage: 32,
+      fireRate: 0.95,
+      range: 142,
+      projSpeed: 390,
+      ultimates: {
+        A: {
+          name: '초강산 HCl 부식 폭격',
+          desc: '착탄 지점 강산 웅덩이 폭발 + 방어막 무시 지속 부식 피해',
+          weapon: '🌋 강산 유성 폭격'
+        },
+        B: {
+          name: '초활성 펩신 처형 칼날',
+          desc: '단백질 및 체력 50% 이하 적에게 2.4배 치명타 연타 발동',
+          weapon: '⚔️ 쌍날 펩신 참격'
+        }
+      }
+    },
+    bile: {
+      id: 'bile',
+      hotkey: '3',
+      name: '쓸개·융털 리파아제',
+      shortName: '쓸개·융털',
+      icon: '💛',
+      color: '#fbbf24',
+      nativeZone: 'intestine',
+      strongAgainst: 'fat',
+      strongLabel: '🧈 지방 1.75x',
+      cost: 65,
+      upgradeCosts: [0, 65, 85, 115, 155],
+      damage: 27,
+      fireRate: 1.05,
+      range: 148,
+      projSpeed: 410,
+      ultimates: {
+        A: {
+          name: '초신성 담즙 유화포',
+          desc: '광역 유화 파동으로 주변 모든 기름막 제거 + 미셀 연쇄 폭발',
+          weapon: '💥 광역 유화 파동포'
+        },
+        B: {
+          name: '황금 융털 ATP 흡수탑',
+          desc: '리파아제 고속 분사 & 적 처치 시 추가 +6 ATP 보너스 획득',
+          weapon: '🌟 황금 소용돌이 빔'
+        }
+      }
+    },
+    pancreas: {
+      id: 'pancreas',
+      hotkey: '4',
+      name: '이자·장샘 복합효소',
+      shortName: '이자·장샘',
+      icon: '⚗️',
+      color: '#c084fc',
+      nativeZone: 'intestine',
+      strongAgainst: 'all',
+      strongLabel: '🌟 전 영양소 1.15x',
+      cost: 75,
+      upgradeCosts: [0, 75, 95, 125, 165],
+      damage: 28,
+      fireRate: 1.25,
+      range: 158,
+      projSpeed: 450,
+      ultimates: {
+        A: {
+          name: '트립신 연쇄 번개 폭풍',
+          desc: '모든 효소 연쇄 반응 위력 1.6배 증폭 + 주변 3체 연쇄 번개',
+          weapon: '⚡ 3연쇄 번개 폭풍'
+        },
+        B: {
+          name: '3대 효소 초신속 분사기',
+          desc: '분비 속도 +65% 폭증으로 3대 영양소를 전천후 초고속 분해',
+          weapon: '🚀 3원소 초고속 연사'
+        }
+      }
+    }
+  };
+
+  function getEffectiveness(towerId, nutrient) {
+    const def = TOWER_DEFS[towerId];
+    if (def.strongAgainst === 'all') {
+      return { mult: 1.15, tag: 'normal' };
+    }
+    if (nutrient === 'hybrid') {
+      return { mult: 1.1, tag: 'normal' };
+    }
+    if (def.strongAgainst === nutrient) {
+      return { mult: 1.75, tag: 'weak' };
+    }
+    return { mult: 0.65, tag: 'resist' };
+  }
+
+  /* ==========================================================================
+     3. 음식물 적 7종 & 5종 라운드 보스 정의
+     ========================================================================== */
+  const ENEMY_TYPES = {
+    riceball: {
+      name: '찹쌀 주먹밥',
+      nutrient: 'carb',
+      hp: 85,
+      shield: 0,
+      fatCoat: false,
+      speed: 56,
+      reward: 14,
+      radius: 17
+    },
+    tteok: {
+      name: '매콤 떡꼬치',
+      nutrient: 'carb',
+      hp: 105,
+      shield: 45,
+      fatCoat: false,
+      speed: 50,
+      reward: 17,
+      radius: 19
+    },
+    donut: {
+      name: '초코 글레이즈 도넛',
+      nutrient: 'fat',
+      hp: 100,
+      shield: 0,
+      fatCoat: true,
+      speed: 62,
+      reward: 18,
+      radius: 18
+    },
+    croissant: {
+      name: '황금 버터 크루아상',
+      nutrient: 'fat',
+      hp: 130,
+      shield: 35,
+      fatCoat: true,
+      speed: 54,
+      reward: 21,
+      radius: 20
+    },
+    chicken: {
+      name: '바삭 치킨 다리',
+      nutrient: 'protein',
+      hp: 155,
+      shield: 0,
+      fatCoat: false,
+      speed: 48,
+      reward: 22,
+      radius: 20
+    },
+    burger: {
+      name: '더블 치즈버거',
+      nutrient: 'protein',
+      hp: 215,
+      shield: 50,
+      fatCoat: true,
+      speed: 43,
+      reward: 27,
+      radius: 22
+    },
+    steak: {
+      name: '숙성 등심 스테이크',
+      nutrient: 'protein',
+      hp: 280,
+      shield: 0,
+      fatCoat: false,
+      speed: 40,
+      reward: 32,
+      radius: 23
+    },
+    // 5종 라운드 고유 보스
+    boss_dumpling: {
+      name: '👑 1R 보스: 왕왕 왕만두',
+      nutrient: 'carb',
+      hp: 760,
+      shield: 220,
+      fatCoat: false,
+      speed: 33,
+      reward: 85,
+      radius: 31,
+      isBoss: true
+    },
+    boss_pork: {
+      name: '👑 2R 보스: 통삼겹 바비큐',
+      nutrient: 'fat',
+      hp: 1180,
+      shield: 280,
+      fatCoat: true,
+      speed: 31,
+      reward: 105,
+      radius: 33,
+      isBoss: true
+    },
+    boss_megaburger: {
+      name: '👑 3R 보스: 트리플 메가 버거',
+      nutrient: 'protein',
+      hp: 1680,
+      shield: 380,
+      fatCoat: true,
+      speed: 30,
+      reward: 125,
+      radius: 35,
+      isBoss: true
+    },
+    boss_pasta: {
+      name: '👑 4R 보스: 매콤 크림 파스타',
+      nutrient: 'hybrid',
+      hp: 2250,
+      shield: 450,
+      fatCoat: true,
+      speed: 32,
+      reward: 145,
+      radius: 36,
+      isBoss: true
+    },
+    boss_tray: {
+      name: '👑 5R 최종 보스: 특대 급식 모듬 정식',
+      nutrient: 'hybrid',
+      hp: 3100,
+      shield: 620,
+      fatCoat: true,
+      speed: 28,
+      reward: 200,
+      radius: 40,
+      isBoss: true
+    }
+  };
+
+  /* ==========================================================================
+     4. 해부학적 소화관 경로 & 12개 전략 슬롯 좌표 (가상 좌표계 1000 x 620)
+     ========================================================================== */
+  const MAP_W = 1000;
+  const MAP_H = 620;
+
+  // 입 -> 식도 -> J자형 위 -> 구불구불 소장 -> 대장 출구
+  const PATH_POINTS = [
+    { x: 92,  y: 105 },  // 0: 입(구강)
+    { x: 205, y: 105 },  // 1: 인두/식도 상단
+    { x: 215, y: 245 },  // 2: 식도 하단
+    { x: 170, y: 345 },  // 3: 위(Stomach) 대만 상부
+    { x: 205, y: 465 },  // 4: 위 유문부
+    { x: 335, y: 455 },  // 5: 십이지장
+    { x: 365, y: 270 },  // 6: 소장 상부 루프 1
+    { x: 495, y: 270 },  // 7: 소장 루프 2
+    { x: 495, y: 485 },  // 8: 소장 루프 3
+    { x: 635, y: 485 },  // 9: 소장 루프 4
+    { x: 635, y: 260 },  // 10: 소장 루프 5
+    { x: 775, y: 260 },  // 11: 소장 말단(회장)
+    { x: 775, y: 495 },  // 12: 대장 상행결장 시작
+    { x: 905, y: 495 },  // 13: 대장 하부
+    { x: 905, y: 135 }   // 14: 대장 수분 흡수 출구
+  ];
+
+  // 12개 전략 슬롯 (입·식도 3개, 위 3개, 소장 6개)
+  const INITIAL_SLOTS = [
+    // 입·식도 구역 (침샘 명당)
+    { id: 0, x: 145, y: 178, zone: 'mouth', zoneLabel: '👄 입·식도 구역' },
+    { id: 1, x: 280, y: 155, zone: 'mouth', zoneLabel: '👄 입·식도 구역' },
+    { id: 2, x: 135, y: 265, zone: 'mouth', zoneLabel: '👄 입·식도 구역' },
+    // 위 구역 (위샘 명당)
+    { id: 3, x: 265, y: 355, zone: 'stomach', zoneLabel: '🫁 위 구역' },
+    { id: 4, x: 118, y: 435, zone: 'stomach', zoneLabel: '🫁 위 구역' },
+    { id: 5, x: 275, y: 530, zone: 'stomach', zoneLabel: '🫁 위 구역' },
+    // 소장 구역 (쓸개·융털 / 이자·장샘 명당)
+    { id: 6, x: 430, y: 365, zone: 'intestine', zoneLabel: '🌀 소장 구역' },
+    { id: 7, x: 430, y: 545, zone: 'intestine', zoneLabel: '🌀 소장 구역' },
+    { id: 8, x: 565, y: 375, zone: 'intestine', zoneLabel: '🌀 소장 구역' },
+    { id: 9, x: 565, y: 195, zone: 'intestine', zoneLabel: '🌀 소장 구역' },
+    { id: 10, x: 705, y: 365, zone: 'intestine', zoneLabel: '🌀 소장 구역' },
+    { id: 11, x: 840, y: 350, zone: 'intestine', zoneLabel: '🌀 소장 구역' }
+  ];
+
+  // 경로 길이 사전 계산
+  const PATH_SEGMENTS = [];
+  let TOTAL_PATH_LEN = 0;
+  for (let i = 0; i < PATH_POINTS.length - 1; i++) {
+    const a = PATH_POINTS[i];
+    const b = PATH_POINTS[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    PATH_SEGMENTS.push({ a, b, len, startDist: TOTAL_PATH_LEN });
+    TOTAL_PATH_LEN += len;
+  }
+
+  function getPointAtDist(dist) {
+    if (dist <= 0) return { x: PATH_POINTS[0].x, y: PATH_POINTS[0].y, angle: 0 };
+    if (dist >= TOTAL_PATH_LEN) {
+      const last = PATH_POINTS[PATH_POINTS.length - 1];
+      return { x: last.x, y: last.y, angle: -Math.PI / 2 };
+    }
+    for (let i = 0; i < PATH_SEGMENTS.length; i++) {
+      const seg = PATH_SEGMENTS[i];
+      if (dist <= seg.startDist + seg.len) {
+        const t = (dist - seg.startDist) / seg.len;
+        return {
+          x: seg.a.x + (seg.b.x - seg.a.x) * t,
+          y: seg.a.y + (seg.b.y - seg.a.y) * t,
+          angle: Math.atan2(seg.b.y - seg.a.y, seg.b.x - seg.a.x)
+        };
+      }
+    }
+    return { x: PATH_POINTS[0].x, y: PATH_POINTS[0].y, angle: 0 };
+  }
+
+  /* ==========================================================================
+     5. 게임 상태 관리
+     ========================================================================== */
+  const state = {
+    mode: 'standard', // 'standard' | 'master' | 'endless'
+    running: false,
+    paused: false,
+    speed: 1,
+    atp: 180,
+    health: 20,
+    maxHealth: 20,
+    wave: 0,
+    waveActive: false,
+    earlyCallBonus: 0,
+    endlessBest: Number(localStorage.getItem('digestive_td_endless_best') || 0),
+    slots: [],
+    selectedSlotId: null,
+    pendingTowerId: null, // 하단 타워를 먼저 클릭해 슬롯을 고르는 상태
+    hoveredSlotId: null,
+    enemies: [],
+    spawnQueue: [],
+    spawnTimer: 0,
+    projectiles: [],
+    particles: [],
+    floatingTexts: [],
+    lightningArcs: [],
+    skills: {
+      peristalsis: { cd: 0, maxCd: 18 },
+      surge: { cd: 0, maxCd: 22, activeTimer: 0 }
+    },
+    organStats: {
+      saliva: 0,
+      gastric: 0,
+      bile: 0,
+      pancreas: 0
+    },
+    time: 0
+  };
+
+  /* ==========================================================================
+     6. 라운드 웨이브 편성 & 핵심 추천 분석기
+     ========================================================================== */
+  function generateWavePlan(waveNum) {
+    const plan = [];
+    const addBatch = (type, count, interval) => {
+      for (let i = 0; i < count; i++) {
+        plan.push({ type, delay: i === 0 ? 0.6 : interval });
+      }
+    };
+
+    if (waveNum === 1) {
+      addBatch('riceball', 5, 1.15);
+      addBatch('tteok', 4, 1.25);
+      addBatch('boss_dumpling', 1, 1.8);
+    } else if (waveNum === 2) {
+      addBatch('tteok', 4, 1.05);
+      addBatch('donut', 5, 1.0);
+      addBatch('croissant', 3, 1.15);
+      addBatch('boss_pork', 1, 1.8);
+    } else if (waveNum === 3) {
+      addBatch('chicken', 5, 1.05);
+      addBatch('croissant', 4, 1.0);
+      addBatch('burger', 4, 1.25);
+      addBatch('boss_megaburger', 1, 1.9);
+    } else if (waveNum === 4) {
+      addBatch('burger', 5, 1.05);
+      addBatch('steak', 5, 1.15);
+      addBatch('donut', 4, 0.95);
+      addBatch('boss_pasta', 1, 1.9);
+    } else if (waveNum === 5) {
+      addBatch('tteok', 5, 0.85);
+      addBatch('croissant', 5, 0.9);
+      addBatch('burger', 5, 1.0);
+      addBatch('steak', 5, 1.05);
+      addBatch('boss_tray', 1, 2.0);
+    } else {
+      // 무한 모드 (6R~∞)
+      const cycle = ((waveNum - 1) % 5) + 1;
+      const countScale = Math.min(8, 4 + Math.floor((waveNum - 5) / 2));
+      addBatch('tteok', countScale, 0.78);
+      addBatch('croissant', countScale, 0.82);
+      addBatch('burger', countScale, 0.92);
+      addBatch('steak', countScale, 0.95);
+      const bossMap = ['boss_dumpling', 'boss_pork', 'boss_megaburger', 'boss_pasta', 'boss_tray'];
+      addBatch(bossMap[cycle - 1], 1, 1.8);
+    }
+    return plan;
+  }
+
+  function analyzeWaveComposition(waveNum) {
+    const targetWave = Math.max(1, waveNum);
+    const plan = generateWavePlan(targetWave);
+    const counts = { carb: 0, protein: 0, fat: 0 };
+    let total = 0;
+
+    plan.forEach(item => {
+      const def = ENEMY_TYPES[item.type];
+      if (def.nutrient === 'hybrid') {
+        counts.carb += 1;
+        counts.protein += 1;
+        counts.fat += 1;
+        total += 3;
+      } else {
+        counts[def.nutrient] += 1;
+        total += 1;
+      }
+    });
+
+    const pct = {
+      carb: Math.round((counts.carb / total) * 100),
+      protein: Math.round((counts.protein / total) * 100),
+      fat: Math.round((counts.fat / total) * 100)
+    };
+
+    const recommended = [];
+    if (pct.carb >= 35) recommended.push('saliva');
+    if (pct.protein >= 35) recommended.push('gastric');
+    if (pct.fat >= 35) recommended.push('bile');
+    if (targetWave >= 4 || recommended.length === 0) recommended.push('pancreas');
+
+    return { waveNum: targetWave, pct, recommended };
+  }
+
+  /* ==========================================================================
+     7. Canvas 초기화 및 좌표 변환
+     ========================================================================== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const canvasWrapper = document.getElementById('canvasWrapper');
+
+  let viewScale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  function resizeCanvas() {
+    const rect = canvasWrapper.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    viewScale = Math.min(rect.width / MAP_W, rect.height / MAP_H);
+    offsetX = (rect.width - MAP_W * viewScale) / 2;
+    offsetY = (rect.height - MAP_H * viewScale) / 2;
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
+  function screenToMap(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    return {
+      x: (sx - offsetX) / viewScale,
+      y: (sy - offsetY) / viewScale
+    };
+  }
+
+  /* ==========================================================================
+     8. 타워 건설 / 슬롯 선택 / 업그레이드 / 초월 진화 로직
+     ========================================================================== */
+  function isSlotSynergy(slot, towerId) {
+    return TOWER_DEFS[towerId].nativeZone === slot.zone;
+  }
+
+  function getTowerComputedStats(tower, slot) {
+    const def = TOWER_DEFS[tower.type];
+    const lv = tower.level;
+    const synergyMult = isSlotSynergy(slot, tower.type) ? 1.15 : 1.0;
+
+    let dmg = def.damage * Math.pow(1.42, lv - 1) * synergyMult;
+    let rate = def.fireRate * (1 + (lv - 1) * 0.12);
+    let range = def.range + (lv - 1) * 10;
+
+    if (lv === 5) {
+      dmg *= 1.35;
+      range += 18;
+      if (tower.type === 'saliva' && tower.route === 'B') rate *= 1.45;
+      if (tower.type === 'pancreas' && tower.route === 'B') rate *= 1.65;
+    }
+
+    if (state.skills.surge.activeTimer > 0) {
+      rate *= 1.45;
+    }
+
+    return {
+      damage: Math.round(dmg),
+      fireRate: Number(rate.toFixed(2)),
+      range: Math.round(range)
+    };
+  }
+
+  function canTowerUpgrade(tower) {
+    if (!tower || tower.level >= 5) return false;
+    const def = TOWER_DEFS[tower.type];
+    const cost = def.upgradeCosts[tower.level];
+    return state.atp >= cost;
+  }
+
+  function buildTowerOnSlot(slotId, towerType) {
+    const slot = state.slots[slotId];
+    if (!slot || slot.tower) return false;
+    const def = TOWER_DEFS[towerType];
+    if (!def || state.atp < def.cost) {
+      updateGuideToast(`⚠️ ATP가 부족합니다! (${def.cost} ATP 필요)`);
+      return false;
+    }
+
+    state.atp -= def.cost;
+    pulseAtpBadge();
+    SoundFX.play('build');
+
+    const synergy = isSlotSynergy(slot, towerType);
+    slot.tower = {
+      type: towerType,
+      level: 1,
+      route: null,
+      targetMode: 'first',
+      cooldown: 0,
+      angle: 0,
+      recoil: 0,
+      totalDamage: 0,
+      spentAtp: def.cost
+    };
+
+    state.selectedSlotId = slot.id;
+    state.pendingTowerId = null;
+
+    spawnBurstParticles(slot.x, slot.y, def.color, 18);
+    if (synergy) {
+      addFloatingText(slot.x, slot.y - 26, '✨ 기관 명당 +15%!', '#fde047');
+    }
+
+    updateAllUI();
+    return true;
+  }
+
+  function upgradeSelectedTower(routeChoice = null) {
+    const slot = state.slots[state.selectedSlotId];
+    if (!slot || !slot.tower || slot.tower.level >= 5) return;
+
+    const tower = slot.tower;
+    const def = TOWER_DEFS[tower.type];
+    const cost = def.upgradeCosts[tower.level];
+
+    if (state.atp < cost) return;
+    if (tower.level === 4 && !routeChoice) return;
+
+    state.atp -= cost;
+    tower.spentAtp += cost;
+    tower.level += 1;
+    if (tower.level === 5) {
+      tower.route = routeChoice;
+    }
+
+    pulseAtpBadge();
+    SoundFX.play('upgrade');
+    spawnBurstParticles(slot.x, slot.y, tower.level === 5 ? '#fbbf24' : def.color, 24);
+    addFloatingText(
+      slot.x,
+      slot.y - 28,
+      tower.level === 5 ? `🌟 Lv.5 초월 궁극체!` : `▲ Lv.${tower.level} 강화!`,
+      '#fde047'
+    );
+
+    updateAllUI();
+  }
+
+  function sellSelectedTower() {
+    const slot = state.slots[state.selectedSlotId];
+    if (!slot || !slot.tower) return;
+
+    const refund = Math.round(slot.tower.spentAtp * 0.8);
+    state.atp += refund;
+    pulseAtpBadge();
+    SoundFX.play('build');
+
+    addFloatingText(slot.x, slot.y - 20, `+${refund} ATP 회수`, '#34d399');
+    slot.tower = null;
+    updateAllUI();
+  }
+
+  /* ==========================================================================
+     9. 게임 시작 / 라운드 시작 / 스킬 발동
+     ========================================================================== */
+  function startNewGame(mode) {
+    SoundFX.ensure();
+    state.mode = mode;
+    state.running = true;
+    state.paused = false;
+    state.speed = 1;
+    state.atp = mode === 'master' ? 165 : 180;
+    state.health = 20;
+    state.maxHealth = 20;
+    state.wave = 0;
+    state.waveActive = false;
+    state.earlyCallBonus = 0;
+    state.slots = INITIAL_SLOTS.map(s => ({ ...s, tower: null }));
+    state.selectedSlotId = null;
+    state.pendingTowerId = null;
+    state.hoveredSlotId = null;
+    state.enemies = [];
+    state.spawnQueue = [];
+    state.spawnTimer = 0;
+    state.projectiles = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    state.lightningArcs = [];
+    state.skills.peristalsis.cd = 0;
+    state.skills.surge.cd = 0;
+    state.skills.surge.activeTimer = 0;
+    state.organStats = { saliva: 0, gastric: 0, bile: 0, pancreas: 0 };
+
+    document.getElementById('startModal').classList.add('hidden');
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('pauseBtn').textContent = '⏸ 일시정지';
+    document.getElementById('pauseBtn').classList.remove('active');
+    document.getElementById('speedBtn').textContent = '⏩ 1x';
+    document.getElementById('speedBtn').classList.remove('active');
+
+    const modeLabels = {
+      standard: '🌱 표준 학습 (5R)',
+      master: '🔥 심화 마스터 (5R)',
+      endless: '♾️ 무한 도전 (6R~∞)'
+    };
+    document.getElementById('hudModeLabel').textContent = modeLabels[mode];
+    document.getElementById('endlessBestPill').style.display = mode === 'endless' ? 'flex' : 'none';
+    document.getElementById('endlessBestValue').textContent = `${state.endlessBest}R`;
+
+    updateAllUI();
+  }
+
+  function startNextWave() {
+    if (!state.running || state.paused) return;
+    if (state.mode !== 'endless' && state.wave >= 5 && !state.waveActive) return;
+
+    // 웨이브 진행 중 조기 호출 시 보너스 ATP 지급
+    if (state.waveActive && state.earlyCallBonus > 0) {
+      state.atp += state.earlyCallBonus;
+      pulseAtpBadge();
+      addFloatingText(500, 90, `⚡ 조기 호출 보너스 +${state.earlyCallBonus} ATP!`, '#fbbf24');
+    }
+
+    state.wave += 1;
+    state.waveActive = true;
+    state.earlyCallBonus = 15 + state.wave * 3;
+    const newBatch = generateWavePlan(state.wave);
+    state.spawnQueue.push(...newBatch);
+    if (state.spawnTimer <= 0) state.spawnTimer = 0.25;
+
+    SoundFX.play('build');
+    updateAllUI();
+  }
+
+  function usePeristalsisSkill() {
+    if (!state.running || state.paused || state.skills.peristalsis.cd > 0) return;
+    state.skills.peristalsis.cd = state.skills.peristalsis.maxCd;
+    SoundFX.play('skill');
+
+    state.enemies.forEach(e => {
+      const knockback = e.isBoss ? 36 : 75;
+      e.dist = Math.max(0, e.dist - knockback);
+      e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 0.8 : 1.5);
+      const pt = getPointAtDist(e.dist);
+      e.x = pt.x;
+      e.y = pt.y;
+      spawnBurstParticles(e.x, e.y, '#38bdf8', 8);
+    });
+
+    addFloatingText(500, 300, '🌊 연동 운동 역류! 전체 넉백 & 기절', '#38bdf8');
+    updateAllUI();
+  }
+
+  function useSurgeSkill() {
+    if (!state.running || state.paused || state.skills.surge.cd > 0) return;
+    state.skills.surge.cd = state.skills.surge.maxCd;
+    state.skills.surge.activeTimer = 6.0;
+    SoundFX.play('skill');
+
+    state.slots.forEach(s => {
+      if (s.tower) spawnBurstParticles(s.x, s.y, '#fbbf24', 12);
+    });
+
+    addFloatingText(500, 300, '⚡ 효소 분비 촉진! 6초간 분비 속도 +45%', '#fbbf24');
+    updateAllUI();
+  }
+
+  /* ==========================================================================
+     10. 적 스폰, 전투, 상성 및 연쇄 반응 업데이트
+     ========================================================================== */
+  function spawnEnemy(typeId) {
+    const def = ENEMY_TYPES[typeId];
+    if (!def) return;
+
+    let hpScale = 1 + (state.wave - 1) * 0.22;
+    if (state.mode === 'master') hpScale *= 1.28;
+    if (state.mode === 'endless' && state.wave > 5) {
+      hpScale *= Math.pow(1.18, state.wave - 5);
+    }
+
+    const maxHp = Math.round(def.hp * hpScale);
+    const maxShield = Math.round(def.shield * hpScale);
+
+    state.enemies.push({
+      id: Math.random().toString(36).slice(2),
+      type: typeId,
+      name: def.name,
+      nutrient: def.nutrient,
+      hp: maxHp,
+      maxHp,
+      shield: maxShield,
+      maxShield,
+      fatCoat: def.fatCoat,
+      emulsified: false,
+      baseSpeed: def.speed * (state.mode === 'master' ? 1.06 : 1.0),
+      reward: def.reward,
+      radius: def.radius,
+      isBoss: !!def.isBoss,
+      dist: 0,
+      x: PATH_POINTS[0].x,
+      y: PATH_POINTS[0].y,
+      angle: 0,
+      wobble: Math.random() * Math.PI * 2,
+      hitFlash: 0,
+      stunTimer: 0,
+      slowTimer: 0,
+      acidDenaturedTimer: 0,
+      acidDotTimer: 0,
+      chainCooldown: 0
+    });
+  }
+
+  function applyDamageToEnemy(enemy, rawDamage, sourceTower, sourceSlot, isChain = false) {
+    if (!enemy || enemy.hp <= 0) return;
+
+    const eff = getEffectiveness(sourceTower.type, enemy.nutrient);
+    let dmg = rawDamage * eff.mult;
+
+    // 지방 코팅(기름막) 상태일 때 쓸개·융털 외의 공격은 40% 감쇄
+    if (enemy.fatCoat && !enemy.emulsified && sourceTower.type !== 'bile') {
+      dmg *= 0.6;
+    }
+
+    // Lv.5 초월 특수 패시브
+    if (sourceTower.level === 5) {
+      if (sourceTower.type === 'gastric' && sourceTower.route === 'B') {
+        if (enemy.nutrient === 'protein' || enemy.hp / enemy.maxHp <= 0.5) dmg *= 2.1;
+      }
+      if (sourceTower.type === 'gastric' && sourceTower.route === 'A') {
+        enemy.acidDotTimer = 3.0;
+      }
+    }
+
+    // 위샘 타격 시 산성 변성 부여
+    if (sourceTower.type === 'gastric') {
+      enemy.acidDenaturedTimer = 4.5;
+    }
+
+    // 쓸개·융털 타격 시 지방 기름막 유화 해제
+    if (sourceTower.type === 'bile' && enemy.fatCoat && !enemy.emulsified) {
+      enemy.emulsified = true;
+      addFloatingText(enemy.x, enemy.y - 24, '💛 기름막 유화 해제!', '#fbbf24');
+      if (sourceTower.level === 5 && sourceTower.route === 'A') {
+        state.enemies.forEach(other => {
+          if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 95 && other.fatCoat) {
+            other.emulsified = true;
+          }
+        });
+      }
+    }
+
+    // 이자·장샘 타격 시 산성 변성 연쇄 절단 발동 체크
+    if (!isChain && sourceTower.type === 'pancreas' && enemy.acidDenaturedTimer > 0 && enemy.chainCooldown <= 0) {
+      enemy.chainCooldown = 5.5;
+      const chainMult = (sourceTower.level === 5 && sourceTower.route === 'A') ? 1.6 : 1.35;
+      dmg *= chainMult;
+      SoundFX.play('chain');
+      addFloatingText(enemy.x, enemy.y - 28, '⚡ 산성 변성 연쇄 절단!', '#c084fc');
+
+      const maxTargets = (sourceTower.level === 5 && sourceTower.route === 'A') ? 3 : 1;
+      let count = 0;
+      for (const other of state.enemies) {
+        if (other !== enemy && other.hp > 0 && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 105) {
+          state.lightningArcs.push({ x1: enemy.x, y1: enemy.y, x2: other.x, y2: other.y, color: '#c084fc', life: 0.25 });
+          applyDamageToEnemy(other, rawDamage * 0.65, sourceTower, sourceSlot, true);
+          count++;
+          if (count >= maxTargets) break;
+        }
+      }
+    }
+
+    // 유화 미셀 연쇄 폭발 체크 (유화된 지방 적을 쓸개·융털이 타격할 때)
+    if (!isChain && sourceTower.type === 'bile' && enemy.emulsified && enemy.chainCooldown <= 0) {
+      enemy.chainCooldown = 5.5;
+      SoundFX.play('chain');
+      addFloatingText(enemy.x, enemy.y - 28, '💥 유화 미셀 폭발!', '#fbbf24');
+      const blastR = (sourceTower.level === 5 && sourceTower.route === 'A') ? 105 : 70;
+      spawnBurstParticles(enemy.x, enemy.y, '#fbbf24', 16);
+      for (const other of state.enemies) {
+        if (other !== enemy && other.hp > 0 && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= blastR) {
+          applyDamageToEnemy(other, rawDamage * 0.55, sourceTower, sourceSlot, true);
+        }
+      }
+    }
+
+    const finalDmg = Math.max(2, Math.round(dmg));
+    enemy.hitFlash = 0.1;
+
+    // 상성 텍스트 팝업 (연쇄 공격이 아닐 때 일정 확률 또는 약점/저항 시 표시)
+    if (!isChain) {
+      if (eff.tag === 'weak') {
+        addFloatingText(enemy.x, enemy.y - 18, `약점! ${finalDmg}`, '#fbbf24');
+      } else if (eff.tag === 'resist') {
+        addFloatingText(enemy.x, enemy.y - 16, `저항 ${finalDmg}`, '#94a3b8');
+      }
+    }
+
+    // 탄수화물 외피 먼저 소모
+    if (enemy.shield > 0) {
+      const shieldMult = (sourceTower.type === 'saliva' && sourceTower.level === 5 && sourceTower.route === 'A') ? 2.2 : 1.0;
+      const sDmg = finalDmg * shieldMult;
+      enemy.shield -= sDmg;
+      recordDamage(sourceTower, sDmg);
+
+      if (enemy.shield <= 0) {
+        enemy.shield = 0;
+        // 침샘으로 탄수화물 외피 파괴 시 당분 쇄빙 충격파 발동
+        if (sourceTower.type === 'saliva' && enemy.chainCooldown <= 0) {
+          enemy.chainCooldown = 5.5;
+          SoundFX.play('chain');
+          addFloatingText(enemy.x, enemy.y - 26, '❄️ 당분 쇄빙 충격파!', '#38bdf8');
+          spawnBurstParticles(enemy.x, enemy.y, '#38bdf8', 15);
+          for (const other of state.enemies) {
+            if (other !== enemy && other.hp > 0 && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 75) {
+              other.slowTimer = Math.max(other.slowTimer, 1.2);
+              applyDamageToEnemy(other, rawDamage * 0.45, sourceTower, sourceSlot, true);
+            }
+          }
+        }
+      }
+    } else {
+      enemy.hp -= finalDmg;
+      recordDamage(sourceTower, finalDmg);
+    }
+
+    // 침샘 Lv.5 A루트 빙결 효과
+    if (sourceTower.type === 'saliva' && sourceTower.level === 5 && sourceTower.route === 'A') {
+      enemy.stunTimer = Math.max(enemy.stunTimer, 0.45);
+    }
+
+    if (enemy.hp <= 0) {
+      handleEnemyKilled(enemy, sourceTower);
+    }
+  }
+
+  function recordDamage(tower, amount) {
+    const val = Math.round(amount);
+    tower.totalDamage += val;
+    state.organStats[tower.type] = (state.organStats[tower.type] || 0) + val;
+  }
+
+  function handleEnemyKilled(enemy, killerTower) {
+    if (enemy.dead) return;
+    enemy.dead = true;
+
+    let bonus = enemy.reward;
+    if (killerTower && killerTower.type === 'bile' && killerTower.level === 5 && killerTower.route === 'B') {
+      bonus += 6;
+    }
+
+    state.atp += bonus;
+    pulseAtpBadge();
+    spawnBurstParticles(enemy.x, enemy.y, NUTRIENT_INFO[enemy.nutrient].color, enemy.isBoss ? 32 : 14);
+    addFloatingText(enemy.x, enemy.y - 12, `+${bonus} ATP`, '#fde047');
+  }
+
+  function selectTargetForTower(slot, stats) {
+    const candidates = state.enemies.filter(
+      e => !e.dead && Math.hypot(e.x - slot.x, e.y - slot.y) <= stats.range
+    );
+    if (candidates.length === 0) return null;
+
+    const mode = slot.tower.targetMode;
+    if (mode === 'first') {
+      return candidates.reduce((a, b) => (b.dist > a.dist ? b : a));
+    }
+    if (mode === 'last') {
+      return candidates.reduce((a, b) => (b.dist < a.dist ? b : a));
+    }
+    if (mode === 'strong') {
+      return candidates.reduce((a, b) => (b.hp + b.shield > a.hp + a.shield ? b : a));
+    }
+    if (mode === 'shield') {
+      const shielded = candidates.filter(e => e.shield > 0 || (e.fatCoat && !e.emulsified));
+      const pool = shielded.length > 0 ? shielded : candidates;
+      return pool.reduce((a, b) => (b.dist > a.dist ? b : a));
+    }
+    return candidates[0];
+  }
+
+  function updateSimulation(dt) {
+    state.time += dt;
+    if (!state.running || state.paused) return;
+
+    const simDt = dt * state.speed;
+
+    // 스킬 쿨다운 갱신
+    if (state.skills.peristalsis.cd > 0) {
+      state.skills.peristalsis.cd = Math.max(0, state.skills.peristalsis.cd - simDt);
+    }
+    if (state.skills.surge.cd > 0) {
+      state.skills.surge.cd = Math.max(0, state.skills.surge.cd - simDt);
+    }
+    if (state.skills.surge.activeTimer > 0) {
+      state.skills.surge.activeTimer = Math.max(0, state.skills.surge.activeTimer - simDt);
+    }
+
+    // 웨이브 스폰 큐 처리
+    if (state.spawnQueue.length > 0) {
+      state.spawnTimer -= simDt;
+      if (state.spawnTimer <= 0) {
+        const nextItem = state.spawnQueue.shift();
+        spawnEnemy(nextItem.type);
+        state.spawnTimer = nextItem.delay;
+      }
+    }
+
+    // 타워 공격 로직
+    state.slots.forEach(slot => {
+      const tower = slot.tower;
+      if (!tower) return;
+
+      if (tower.recoil > 0) tower.recoil = Math.max(0, tower.recoil - simDt * 4);
+      tower.cooldown -= simDt;
+
+      const stats = getTowerComputedStats(tower, slot);
+      const target = selectTargetForTower(slot, stats);
+      if (target) {
+        tower.angle = Math.atan2(target.y - slot.y, target.x - slot.x);
+        if (tower.cooldown <= 0) {
+          tower.cooldown = 1 / stats.fireRate;
+          tower.recoil = 1.0;
+          SoundFX.play('shoot');
+
+          const bounces = (tower.type === 'saliva' && tower.level === 5 && tower.route === 'B') ? 2 : 0;
+          state.projectiles.push({
+            x: slot.x + Math.cos(tower.angle) * 16,
+            y: slot.y + Math.sin(tower.angle) * 16,
+            targetId: target.id,
+            damage: stats.damage,
+            speed: TOWER_DEFS[tower.type].projSpeed,
+            color: TOWER_DEFS[tower.type].color,
+            sourceTower: tower,
+            sourceSlot: slot,
+            bouncesLeft: bounces,
+            hitIds: new Set()
+          });
+        }
+      }
+    });
+
+    // 투사체 이동 및 명중 처리
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const p = state.projectiles[i];
+      const target = state.enemies.find(e => e.id === p.targetId && !e.dead);
+      if (!target) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      const step = p.speed * simDt;
+
+      if (dist <= step + target.radius * 0.6) {
+        applyDamageToEnemy(target, p.damage, p.sourceTower, p.sourceSlot, false);
+        spawnBurstParticles(target.x, target.y, p.color, 5);
+        p.hitIds.add(target.id);
+
+        if (p.bouncesLeft > 0) {
+          const nextBounce = state.enemies.find(
+            e => !e.dead && !p.hitIds.has(e.id) && Math.hypot(e.x - target.x, e.y - target.y) <= 120
+          );
+          if (nextBounce) {
+            p.bouncesLeft -= 1;
+            p.targetId = nextBounce.id;
+            p.damage *= 0.8;
+            continue;
+          }
+        }
+        state.projectiles.splice(i, 1);
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+      }
+    }
+
+    // 적 이동 및 상태이상 처리
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      if (e.dead) {
+        state.enemies.splice(i, 1);
+        continue;
+      }
+
+      e.wobble += simDt * 7;
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - simDt);
+      if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - simDt);
+      if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - simDt);
+      if (e.acidDenaturedTimer > 0) e.acidDenaturedTimer = Math.max(0, e.acidDenaturedTimer - simDt);
+      if (e.chainCooldown > 0) e.chainCooldown = Math.max(0, e.chainCooldown - simDt);
+
+      // 강산 부식 도트 데미지
+      if (e.acidDotTimer > 0) {
+        e.acidDotTimer -= simDt;
+        const dot = 18 * simDt;
+        e.hp -= dot;
+        state.organStats.gastric += dot;
+        if (e.hp <= 0) {
+          handleEnemyKilled(e, null);
+          state.enemies.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (e.stunTimer <= 0) {
+        const speedMult = e.slowTimer > 0 ? 0.58 : 1.0;
+        e.dist += e.baseSpeed * speedMult * simDt;
+      }
+
+      if (e.dist >= TOTAL_PATH_LEN) {
+        const dmgToHealth = e.isBoss ? 5 : 1;
+        state.health = Math.max(0, state.health - dmgToHealth);
+        SoundFX.play('hurt');
+        addFloatingText(e.x, e.y, `-${dmgToHealth} ❤️ 미소화 통과!`, '#fb7185');
+        state.enemies.splice(i, 1);
+
+        if (state.health <= 0) {
+          endGame(false);
+          return;
+        }
+        continue;
+      }
+
+      const pt = getPointAtDist(e.dist);
+      e.x = pt.x;
+      e.y = pt.y;
+      e.angle = pt.angle;
+    }
+
+    // 파티클 / 텍스트 / 번개 갱신
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * simDt;
+      pt.y += pt.vy * simDt;
+      pt.life -= simDt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 24 * simDt;
+      ft.life -= simDt;
+      if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    for (let i = state.lightningArcs.length - 1; i >= 0; i--) {
+      state.lightningArcs[i].life -= simDt;
+      if (state.lightningArcs[i].life <= 0) state.lightningArcs.splice(i, 1);
+    }
+
+    // 웨이브 클리어 체크
+    if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+      state.waveActive = false;
+      const clearBonus = 25 + state.wave * 5;
+      state.atp += clearBonus;
+      pulseAtpBadge();
+      SoundFX.play('upgrade');
+      addFloatingText(500, 120, `🎉 ${state.wave}라운드 소화 완료! +${clearBonus} ATP`, '#34d399');
+
+      if (state.mode === 'endless' && state.wave > state.endlessBest) {
+        state.endlessBest = state.wave;
+        localStorage.setItem('digestive_td_endless_best', String(state.endlessBest));
+      }
+
+      if (state.mode !== 'endless' && state.wave >= 5) {
+        endGame(true);
+        return;
+      }
+      updateAllUI();
+    }
+
+    updateDynamicHud();
+  }
+
+  function endGame(isVictory) {
+    state.running = false;
+    const modal = document.getElementById('resultModal');
+    const titleEl = document.getElementById('resultTitle');
+    const descEl = document.getElementById('resultDesc');
+    const contBtn = document.getElementById('continueEndlessBtn');
+
+    if (isVictory) {
+      titleEl.textContent = '🏆 모든 식사 소화 완료! (5R 클리어)';
+      descEl.textContent = `남은 소화 건강도 ${state.health}/${state.maxHealth}로 모든 영양소를 완벽하게 분해했습니다! 계속해서 무한 모드에 도전할 수 있습니다.`;
+      contBtn.style.display = 'inline-flex';
+    } else {
+      titleEl.textContent = state.mode === 'endless'
+        ? `♾️ 무한 도전 종료 (최종 ${state.wave}라운드 도달)`
+        : '⚠️ 소화 건강도 고갈!';
+      descEl.textContent = '미소화 음식물이 대장에 과다 유입되었습니다. 상성(1.75배 약점)과 기관 명당 슬롯을 조합해 다시 도전해 보세요!';
+      contBtn.style.display = 'none';
+    }
+
+    // 기관별 MVP 기여도 차트 생성
+    const barsEl = document.getElementById('mvpBars');
+    barsEl.innerHTML = '';
+    const entries = Object.keys(TOWER_DEFS).map(k => ({
+      id: k,
+      def: TOWER_DEFS[k],
+      val: Math.round(state.organStats[k] || 0)
+    }));
+    const totalDmg = Math.max(1, entries.reduce((s, e) => s + e.val, 0));
+    entries.sort((a, b) => b.val - a.val);
+
+    entries.forEach((item, idx) => {
+      const pct = Math.round((item.val / totalDmg) * 100);
+      const isMvp = idx === 0 && item.val > 0;
+      const row = document.createElement('div');
+      row.className = 'mvp-row';
+      row.innerHTML = `
+        <div class="mvp-row-top">
+          <span style="color:${item.def.color};">${item.def.icon} ${item.def.name} ${isMvp ? '👑 MVP' : ''}</span>
+          <span>${item.val.toLocaleString()} (${pct}%)</span>
+        </div>
+        <div class="mvp-bar-bg">
+          <div class="mvp-bar-fill" style="width:${pct}%; background:${item.def.color};"></div>
+        </div>
+      `;
+      barsEl.appendChild(row);
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  /* ==========================================================================
+     11. 시각 효과 헬퍼
+     ========================================================================== */
+  function spawnBurstParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 35 + Math.random() * 95;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color,
+        size: 2.5 + Math.random() * 2.5,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    if (state.floatingTexts.length > 26) state.floatingTexts.shift();
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.85,
+      maxLife: 0.85
+    });
+  }
+
+  function pulseAtpBadge() {
+    const badge = document.getElementById('atpBadge');
+    badge.classList.remove('pulse');
+    void badge.offsetWidth;
+    badge.classList.add('pulse');
+    setTimeout(() => badge.classList.remove('pulse'), 180);
+  }
+
+  function updateGuideToast(msg) {
+    document.getElementById('guideToast').textContent = msg;
+  }
+
+  /* ==========================================================================
+     12. 2D 해부학 단면 맵 + 12개 전략 슬롯 + 음식물 & 타워 렌더링
+     ========================================================================== */
+  function drawAnatomicalMap() {
+    // 1. 복강 배경 그라데이션
+    const bgGrad = ctx.createRadialGradient(500, 310, 60, 500, 310, 580);
+    bgGrad.addColorStop(0, '#1e293b');
+    bgGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+
+    // 은은한 해부학 구역 구분선 및 라벨
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(24, 24, 295, 275);   // 입·식도 구역
+    ctx.strokeRect(24, 308, 295, 288);  // 위 구역
+    ctx.strokeRect(328, 24, 648, 572);  // 소장·대장 구역
+    ctx.setLineDash([]);
+
+    ctx.font = '800 12px sans-serif';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.fillText('👄 입·식도 구역 (침샘 명당 +15%)', 36, 44);
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+    ctx.fillText('🫁 위 구역 (위샘 명당 +15%)', 36, 328);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.fillText('🌀 소장 구역 (쓸개·이자 명당 +15%)', 342, 44);
+    ctx.restore();
+
+    // 2. 부속 기관 (간, 쓸개, 이자) 일러스트
+    ctx.save();
+    // 간 (적갈색 삼각 엽)
+    ctx.fillStyle = 'rgba(153, 27, 27, 0.48)';
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(255, 310);
+    ctx.quadraticCurveTo(335, 290, 355, 345);
+    ctx.quadraticCurveTo(300, 375, 255, 355);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 쓸개 (초록빛 담낭)
+    ctx.fillStyle = 'rgba(22, 163, 74, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(322, 368, 15, 10, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 이자 (황금빛 췌장)
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(328, 412, 34, 11, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 소화관 다층 단면 파이프 렌더링
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 외벽 그림자
+    ctx.strokeStyle = '#4c0519';
+    ctx.lineWidth = 62;
+    ctx.beginPath();
+    PATH_POINTS.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // 장막/근육층
+    ctx.strokeStyle = '#9f1239';
+    ctx.lineWidth = 52;
+    ctx.beginPath();
+    PATH_POINTS.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // 내강 통로
+    ctx.strokeStyle = '#3b0d1c';
+    ctx.lineWidth = 38;
+    ctx.beginPath();
+    PATH_POINTS.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+
+    // J자형 위(Stomach) 주머니 확장부
+    ctx.fillStyle = '#9f1239';
+    ctx.beginPath();
+    ctx.ellipse(192, 405, 58, 72, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4c0519';
+    ctx.beginPath();
+    ctx.ellipse(192, 405, 45, 58, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 위 점막 주름(Rugae)
+    ctx.strokeStyle = 'rgba(251, 113, 133, 0.35)';
+    ctx.lineWidth = 2.5;
+    for (let r = -1; r <= 1; r++) {
+      ctx.beginPath();
+      ctx.arc(192 + r * 12, 405, 36, -0.8, 0.8);
+      ctx.stroke();
+    }
+
+    // 소장 내부 융털(Villi) 돌기 표현
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.32)';
+    for (let d = 540; d < 1450; d += 26) {
+      const pt = getPointAtDist(d);
+      const nx = -Math.sin(pt.angle);
+      const ny = Math.cos(pt.angle);
+      ctx.beginPath();
+      ctx.arc(pt.x + nx * 16, pt.y + ny * 16, 3.2, 0, Math.PI * 2);
+      ctx.arc(pt.x - nx * 16, pt.y - ny * 16, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 연동 운동 흐름 화살표 애니메이션
+    const flowOffset = (state.time * 42) % 60;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    for (let d = flowOffset; d < TOTAL_PATH_LEN - 20; d += 60) {
+      const pt = getPointAtDist(d);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.angle);
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-4, -4);
+      ctx.lineTo(-4, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 입(구강) 치아 및 혀 일러스트
+    ctx.save();
+    ctx.translate(78, 105);
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4c0519';
+    ctx.beginPath();
+    ctx.arc(4, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+    // 위·아래 치아
+    ctx.fillStyle = '#f8fafc';
+    for (let t = -8; t <= 10; t += 6) {
+      ctx.fillRect(t, -21, 4.5, 7);
+      ctx.fillRect(t, 14, 4.5, 7);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('입 (시작)', 0, -34);
+    ctx.restore();
+
+    // 대장 출구 표시
+    ctx.save();
+    ctx.translate(905, 118);
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = '800 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('대장 출구', 0, -10);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawSlotsAndTowers() {
+    state.slots.forEach(slot => {
+      const isSelected = state.selectedSlotId === slot.id;
+      const isHovered = state.hoveredSlotId === slot.id;
+      const tower = slot.tower;
+
+      // 1. 사거리 프리뷰 원 (선택된 타워 또는 건설 대기 중 호버된 빈 슬롯)
+      if (tower && (isSelected || isHovered)) {
+        const stats = getTowerComputedStats(tower, slot);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(slot.x, slot.y, stats.range, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.restore();
+      } else if (!tower && state.pendingTowerId && (isHovered || isSelected)) {
+        const def = TOWER_DEFS[state.pendingTowerId];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(slot.x, slot.y, def.range, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. 빈 슬롯 렌더링
+      if (!tower) {
+        const pulse = Math.sin(state.time * 4) * 2.5;
+        const readyToPlace = !!state.pendingTowerId;
+        const synergyMatch = readyToPlace && isSlotSynergy(slot, state.pendingTowerId);
+
+        ctx.save();
+        ctx.translate(slot.x, slot.y);
+
+        // 슬롯 외곽 링
+        ctx.beginPath();
+        ctx.arc(0, 0, 22 + (readyToPlace ? pulse * 0.6 : 0), 0, Math.PI * 2);
+        ctx.fillStyle = isSelected
+          ? 'rgba(56, 189, 248, 0.25)'
+          : readyToPlace
+            ? 'rgba(52, 211, 153, 0.22)'
+            : 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+
+        ctx.lineWidth = isSelected || isHovered ? 3 : 2;
+        ctx.strokeStyle = isSelected
+          ? '#38bdf8'
+          : readyToPlace
+            ? (synergyMatch ? '#fbbf24' : '#34d399')
+            : 'rgba(148, 163, 184, 0.55)';
+        ctx.setLineDash([5, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 중앙 플러스(+) 또는 기관 구역 아이콘
+        ctx.fillStyle = isSelected ? '#38bdf8' : readyToPlace ? '#34d399' : '#94a3b8';
+        ctx.font = '800 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+', 0, 1);
+
+        // 슬롯 하단 구역 태그
+        const zoneShort = slot.zone === 'mouth' ? '입·식도' : slot.zone === 'stomach' ? '위' : '소장';
+        ctx.font = '700 9.5px sans-serif';
+        ctx.fillStyle = synergyMatch ? '#fde047' : '#94a3b8';
+        ctx.fillText(synergyMatch ? `✨${zoneShort}+15%` : zoneShort, 0, 31);
+
+        ctx.restore();
+        return;
+      }
+
+      // 3. 건설된 타워 렌더링 (Lv.1 ~ Lv.5 A/B 단계별 외형 진화)
+      const def = TOWER_DEFS[tower.type];
+      const lv = tower.level;
+      const synergy = isSlotSynergy(slot, tower.type);
+
+      ctx.save();
+      ctx.translate(slot.x, slot.y);
+
+      // 선택 하이라이트
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 29, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Lv.3 이상 회전 에너지 링
+      if (lv >= 3) {
+        ctx.save();
+        ctx.rotate(state.time * (lv === 5 ? 2.4 : 1.2));
+        ctx.strokeStyle = lv === 5 ? '#fbbf24' : def.color;
+        ctx.lineWidth = lv === 5 ? 2.5 : 1.6;
+        ctx.setLineDash(lv === 5 ? [10, 5] : [6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 25 + (lv - 3) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Lv.4 이상 에너지 날개 핀
+      if (lv >= 4) {
+        ctx.fillStyle = lv === 5 ? 'rgba(251, 191, 36, 0.35)' : 'rgba(56, 189, 248, 0.25)';
+        for (let k = 0; k < 4; k++) {
+          ctx.save();
+          ctx.rotate((Math.PI / 2) * k + Math.PI / 4);
+          ctx.beginPath();
+          ctx.moveTo(18, -5);
+          ctx.lineTo(29, 0);
+          ctx.lineTo(18, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 타워 베이스 원판
+      const baseR = 20 + Math.min(4, lv - 1);
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = lv === 5 ? '#fbbf24' : def.color;
+      ctx.lineWidth = lv === 5 ? 3 : 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 회전 포신 (반동 모션 적용)
+      ctx.save();
+      ctx.rotate(tower.angle);
+      const kick = -tower.recoil * 4;
+      ctx.fillStyle = lv === 5 ? '#fbbf24' : def.color;
+      if (lv >= 3) {
+        // 쌍열 포신
+        ctx.fillRect(6 + kick, -7, 16, 4.5);
+        ctx.fillRect(6 + kick, 2.5, 16, 4.5);
+      } else {
+        ctx.fillRect(6 + kick, -3.5, 15, 7);
+      }
+      ctx.restore();
+
+      // 중앙 효소 아이콘
+      ctx.font = `${16 + Math.min(3, lv - 1)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(def.icon, 0, 1);
+
+      // 명당 보너스 반짝임 배지
+      if (synergy) {
+        ctx.font = '11px sans-serif';
+        ctx.fillText('✨', -17, -16);
+      }
+
+      // 하단 레벨 배지
+      ctx.fillStyle = lv === 5 ? '#fbbf24' : '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-14, 15, 28, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = lv === 5 ? '#0f172a' : '#f8fafc';
+      ctx.font = '900 9px sans-serif';
+      ctx.fillText(lv === 5 ? `★${tower.route}` : `Lv.${lv}`, 0, 21.5);
+
+      // 업그레이드 가능 시 반짝이는 초록색 '▲ UP' 배지
+      if (canTowerUpgrade(tower)) {
+        const bounce = Math.sin(state.time * 6) * 2.5;
+        ctx.fillStyle = '#10b981';
+        ctx.strokeStyle = '#064e3b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-17, -34 + bounce, 34, 13, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 9px sans-serif';
+        ctx.fillText('▲ UP', 0, -27.5 + bounce);
+      }
+
+      ctx.restore();
+    });
+  }
+
+  function drawFoodEnemies() {
+    state.enemies.forEach(e => {
+      if (e.dead) return;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // 탄성 찌그러짐(Squash & Stretch)
+      const sx = 1 + Math.sin(e.wobble) * 0.07;
+      const sy = 1 - Math.sin(e.wobble) * 0.07;
+
+      // 바닥 그림자
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, e.radius * 0.85, e.radius * 0.85, e.radius * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.scale(sx, sy);
+      drawFoodIllustration(e);
+
+      // 피격 플래시
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 탄수화물 결정 외피 링
+      if (e.shield > 0) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 지방 코팅(기름막) 황금 오라
+      if (e.fatCoat && !e.emulsified) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 머리 위 영양소 속성 배지 + 미니 체력바
+      const nInfo = NUTRIENT_INFO[e.nutrient];
+      const topY = -e.radius - 13;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(-18, topY - 12, 36, 13, 4);
+      ctx.fill();
+      ctx.font = '800 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = nInfo.color;
+      ctx.fillText(`${nInfo.icon}${nInfo.name.slice(0, 2)}`, 0, topY - 2.5);
+
+      if (!e.isBoss) {
+        const barW = e.radius * 1.9;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-barW / 2, topY + 2, barW, 4);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(-barW / 2, topY + 2, barW * Math.max(0, e.hp / e.maxHp), 4);
+        if (e.shield > 0) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-barW / 2, topY - 1, barW * Math.max(0, e.shield / e.maxShield), 2.5);
+        }
+      }
+
+      ctx.restore();
+    });
+  }
+
+  function drawFoodIllustration(e) {
+    const r = e.radius;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#1e293b';
+
+    switch (e.type) {
+      case 'riceball': {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.95, r * 0.75);
+        ctx.lineTo(-r * 0.95, r * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-r * 0.35, r * 0.15, r * 0.7, r * 0.6);
+        break;
+      }
+      case 'tteok': {
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-r - 3, r * 0.5);
+        ctx.lineTo(r + 3, -r * 0.5);
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 1.5;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.roundRect(i * 8 - 4.5, -i * 4 - 5, 9, 10, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'donut': {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#5c2d16';
+        ctx.beginPath();
+        ctx.arc(0, -1, r * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3b0d1c';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'croissant': {
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.1, r * 0.68, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.55, r * 0.58, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'chicken': {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-r - 2, -3, 12, 6);
+        ctx.fillStyle = '#c2410c';
+        ctx.beginPath();
+        ctx.ellipse(3, 0, r * 0.85, r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'burger':
+      case 'boss_megaburger': {
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.85, r * 0.3, r * 1.7, r * 0.45, 4);
+        ctx.fill();
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-r * 0.9, 0, r * 1.8, r * 0.32);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-r * 0.85, -r * 0.12, r * 1.7, 3.5);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(-r * 0.9, -r * 0.25, r * 1.8, 3.5);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.22, r * 0.85, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'steak':
+      case 'boss_pork': {
+        ctx.fillStyle = '#be123c';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.05, r * 0.72, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#fecdd3';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.5, -4);
+        ctx.lineTo(r * 0.5, 4);
+        ctx.stroke();
+        break;
+      }
+      case 'boss_dumpling': {
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#d97706';
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.75);
+          ctx.lineTo(k * 9, 4);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'boss_pasta': {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(0, 7, r * 1.05, r * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(0, -2, r * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+      case 'boss_tray':
+      default: {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.roundRect(-r, -r * 0.72, r * 2, r * 1.44, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(-r * 0.45, r * 0.2, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(r * 0.45, r * 0.2, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-r * 0.7, -r * 0.5, r * 1.4, 9);
+        break;
+      }
+    }
+  }
+
+  function drawEffectsAndProjectiles() {
+    // 연쇄 번개 아크
+    state.lightningArcs.forEach(arc => {
+      ctx.save();
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = Math.max(0, arc.life / 0.25);
+      ctx.beginPath();
+      ctx.moveTo(arc.x1, arc.y1);
+      const midX = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 16;
+      const midY = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 16;
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(arc.x2, arc.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 투사체
+    state.projectiles.forEach(p => {
+      ctx.save();
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 파티클
+    state.particles.forEach(pt => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 데미지/상성 플로팅 텍스트
+    state.floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = '900 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+  }
+
+  function renderFrame() {
+    const rect = canvasWrapper.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(viewScale, viewScale);
+
+    drawAnatomicalMap();
+    drawSlotsAndTowers();
+    drawFoodEnemies();
+    drawEffectsAndProjectiles();
+
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     13. UI 렌더링 및 동기화 (핵심 추천 바, 하단 덱, 우측 인스펙터)
+     ========================================================================== */
+  function renderBottomDeck(recommendedIds) {
+    const deck = document.getElementById('towerDeck');
+    deck.innerHTML = '';
+
+    Object.values(TOWER_DEFS).forEach(def => {
+      const canAfford = state.atp >= def.cost;
+      const buildableCount = Math.floor(state.atp / def.cost);
+      const missingAtp = def.cost - state.atp;
+      const isRec = recommendedIds.includes(def.id);
+      const isSelected = state.pendingTowerId === def.id;
+
+      const card = document.createElement('button');
+      card.className = `tower-card ${canAfford ? '' : 'disabled'} ${isRec ? 'recommended' : ''} ${isSelected ? 'selected' : ''}`;
+      card.innerHTML = `
+        ${isRec ? '<span class="rec-ribbon">★ 핵심 추천</span>' : ''}
+        <div class="card-top">
+          <span class="card-title"><span class="hotkey-badge">${def.hotkey}</span> ${def.icon} ${def.shortName}</span>
+          <span class="card-cost">⚡${def.cost}</span>
+        </div>
+        <div class="card-strong" style="color:${def.color};">${def.strongLabel}</div>
+        <div class="card-footer">
+          <span>${def.nativeZone === 'mouth' ? '입·식도 명당' : def.nativeZone === 'stomach' ? '위 명당' : '소장 명당'}</span>
+          ${
+            canAfford
+              ? `<span class="afford-ok">${buildableCount}개 건설 가능</span>`
+              : `<span class="afford-no">${missingAtp} ATP 부족</span>`
+          }
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        if (!state.running) return;
+        if (!canAfford) {
+          updateGuideToast(`⚠️ ${def.name} 건설에 ${missingAtp} ATP가 더 필요합니다!`);
+          return;
+        }
+        // 이미 빈 슬롯이 선택된 상태라면 즉시 그 슬롯에 건설!
+        if (state.selectedSlotId !== null && state.slots[state.selectedSlotId] && !state.slots[state.selectedSlotId].tower) {
+          buildTowerOnSlot(state.selectedSlotId, def.id);
+          return;
+        }
+        // 아니면 건설 대기 타워로 선택 후 슬롯 고르기 안내
+        state.pendingTowerId = state.pendingTowerId === def.id ? null : def.id;
+        state.selectedSlotId = null;
+        if (state.pendingTowerId) {
+          updateGuideToast(`📍 [${def.icon} ${def.name}] 선택됨! 배치할 빈 슬롯을 클릭하세요.`);
+        } else {
+          updateGuideToast('💡 맵 위의 빈 슬롯을 클릭한 뒤 하단 타워를 고르거나, 타워를 먼저 선택 후 원하는 슬롯에 배치하세요!');
+        }
+        updateAllUI();
+      });
+
+      deck.appendChild(card);
+    });
+  }
+
+  function updateInspectorPanel() {
+    const emptyBox = document.getElementById('emptyInspectorBox');
+    const towerBox = document.getElementById('towerInspectorBox');
+    const slot = state.selectedSlotId !== null ? state.slots[state.selectedSlotId] : null;
+
+    if (!slot || !slot.tower) {
+      emptyBox.style.display = 'block';
+      towerBox.style.display = 'none';
+      return;
+    }
+
+    emptyBox.style.display = 'none';
+    towerBox.style.display = 'block';
+
+    const tower = slot.tower;
+    const def = TOWER_DEFS[tower.type];
+    const stats = getTowerComputedStats(tower, slot);
+    const synergy = isSlotSynergy(slot, tower.type);
+
+    document.getElementById('inspAvatar').textContent = def.icon;
+    document.getElementById('inspAvatar').style.borderColor = def.color;
+    document.getElementById('inspName').textContent =
+      tower.level === 5 && tower.route ? def.ultimates[tower.route].name : def.name;
+
+    const lvPill = document.getElementById('inspLvPill');
+    lvPill.textContent = tower.level === 5 ? `Lv.5 초월 ${tower.route}` : `Lv.${tower.level}`;
+    lvPill.className = `lv-pill ${tower.level === 5 ? 'lv5' : ''}`;
+
+    document.getElementById('inspZoneText').textContent = `${slot.zoneLabel} · ${def.strongLabel}`;
+    document.getElementById('inspSynergyBadge').style.display = synergy ? 'inline-block' : 'none';
+
+    document.getElementById('inspDmg').textContent = stats.damage;
+    document.getElementById('inspSpd').textContent = `${stats.fireRate}/s`;
+    document.getElementById('inspTotalDmg').textContent = tower.totalDamage.toLocaleString();
+
+    // 타겟팅 AI 버튼 동기화
+    document.querySelectorAll('#targetAiRow .ai-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === tower.targetMode);
+    });
+
+    const stdArea = document.getElementById('standardUpgradeArea');
+    const trArea = document.getElementById('transcendChoiceArea');
+
+    if (tower.level < 4) {
+      stdArea.style.display = 'block';
+      trArea.style.display = 'none';
+      const nextLv = tower.level + 1;
+      const cost = def.upgradeCosts[tower.level];
+      const canUp = state.atp >= cost;
+
+      const btn = document.getElementById('upgradeBtn');
+      btn.disabled = !canUp;
+      document.getElementById('upgradeBtnTitle').textContent = `▲ Lv.${nextLv} 업그레이드`;
+      document.getElementById('upgradeBtnSub').textContent = canUp
+        ? `필요 ${cost} ATP / 보유 ${state.atp} ATP (강화 가능!)`
+        : `필요 ${cost} ATP / 보유 ${state.atp} ATP (${cost - state.atp} 부족)`;
+    } else if (tower.level === 4) {
+      stdArea.style.display = 'none';
+      trArea.style.display = 'block';
+      const cost = def.upgradeCosts[4];
+      const canUp = state.atp >= cost;
+      const grid = document.getElementById('transcendGrid');
+      grid.innerHTML = '';
+
+      ['A', 'B'].forEach(routeKey => {
+        const ult = def.ultimates[routeKey];
+        const card = document.createElement('button');
+        card.className = `transcend-card route-${routeKey.toLowerCase()} ${canUp ? '' : 'disabled'}`;
+        card.innerHTML = `
+          <div>
+            <span class="t-route-tag">초월 ${routeKey}</span>
+            <div class="t-name">${ult.name}</div>
+          </div>
+          <div class="t-desc">${ult.desc}</div>
+          <div style="font-size:10px; color:#38bdf8; font-weight:700;">${ult.weapon}</div>
+          <div class="t-cost">⚡ ${cost} ATP ${canUp ? '' : '(부족)'}</div>
+        `;
+        card.addEventListener('click', () => upgradeSelectedTower(routeKey));
+        grid.appendChild(card);
+      });
+    } else {
+      stdArea.style.display = 'block';
+      trArea.style.display = 'none';
+      const btn = document.getElementById('upgradeBtn');
+      btn.disabled = true;
+      document.getElementById('upgradeBtnTitle').textContent = '👑 최고 초월 등급 달성 (Lv.5)';
+      document.getElementById('upgradeBtnSub').textContent = def.ultimates[tower.route].weapon;
+    }
+
+    const refund = Math.round(tower.spentAtp * 0.8);
+    document.getElementById('sellBtn').textContent = `♻️ 타워 철거 및 ATP 회수 (+${refund} ATP)`;
+  }
+
+  function updateDynamicHud() {
+    document.getElementById('atpValue').textContent = state.atp;
+    document.getElementById('healthValue').textContent = `${state.health} / ${state.maxHealth}`;
+    document.getElementById('waveValue').textContent =
+      state.mode === 'endless' ? `${state.wave}R / ∞` : `${state.wave} / 5`;
+
+    const pBtn = document.getElementById('skillPeristalsisBtn');
+    const pCd = document.getElementById('skillPeristalsisCd');
+    if (state.skills.peristalsis.cd > 0) {
+      pBtn.disabled = true;
+      pCd.textContent = `${Math.ceil(state.skills.peristalsis.cd)}초`;
+    } else {
+      pBtn.disabled = !state.running;
+      pCd.textContent = '준비됨';
+    }
+
+    const sBtn = document.getElementById('skillSurgeBtn');
+    const sCd = document.getElementById('skillSurgeCd');
+    if (state.skills.surge.activeTimer > 0) {
+      sBtn.disabled = true;
+      sCd.textContent = `발동 ${state.skills.surge.activeTimer.toFixed(1)}s`;
+    } else if (state.skills.surge.cd > 0) {
+      sBtn.disabled = true;
+      sCd.textContent = `${Math.ceil(state.skills.surge.cd)}초`;
+    } else {
+      sBtn.disabled = !state.running;
+      sCd.textContent = '준비됨';
+    }
+
+    // 보스 상단 체력바 업데이트
+    const boss = state.enemies.find(e => !e.dead && e.isBoss);
+    const bossBanner = document.getElementById('bossBanner');
+    if (boss) {
+      bossBanner.classList.add('visible');
+      document.getElementById('bossNameLabel').textContent = boss.name;
+      document.getElementById('bossHpLabel').textContent = `${Math.max(0, Math.round(boss.hp)).toLocaleString()} / ${boss.maxHp.toLocaleString()}`;
+      document.getElementById('bossHpFill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+
+      const shieldTrack = document.getElementById('bossShieldTrack');
+      if (boss.maxShield > 0 && boss.shield > 0) {
+        shieldTrack.style.display = 'block';
+        document.getElementById('bossShieldFill').style.width = `${Math.max(0, (boss.shield / boss.maxShield) * 100)}%`;
+      } else {
+        shieldTrack.style.display = 'none';
+      }
+    } else {
+      bossBanner.classList.remove('visible');
+    }
+  }
+
+  function updateAllUI() {
+    updateDynamicHud();
+
+    // 웨이브 버튼 갱신
+    const waveBtn = document.getElementById('nextWaveBtn');
+    if (!state.running) {
+      waveBtn.disabled = true;
+    } else if (state.mode !== 'endless' && state.wave >= 5 && !state.waveActive) {
+      waveBtn.disabled = true;
+      waveBtn.textContent = '완료됨';
+    } else if (state.waveActive) {
+      waveBtn.disabled = false;
+      waveBtn.classList.add('early');
+      waveBtn.textContent = `⚡ ${state.wave + 1}R 조기 호출 (+${state.earlyCallBonus} ATP)`;
+    } else {
+      waveBtn.disabled = false;
+      waveBtn.classList.remove('early');
+      waveBtn.textContent = `▶ ${state.wave + 1}라운드 시작`;
+    }
+
+    // 다음/현재 라운드 핵심 추천 바 갱신
+    const inspectWave = state.waveActive ? state.wave : state.wave + 1;
+    const analysis = analyzeWaveComposition(inspectWave);
+    const compEl = document.getElementById('waveCompBadges');
+    const chips = [];
+    if (analysis.pct.carb > 0) chips.push(`<span class="comp-chip">🌾 탄수화물 ${analysis.pct.carb}%</span>`);
+    if (analysis.pct.protein > 0) chips.push(`<span class="comp-chip">🥩 단백질 ${analysis.pct.protein}%</span>`);
+    if (analysis.pct.fat > 0) chips.push(`<span class="comp-chip">🧈 지방 ${analysis.pct.fat}%</span>`);
+    compEl.innerHTML = `<span>${analysis.waveNum}R 식단 구성:</span> ${chips.join('')}`;
+
+    const recNames = analysis.recommended.map(id => `${TOWER_DEFS[id].icon} ${TOWER_DEFS[id].shortName}`).join(' · ');
+    document.getElementById('coreRecText').textContent = `이번 라운드 핵심 추천 👉 ${recNames}`;
+
+    renderBottomDeck(analysis.recommended);
+    updateInspectorPanel();
+  }
+
+  /* ==========================================================================
+     14. 사용자 입력 이벤트 (슬롯 클릭, 호버, 단축키)
+     ========================================================================== */
+  canvas.addEventListener('mousemove', e => {
+    const pt = screenToMap(e.clientX, e.clientY);
+    let found = null;
+    for (const s of state.slots) {
+      if (Math.hypot(pt.x - s.x, pt.y - s.y) <= 26) {
+        found = s.id;
+        break;
+      }
+    }
+    state.hoveredSlotId = found;
+  });
+
+  canvas.addEventListener('click', e => {
+    if (!state.running) return;
+    const pt = screenToMap(e.clientX, e.clientY);
+    let clickedSlot = null;
+    for (const s of state.slots) {
+      if (Math.hypot(pt.x - s.x, pt.y - s.y) <= 28) {
+        clickedSlot = s;
+        break;
+      }
+    }
+
+    if (!clickedSlot) {
+      state.selectedSlotId = null;
+      state.pendingTowerId = null;
+      updateAllUI();
+      return;
+    }
+
+    // 빈 슬롯을 클릭한 경우
+    if (!clickedSlot.tower) {
+      if (state.pendingTowerId) {
+        buildTowerOnSlot(clickedSlot.id, state.pendingTowerId);
+      } else {
+        state.selectedSlotId = clickedSlot.id;
+        updateGuideToast(`📍 [${clickedSlot.zoneLabel}] 슬롯 선택됨! 아래에서 건설할 효소 타워를 고르세요.`);
+        updateAllUI();
+      }
+      return;
+    }
+
+    // 이미 타워가 있는 슬롯을 클릭한 경우 -> 우측 인스펙터 열기
+    state.selectedSlotId = clickedSlot.id;
+    state.pendingTowerId = null;
+    updateAllUI();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (!state.running) return;
+    if (e.key === 'Escape') {
+      state.selectedSlotId = null;
+      state.pendingTowerId = null;
+      updateAllUI();
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      startNextWave();
+    } else if (['1', '2', '3', '4'].includes(e.key)) {
+      const idx = Number(e.key) - 1;
+      const keys = Object.keys(TOWER_DEFS);
+      const towerId = keys[idx];
+      if (towerId) {
+        if (state.selectedSlotId !== null && state.slots[state.selectedSlotId] && !state.slots[state.selectedSlotId].tower) {
+          buildTowerOnSlot(state.selectedSlotId, towerId);
+        } else {
+          state.pendingTowerId = towerId;
+          state.selectedSlotId = null;
+          updateGuideToast(`📍 [${TOWER_DEFS[towerId].name}] 선택됨! 배치할 빈 슬롯을 클릭하세요.`);
+          updateAllUI();
+        }
+      }
+    }
+  });
+
+  // 버튼 바인딩
+  document.querySelectorAll('[data-start-mode]').forEach(btn => {
+    btn.addEventListener('click', () => startNewGame(btn.dataset.startMode));
+  });
+
+  document.getElementById('nextWaveBtn').addEventListener('click', startNextWave);
+
+  document.getElementById('speedBtn').addEventListener('click', () => {
+    state.speed = state.speed === 1 ? 2 : 1;
+    const btn = document.getElementById('speedBtn');
+    btn.textContent = `⏩ ${state.speed}x`;
+    btn.classList.toggle('active', state.speed === 2);
+  });
+
+  document.getElementById('pauseBtn').addEventListener('click', () => {
+    if (!state.running) return;
+    state.paused = !state.paused;
+    const btn = document.getElementById('pauseBtn');
+    btn.textContent = state.paused ? '▶ 계속하기' : '⏸ 일시정지';
+    btn.classList.toggle('active', state.paused);
+  });
+
+  document.getElementById('soundBtn').addEventListener('click', () => {
+    SoundFX.muted = !SoundFX.muted;
+    document.getElementById('soundBtn').textContent = SoundFX.muted ? '🔇 음소거' : '🔊 효과음';
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    state.running = false;
+    document.getElementById('startModal').classList.remove('hidden');
+  });
+
+  document.getElementById('toggleChartBtn').addEventListener('click', () => {
+    document.getElementById('typeChartPopover').classList.toggle('open');
+  });
+
+  document.getElementById('typeChartPopover').addEventListener('click', () => {
+    document.getElementById('typeChartPopover').classList.remove('open');
+  });
+
+  document.getElementById('skillPeristalsisBtn').addEventListener('click', usePeristalsisSkill);
+  document.getElementById('skillSurgeBtn').addEventListener('click', useSurgeSkill);
+
+  document.querySelectorAll('#targetAiRow .ai-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const slot = state.slots[state.selectedSlotId];
+      if (!slot || !slot.tower) return;
+      slot.tower.targetMode = btn.dataset.mode;
+      updateInspectorPanel();
+    });
+  });
+
+  document.getElementById('upgradeBtn').addEventListener('click', () => upgradeSelectedTower(null));
+  document.getElementById('sellBtn').addEventListener('click', sellSelectedTower);
+
+  document.getElementById('continueEndlessBtn').addEventListener('click', () => {
+    state.mode = 'endless';
+    state.running = true;
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('hudModeLabel').textContent = '♾️ 무한 도전 (6R~∞)';
+    document.getElementById('endlessBestPill').style.display = 'flex';
+    document.getElementById('endlessBestValue').textContent = `${state.endlessBest}R`;
+    updateAllUI();
+  });
+
+  document.getElementById('restartModalBtn').addEventListener('click', () => {
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('startModal').classList.remove('hidden');
+  });
+
+  /* ==========================================================================
+     15. 메인 게임 루프 시작
+     ========================================================================== */
+  let lastTimestamp = 0;
+  function mainLoop(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+
+    updateSimulation(dt);
+    renderFrame();
+    requestAnimationFrame(mainLoop);
+  }
+
+  window.onload = function () {
+    resizeCanvas();
+    state.slots = INITIAL_SLOTS.map(s => ({ ...s, tower: null }));
+    renderBottomDeck(['saliva']);
+    requestAnimationFrame(mainLoop);
+  };
+})();
+</script>
+</body>
+</html>

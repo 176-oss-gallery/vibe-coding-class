@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중력 점프! 행성 탈출 오비(Obby)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1f1c3b 0%, #110f24 100%);
+      color: #ffffff;
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    #game-container {
+      width: 800px;
+      max-width: 100%;
+      background: #1a1733;
+      border-radius: 20px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 0 3px #4b4376;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 실시간 HUD */
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(90deg, #27224a, #332c61);
+      padding: 10px 18px;
+      border-bottom: 2px solid #4b4376;
+      font-size: 14px;
+      gap: 8px;
+    }
+
+    .hud-box {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .hud-label {
+      color: #c9c3f5;
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    .hud-value {
+      color: #ffea85;
+      font-size: 15px;
+    }
+
+    .hud-value.danger {
+      color: #ff8a9e;
+    }
+
+    /* 과학 정보 배너 */
+    #science-bar {
+      background: #231e42;
+      padding: 7px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #e2deff;
+      border-bottom: 1px solid #3c3566;
+    }
+
+    .gravity-badge {
+      background: #ff9ebb;
+      color: #26162e;
+      font-weight: 800;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-right: 6px;
+    }
+
+    /* 캔버스 래퍼 */
+    #canvas-wrapper {
+      position: relative;
+      width: 800px;
+      height: 460px;
+      background: #141129;
+    }
+
+    canvas {
+      display: block;
+      width: 800px;
+      height: 460px;
+    }
+
+    /* 화면 오버레이 (시작, 스테이지 클리어, 게임 오버, 엔딩) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 15, 38, 0.88);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .title-rocket {
+      font-size: 54px;
+      margin-bottom: 6px;
+      animation: floatAnim 2.2s ease-in-out infinite;
+    }
+
+    @keyframes floatAnim {
+      0%, 100% { transform: translateY(0px) rotate(-4deg); }
+      50% { transform: translateY(-8px) rotate(4deg); }
+    }
+
+    h1 {
+      font-size: 30px;
+      color: #ffe885;
+      text-shadow: 0 3px 10px rgba(255, 232, 133, 0.35);
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #d6d0ff;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .planet-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 20px;
+    }
+
+    .planet-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 12px;
+    }
+
+    .planet-card .emoji {
+      font-size: 24px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .planet-card strong {
+      display: block;
+      color: #fff;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .planet-card span {
+      color: #aee8ff;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff9ebb 0%, #ffb870 100%);
+      color: #241630;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 34px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(255, 158, 187, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 8px 22px rgba(255, 158, 187, 0.6);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .science-note-box {
+      background: rgba(162, 224, 255, 0.12);
+      border: 1px solid rgba(162, 224, 255, 0.35);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 560px;
+      margin: 14px 0 20px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #eaf7ff;
+    }
+
+    .result-grid {
+      display: flex;
+      gap: 14px;
+      margin: 12px 0 20px;
+    }
+
+    .result-item {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 18px;
+    }
+
+    .result-item div:first-child {
+      font-size: 12px;
+      color: #c8c1f0;
+    }
+
+    .result-item div:last-child {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffe885;
+      margin-top: 2px;
+    }
+
+    /* 하단 조작 안내 & 터치/클릭 보조 버튼 */
+    #footer-controls {
+      background: #221d40;
+      padding: 9px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #cbc4f5;
+      border-top: 1px solid #3c3566;
+    }
+
+    .key-badge {
+      display: inline-block;
+      background: #3a3269;
+      border: 1px solid #5d529c;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-weight: 700;
+      color: #fff;
+      font-size: 12px;
+      margin: 0 2px;
+    }
+
+    #sound-toggle-btn {
+      background: #373063;
+      color: #fff;
+      border: 1px solid #594f96;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 상단 실시간 기록 표시 HUD -->
+    <div id="hud">
+      <div class="hud-box">
+        <span class="hud-label">도달 스테이지</span>
+        <span class="hud-value" id="hud-stage">1 / 4 (달)</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">남은 시간</span>
+        <span class="hud-value" id="hud-time">180초</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">실패 횟수</span>
+        <span class="hud-value danger" id="hud-fails">0회</span>
+      </div>
+      <div class="hud-box">
+        <span class="hud-label">피한 소행성</span>
+        <span class="hud-value" id="hud-dodged">0개</span>
+      </div>
+    </div>
+
+    <!-- 과학 원리 실시간 안내 바 -->
+    <div id="science-bar">
+      <div>
+        <span class="gravity-badge" id="sci-badge">중력 0.165배</span>
+        <span id="sci-desc">달 표면 중력: 약 1.62 m/s² — 중력이 작아 높이 점프하고 천천히 낙하합니다.</span>
+      </div>
+      <div id="checkpoint-status" style="color:#9effc6; font-weight:700;">🚩 체크포인트 활성</div>
+    </div>
+
+    <!-- 메인 게임 캔버스 영역 -->
+    <div id="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="460"></canvas>
+
+      <!-- 1. 시작 화면 오버레이 -->
+      <div id="start-overlay" class="overlay">
+        <div class="title-rocket">🚀</div>
+        <h1>중력 점프! 행성 탈출 오비(Obby)</h1>
+        <p class="subtitle">
+          천체마다 다른 <strong>중력 가속도</strong>를 체험하며 소행성을 피하고 탈출 포탈까지 점프하세요!<br />
+          발판 아래로 떨어지거나 소행성에 닿으면 🚩 <strong>체크포인트</strong>에서 즉시 부활합니다.
+        </p>
+
+        <div class="planet-cards">
+          <div class="planet-card">
+            <span class="emoji">🌕</span>
+            <strong>1. 달 (Moon)</strong>
+            <span>0.165배 (1.62 m/s²)</span>
+          </div>
+          <div class="planet-card">
+            <span class="emoji">🔴</span>
+            <strong>2. 화성 (Mars)</strong>
+            <span>0.38배 (3.72 m/s²)</span>
+          </div>
+          <div class="planet-card">
+            <span class="emoji">🌍</span>
+            <strong>3. 지구 (Earth)</strong>
+            <span>1.00배 (9.81 m/s²)</span>
+          </div>
+          <div class="planet-card">
+            <span class="emoji">🪐</span>
+            <strong>4. 목성 (Jupiter)</strong>
+            <span>2.53배 (24.79 m/s²)</span>
+          </div>
+        </div>
+
+        <button id="start-btn" class="btn-primary">🚀 탐사 시작하기</button>
+      </div>
+
+      <!-- 2. 스테이지 클리어 과학 해설 오버레이 -->
+      <div id="stage-clear-overlay" class="overlay hidden">
+        <div style="font-size: 46px; margin-bottom: 6px;" id="clear-emoji">🎉</div>
+        <h1 id="clear-title">달 탈출 성공!</h1>
+        <div class="science-note-box" id="clear-science-note">
+          과학 해설 텍스트
+        </div>
+        <button id="next-stage-btn" class="btn-primary">다음 천체로 이동 ▶</button>
+      </div>
+
+      <!-- 3. 최종 클리어 / 시간 초과 종료 오버레이 -->
+      <div id="end-overlay" class="overlay hidden">
+        <div style="font-size: 48px; margin-bottom: 6px;" id="end-emoji">🏆</div>
+        <h1 id="end-title">모든 행성 중력 탐사 완료!</h1>
+        <p class="subtitle" id="end-subtitle">축하합니다! 태양계 천체의 중력 차이를 완벽히 정복했습니다.</p>
+        <div class="result-grid">
+          <div class="result-item">
+            <div>도달 스테이지</div>
+            <div id="res-stage">4 / 4</div>
+          </div>
+          <div class="result-item">
+            <div>남은 시간</div>
+            <div id="res-time">0초</div>
+          </div>
+          <div class="result-item">
+            <div>실패 횟수</div>
+            <div id="res-fails">0회</div>
+          </div>
+          <div class="result-item">
+            <div>피한 소행성</div>
+            <div id="res-dodged">0개</div>
+          </div>
+        </div>
+        <button id="restart-btn" class="btn-primary">🔄 처음부터 다시 도전</button>
+      </div>
+    </div>
+
+    <!-- 하단 조작 안내 -->
+    <div id="footer-controls">
+      <div>
+        이동: <span class="key-badge">←</span> <span class="key-badge">→</span> 또는 <span class="key-badge">A</span> <span class="key-badge">D</span>
+        &nbsp;|&nbsp;
+        점프: <span class="key-badge">Space</span> 또는 <span class="key-badge">↑</span> <span class="key-badge">W</span>
+        &nbsp;|&nbsp;
+        수동 체크포인트 복귀: <span class="key-badge">R</span>
+      </div>
+      <button id="sound-toggle-btn" type="button">🔊 효과음 켜짐</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API 효과음 (버튼 클릭 후 활성화)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'jump') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else if (type === 'checkpoint') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+        osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      } else if (type === 'fail') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+        gain.gain.setValueAtTime(0.13, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'clear') {
+        osc.type = 'triangle';
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          osc.frequency.setValueAtTime(freq, now + i * 0.1);
+        });
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      }
+    }
+
+    // ==========================================
+    // 2. 천체별 과학적 중력 데이터 및 스테이지 구성
+    // ==========================================
+    // 실제 표면 중력 가속도:
+    // 달: 1.62 m/s² (지구 대비 0.165배)
+    // 화성: 3.72 m/s² (지구 대비 0.38배)
+    // 지구: 9.81 m/s² (기준 1.00배)
+    // 목성(1기압 구름 상층 기준): 24.79 m/s² (지구 대비 2.53배)
+    // ※ 게임 플레이의 재미와 조작성을 위해 상대적 중력 비율은 유지하면서 화면 크기에 맞게 스케일링 적용
+    const STAGES = [
+      {
+        id: 1,
+        name: '달',
+        enName: 'Moon',
+        emoji: '🌕',
+        gravityRatio: 0.165,
+        realGravity: '1.62 m/s²',
+        // 중력이 작아 점프 속도가 적당해도 매우 높이 솟아오르고 천천히 떨어짐
+        gravityAccel: 0.19,
+        jumpVel: -7.2,
+        bgTop: '#16152e',
+        bgBottom: '#2b2854',
+        platColor: '#d9d6ec',
+        platTopColor: '#ffffff',
+        shortDesc: '달 표면 중력: 약 1.62 m/s² (지구의 1/6) — 높게 붕 뜨고 천천히 낙하합니다.',
+        scienceNote:
+          '🌕 <strong>달의 중력 (1.62 m/s², 지구의 약 0.165배)</strong><br/>' +
+          '달은 질량이 지구의 약 1/81로 작기 때문에 표면 중력도 지구의 약 1/6 수준입니다. ' +
+          '그래서 같은 힘으로 점프해도 지구보다 훨씬 높고 멀리 뛸 수 있으며, 아래로 떨어지는 속도(낙하 가속도)도 느립니다.',
+        levelWidth: 2150,
+        platforms: [
+          { x: 40, y: 370, w: 220, h: 24, type: 'start' },
+          { x: 330, y: 315, w: 170, h: 22 },
+          { x: 580, y: 245, w: 170, h: 22 },
+          { x: 840, y: 185, w: 190, h: 22, checkpoint: true },
+          { x: 1120, y: 255, w: 160, h: 22 },
+          { x: 1360, y: 190, w: 170, h: 22 },
+          { x: 1610, y: 145, w: 170, h: 22 },
+          { x: 1870, y: 185, w: 210, h: 26, type: 'goal' }
+        ],
+        asteroidRate: 1.55,
+        asteroidSpeed: 2.3
+      },
+      {
+        id: 2,
+        name: '화성',
+        enName: 'Mars',
+        emoji: '🔴',
+        gravityRatio: 0.38,
+        realGravity: '3.72 m/s²',
+        gravityAccel: 0.34,
+        jumpVel: -8.3,
+        bgTop: '#2b1626',
+        bgBottom: '#572838',
+        platColor: '#f5a89a',
+        platTopColor: '#ffd6cc',
+        shortDesc: '화성 표면 중력: 약 3.72 m/s² (지구의 0.38배) — 달보다 빠르게 낙하합니다.',
+        scienceNote:
+          '🔴 <strong>화성의 중력 (3.72 m/s², 지구의 약 0.38배)</strong><br/>' +
+          '화성의 반지름은 지구의 약 절반, 질량은 약 1/10입니다. 중력이 달보다는 2배 이상 강하지만 ' +
+          '지구보다는 약해서, 지구에서 1m 뛸 수 있는 힘으로 화성에서는 약 2.6m 높이까지 점프할 수 있습니다.',
+        levelWidth: 2250,
+        platforms: [
+          { x: 40, y: 375, w: 210, h: 24, type: 'start' },
+          { x: 310, y: 330, w: 160, h: 22 },
+          { x: 535, y: 275, w: 155, h: 22 },
+          { x: 760, y: 225, w: 180, h: 22, checkpoint: true },
+          { x: 1015, y: 295, w: 150, h: 22 },
+          { x: 1235, y: 245, w: 155, h: 22 },
+          { x: 1460, y: 195, w: 180, h: 22, checkpoint: true },
+          { x: 1715, y: 245, w: 150, h: 22 },
+          { x: 1940, y: 210, w: 220, h: 26, type: 'goal' }
+        ],
+        asteroidRate: 1.3,
+        asteroidSpeed: 2.8
+      },
+      {
+        id: 3,
+        name: '지구',
+        enName: 'Earth',
+        emoji: '🌍',
+        gravityRatio: 1.0,
+        realGravity: '9.81 m/s²',
+        gravityAccel: 0.56,
+        jumpVel: -9.5,
+        bgTop: '#132442',
+        bgBottom: '#234a73',
+        platColor: '#98e6b8',
+        platTopColor: '#d9ffea',
+        shortDesc: '지구 표준 중력: 약 9.81 m/s² (기준 1.00배) — 익숙하지만 정확한 타이밍이 필요합니다.',
+        scienceNote:
+          '🌍 <strong>지구의 중력 (9.81 m/s², 기준 1.00배)</strong><br/>' +
+          '우리가 매일 경험하는 지구 표면의 중력 가속도는 약 9.81 m/s²입니다. ' +
+          '달이나 화성에 비해 아래로 잡아당기는 힘이 훨씬 강하므로 점프 후 최고점에 도달하는 시간이 짧고 낙하 속도가 빠릅니다.',
+        levelWidth: 2300,
+        platforms: [
+          { x: 40, y: 380, w: 210, h: 24, type: 'start' },
+          { x: 300, y: 345, w: 155, h: 22 },
+          { x: 510, y: 305, w: 150, h: 22 },
+          { x: 720, y: 265, w: 180, h: 22, checkpoint: true },
+          { x: 960, y: 325, w: 145, h: 22 },
+          { x: 1165, y: 285, w: 150, h: 22 },
+          { x: 1375, y: 245, w: 180, h: 22, checkpoint: true },
+          { x: 1620, y: 295, w: 145, h: 22 },
+          { x: 1825, y: 255, w: 145, h: 22 },
+          { x: 2025, y: 230, w: 210, h: 26, type: 'goal' }
+        ],
+        asteroidRate: 1.15,
+        asteroidSpeed: 3.3
+      },
+      {
+        id: 4,
+        name: '목성',
+        enName: 'Jupiter',
+        emoji: '🪐',
+        gravityRatio: 2.53,
+        realGravity: '24.79 m/s²',
+        // 목성은 중력이 매우 강해 추진력을 높여도 점프 높이가 낮고 순식간에 떨어짐
+        gravityAccel: 0.96,
+        jumpVel: -10.8,
+        bgTop: '#2e1d16',
+        bgBottom: '#613c2a',
+        platColor: '#ffd099',
+        platTopColor: '#fff0db',
+        shortDesc: '목성 구름 상층 중력: 약 24.79 m/s² (지구의 2.53배) — 매우 무겁고 빠르게 낙하합니다!',
+        scienceNote:
+          '🪐 <strong>목성의 중력 (24.79 m/s², 지구의 약 2.53배)</strong><br/>' +
+          '목성은 태양계에서 가장 큰 행성으로 질량이 지구의 약 318배에 달합니다. ' +
+          '단단한 암석 지각은 없지만 1기압 구름층 기준 중력이 지구의 약 2.53배나 되어 로켓이 금세 아래로 끌어당겨집니다!',
+        levelWidth: 2320,
+        platforms: [
+          { x: 40, y: 385, w: 220, h: 24, type: 'start' },
+          { x: 300, y: 360, w: 155, h: 22 },
+          { x: 495, y: 335, w: 150, h: 22 },
+          { x: 690, y: 310, w: 180, h: 22, checkpoint: true },
+          { x: 920, y: 350, w: 145, h: 22 },
+          { x: 1110, y: 325, w: 145, h: 22 },
+          { x: 1300, y: 300, w: 180, h: 22, checkpoint: true },
+          { x: 1530, y: 340, w: 145, h: 22 },
+          { x: 1720, y: 315, w: 145, h: 22 },
+          { x: 1910, y: 290, w: 145, h: 22 },
+          { x: 2095, y: 270, w: 190, h: 26, type: 'goal' }
+        ],
+        asteroidRate: 1.0,
+        asteroidSpeed: 3.7
+      }
+    ];
+
+    // ==========================================
+    // 3. 게임 상태 변수
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const TOTAL_TIME = 180; // 전체 제한 시간 (초)
+    let gameState = 'START'; // START, PLAYING, STAGE_CLEAR, ENDED
+    let currentStageIndex = 0;
+    let timeLeft = TOTAL_TIME;
+    let failCount = 0;
+    let dodgedAsteroids = 0;
+    let lastTimestamp = 0;
+    let timerAccumulator = 0;
+
+    // 배경 파스텔 별 입자
+    const stars = Array.from({ length: 65 }, (_, i) => {
+      const pastelColors = ['#fff5ba', '#ffd1dc', '#bae1ff', '#d4f8e8', '#e2cfff'];
+      return {
+        x: (i * 137) % 800,
+        y: (i * 89) % 440,
+        r: (i % 3) + 1.4,
+        color: pastelColors[i % pastelColors.length],
+        speed: 0.15 + (i % 4) * 0.08,
+        twinkleOffset: i * 0.7
+      };
+    });
+
+    // 로켓 플레이어 객체
+    const player = {
+      x: 80,
+      y: 300,
+      w: 34,
+      h: 42,
+      vx: 0,
+      vy: 0,
+      speed: 4.5,
+      grounded: false,
+      facing: 1, // 1: 오른쪽, -1: 왼쪽
+      thrustTimer: 0,
+      invulnTimer: 0,
+      checkpointX: 80,
+      checkpointY: 300
+    };
+
+    // 현재 스테이지 동적 요소
+    let activePlatforms = [];
+    let asteroids = [];
+    let particles = [];
+    let asteroidSpawnTimer = 0;
+    let cameraX = 0;
+
+    // 키보드 입력 상태
+    const keys = {
+      left: false,
+      right: false,
+      jump: false
+    };
+
+    // ==========================================
+    // 4. DOM 요소 참조 및 HUD 업데이트
+    // ==========================================
+    const hudStage = document.getElementById('hud-stage');
+    const hudTime = document.getElementById('hud-time');
+    const hudFails = document.getElementById('hud-fails');
+    const hudDodged = document.getElementById('hud-dodged');
+    const sciBadge = document.getElementById('sci-badge');
+    const sciDesc = document.getElementById('sci-desc');
+    const checkpointStatus = document.getElementById('checkpoint-status');
+
+    const startOverlay = document.getElementById('start-overlay');
+    const stageClearOverlay = document.getElementById('stage-clear-overlay');
+    const endOverlay = document.getElementById('end-overlay');
+
+    function updateHUD() {
+      const stage = STAGES[currentStageIndex];
+      hudStage.textContent = `${stage.id} / ${STAGES.length} (${stage.name})`;
+      hudTime.textContent = `${Math.ceil(timeLeft)}초`;
+      if (timeLeft <= 20) {
+        hudTime.classList.add('danger');
+      } else {
+        hudTime.classList.remove('danger');
+      }
+      hudFails.textContent = `${failCount}회`;
+      hudDodged.textContent = `${dodgedAsteroids}개`;
+
+      sciBadge.textContent = `중력 ${stage.gravityRatio}배 (${stage.realGravity})`;
+      sciDesc.textContent = stage.shortDesc;
+    }
+
+    // ==========================================
+    // 5. 스테이지 초기화 및 체크포인트 부활
+    // ==========================================
+    function loadStage(index) {
+      currentStageIndex = index;
+      const stage = STAGES[currentStageIndex];
+
+      // 발판 복사 및 체크포인트 상태 초기화
+      activePlatforms = stage.platforms.map((p, idx) => ({
+        ...p,
+        activated: idx === 0 || Boolean(p.type === 'start')
+      }));
+
+      const startPlat = activePlatforms[0];
+      player.checkpointX = startPlat.x + startPlat.w / 2 - player.w / 2;
+      player.checkpointY = startPlat.y - player.h - 4;
+
+      respawnAtCheckpoint(false);
+      asteroids = [];
+      particles = [];
+      asteroidSpawnTimer = 0.5;
+      cameraX = 0;
+
+      checkpointStatus.textContent = '🚩 시작 지점 저장됨';
+      updateHUD();
+    }
+
+    function respawnAtCheckpoint(isFailure) {
+      if (isFailure) {
+        failCount++;
+        playSound('fail');
+        spawnBurst(player.x + player.w / 2, player.y + player.h / 2, '#ff9ebb', 18);
+      }
+      player.x = player.checkpointX;
+      player.y = player.checkpointY;
+      player.vx = 0;
+      player.vy = 0;
+      player.grounded = false;
+      player.invulnTimer = 0.8; // 부활 직후 짧은 보호 시간
+      updateHUD();
+    }
+
+    function spawnBurst(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 1.5 + Math.random() * 3.2;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 2.5 + Math.random() * 3,
+          color,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    // ==========================================
+    // 6. 물리 엔진 및 게임 업데이트 루프
+    // ==========================================
+    function update(dt) {
+      if (gameState !== 'PLAYING') return;
+
+      const stage = STAGES[currentStageIndex];
+
+      // 제한 시간 감소
+      timerAccumulator += dt;
+      if (timerAccumulator >= 0.2) {
+        timeLeft = Math.max(0, timeLeft - timerAccumulator);
+        timerAccumulator = 0;
+        updateHUD();
+        if (timeLeft <= 0) {
+          finishGame(false);
+          return;
+        }
+      }
+
+      if (player.invulnTimer > 0) {
+        player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+      }
+      if (player.thrustTimer > 0) {
+        player.thrustTimer = Math.max(0, player.thrustTimer - dt);
+      }
+
+      // 좌우 이동 입력
+      if (keys.left && !keys.right) {
+        player.vx = -player.speed;
+        player.facing = -1;
+      } else if (keys.right && !keys.left) {
+        player.vx = player.speed;
+        player.facing = 1;
+      } else {
+        player.vx *= 0.78;
+        if (Math.abs(player.vx) < 0.1) player.vx = 0;
+      }
+
+      // 점프 입력 (땅에 닿아 있을 때)
+      if (keys.jump && player.grounded) {
+        player.vy = stage.jumpVel;
+        player.grounded = false;
+        player.thrustTimer = 0.25;
+        playSound('jump');
+        spawnBurst(player.x + player.w / 2, player.y + player.h, '#ffe885', 8);
+      }
+
+      // 과학적 중력 가속도 적용 (천체별 중력 배율 반영)
+      player.vy += stage.gravityAccel;
+      // 종단 속도 제한
+      if (player.vy > 16) player.vy = 16;
+
+      // 수평 이동 및 벽 충돌 제한
+      player.x += player.vx;
+      if (player.x < 10) player.x = 10;
+      if (player.x + player.w > stage.levelWidth - 10) {
+        player.x = stage.levelWidth - 10 - player.w;
+      }
+
+      // 수직 이동 및 발판 착지 판정
+      const prevBottom = player.y + player.h;
+      player.y += player.vy;
+      player.grounded = false;
+
+      for (let i = 0; i < activePlatforms.length; i++) {
+        const plat = activePlatforms[i];
+        const withinX = player.x + player.w - 6 > plat.x && player.x + 6 < plat.x + plat.w;
+        const currentBottom = player.y + player.h;
+
+        // 위에서 아래로 떨어지며 발판 윗면에 착지할 때
+        if (withinX && player.vy >= 0 && prevBottom <= plat.y + 10 && currentBottom >= plat.y) {
+          player.y = plat.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+
+          // 체크포인트 활성화
+          if (plat.checkpoint && !plat.activated) {
+            plat.activated = true;
+            player.checkpointX = plat.x + plat.w / 2 - player.w / 2;
+            player.checkpointY = plat.y - player.h - 4;
+            checkpointStatus.textContent = '🚩 새 체크포인트 저장 완료!';
+            playSound('checkpoint');
+            spawnBurst(plat.x + plat.w / 2, plat.y - 16, '#8affc1', 16);
+          }
+
+          // 목표 포탈 발판 도달 시 스테이지 클리어
+          if (plat.type === 'goal') {
+            handleStageClear();
+            return;
+          }
+        }
+      }
+
+      // 화면 아래(우주 심연)로 추락 시 체크포인트에서 즉시 부활
+      if (player.y > canvas.height + 30) {
+        respawnAtCheckpoint(true);
+      }
+
+      // 카메라 스크롤 (플레이어를 화면 왼쪽 35% 부근에 유지)
+      const targetCamX = player.x - 260;
+      const maxCamX = Math.max(0, stage.levelWidth - canvas.width);
+      cameraX += (Math.max(0, Math.min(maxCamX, targetCamX)) - cameraX) * 0.14;
+
+      // 소행성 생성 및 이동
+      asteroidSpawnTimer -= dt;
+      if (asteroidSpawnTimer <= 0) {
+        asteroidSpawnTimer = stage.asteroidRate * (0.75 + Math.random() * 0.5);
+        // 플레이어 전방 화면 위쪽에서 대각선 아래로 떨어지는 귀여운 소행성 생성
+        const spawnX = cameraX + 180 + Math.random() * 720;
+        if (spawnX < stage.levelWidth - 140) {
+          asteroids.push({
+            x: spawnX,
+            y: -28,
+            r: 14 + Math.random() * 7,
+            vx: -1.1 - Math.random() * 1.4,
+            vy: stage.asteroidSpeed + Math.random() * 1.2,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.08,
+            counted: false
+          });
+        }
+      }
+
+      // 소행성 업데이트 및 충돌/회피 판정
+      const playerCenterX = player.x + player.w / 2;
+      const playerCenterY = player.y + player.h / 2;
+
+      for (let i = asteroids.length - 1; i >= 0; i--) {
+        const ast = asteroids[i];
+        ast.x += ast.vx;
+        ast.y += ast.vy;
+        ast.rot += ast.rotSpeed;
+
+        // 원형 충돌 판정 (관대한 히트박스로 공정하게 처리)
+        const dx = playerCenterX - ast.x;
+        const dy = playerCenterY - ast.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (player.invulnTimer <= 0 && dist < ast.r + 12) {
+          asteroids.splice(i, 1);
+          respawnAtCheckpoint(true);
+          continue;
+        }
+
+        // 화면 아래로 무사히 지나가면 '피한 소행성' 점수 +1
+        if (ast.y - ast.r > canvas.height) {
+          if (!ast.counted) {
+            ast.counted = true;
+            dodgedAsteroids++;
+            updateHUD();
+          }
+          asteroids.splice(i, 1);
+        }
+      }
+
+      // 파티클 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function handleStageClear() {
+      playSound('clear');
+      const stage = STAGES[currentStageIndex];
+
+      if (currentStageIndex < STAGES.length - 1) {
+        gameState = 'STAGE_CLEAR';
+        document.getElementById('clear-emoji').textContent = stage.emoji;
+        document.getElementById('clear-title').textContent = `${stage.name} 탈출 성공!`;
+        document.getElementById('clear-science-note').innerHTML = stage.scienceNote;
+        const nextStage = STAGES[currentStageIndex + 1];
+        document.getElementById('next-stage-btn').textContent =
+          `다음 천체: ${nextStage.emoji} ${nextStage.name} (중력 ${nextStage.gravityRatio}배) ▶`;
+        stageClearOverlay.classList.remove('hidden');
+      } else {
+        finishGame(true);
+      }
+    }
+
+    function finishGame(isVictory) {
+      gameState = 'ENDED';
+      const stage = STAGES[currentStageIndex];
+      document.getElementById('end-emoji').textContent = isVictory ? '🏆' : '⏰';
+      document.getElementById('end-title').textContent = isVictory
+        ? '모든 행성 중력 탐사 완료!'
+        : '탐사 제한 시간이 종료되었습니다!';
+      document.getElementById('end-subtitle').textContent = isVictory
+        ? '달부터 목성까지 서로 다른 중력 환경에서 끝까지 탈출에 성공했습니다!'
+        : '아쉽지만 시간이 다 되었어요. 각 천체의 중력 차이를 떠올리며 다시 도전해 보세요!';
+
+      document.getElementById('res-stage').textContent = `${stage.id} / ${STAGES.length} (${stage.name})`;
+      document.getElementById('res-time').textContent = `${Math.ceil(timeLeft)}초`;
+      document.getElementById('res-fails').textContent = `${failCount}회`;
+      document.getElementById('res-dodged').textContent = `${dodgedAsteroids}개`;
+
+      endOverlay.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 7. 귀엽고 아기자기한 우주 그래픽 렌더링
+    // ==========================================
+    function drawBackground(stage, timeSec) {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, stage.bgTop);
+      grad.addColorStop(1, stage.bgBottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 멀리 떠 있는 파스텔 행성 장식
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#ffd6e7';
+      ctx.beginPath();
+      ctx.arc(650 - cameraX * 0.05, 95, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff3b0';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(650 - cameraX * 0.05, 95, 64, 14, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 반짝이는 파스텔 톤 별들
+      stars.forEach((star) => {
+        const sx = (star.x - cameraX * star.speed + 8000) % 800;
+        const alpha = 0.55 + 0.45 * Math.sin(timeSec * 2.5 + star.twinkleOffset);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = star.color;
+        ctx.beginPath();
+        ctx.arc(sx, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 하단 위험 구역 (부드러운 성운 안개 표현)
+      const lavaGrad = ctx.createLinearGradient(0, canvas.height - 26, 0, canvas.height);
+      lavaGrad.addColorStop(0, 'rgba(255, 138, 174, 0)');
+      lavaGrad.addColorStop(1, 'rgba(255, 138, 174, 0.35)');
+      ctx.fillStyle = lavaGrad;
+      ctx.fillRect(0, canvas.height - 26, canvas.width, 26);
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawPlatforms(stage, timeSec) {
+      activePlatforms.forEach((plat) => {
+        const drawX = plat.x - cameraX;
+        if (drawX + plat.w < -40 || drawX > canvas.width + 40) return;
+
+        // 발판 본체 (둥글둥글한 파스텔 블록)
+        ctx.fillStyle = plat.platColor || stage.platColor;
+        drawRoundRect(drawX, plat.y, plat.w, plat.h, 10);
+        ctx.fill();
+
+        // 발판 윗면 하이라이트
+        ctx.fillStyle = stage.platTopColor;
+        drawRoundRect(drawX + 2, plat.y, plat.w - 4, 7, 6);
+        ctx.fill();
+
+        // 체크포인트 깃발 그리기
+        if (plat.checkpoint) {
+          const flagX = drawX + plat.w / 2;
+          const flagY = plat.y;
+          // 깃대
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(flagX, flagY);
+          ctx.lineTo(flagX, flagY - 34);
+          ctx.stroke();
+
+          // 깃발 삼각형 (활성화 시 민트색, 미활성 시 연보라색)
+          ctx.fillStyle = plat.activated ? '#7dffb3' : '#b7aef2';
+          ctx.beginPath();
+          ctx.moveTo(flagX, flagY - 34);
+          ctx.lineTo(flagX + 22, flagY - 25);
+          ctx.lineTo(flagX, flagY - 16);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 목표 탈출 포탈 그리기
+        if (plat.type === 'goal') {
+          const portalX = drawX + plat.w / 2;
+          const portalY = plat.y - 38;
+          const pulse = Math.sin(timeSec * 5) * 4;
+
+          ctx.save();
+          ctx.translate(portalX, portalY);
+          // 외곽 빛무리
+          ctx.fillStyle = 'rgba(138, 255, 224, 0.25)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 32 + pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 포탈 코어
+          ctx.fillStyle = '#8affdf';
+          ctx.beginPath();
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('탈출!', 0, 4);
+          ctx.restore();
+        }
+      });
+    }
+
+    // 둥글둥글하고 귀여운 로켓 캐릭터 그리기
+    function drawCuteRocket(timeSec) {
+      // 무적(부활 직후) 깜빡임 효과
+      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+        return;
+      }
+
+      const cx = player.x - cameraX + player.w / 2;
+      const cy = player.y + player.h / 2;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      // 이동 방향에 따라 살짝 기울이기
+      const tilt = player.vx * 0.04;
+      ctx.rotate(tilt);
+
+      // 점프 추진 불꽃 (하트/물방울 모양 파스텔 불꽃)
+      if (!player.grounded || player.thrustTimer > 0) {
+        const flameLen = 10 + Math.sin(timeSec * 35) * 4;
+        ctx.fillStyle = '#ff9ebb';
+        ctx.beginPath();
+        ctx.moveTo(-7, 17);
+        ctx.quadraticCurveTo(0, 17 + flameLen + 6, 7, 17);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fff394';
+        ctx.beginPath();
+        ctx.moveTo(-4, 17);
+        ctx.quadraticCurveTo(0, 17 + flameLen, 4, 17);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 양옆 귀여운 날개 (파스텔 핑크)
+      ctx.fillStyle = '#ff9ebb';
+      ctx.beginPath();
+      ctx.ellipse(-14, 10, 7, 10, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(14, 10, 7, 10, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 둥글둥글한 로켓 몸통 (크림 화이트)
+      ctx.fillStyle = '#fff9f2';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 14, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 로켓 머리 돔 (파스텔 코랄)
+      ctx.fillStyle = '#ff85a2';
+      ctx.beginPath();
+      ctx.arc(0, -10, 11, Math.PI, 0);
+      ctx.fill();
+
+      // 둥근 우주 창문 (파스텔 하늘색)
+      ctx.fillStyle = '#9be7ff';
+      ctx.beginPath();
+      ctx.arc(0, 1, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 귀여운 눈 반짝임
+      const eyeOffsetX = player.facing * 2;
+      ctx.fillStyle = '#241b35';
+      ctx.beginPath();
+      ctx.arc(-2.5 + eyeOffsetX, 1, 1.6, 0, Math.PI * 2);
+      ctx.arc(2.5 + eyeOffsetX, 1, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawAsteroids() {
+      asteroids.forEach((ast) => {
+        const drawX = ast.x - cameraX;
+        if (drawX < -40 || drawX > canvas.width + 40) return;
+
+        ctx.save();
+        ctx.translate(drawX, ast.y);
+        ctx.rotate(ast.rot);
+
+        // 꼬리 빛
+        ctx.fillStyle = 'rgba(255, 200, 140, 0.25)';
+        ctx.beginPath();
+        ctx.arc(4, -5, ast.r * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 둥글둥글한 파스텔 소행성 몸체
+        ctx.fillStyle = '#c49a84';
+        ctx.beginPath();
+        ctx.arc(0, 0, ast.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 크레이터 무늬
+        ctx.fillStyle = '#9e7560';
+        ctx.beginPath();
+        ctx.arc(-ast.r * 0.3, -ast.r * 0.2, ast.r * 0.26, 0, Math.PI * 2);
+        ctx.arc(ast.r * 0.32, ast.r * 0.25, ast.r * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+    }
+
+    function drawParticles() {
+      particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life * 1.5);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x - cameraX, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function render(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+      lastTimestamp = timestamp;
+      const timeSec = timestamp / 1000;
+
+      update(dt);
+
+      const stage = STAGES[currentStageIndex];
+      drawBackground(stage, timeSec);
+      drawPlatforms(stage, timeSec);
+      drawAsteroids();
+      drawCuteRocket(timeSec);
+      drawParticles();
+
+      requestAnimationFrame(render);
+    }
+
+    // ==========================================
+    // 8. 이벤트 리스너 (키보드 및 버튼)
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = true;
+      if (e.code === 'KeyR' && gameState === 'PLAYING') {
+        respawnAtCheckpoint(true);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = false;
+    });
+
+    function startNewGame() {
+      initAudio();
+      playSound('checkpoint');
+      timeLeft = TOTAL_TIME;
+      failCount = 0;
+      dodgedAsteroids = 0;
+      timerAccumulator = 0;
+      startOverlay.classList.add('hidden');
+      stageClearOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      loadStage(0);
+      gameState = 'PLAYING';
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startNewGame);
+    document.getElementById('restart-btn').addEventListener('click', startNewGame);
+
+    document.getElementById('next-stage-btn').addEventListener('click', () => {
+      initAudio();
+      playSound('checkpoint');
+      stageClearOverlay.classList.add('hidden');
+      loadStage(currentStageIndex + 1);
+      gameState = 'PLAYING';
+    });
+
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    soundToggleBtn.addEventListener('click', () => {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? '🔊 효과음 켜짐' : '🔇 효과음 꺼짐';
+    });
+
+    // 초기 화면 렌더링 시작
+    loadStage(0);
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

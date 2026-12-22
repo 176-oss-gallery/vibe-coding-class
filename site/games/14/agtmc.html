@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소화기관 탐험하기</title>
+  <style>
+    /* 전체 화면 및 기본 폰트 설정 (외부 폰트 없이 시스템 고딕체로 픽셀 감성 연출) */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #1f111a;
+      color: #fff5f8;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Dotum", monospace, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding: 12px;
+    }
+
+    /* 가로 800px 기준 메인 게임 컨테이너 (픽셀 테두리 스타일) */
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      background: #2b1422;
+      border: 4px solid #ff8fab;
+      box-shadow: 0 0 0 4px #4a1c32, 0 12px 30px rgba(0, 0, 0, 0.7);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* 상단 상태창 (점수, 시간, 체력, 문제 진행도, 흑화 상태) */
+    #hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      background: #3d182b;
+      border-bottom: 4px solid #ff8fab;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      gap: 8px;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-badge {
+      background: #240d19;
+      border: 2px solid #ffb3c6;
+      padding: 4px 10px;
+      border-radius: 4px;
+      color: #ffe5ec;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-score {
+      color: #ffd166;
+    }
+
+    .hud-time {
+      color: #72efdd;
+    }
+
+    .hud-dark-ready {
+      background: #3c096c;
+      border-color: #c77dff;
+      color: #e0aaff;
+      animation: pulseBadge 1s infinite alternate;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+
+    /* 게임 캔버스 영역 */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      background: #4f1d34;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* 오버레이 화면 공통 (시작 화면, 퀴즈 팝업, 결과 화면) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(26, 10, 19, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 20;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 픽셀풍 타이틀 & 버튼 */
+    .game-title {
+      font-size: 32px;
+      font-weight: 900;
+      color: #ffccd5;
+      text-shadow: 3px 3px 0 #800f2f, -2px -2px 0 #590d22;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: #ffb3c6;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .guide-box {
+      background: #381526;
+      border: 3px solid #ff758f;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      max-width: 660px;
+      width: 100%;
+      font-size: 13px;
+      line-height: 1.65;
+      text-align: left;
+      color: #fff0f3;
+    }
+
+    .guide-box span.key {
+      display: inline-block;
+      background: #ff4d6d;
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+      border-bottom: 2px solid #800f2f;
+      margin: 0 2px;
+    }
+
+    .pixel-btn {
+      background: linear-gradient(180deg, #ff758f 0%, #ff4d6d 100%);
+      color: #ffffff;
+      border: 3px solid #fff0f3;
+      box-shadow: 0 4px 0 #800f2f;
+      padding: 12px 28px;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+
+    .pixel-btn:hover {
+      background: linear-gradient(180deg, #ff8fa3 0%, #ff5c7a 100%);
+    }
+
+    .pixel-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #800f2f;
+    }
+
+    /* 퀴즈 모달 스타일 */
+    .quiz-card {
+      background: #361325;
+      border: 4px solid #ff8fab;
+      box-shadow: 0 0 0 4px #590d22;
+      border-radius: 8px;
+      padding: 18px 22px;
+      max-width: 640px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .quiz-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px dashed #ff758f;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quiz-organ-tag {
+      font-size: 16px;
+      font-weight: bold;
+      color: #ffd166;
+    }
+
+    .quiz-progress-tag {
+      font-size: 13px;
+      color: #ffb3c6;
+    }
+
+    .quiz-question {
+      font-size: 16px;
+      font-weight: bold;
+      color: #ffffff;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .option-btn {
+      background: #4f1d35;
+      border: 2px solid #ffb3c6;
+      color: #fff0f3;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #75284c;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.94;
+    }
+
+    .option-btn.correct {
+      background: #1b6b43;
+      border-color: #72efdd;
+      color: #ffffff;
+    }
+
+    .option-btn.wrong {
+      background: #800f2f;
+      border-color: #ff4d6d;
+      color: #ffccd5;
+    }
+
+    #quiz-feedback {
+      background: #240c18;
+      border: 2px solid #72efdd;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #e0fbfc;
+      display: none;
+    }
+
+    .space-hint {
+      margin-top: 8px;
+      font-weight: bold;
+      color: #ffd166;
+      text-align: right;
+    }
+
+    /* 하단 조작 안내 및 터치 보조 버튼 바 */
+    #controls-bar {
+      background: #2b1422;
+      border-top: 3px solid #590d22;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #ffb3c6;
+      gap: 8px;
+    }
+
+    .touch-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      background: #4f1d35;
+      color: #fff;
+      border: 2px solid #ff8fab;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .mini-btn:active {
+      background: #ff4d6d;
+    }
+
+    /* 보스전 경고 배너 */
+    #boss-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(60, 9, 108, 0.92);
+      border: 3px solid #e0aaff;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      color: #f3d5ff;
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-wrapper">
+    <!-- 상단 상태 표시줄 (점수와 시간은 왼쪽 배치) -->
+    <div id="hud-bar">
+      <div class="hud-left">
+        <div class="hud-badge hud-score">⭐ 점수: <span id="hud-score">0</span>점</div>
+        <div class="hud-badge hud-time">⏱️ 시간: <span id="hud-time">03:00</span></div>
+        <div class="hud-badge">❤️ 체력: <span id="hud-hp">❤️❤️❤️❤️❤️</span></div>
+      </div>
+      <div class="hud-left">
+        <div class="hud-badge">🫀 장기 문제: <span id="hud-quiz-count">0</span> / 10</div>
+        <div id="hud-dark-status" class="hud-badge hud-dark-ready hidden">😈 흑화 선택 가능!</div>
+      </div>
+    </div>
+
+    <!-- 메인 캔버스 및 오버레이 컨테이너 -->
+    <div id="canvas-container">
+      <canvas id="gameCanvas" width="800" height="460"></canvas>
+
+      <!-- 보스전 상태 안내 배너 -->
+      <div id="boss-banner" class="hidden">⚠️ 보스 세균 출현! 엔터(Enter) 키로 하트봉 공격!</div>
+
+      <!-- 1. 첫 시작 화면 -->
+      <div id="start-screen" class="overlay-screen">
+        <div class="game-title">💖 소화기관 탐험하기 💖</div>
+        <div class="game-subtitle">한교동과 함께 하트봉을 들고 사람 몸속 소화기관을 탐험하며 세균을 물리치자!</div>
+        <div class="guide-box">
+          <div>🎮 <strong>조작 방법:</strong> 왼쪽 <span class="key">A</span> · 오른쪽 <span class="key">D</span> · 점프 <span class="key">W</span> · 하트봉 공격 <span class="key">Enter</span> · 퀴즈 넘어가기 <span class="key">Space</span></div>
+          <div>🫀 <strong>소화기관 퀴즈:</strong> 몸속 곳곳에 흩어진 장기 아이템(입·식도·위·간·쓸개·이자·소장·대장)에 닿으면 중3 과학 문제가 나와요! 한 문제 맞힐 때마다 <strong>+100점</strong>! (오답 시 점수 없음)</div>
+          <div>😈 <strong>보스전 & 흑화 선택:</strong> <strong>10문제</strong>를 모두 풀거나 <strong>3분</strong>이 지나면 보스 세균과 대결! <strong>500점 이상</strong>이면 보스전 시작 시 <strong>흑화 한교동</strong>으로 변신할지 직접 선택할 수 있습니다!</div>
+        </div>
+        <button id="start-btn" class="pixel-btn">▶ 탐험 시작하기</button>
+      </div>
+
+      <!-- 2. 보스전 흑화 여부 선택 모달 (500점 이상 달성 시 표시) -->
+      <div id="dark-choice-modal" class="overlay-screen hidden">
+        <div class="quiz-card" style="text-align: center; border-color: #c77dff; box-shadow: 0 0 0 4px #3c096c;">
+          <div class="game-title" style="font-size: 26px; color: #e0aaff;">😈 500점 돌파! 흑화 각성 가능! 😈</div>
+          <div class="game-subtitle" style="margin-bottom: 16px;">
+            거대 보스 세균이 나타났습니다!<br>
+            500점 이상을 달성하여 <strong>흑화 한교동</strong>의 힘을 사용할 수 있습니다.<br>
+            어떤 모습으로 보스 세균과 대결할까요?
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;">
+            <button id="choose-dark-btn" class="pixel-btn" style="background: linear-gradient(180deg, #9d4edd 0%, #5a189a 100%); border-color: #e0aaff; box-shadow: 0 4px 0 #240046; font-size: 16px;">
+              😈 흑화 한교동으로 변신하기 (초강력 다크 하트봉)
+            </button>
+            <button id="choose-normal-btn" class="pixel-btn" style="font-size: 16px;">
+              💖 원래 모습 그대로 싸우기 (일반 하트봉)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 소화기관 퀴즈 모달 -->
+      <div id="quiz-modal" class="overlay-screen hidden">
+        <div class="quiz-card">
+          <div class="quiz-header">
+            <span class="quiz-organ-tag" id="quiz-organ-name">🫀 소화기관 이름</span>
+            <span class="quiz-progress-tag" id="quiz-num-tag">문제 1 / 10</span>
+          </div>
+          <div class="quiz-question" id="quiz-question-text">문제 내용이 여기에 표시됩니다.</div>
+          <div class="quiz-options" id="quiz-options-box"></div>
+          <div id="quiz-feedback">
+            <div id="quiz-explanation"></div>
+            <div class="space-hint">
+              <button id="quiz-continue-btn" class="mini-btn" style="background:#1b6b43; border-color:#72efdd;">계속 탐험하기 (Space 키)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 게임 종료 / 결과 화면 -->
+      <div id="end-screen" class="overlay-screen hidden">
+        <div class="game-title" id="end-title">탐험 결과</div>
+        <div class="game-subtitle" id="end-subtitle">결과 요약 메시지</div>
+        <div class="guide-box" id="end-summary" style="text-align: center; font-size: 15px;"></div>
+        <button id="restart-btn" class="pixel-btn">🔄 다시 탐험하기</button>
+      </div>
+    </div>
+
+    <!-- 하단 조작키 요약 & 클릭/터치 버튼 -->
+    <div id="controls-bar">
+      <div>이동: <strong>A / D</strong> | 점프: <strong>W</strong> | 공격: <strong>Enter</strong> | 넘기기: <strong>Space</strong></div>
+      <div class="touch-controls">
+        <button class="mini-btn" id="btn-left">◀ A</button>
+        <button class="mini-btn" id="btn-right">D ▶</button>
+        <button class="mini-btn" id="btn-jump">▲ W 점프</button>
+        <button class="mini-btn" id="btn-attack">🪄 Enter 공격</button>
+        <button class="mini-btn" id="btn-copy-code" style="background: #240d19; border-color: #ffd166; color: #ffd166;">📋 코드 복사</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 효과음 합성기 (Web Audio API: 외부 파일 없이 버튼 클릭 후 소리 재생)
+    // =========================================================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "jump") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === "attack") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === "correct") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          osc.frequency.setValueAtTime(783.99, now + 0.18);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === "wrong" || type === "hit") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === "boss") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.linearRampToValueAtTime(90, now + 0.4);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+      } catch (e) {
+        // 오디오 오류 무시
+      }
+    }
+
+    // =========================================================================
+    // 2. 중학교 3학년 과학 '소화기관 탐험하기' 10문제 데이터베이스
+    // =========================================================================
+    const QUIZ_BANK = [
+      {
+        organType: "mouth",
+        organName: "입 (침샘)",
+        question: "입에서 분비되는 침 속 소화 효소 '아밀레이스'는 어떤 영양소를 엿당으로 분해할까요?",
+        options: ["녹말 (탄수화물)", "단백질", "지방", "바이타민"],
+        answerIndex: 0,
+        explanation: "입의 침샘에서 분비되는 아밀레이스는 녹말을 엿당으로 분해합니다."
+      },
+      {
+        organType: "esophagus",
+        organName: "식도",
+        question: "입에서 삼킨 음식물이 위로 이동할 때 식도 근육이 수축·이완하며 밀어 내려보내는 운동은 무엇일까요?",
+        options: ["확산 운동", "꿈틀 운동", "삼투 현상", "여과 작용"],
+        answerIndex: 1,
+        explanation: "식도는 소화 효소를 분비하지 않고 근육의 '꿈틀 운동'을 통해 음식물을 위로 이동시킵니다."
+      },
+      {
+        organType: "stomach",
+        organName: "위 (위샘)",
+        question: "위액에 들어 있는 소화 효소 '펩신'이 분해하는 영양소와 이를 돕는 물질의 짝으로 옳은 것은?",
+        options: ["녹말 - 쓸개즙", "지방 - 라이페이스", "단백질 - 염산", "무기염류 - 물"],
+        answerIndex: 2,
+        explanation: "위액 속 염산은 음식물 속 세균을 제거(살균)하고, 단백질 소화 효소인 펩신의 작용을 돕습니다."
+      },
+      {
+        organType: "liver",
+        organName: "간",
+        question: "소화 효소는 없지만 지방을 작은 알갱이로 유화시켜 지방의 소화를 돕는 '쓸개즙'을 만드는 기관은?",
+        options: ["이자", "소장", "대장", "간"],
+        answerIndex: 3,
+        explanation: "쓸개즙은 '간'에서 생성되어 '쓸개'에 저장되었다가 소장(십이지장)으로 분비됩니다."
+      },
+      {
+        organType: "gallbladder",
+        organName: "쓸개",
+        question: "쓸개에서 소장으로 분비되는 쓸개즙의 작용에 대한 설명으로 가장 옳은 것은?",
+        options: ["지방을 지방산과 모노글리세리드로 직접 분해한다.", "지방을 작은 알갱이로 유화시켜 라이페이스의 작용을 돕는다.", "단백질을 아미노산으로 최종 분해한다.", "강한 산성으로 음식물 속 세균을 죽인다."],
+        answerIndex: 1,
+        explanation: "쓸개즙은 소화 효소가 아니므로 직접 분해하지 않고, 지방의 표면적을 넓혀(유화 작용) 라이페이스가 잘 작용하게 돕습니다."
+      },
+      {
+        organType: "pancreas",
+        organName: "이자 (이자액)",
+        question: "탄수화물, 단백질, 지방의 소화 효소(아밀레이스, 트립신, 라이페이스)를 모두 분비하는 소화기관은?",
+        options: ["이자", "위", "식도", "대장"],
+        answerIndex: 0,
+        explanation: "이자액에는 아밀레이스(녹말), 트립신(단백질), 라이페이스(지방)가 모두 들어 있어 소장으로 분비됩니다."
+      },
+      {
+        organType: "small_intestine",
+        organName: "소장 (융털)",
+        question: "소장 안쪽 벽에 수많은 주름과 '융털'이 발달해 있는 가장 큰 까닭은 무엇일까요?",
+        options: ["음식물을 단단하게 뭉치기 위해", "소화된 영양소와 닿는 표면적을 넓혀 효율적으로 흡수하기 위해", "침을 더 많이 만들어 내기 위해", "체온을 빠르게 낮추기 위해"],
+        answerIndex: 1,
+        explanation: "소장의 주름과 융털은 영양소와 닿는 표면적을 매우 넓혀 최종 분해된 영양소를 효율적으로 흡수합니다."
+      },
+      {
+        organType: "small_intestine",
+        organName: "소장 (영양소 흡수)",
+        question: "소장의 융털 속 '암죽관'으로 주로 흡수되는 지용성 영양소로 옳게 짝지어진 것은?",
+        options: ["포도당, 아미노산", "무기염류, 수용성 바이타민", "지방산, 모노글리세리드, 지용성 바이타민", "녹말, 단백질"],
+        answerIndex: 2,
+        explanation: "지방산과 모노글리세리드, 지용성 바이타민(A, D, E, K)은 융털의 암죽관으로 흡수되고, 수용성 영양소는 모세 혈관으로 흡수됩니다."
+      },
+      {
+        organType: "large_intestine",
+        organName: "대장",
+        question: "소장을 거친 음식물 찌꺼기에서 주로 '물(수분)'을 흡수하고 대변을 만드는 소화기관은?",
+        options: ["위", "간", "쓸개", "대장"],
+        answerIndex: 3,
+        explanation: "대장에서는 소화 효소가 분비되지 않으며 주로 물을 흡수한 뒤 남은 찌꺼기를 대변으로 내보냅니다."
+      },
+      {
+        organType: "pathway",
+        organName: "소화 경로 종합",
+        question: "사람의 몸속에서 음식물이 직접 지나가는 소화관의 이동 경로를 순서대로 바르게 나열한 것은?",
+        options: ["입 → 식도 → 위 → 소장 → 대장 → 항문", "입 → 위 → 식도 → 대장 → 소장 → 항문", "입 → 간 → 이자 → 위 → 소장 → 항문", "입 → 식도 → 쓸개 → 소장 → 대장 → 항문"],
+        answerIndex: 0,
+        explanation: "음식물은 입 → 식도 → 위 → 소장 → 대장 → 항문 순서로 이동하며, 간·쓸개·이자는 소화액을 만들어 소장으로 분비합니다."
+      }
+    ];
+
+    // =========================================================================
+    // 3. 게임 상태 및 전역 변수 설정
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudScore = document.getElementById("hud-score");
+    const hudTime = document.getElementById("hud-time");
+    const hudHp = document.getElementById("hud-hp");
+    const hudQuizCount = document.getElementById("hud-quiz-count");
+    const hudDarkStatus = document.getElementById("hud-dark-status");
+    const bossBanner = document.getElementById("boss-banner");
+
+    const startScreen = document.getElementById("start-screen");
+    const darkChoiceModal = document.getElementById("dark-choice-modal");
+    const quizModal = document.getElementById("quiz-modal");
+    const endScreen = document.getElementById("end-screen");
+
+    // 게임 진행 상태: 'start' | 'playing' | 'quiz' | 'dark_choice' | 'boss' | 'gameover'
+    let gameState = "start";
+    let score = 0;
+    let timeLeft = 180; // 3분 = 180초
+    let solvedCount = 0; // 푼 문제 수 (10문제)
+    let correctCount = 0; // 맞힌 문제 수
+    let canDarkMode = false; // 500점 이상 흑화 선택 권한 획득 여부
+    let isDarkMode = false; // 보스전에서 플레이어가 흑화를 선택했는지 여부
+    let currentQuizItem = null;
+    let quizAnswered = false;
+    let currentCorrectDisplayIndex = 0;
+
+    // 맵 크기 및 카메라 설정 (쿠키런 느낌의 횡스크롤 소화관 월드)
+    const WORLD_WIDTH = 2800;
+    const GROUND_Y = 390;
+    let cameraX = 0;
+
+    // 입력 키 상태
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    // 주인공 한교동 객체
+    const player = {
+      x: 100,
+      y: GROUND_Y - 56,
+      w: 44,
+      h: 56,
+      vx: 0,
+      vy: 0,
+      speed: 4.5,
+      jumpPower: -11.8,
+      gravity: 0.55,
+      grounded: false,
+      jumpCount: 0,
+      facing: 1, // 1: 오른쪽, -1: 왼쪽
+      hp: 5,
+      maxHp: 5,
+      invulnTimer: 0,
+      attackTimer: 0,
+      animFrame: 0
+    };
+
+    // 발판, 흩어진 장기 문제 아이템, 돌아다니는 세균, 발사체, 파티클 배열
+    let platforms = [];
+    let organItems = [];
+    let germs = [];
+    let projectiles = [];
+    let particles = [];
+    let boss = null;
+
+    // =========================================================================
+    // 4. 맵(발판, 흩어진 10개 장기 아이템, 세균) 초기화
+    // =========================================================================
+    function buildWorld() {
+      // 소화관 내부 주름 발판들
+      platforms = [
+        { x: 260, y: 310, w: 140, h: 18 },
+        { x: 470, y: 245, w: 150, h: 18 },
+        { x: 700, y: 315, w: 140, h: 18 },
+        { x: 930, y: 250, w: 160, h: 18 },
+        { x: 1180, y: 310, w: 150, h: 18 },
+        { x: 1410, y: 235, w: 150, h: 18 },
+        { x: 1650, y: 305, w: 160, h: 18 },
+        { x: 1890, y: 245, w: 150, h: 18 },
+        { x: 2130, y: 310, w: 160, h: 18 },
+        { x: 2380, y: 245, w: 160, h: 18 }
+      ];
+
+      // 10개의 소화기관 퀴즈 아이템을 맵의 바닥과 공중 발판 곳곳에 분산 배치
+      const itemCoords = [
+        { x: 210, y: GROUND_Y - 42 },
+        { x: 320, y: 310 - 42 },
+        { x: 530, y: 245 - 42 },
+        { x: 760, y: 315 - 42 },
+        { x: 995, y: 250 - 42 },
+        { x: 1240, y: 310 - 42 },
+        { x: 1470, y: 235 - 42 },
+        { x: 1715, y: 305 - 42 },
+        { x: 1950, y: 245 - 42 },
+        { x: 2450, y: 245 - 42 }
+      ];
+
+      organItems = QUIZ_BANK.map((q, idx) => ({
+        id: idx,
+        x: itemCoords[idx].x,
+        y: itemCoords[idx].y,
+        w: 36,
+        h: 36,
+        quiz: q,
+        solved: false,
+        bobOffset: idx * 0.7
+      }));
+
+      // 소화관 곳곳을 계속 돌아다니는 세균들 배치
+      germs = [];
+      const germPositions = [
+        380, 620, 860, 1100, 1340, 1580, 1820, 2060, 2300, 2550
+      ];
+      germPositions.forEach((gx, idx) => {
+        germs.push({
+          x: gx,
+          y: GROUND_Y - 36,
+          w: 36,
+          h: 36,
+          minX: Math.max(160, gx - 120),
+          maxX: Math.min(WORLD_WIDTH - 80, gx + 120),
+          vx: (idx % 2 === 0 ? 1 : -1) * (1.3 + (idx % 3) * 0.35),
+          hp: 2,
+          alive: true,
+          color: idx % 2 === 0 ? "#80ed99" : "#c77dff",
+          anim: idx
+        });
+      });
+
+      projectiles = [];
+      particles = [];
+      boss = null;
+    }
+
+    function resetGame() {
+      score = 0;
+      timeLeft = 180;
+      solvedCount = 0;
+      correctCount = 0;
+      canDarkMode = false;
+      isDarkMode = false;
+      currentQuizItem = null;
+      quizAnswered = false;
+      cameraX = 0;
+
+      player.x = 100;
+      player.y = GROUND_Y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.hp = player.maxHp;
+      player.invulnTimer = 0;
+      player.attackTimer = 0;
+      player.jumpCount = 0;
+
+      buildWorld();
+      updateHUD();
+
+      bossBanner.classList.add("hidden");
+      darkChoiceModal.classList.add("hidden");
+      quizModal.classList.add("hidden");
+      endScreen.classList.add("hidden");
+      startScreen.classList.add("hidden");
+      gameState = "playing";
+    }
+
+    // =========================================================================
+    // 5. 상단 상태 표시줄(HUD) 갱신
+    // =========================================================================
+    function updateHUD() {
+      hudScore.textContent = score;
+      const mins = String(Math.floor(Math.max(0, timeLeft) / 60)).padStart(2, "0");
+      const secs = String(Math.floor(Math.max(0, timeLeft) % 60)).padStart(2, "0");
+      hudTime.textContent = `${mins}:${secs}`;
+
+      let hearts = "";
+      for (let i = 0; i < player.maxHp; i++) {
+        hearts += i < player.hp ? "❤️" : "🖤";
+      }
+      hudHp.textContent = hearts;
+      hudQuizCount.textContent = solvedCount;
+
+      if (score >= 500) {
+        canDarkMode = true;
+        hudDarkStatus.classList.remove("hidden");
+        hudDarkStatus.textContent = isDarkMode ? "😈 흑화 변신 완료!" : "✨ 흑화 선택 가능!";
+      } else {
+        canDarkMode = false;
+        isDarkMode = false;
+        hudDarkStatus.classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // 6. 소화기관 퀴즈 시스템 (정답 무작위 배치, 오답 즉시 확정, Space 키 넘기기)
+    // =========================================================================
+    function openQuiz(item) {
+      gameState = "quiz";
+      currentQuizItem = item;
+      quizAnswered = false;
+      keys.left = false;
+      keys.right = false;
+
+      const q = item.quiz;
+      document.getElementById("quiz-organ-name").textContent = `🫀 발견한 장기: ${q.organName}`;
+      document.getElementById("quiz-num-tag").textContent = `문제 ${solvedCount + 1} / 10`;
+      document.getElementById("quiz-question-text").textContent = q.question;
+
+      const optionsBox = document.getElementById("quiz-options-box");
+      optionsBox.innerHTML = "";
+
+      const feedbackBox = document.getElementById("quiz-feedback");
+      feedbackBox.style.display = "none";
+
+      // 피셔-예이츠 셔플로 선택지 순서와 정답 번호(1~4번)를 다양하게 섞기
+      const indexedOptions = q.options.map((text, idx) => ({
+        text,
+        isCorrect: idx === q.answerIndex
+      }));
+      for (let i = indexedOptions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indexedOptions[i], indexedOptions[j]] = [indexedOptions[j], indexedOptions[i]];
+      }
+      currentCorrectDisplayIndex = indexedOptions.findIndex(opt => opt.isCorrect);
+
+      indexedOptions.forEach((optObj, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = `${idx + 1}. ${optObj.text}`;
+        btn.addEventListener("click", () => handleQuizAnswer(idx, btn));
+        optionsBox.appendChild(btn);
+      });
+
+      quizModal.classList.remove("hidden");
+    }
+
+    function handleQuizAnswer(selectedIndex, btnElement) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      initAudio();
+
+      const q = currentQuizItem.quiz;
+      const allBtns = document.querySelectorAll("#quiz-options-box .option-btn");
+      allBtns.forEach(b => (b.disabled = true));
+
+      const isCorrect = selectedIndex === currentCorrectDisplayIndex;
+      currentQuizItem.solved = true;
+      solvedCount++;
+
+      const feedbackBox = document.getElementById("quiz-feedback");
+      const explanationEl = document.getElementById("quiz-explanation");
+
+      if (isCorrect) {
+        playSound("correct");
+        btnElement.classList.add("correct");
+        score += 100;
+        correctCount++;
+        explanationEl.innerHTML = `<strong style="color:#72efdd;">⭕ 정답입니다! (+100점 획득!)</strong><br>${q.explanation}`;
+      } else {
+        playSound("wrong");
+        btnElement.classList.add("wrong");
+        if (allBtns[currentCorrectDisplayIndex]) {
+          allBtns[currentCorrectDisplayIndex].classList.add("correct");
+        }
+        explanationEl.innerHTML = `<strong style="color:#ff758f;">❌ 오답입니다! (정답: ${currentCorrectDisplayIndex + 1}번)</strong><br>${q.explanation}`;
+      }
+
+      updateHUD();
+      feedbackBox.style.display = "block";
+    }
+
+    function closeQuizAndContinue() {
+      if (!quizAnswered) return;
+      quizModal.classList.add("hidden");
+      currentQuizItem = null;
+
+      // 10문제를 모두 풀었으면 보스전으로 전환
+      if (solvedCount >= 10) {
+        startBossBattle();
+      } else {
+        gameState = "playing";
+      }
+    }
+
+    // =========================================================================
+    // 7. 보스 세균전 전환 (10문제 완료 또는 3분 경과 시)
+    // =========================================================================
+    function startBossBattle() {
+      if (gameState === "boss" || gameState === "dark_choice" || gameState === "gameover") return;
+      quizModal.classList.add("hidden");
+      keys.left = false;
+      keys.right = false;
+
+      // 500점 이상 달성 시 보스전 돌입 전 흑화 여부 선택창 표시
+      if (score >= 500) {
+        gameState = "dark_choice";
+        darkChoiceModal.classList.remove("hidden");
+        return;
+      }
+
+      launchBossArena(false);
+    }
+
+    function launchBossArena(useDark) {
+      isDarkMode = useDark;
+      darkChoiceModal.classList.add("hidden");
+      gameState = "boss";
+      playSound("boss");
+
+      // 보스 전용 아레나로 재배치
+      cameraX = 0;
+      player.x = 90;
+      player.y = GROUND_Y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      projectiles = [];
+
+      const bossMaxHp = 10000;
+      boss = {
+        x: 560,
+        y: GROUND_Y - 125,
+        w: 120,
+        h: 125,
+        vx: -2.4,
+        vy: 0,
+        grounded: true,
+        hp: bossMaxHp,
+        maxHp: bossMaxHp,
+        attackCooldown: 45,
+        jumpCooldown: 140,
+        hitFlash: 0,
+        anim: 0
+      };
+
+      bossBanner.classList.remove("hidden");
+      if (isDarkMode) {
+        bossBanner.textContent = "😈 흑화 한교동 변신! 강력한 다크 하트봉으로 보스를 물리치세요!";
+      } else {
+        bossBanner.textContent = `⚠️ 보스 세균 출현! (현재 점수: ${score}점) Enter 키로 하트봉 공격!`;
+      }
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 8. 플레이어 이동 · 점프 · 하트봉 공격 처리
+    // =========================================================================
+    function triggerJump() {
+      if (gameState !== "playing" && gameState !== "boss") return;
+      if (player.jumpCount < 2) {
+        player.vy = player.jumpPower;
+        player.grounded = false;
+        player.jumpCount++;
+        playSound("jump");
+        spawnParticles(player.x + player.w / 2, player.y + player.h, "#ffb3c6", 6);
+      }
+    }
+
+    function triggerAttack() {
+      if (gameState !== "playing" && gameState !== "boss") return;
+      if (player.attackTimer > 0) return;
+
+      player.attackTimer = 14;
+      playSound("attack");
+
+      // 하트봉에서 발사되는 하트 빔 (보스 체력 10000 기준: 일반 350 / 흑화 1250 피해)
+      const damage = isDarkMode ? 1250 : 350;
+      const size = isDarkMode ? 28 : 18;
+      projectiles.push({
+        x: player.facing === 1 ? player.x + player.w : player.x - size,
+        y: player.y + 18,
+        w: size,
+        h: size,
+        vx: player.facing * (isDarkMode ? 11 : 8.5),
+        damage: damage,
+        isDark: isDarkMode,
+        life: 65
+      });
+    }
+
+    function damagePlayer() {
+      if (player.invulnTimer > 0) return;
+      player.hp = Math.max(0, player.hp - 1);
+      player.invulnTimer = 60;
+      playSound("hit");
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#ff4d6d", 12);
+      updateHUD();
+
+      if (player.hp <= 0) {
+        endGame(false);
+      }
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.8) * 6,
+          size: 4 + Math.random() * 4,
+          color,
+          life: 24 + Math.random() * 12
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. 게임 종료 및 결과 출력
+    // =========================================================================
+    function endGame(victory) {
+      gameState = "gameover";
+      bossBanner.classList.add("hidden");
+      quizModal.classList.add("hidden");
+      darkChoiceModal.classList.add("hidden");
+
+      const endTitle = document.getElementById("end-title");
+      const endSubtitle = document.getElementById("end-subtitle");
+      const endSummary = document.getElementById("end-summary");
+
+      if (victory) {
+        playSound("correct");
+        endTitle.textContent = "🎉 소화기관 수호 성공! 🎉";
+        endSubtitle.textContent = isDarkMode
+          ? "흑화 한교동의 강력한 다크 하트봉으로 거대 보스 세균을 물리쳤습니다!"
+          : "한교동과 함께 소화기관 지식을 뽐내며 보스 세균을 물리쳤습니다!";
+      } else {
+        endTitle.textContent = "💦 탐험 종료 (체력 소진)";
+        endSubtitle.textContent = "세균의 공격에 체력이 모두 닳았습니다. 다시 도전해 보세요!";
+      }
+
+      endSummary.innerHTML = `
+        <div>⭐ 최종 획득 점수: <strong style="color:#ffd166;">${score}점</strong></div>
+        <div>🫀 맞힌 소화기관 문제: <strong>${correctCount} / 10문제</strong></div>
+        <div>😈 흑화 여부: <strong>${isDarkMode ? "흑화 한교동으로 출전!" : canDarkMode ? "흑화 미사용 (일반 모드 도전)" : "조건 미달성 (500점 미만)"}</strong></div>
+      `;
+      endScreen.classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 10. 매 프레임 물리 및 게임 로직 업데이트
+    // =========================================================================
+    let lastTimestamp = 0;
+
+    function update(dt) {
+      if (gameState !== "playing" && gameState !== "boss") return;
+
+      // 3분 타이머 감소 (탐험 중일 때)
+      if (gameState === "playing") {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateHUD();
+          startBossBattle();
+          return;
+        }
+        updateHUD();
+      }
+
+      // 플레이어 좌우 이동
+      if (keys.left) {
+        player.vx = -player.speed;
+        player.facing = -1;
+        player.animFrame += 0.2;
+      } else if (keys.right) {
+        player.vx = player.speed;
+        player.facing = 1;
+        player.animFrame += 0.2;
+      } else {
+        player.vx = 0;
+        player.animFrame = 0;
+      }
+
+      player.x += player.vx;
+      player.vy += player.gravity;
+      player.y += player.vy;
+
+      // 맵 경계 제한
+      const maxRight = gameState === "boss" ? canvas.width - player.w : WORLD_WIDTH - player.w;
+      if (player.x < 0) player.x = 0;
+      if (player.x > maxRight) player.x = maxRight;
+
+      // 바닥 충돌 체크
+      player.grounded = false;
+      if (player.y + player.h >= GROUND_Y) {
+        player.y = GROUND_Y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+        player.jumpCount = 0;
+      }
+
+      // 공중 발판 충돌 체크 (탐험 모드에서만)
+      if (gameState === "playing" && player.vy >= 0) {
+        for (const plat of platforms) {
+          const prevBottom = player.y + player.h - player.vy;
+          if (
+            player.x + player.w - 8 > plat.x &&
+            player.x + 8 < plat.x + plat.w &&
+            prevBottom <= plat.y + 6 &&
+            player.y + player.h >= plat.y
+          ) {
+            player.y = plat.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+            player.jumpCount = 0;
+          }
+        }
+      }
+
+      if (player.invulnTimer > 0) player.invulnTimer--;
+      if (player.attackTimer > 0) player.attackTimer--;
+
+      // 카메라 추적 (탐험 모드)
+      if (gameState === "playing") {
+        cameraX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, player.x - canvas.width * 0.35));
+      }
+
+      // 하트봉 발사체 업데이트
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx;
+        p.life--;
+        if (p.life <= 0) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        // 일반 세균 피격 판정
+        if (gameState === "playing") {
+          for (const g of germs) {
+            if (!g.alive) continue;
+            if (rectIntersect(p, g)) {
+              g.hp -= p.damage;
+              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#80ed99", 8);
+              projectiles.splice(i, 1);
+              if (g.hp <= 0) {
+                g.alive = false;
+                score += 20;
+                updateHUD();
+              }
+              break;
+            }
+          }
+        }
+
+        // 보스 세균 피격 판정
+        if (gameState === "boss" && boss && rectIntersect(p, boss)) {
+          boss.hp -= p.damage;
+          boss.hitFlash = 8;
+          spawnParticles(p.x, p.y, isDarkMode ? "#c77dff" : "#ff758f", 12);
+          projectiles.splice(i, 1);
+          if (boss.hp <= 0) {
+            boss.hp = 0;
+            score += 300;
+            updateHUD();
+            endGame(true);
+            return;
+          }
+        }
+      }
+
+      // 탐험 모드: 흩어진 장기 아이템 접촉 및 세균 이동 업데이트
+      if (gameState === "playing") {
+        for (const item of organItems) {
+          if (!item.solved && rectIntersect(player, item)) {
+            openQuiz(item);
+            return;
+          }
+        }
+
+        for (const g of germs) {
+          if (!g.alive) continue;
+          g.x += g.vx;
+          g.anim += 0.12;
+          if (g.x <= g.minX || g.x >= g.maxX) {
+            g.vx *= -1;
+          }
+          if (rectIntersect(player, g)) {
+            damagePlayer();
+          }
+        }
+      }
+
+      // 보스전 모드: 보스 세균 움직임 및 공격
+      if (gameState === "boss" && boss) {
+        boss.anim += 0.1;
+        if (boss.hitFlash > 0) boss.hitFlash--;
+
+        // 보스 좌우 이동 및 주기적인 점프 공격
+        boss.x += boss.vx;
+        if (boss.x <= 280 || boss.x + boss.w >= canvas.width - 20) {
+          boss.vx *= -1;
+        }
+
+        boss.jumpCooldown--;
+        if (boss.jumpCooldown <= 0 && boss.grounded) {
+          boss.vy = -10.5;
+          boss.grounded = false;
+          boss.jumpCooldown = 150;
+        }
+
+        boss.vy += 0.5;
+        boss.y += boss.vy;
+        if (boss.y + boss.h >= GROUND_Y) {
+          boss.y = GROUND_Y - boss.h;
+          boss.vy = 0;
+          boss.grounded = true;
+        }
+
+        // 보스 독소 탄환 발사 (플레이어 방향 조준 발사 + 바닥 포자탄)
+        boss.attackCooldown--;
+        if (boss.attackCooldown <= 0) {
+          boss.attackCooldown = 65;
+          const bossCenterX = boss.x + boss.w / 2;
+          const bossCenterY = boss.y + boss.h / 2;
+          const playerCenterX = player.x + player.w / 2;
+          const playerCenterY = player.y + player.h / 2;
+          const angle = Math.atan2(playerCenterY - bossCenterY, playerCenterX - bossCenterX);
+          const speed = 5.6;
+
+          // 1) 한교동 위치를 향해 날아가는 조준 독소탄
+          projectiles.push({
+            x: boss.x - 10,
+            y: bossCenterY,
+            w: 24,
+            h: 24,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            damage: 1,
+            isEnemy: true,
+            life: 180
+          });
+
+          // 2) 바닥을 따라 굴러오는 포자탄 (점프로 피해야 함)
+          projectiles.push({
+            x: boss.x - 10,
+            y: GROUND_Y - 26,
+            w: 22,
+            h: 22,
+            vx: player.x < boss.x ? -4.8 : 4.8,
+            vy: 0,
+            damage: 1,
+            isEnemy: true,
+            life: 180
+          });
+
+          spawnParticles(boss.x, bossCenterY, "#80ed99", 8);
+        }
+
+        // 적 발사체가 플레이어에 닿았는지 확인
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          if (p.isEnemy) {
+            p.y += p.vy || 0;
+            if (rectIntersect(p, player)) {
+              projectiles.splice(i, 1);
+              damagePlayer();
+            }
+          }
+        }
+
+        if (rectIntersect(player, boss)) {
+          damagePlayer();
+        }
+      }
+
+      // 파티클 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function rectIntersect(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    // =========================================================================
+    // 11. 픽셀 아트 스타일 렌더링 (인체 내부 배경, 한교동 + 하트봉, 장기 아이콘, 세균)
+    // =========================================================================
+    function drawBackground() {
+      // 사람 몸속 소화관 벽면 그라데이션
+      const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      grad.addColorStop(0, "#591834");
+      grad.addColorStop(0.5, "#802348");
+      grad.addColorStop(1, "#a4305c");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 배경 원경: 사람 몸속 장기 실루엣과 점막 주름 (패럴랙스 스크롤)
+      const parallax = cameraX * 0.4;
+      ctx.fillStyle = "rgba(255, 143, 171, 0.14)";
+      for (let x = -100; x < WORLD_WIDTH; x += 220) {
+        const drawX = x - parallax;
+        if (drawX < -200 || drawX > canvas.width + 200) continue;
+        // 위쪽 점막 아치
+        ctx.beginPath();
+        ctx.arc(drawX + 90, 25, 85, 0, Math.PI);
+        ctx.fill();
+
+        // 배경 벽면에 달라붙어 있는 장식용 세균 실루엣
+        drawWallGerm(drawX + 55, 110);
+        drawWallGerm(drawX + 165, 165);
+      }
+
+      // 쿠키런 느낌의 타일형 소화관 바닥
+      ctx.fillStyle = "#c94a72";
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+      ctx.fillStyle = "#ff8fab";
+      ctx.fillRect(0, GROUND_Y, canvas.width, 8);
+
+      // 바닥 픽셀 블록 무늬
+      const tileW = 40;
+      const startTile = Math.floor(cameraX / tileW) * tileW;
+      ctx.fillStyle = "#9e2a50";
+      for (let tx = startTile; tx < cameraX + canvas.width + tileW; tx += tileW) {
+        const sx = tx - cameraX;
+        ctx.fillRect(sx + 4, GROUND_Y + 14, tileW - 8, 18);
+        ctx.fillRect(sx + 10, GROUND_Y + 38, tileW - 20, 18);
+      }
+    }
+
+    function drawWallGerm(x, y) {
+      ctx.save();
+      ctx.fillStyle = "rgba(155, 93, 229, 0.35)";
+      ctx.fillRect(x, y, 24, 24);
+      ctx.fillRect(x - 4, y + 6, 32, 12);
+      ctx.fillRect(x + 6, y - 4, 12, 32);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+      ctx.fillRect(x + 5, y + 7, 4, 4);
+      ctx.fillRect(x + 15, y + 7, 4, 4);
+      ctx.restore();
+    }
+
+    // 장기 모양 픽셀 아이템 그리기
+    function drawOrganItem(item) {
+      if (item.solved) return;
+      const sx = item.x - cameraX;
+      if (sx < -60 || sx > canvas.width + 60) return;
+
+      const bob = Math.sin(Date.now() * 0.005 + item.bobOffset) * 4;
+      const sy = item.y + bob;
+
+      // 빛나는 후광
+      ctx.fillStyle = "rgba(255, 209, 102, 0.25)";
+      ctx.beginPath();
+      ctx.arc(sx + 18, sy + 18, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      const type = item.quiz.organType;
+      ctx.save();
+      if (type === "mouth") {
+        // 입술 모양
+        ctx.fillStyle = "#ff4d6d";
+        ctx.fillRect(sx + 4, sy + 10, 28, 16);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx + 8, sy + 16, 20, 4);
+      } else if (type === "esophagus") {
+        // 식도 관 모양
+        ctx.fillStyle = "#ff8fa3";
+        ctx.fillRect(sx + 11, sy + 3, 14, 30);
+        ctx.fillStyle = "#c9184a";
+        ctx.fillRect(sx + 14, sy + 3, 8, 30);
+      } else if (type === "stomach") {
+        // 주머니 모양 위
+        ctx.fillStyle = "#ff758f";
+        ctx.beginPath();
+        ctx.arc(sx + 19, sy + 19, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(sx + 10, sy + 5, 10, 12);
+      } else if (type === "liver") {
+        // 삼각형 간 모양
+        ctx.fillStyle = "#9b2226";
+        ctx.beginPath();
+        ctx.moveTo(sx + 4, sy + 12);
+        ctx.lineTo(sx + 32, sy + 10);
+        ctx.lineTo(sx + 14, sy + 30);
+        ctx.closePath();
+        ctx.fill();
+      } else if (type === "gallbladder") {
+        // 초록색 쓸개(담낭)
+        ctx.fillStyle = "#52b788";
+        ctx.beginPath();
+        ctx.arc(sx + 18, sy + 20, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(sx + 15, sy + 6, 6, 8);
+      } else if (type === "pancreas") {
+        // 길쭉한 노란 이자
+        ctx.fillStyle = "#f4a261";
+        ctx.fillRect(sx + 4, sy + 13, 28, 11);
+        ctx.fillRect(sx + 24, sy + 10, 8, 16);
+      } else if (type === "small_intestine") {
+        // 구불구불 소장
+        ctx.fillStyle = "#ffb4a2";
+        ctx.fillRect(sx + 6, sy + 8, 24, 6);
+        ctx.fillRect(sx + 6, sy + 16, 24, 6);
+        ctx.fillRect(sx + 6, sy + 24, 24, 6);
+      } else if (type === "large_intestine") {
+        // ㄷ자 모양 대장
+        ctx.fillStyle = "#e5989b";
+        ctx.fillRect(sx + 5, sy + 6, 26, 8);
+        ctx.fillRect(sx + 5, sy + 6, 8, 24);
+        ctx.fillRect(sx + 23, sy + 6, 8, 24);
+      } else {
+        // 소화 경로 종합 별표 장기
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(sx + 8, sy + 8, 20, 20);
+      }
+      ctx.restore();
+
+      // 물음표 배지
+      ctx.fillStyle = "#240d19";
+      ctx.fillRect(sx + 11, sy - 10, 14, 13);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("?", sx + 15, sy);
+    }
+
+    // 산리오 한교동 느낌의 픽셀 캐릭터 + 하트봉 그리기
+    function drawPlayer() {
+      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) return;
+
+      const sx = player.x - cameraX;
+      const sy = player.y;
+      const bounce = player.grounded ? Math.sin(player.animFrame * 2) * 2.5 : -1;
+      const dir = player.facing;
+
+      ctx.save();
+
+      // 흑화 모드일 경우 보라색 오라 이펙트
+      if (isDarkMode) {
+        ctx.fillStyle = "rgba(157, 78, 221, 0.35)";
+        ctx.beginPath();
+        ctx.arc(sx + player.w / 2, sy + player.h / 2, 36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 한교동 색상 팔레트 (일반: 산뜻한 민트-스카이블루 & 노랑 / 흑화: 딥 퍼플 & 네온 바이올렛)
+      const bodyColor = isDarkMode ? "#3c096c" : "#5bc0eb";
+      const bellyColor = isDarkMode ? "#5a189a" : "#90e0ef";
+      const finColor = isDarkMode ? "#c77dff" : "#ffd166";
+      const lipColor = isDarkMode ? "#e0aaff" : "#ff8fab";
+      const lipShade = isDarkMode ? "#9d4edd" : "#fb6f92";
+      const outlineColor = isDarkMode ? "#18042c" : "#1d3557";
+
+      // 1. 뒤쪽 꼬리 지느러미 (이동 방향 반대쪽에 통통하게 배치)
+      const tailX = dir === 1 ? sx + 2 : sx + player.w - 10;
+      ctx.fillStyle = finColor;
+      ctx.fillRect(tailX, sy + 24 + bounce, 8, 14);
+      ctx.fillRect(tailX - dir * 3, sy + 26 + bounce, 5, 10);
+
+      // 2. 머리 위 한교동 트레이드마크 3갈래 지느러미
+      ctx.fillStyle = finColor;
+      ctx.fillRect(sx + 13, sy - 3 + bounce, 5, 8);
+      ctx.fillRect(sx + 20, sy - 8 + bounce, 5, 13);
+      ctx.fillRect(sx + 27, sy - 3 + bounce, 5, 8);
+
+      // 3. 납작하고 둥글둥글한 한교동 얼굴 & 몸통 외곽선
+      ctx.fillStyle = outlineColor;
+      ctx.fillRect(sx + 6, sy + 5 + bounce, 32, 34);
+      ctx.fillRect(sx + 4, sy + 9 + bounce, 36, 26);
+
+      // 몸통 내부 채우기
+      ctx.fillStyle = bodyColor;
+      ctx.fillRect(sx + 8, sy + 7 + bounce, 28, 30);
+      ctx.fillRect(sx + 6, sy + 11 + bounce, 32, 22);
+
+      // 하단 은은한 배/턱 하이라이트
+      ctx.fillStyle = bellyColor;
+      ctx.fillRect(sx + 10, sy + 28 + bounce, 24, 7);
+
+      // 짧은 다리 (걷기 애니메이션 적용)
+      const legOffset = player.grounded ? Math.sin(player.animFrame * 3) * 2 : 2;
+      ctx.fillStyle = outlineColor;
+      ctx.fillRect(sx + 12, sy + 38 + bounce, 7, 7 + legOffset);
+      ctx.fillRect(sx + 25, sy + 38 + bounce, 7, 7 - legOffset);
+      ctx.fillStyle = bodyColor;
+      ctx.fillRect(sx + 14, sy + 38 + bounce, 4, 5 + legOffset);
+      ctx.fillRect(sx + 27, sy + 38 + bounce, 4, 5 - legOffset);
+
+      // 4. 양옆 지느러미 (팔처럼 뻗은 물고기 지느러미)
+      ctx.fillStyle = finColor;
+      ctx.fillRect(sx + 1, sy + 18 + bounce, 5, 10);
+      ctx.fillRect(sx + 38, sy + 18 + bounce, 5, 10);
+
+      // 5. 한교동 특유의 똘망똘망한 흰자 큰 눈
+      const lookX = dir === 1 ? 3 : -3;
+      const leftEyeX = sx + 10 + lookX;
+      const rightEyeX = sx + 23 + lookX;
+      const eyeY = sy + 12 + bounce;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(leftEyeX, eyeY, 9, 10);
+      ctx.fillRect(rightEyeX, eyeY, 9, 10);
+
+      // 눈동자 & 반짝이 하이라이트
+      const pupilColor = isDarkMode ? "#9d4edd" : "#111111";
+      ctx.fillStyle = pupilColor;
+      ctx.fillRect(leftEyeX + (dir === 1 ? 3 : 2), eyeY + 3, 4, 5);
+      ctx.fillRect(rightEyeX + (dir === 1 ? 3 : 2), eyeY + 3, 4, 5);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(leftEyeX + (dir === 1 ? 4 : 2), eyeY + 3, 2, 2);
+      ctx.fillRect(rightEyeX + (dir === 1 ? 4 : 2), eyeY + 3, 2, 2);
+
+      // 흑화 모드일 때 눈썹 각 추가
+      if (isDarkMode) {
+        ctx.fillStyle = "#e0aaff";
+        ctx.fillRect(leftEyeX, eyeY - 2, 9, 2);
+        ctx.fillRect(rightEyeX, eyeY - 2, 9, 2);
+      }
+
+      // 6. 한교동 시그니처 도톰하고 둥근 입술
+      const mouthX = sx + 12 + lookX;
+      const mouthY = sy + 24 + bounce;
+      ctx.fillStyle = lipShade;
+      ctx.fillRect(mouthX - 1, mouthY - 1, 20, 9);
+      ctx.fillStyle = lipColor;
+      ctx.fillRect(mouthX, mouthY, 18, 7);
+      // 입술 중앙 라인
+      ctx.fillStyle = lipShade;
+      ctx.fillRect(mouthX + 2, mouthY + 3, 14, 2);
+
+      // 무기: 하트봉 (일반: 핑크 하트봉 / 흑화: 다크 퍼플 하트봉)
+      const swing = player.attackTimer > 0 ? dir * 10 : 0;
+      const wandX = dir === 1 ? sx + player.w - 3 + swing : sx - 13 + swing;
+      const wandY = sy + 15 + bounce;
+
+      // 봉 막대
+      ctx.fillStyle = isDarkMode ? "#e0aaff" : "#ffd166";
+      ctx.fillRect(wandX + 6, wandY + 8, 4, 22);
+
+      // 봉 끝 하트 장식
+      ctx.fillStyle = isDarkMode ? "#9d4edd" : "#ff4d6d";
+      ctx.fillRect(wandX + 1, wandY, 6, 6);
+      ctx.fillRect(wandX + 9, wandY, 6, 6);
+      ctx.fillRect(wandX + 3, wandY + 4, 10, 6);
+      ctx.fillRect(wandX + 6, wandY + 8, 4, 4);
+
+      ctx.restore();
+    }
+
+    // 돌아다니는 일반 세균 그리기
+    function drawGerm(g) {
+      if (!g.alive) return;
+      const sx = g.x - cameraX;
+      if (sx < -60 || sx > canvas.width + 60) return;
+
+      const squish = Math.sin(g.anim) * 2;
+      ctx.save();
+      ctx.fillStyle = g.color;
+      ctx.fillRect(sx + 4, g.y + 4 + squish, g.w - 8, g.h - 4 - squish);
+      // 세균 돌기
+      ctx.fillRect(sx, g.y + 12, 4, 10);
+      ctx.fillRect(sx + g.w - 4, g.y + 12, 4, 10);
+      ctx.fillRect(sx + 10, g.y, 5, 5);
+      ctx.fillRect(sx + 21, g.y, 5, 5);
+
+      // 세균 눈과 입
+      ctx.fillStyle = "#1f111a";
+      ctx.fillRect(sx + 9, g.y + 13 + squish, 5, 5);
+      ctx.fillRect(sx + 22, g.y + 13 + squish, 5, 5);
+      ctx.fillRect(sx + 13, g.y + 23 + squish, 10, 4);
+      ctx.restore();
+    }
+
+    // 거대 보스 세균 그리기 (호빵맨의 세균맨 스타일 픽셀 아트)
+    function drawBoss() {
+      if (gameState !== "boss" || !boss) return;
+
+      const wobble = Math.sin(boss.anim) * 4;
+      const bx = boss.x;
+      const by = boss.y + wobble;
+      const isFlash = boss.hitFlash > 0;
+
+      const blackColor = isFlash ? "#ffffff" : "#181820";
+      const purpleColor = isFlash ? "#ffffff" : "#7b2cbf";
+      const lightPurple = isFlash ? "#ffffff" : "#9d4edd";
+
+      ctx.save();
+
+      // 1. 등 뒤 작은 보라색 날개
+      ctx.fillStyle = lightPurple;
+      ctx.fillRect(bx + 92, by + 56, 26, 14);
+      ctx.fillRect(bx + 98, by + 48, 16, 10);
+
+      // 2. 머리 위 두 개의 긴 더듬이 (끝이 둥근 뿔 모양)
+      ctx.fillStyle = blackColor;
+      // 왼쪽 더듬이
+      ctx.fillRect(bx + 32, by - 22, 7, 26);
+      ctx.fillRect(bx + 24, by - 30, 14, 12);
+      // 오른쪽 더듬이
+      ctx.fillRect(bx + 76, by - 22, 7, 26);
+      ctx.fillRect(bx + 78, by - 30, 14, 12);
+
+      // 3. 세균맨의 둥근 검은색 머리
+      ctx.fillStyle = blackColor;
+      ctx.fillRect(bx + 18, by + 2, 84, 62);
+      ctx.fillRect(bx + 10, by + 12, 100, 42);
+
+      // 4. 세균맨의 날카롭고 장난기 넘치는 큰 눈
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bx + 26, by + 14, 24, 20);
+      ctx.fillRect(bx + 62, by + 14, 24, 20);
+      // 검은 눈동자 (한교동 쪽을 노려봄)
+      ctx.fillStyle = "#111111";
+      ctx.fillRect(bx + 30, by + 20, 8, 10);
+      ctx.fillRect(bx + 66, by + 20, 8, 10);
+
+      // 5. 세균맨의 상징인 커다란 보라색 둥근 코
+      ctx.fillStyle = purpleColor;
+      ctx.fillRect(bx + 42, by + 28, 30, 22);
+      ctx.fillStyle = "#e0aaff";
+      ctx.fillRect(bx + 47, by + 31, 8, 6); // 코 하이라이트
+
+      // 6. 세균맨 특유의 활짝 웃는 입과 흰 이빨
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bx + 24, by + 48, 64, 12);
+      ctx.fillStyle = "#181820";
+      // 이빨 세로 구분선
+      for (let tx = 34; tx <= 78; tx += 11) {
+        ctx.fillRect(bx + tx, by + 48, 2, 12);
+      }
+
+      // 7. 보라색 몸통 & 팔다리
+      ctx.fillStyle = purpleColor;
+      ctx.fillRect(bx + 28, by + 64, 64, 42);
+      // 양팔
+      ctx.fillStyle = blackColor;
+      ctx.fillRect(bx + 8, by + 68, 20, 12);
+      ctx.fillRect(bx + 92, by + 68, 20, 12);
+      // 다리 및 보라색 신발
+      ctx.fillRect(bx + 36, by + 106, 12, 12);
+      ctx.fillRect(bx + 70, by + 106, 12, 12);
+      ctx.fillStyle = lightPurple;
+      ctx.fillRect(bx + 28, by + 115, 22, 10);
+      ctx.fillRect(bx + 66, by + 115, 22, 10);
+
+      ctx.restore();
+
+      // 보스 체력바 (최대 10,000 및 현재 체력 수치 표시)
+      const barW = 280;
+      const barX = (canvas.width - barW) / 2;
+      ctx.fillStyle = "#240d19";
+      ctx.fillRect(barX - 4, 48, barW + 8, 24);
+      ctx.fillStyle = "#ff4d6d";
+      ctx.fillRect(barX, 52, barW * (boss.hp / boss.maxHp), 16);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`세균맨 보스 HP: ${Math.max(0, Math.ceil(boss.hp)).toLocaleString()} / 10,000`, canvas.width / 2, 64);
+      ctx.textAlign = "left";
+    }
+
+    function render() {
+      drawBackground();
+
+      // 탐험 모드 발판 & 장기 아이템 & 세균
+      if (gameState === "playing" || gameState === "quiz" || gameState === "start") {
+        for (const plat of platforms) {
+          const sx = plat.x - cameraX;
+          if (sx < -200 || sx > canvas.width + 200) continue;
+          ctx.fillStyle = "#ff758f";
+          ctx.fillRect(sx, plat.y, plat.w, plat.h);
+          ctx.fillStyle = "#ffccd5";
+          ctx.fillRect(sx, plat.y, plat.w, 4);
+        }
+
+        for (const item of organItems) {
+          drawOrganItem(item);
+        }
+
+        for (const g of germs) {
+          drawGerm(g);
+        }
+      }
+
+      // 보스 세균 그리기
+      drawBoss();
+
+      // 주인공 한교동 그리기
+      drawPlayer();
+
+      // 발사체(하트 빔 & 보스 독소) 그리기
+      for (const p of projectiles) {
+        const sx = p.x - cameraX;
+        if (p.isEnemy) {
+          ctx.fillStyle = "#80ed99";
+          ctx.beginPath();
+          ctx.arc(sx + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = p.isDark ? "#c77dff" : "#ff4d6d";
+          ctx.fillRect(sx, p.y + 3, p.w, p.h - 6);
+          ctx.fillRect(sx + 3, p.y, p.w - 6, p.h);
+        }
+      }
+
+      // 파티클 이펙트
+      for (const pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - cameraX, pt.y, pt.size, pt.size);
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 12. 키보드 및 버튼 이벤트 바인딩
+    // =========================================================================
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+
+      // 퀴즈 중일 때 스페이스바로 다음으로 넘어가기
+      if (gameState === "quiz") {
+        if (code === "Space") {
+          e.preventDefault();
+          closeQuizAndContinue();
+        }
+        return;
+      }
+
+      if (code === "KeyA" || code === "ArrowLeft") {
+        keys.left = true;
+      } else if (code === "KeyD" || code === "ArrowRight") {
+        keys.right = true;
+      } else if (code === "KeyW" || code === "ArrowUp") {
+        e.preventDefault();
+        triggerJump();
+      } else if (code === "Enter") {
+        if (gameState === "playing" || gameState === "boss") {
+          e.preventDefault();
+          triggerAttack();
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const code = e.code;
+      if (code === "KeyA" || code === "ArrowLeft") {
+        keys.left = false;
+      } else if (code === "KeyD" || code === "ArrowRight") {
+        keys.right = false;
+      }
+    });
+
+    document.getElementById("start-btn").addEventListener("click", () => {
+      initAudio();
+      resetGame();
+    });
+
+    document.getElementById("restart-btn").addEventListener("click", () => {
+      initAudio();
+      resetGame();
+    });
+
+    document.getElementById("quiz-continue-btn").addEventListener("click", () => {
+      closeQuizAndContinue();
+    });
+
+    // 보스전 흑화 선택 버튼 이벤트
+    document.getElementById("choose-dark-btn").addEventListener("click", () => {
+      initAudio();
+      launchBossArena(true);
+    });
+
+    document.getElementById("choose-normal-btn").addEventListener("click", () => {
+      initAudio();
+      launchBossArena(false);
+    });
+
+    // 하단 보조 조작 버튼 (마우스/터치 지원)
+    const btnLeft = document.getElementById("btn-left");
+    const btnRight = document.getElementById("btn-right");
+
+    btnLeft.addEventListener("mousedown", () => { initAudio(); keys.left = true; });
+    btnLeft.addEventListener("mouseup", () => { keys.left = false; });
+    btnLeft.addEventListener("mouseleave", () => { keys.left = false; });
+    btnLeft.addEventListener("touchstart", (e) => { e.preventDefault(); initAudio(); keys.left = true; });
+    btnLeft.addEventListener("touchend", () => { keys.left = false; });
+
+    btnRight.addEventListener("mousedown", () => { initAudio(); keys.right = true; });
+    btnRight.addEventListener("mouseup", () => { keys.right = false; });
+    btnRight.addEventListener("mouseleave", () => { keys.right = false; });
+    btnRight.addEventListener("touchstart", (e) => { e.preventDefault(); initAudio(); keys.right = true; });
+    btnRight.addEventListener("touchend", () => { keys.right = false; });
+
+    document.getElementById("btn-jump").addEventListener("click", () => {
+      initAudio();
+      triggerJump();
+    });
+
+    document.getElementById("btn-attack").addEventListener("click", () => {
+      initAudio();
+      triggerAttack();
+    });
+
+    // 코드 복사 기능 (document.execCommand('copy') 사용)
+    const copyBtn = document.getElementById("btn-copy-code");
+    copyBtn.addEventListener("click", () => {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const tempTextarea = document.createElement("textarea");
+      tempTextarea.value = fullHtml;
+      tempTextarea.style.position = "fixed";
+      tempTextarea.style.left = "-9999px";
+      document.body.appendChild(tempTextarea);
+      tempTextarea.select();
+      try {
+        document.execCommand("copy");
+        copyBtn.textContent = "✅ 복사 완료!";
+        setTimeout(() => {
+          copyBtn.textContent = "📋 코드 복사";
+        }, 2000);
+      } catch (err) {
+        copyBtn.textContent = "❌ 복사 실패";
+      }
+      document.body.removeChild(tempTextarea);
+    });
+
+    // 초기 월드 구성 및 렌더링 루프 시작
+    window.onload = function () {
+      buildWorld();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

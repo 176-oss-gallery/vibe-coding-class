@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>한눈에 보는 과학 일 판독기</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background-color: #ffffff;
+    color: #1e293b;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 820px;
+    background-color: #ffffff;
+    border: 3px solid #e2e8f0;
+    border-radius: 24px;
+    padding: 24px 28px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+    position: relative;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  #app.glow-green {
+    border-color: #22c55e;
+    box-shadow: 0 0 28px rgba(34, 197, 94, 0.45);
+  }
+  #app.glow-red {
+    border-color: #ef4444;
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.45);
+  }
+
+  .screen { display: none; }
+  .screen.active {
+    display: block;
+    animation: fadeIn 0.25s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 시작 화면 */
+  .start-header { text-align: center; margin-bottom: 18px; }
+  .badge-science {
+    display: inline-block;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 800;
+    font-size: 14px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+    border: 1px solid #bfdbfe;
+  }
+  .start-header h1 {
+    font-size: 30px;
+    font-weight: 900;
+    color: #0f172a;
+    margin-bottom: 6px;
+  }
+  .start-header p { font-size: 15.5px; color: #475569; }
+
+  .concept-box {
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+  }
+  .concept-title {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #1e40af;
+    margin-bottom: 10px;
+  }
+  .concept-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .concept-card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+  }
+  .concept-card.do-work { border-left: 5px solid #22c55e; }
+  .concept-card.no-work { border-left: 5px solid #ef4444; }
+  .concept-card h3 { font-size: 15px; margin-bottom: 5px; }
+  .concept-card p { font-size: 13.5px; color: #334155; line-height: 1.45; }
+
+  .difficulty-section { text-align: center; margin-bottom: 18px; }
+  .difficulty-section h2 { font-size: 16.5px; margin-bottom: 10px; color: #0f172a; }
+  .diff-buttons { display: flex; justify-content: center; gap: 14px; }
+  .diff-btn {
+    flex: 1;
+    max-width: 260px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .diff-btn:hover { border-color: #3b82f6; background: #f8fafc; }
+  .diff-btn.selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+  }
+  .diff-btn .diff-name {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    display: block;
+    margin-bottom: 3px;
+  }
+  .diff-btn .diff-desc { font-size: 13px; color: #475569; }
+
+  .start-btn {
+    width: 100%;
+    padding: 15px;
+    font-size: 19px;
+    font-weight: 900;
+    color: #ffffff;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+  }
+  .start-btn:hover { transform: translateY(-1px); }
+
+  /* 게임 화면 */
+  .top-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #f1f5f9;
+  }
+  .status-left { display: flex; gap: 10px; align-items: center; }
+  .hud-pill {
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hud-label { font-size: 13px; font-weight: 700; color: #64748b; }
+  .hud-value {
+    font-size: 21px;
+    font-weight: 900;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-pill.time-danger { background: #fef2f2; border-color: #ef4444; }
+  .hud-pill.time-danger .hud-value { color: #dc2626; }
+
+  .status-right { display: flex; align-items: center; gap: 12px; }
+  .led-panel {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    padding: 7px 14px;
+    border-radius: 14px;
+  }
+  .led-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .led-bulb {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    border: 2px solid #94a3b8;
+    transition: all 0.15s;
+  }
+  .led-bulb.green-on {
+    background: #22c55e;
+    border-color: #16a34a;
+    box-shadow: 0 0 14px #22c55e, 0 0 24px #4ade80;
+  }
+  .led-bulb.red-on {
+    background: #ef4444;
+    border-color: #dc2626;
+    box-shadow: 0 0 14px #ef4444, 0 0 24px #f87171;
+  }
+
+  .alert-banner {
+    min-height: 32px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: 800;
+    font-size: 14.5px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .alert-banner.show-30 {
+    opacity: 1;
+    background: #fef9c3;
+    color: #854d0e;
+    border: 1.5px solid #facc15;
+  }
+  .alert-banner.show-10 {
+    opacity: 1;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1.5px solid #ef4444;
+    animation: pulseBanner 0.6s infinite alternate;
+  }
+  @keyframes pulseBanner {
+    from { transform: scale(1); }
+    to { transform: scale(1.015); }
+  }
+
+  .stage-box {
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .legend-bar {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: #334155;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .line-f { width: 22px; height: 4px; background: #ef4444; border-radius: 2px; }
+  .line-s { width: 22px; height: 4px; background: #2563eb; border-radius: 2px; }
+  .line-none { width: 22px; height: 0; border-top: 3px dashed #64748b; }
+
+  .canvas-wrapper {
+    width: 100%;
+    height: 230px;
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .question-box { text-align: center; margin-bottom: 10px; }
+  .q-number {
+    font-size: 13px;
+    font-weight: 800;
+    color: #2563eb;
+    margin-bottom: 3px;
+  }
+  .q-text {
+    font-size: 19.5px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.35;
+  }
+
+  .feedback-box {
+    min-height: 48px;
+    border-radius: 12px;
+    padding: 9px 14px;
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: #f1f5f9;
+    color: #475569;
+  }
+  .feedback-box.correct {
+    background: #dcfce7;
+    color: #166534;
+    border: 1.5px solid #22c55e;
+  }
+  .feedback-box.wrong {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1.5px solid #ef4444;
+  }
+
+  .answer-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .ans-btn {
+    padding: 14px;
+    border-radius: 16px;
+    font-size: 17.5px;
+    font-weight: 900;
+    cursor: pointer;
+    border: 2.5px solid transparent;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .ans-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ans-btn.yes-btn { background: #eff6ff; color: #1d4ed8; border-color: #3b82f6; }
+  .ans-btn.yes-btn:hover:not(:disabled) { background: #dbeafe; transform: translateY(-2px); }
+  .ans-btn.no-btn { background: #fff1f2; color: #be123c; border-color: #f43f5e; }
+  .ans-btn.no-btn:hover:not(:disabled) { background: #ffe4e6; transform: translateY(-2px); }
+
+  /* 결과 화면 */
+  .result-header { text-align: center; margin-bottom: 18px; }
+  .result-header h2 { font-size: 27px; font-weight: 900; color: #0f172a; margin-bottom: 6px; }
+  .result-header p { color: #475569; font-size: 15px; }
+
+  .result-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .res-card {
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 18px 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .res-card-label { font-size: 14px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
+  .res-card-value { font-size: 34px; font-weight: 900; color: #0f172a; }
+  .res-card-sub { font-size: 13px; color: #475569; margin-top: 6px; font-weight: 600; }
+
+  /* 7단계 등급 고유 테마 */
+  .rank-S {
+    background: linear-gradient(135deg, #fff1f2, #fef9c3, #dcfce7, #dbeafe, #f3e8ff);
+    background-size: 300% 300%;
+    animation: rainbowBg 3s ease infinite;
+    border: 3px solid #f59e0b;
+  }
+  .rank-S .res-card-value {
+    background: linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #3b82f6, #a855f7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-size: 42px;
+  }
+  .rank-S .rank-badge {
+    background: linear-gradient(90deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7);
+    color: #ffffff;
+  }
+  @keyframes rainbowBg {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .rank-A { background: #eff6ff; border-color: #2563eb; }
+  .rank-A .res-card-value { color: #1d4ed8; font-size: 40px; }
+  .rank-A .rank-badge { background: #2563eb; color: #ffffff; }
+
+  .rank-B { background: #ecfdf5; border-color: #10b981; }
+  .rank-B .res-card-value { color: #047857; font-size: 40px; }
+  .rank-B .rank-badge { background: #10b981; color: #ffffff; }
+
+  .rank-C { background: #f5f3ff; border-color: #8b5cf6; }
+  .rank-C .res-card-value { color: #6d28d9; font-size: 40px; }
+  .rank-C .rank-badge { background: #8b5cf6; color: #ffffff; }
+
+  .rank-D { background: #fff7ed; border-color: #f97316; }
+  .rank-D .res-card-value { color: #c2410c; font-size: 40px; }
+  .rank-D .rank-badge { background: #f97316; color: #ffffff; }
+
+  .rank-E { background: #f0fdfa; border-color: #14b8a6; }
+  .rank-E .res-card-value { color: #0f766e; font-size: 40px; }
+  .rank-E .rank-badge { background: #14b8a6; color: #ffffff; }
+
+  .rank-F { background: #fef2f2; border-color: #ef4444; }
+  .rank-F .res-card-value { color: #b91c1c; font-size: 40px; }
+  .rank-F .rank-badge { background: #ef4444; color: #ffffff; }
+
+  .rank-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    margin-top: 6px;
+  }
+
+  .rank-guide {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: #475569;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .restart-btn {
+    width: 100%;
+    padding: 15px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #ffffff;
+    background: #0f172a;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .restart-btn:hover { background: #1e293b; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- 1. 시작 화면 -->
+  <div id="start-screen" class="screen active">
+    <div class="start-header">
+      <span class="badge-science">중학교 과학 · 일과 에너지</span>
+      <h1>🔬 한눈에 보는 과학 일 판독기</h1>
+      <p>힘(F)과 이동 거리(s) 화살표를 보고 과학에서의 '일'을 한 경우인지 판독하세요!</p>
+    </div>
+
+    <div class="concept-box">
+      <div class="concept-title">💡 과학에서의 일(W = F × s) 판독 기준</div>
+      <div class="concept-grid">
+        <div class="concept-card do-work">
+          <h3>⭕ 과학에서의 일을 한 경우</h3>
+          <p>물체에 <b>힘(F)</b>을 작용하고, 물체가 <b>힘의 방향으로 이동(s)</b>했을 때입니다.</p>
+        </div>
+        <div class="concept-card no-work">
+          <h3>❌ 과학에서의 일이 0인 경우</h3>
+          <p>① 힘은 줬지만 <b>이동 거리가 0</b>일 때<br>② <b>힘이 0</b>(등속 직선 운동)일 때<br>③ 힘의 방향과 이동 방향이 <b>수직(90°)</b>일 때</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="difficulty-section">
+      <h2>난이도를 선택하세요 (총 24가지 다양한 상황)</h2>
+      <div class="diff-buttons">
+        <button type="button" class="diff-btn selected" data-diff="easy" onclick="selectDifficulty('easy')">
+          <span class="diff-name">🌱 쉬움</span>
+          <span class="diff-desc">일상 속 힘과 이동 판독 (12가지 상황)</span>
+        </button>
+        <button type="button" class="diff-btn" data-diff="hard" onclick="selectDifficulty('hard')">
+          <span class="diff-name">🚀 어려움</span>
+          <span class="diff-desc">용수철·도르래·빗면·원운동 포함 (12가지 상황)</span>
+        </button>
+      </div>
+    </div>
+
+    <button type="button" class="start-btn" onclick="startGame()">실험 시작하기 (60초)</button>
+  </div>
+
+  <!-- 2. 게임 화면 -->
+  <div id="game-screen" class="screen">
+    <div class="top-hud">
+      <div class="status-left">
+        <div class="hud-pill">
+          <span class="hud-label">현재 점수</span>
+          <span class="hud-value" id="score-display">0점</span>
+        </div>
+        <div class="hud-pill" id="time-pill">
+          <span class="hud-label">남은 시간</span>
+          <span class="hud-value" id="time-display">60초</span>
+        </div>
+      </div>
+
+      <div class="status-right">
+        <div class="led-panel">
+          <div class="led-item">
+            <div class="led-bulb" id="led-green"></div>
+            <span>정답</span>
+          </div>
+          <div class="led-item">
+            <div class="led-bulb" id="led-red"></div>
+            <span>오답/경고</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-banner" id="alert-banner"></div>
+
+    <div class="stage-box">
+      <div class="legend-bar">
+        <div class="legend-item"><span class="line-f"></span> 힘의 방향 (F)</div>
+        <div class="legend-item"><span class="line-s"></span> 이동 방향 및 거리 (s)</div>
+        <div class="legend-item"><span class="line-none"></span> 출발 위치 / 기준선</div>
+      </div>
+      <div class="canvas-wrapper">
+        <canvas id="simCanvas" width="760" height="230"></canvas>
+      </div>
+    </div>
+
+    <div class="question-box">
+      <div class="q-number" id="q-counter">문제 1</div>
+      <div class="q-text" id="q-text">상황 설명</div>
+    </div>
+
+    <div class="feedback-box" id="feedback-box">
+      그림 속 사람의 움직임과 화살표 방향을 보고 아래 버튼을 누르세요!
+    </div>
+
+    <div class="answer-buttons">
+      <button type="button" class="ans-btn yes-btn" id="btn-yes" onclick="submitAnswer(true)">⭕ 과학에서의 일을 한다</button>
+      <button type="button" class="ans-btn no-btn" id="btn-no" onclick="submitAnswer(false)">❌ 일을 하지 않는다 (0)</button>
+    </div>
+  </div>
+
+  <!-- 3. 결과 화면 -->
+  <div id="result-screen" class="screen">
+    <div class="result-header">
+      <h2>⏱️ 60초 실험 종료! 최종 결과</h2>
+      <p>과학에서의 일 개념을 얼마나 정확하게 판독했는지 확인해 보세요.</p>
+    </div>
+
+    <div class="result-cards">
+      <div class="res-card">
+        <span class="res-card-label">최종 점수</span>
+        <span class="res-card-value" id="final-score">0점</span>
+        <span class="res-card-sub" id="final-detail">정답 0개 / 오답 0개</span>
+      </div>
+
+      <div class="res-card">
+        <span class="res-card-label">판독 정답률</span>
+        <span class="res-card-value" id="final-accuracy">0%</span>
+        <span class="res-card-sub" id="final-total">총 0문제 풀이</span>
+      </div>
+
+      <div class="res-card" id="rank-card">
+        <span class="res-card-label">과학 판독 등급</span>
+        <span class="res-card-value" id="final-rank">F</span>
+        <span class="rank-badge" id="final-rank-title">노력 필요</span>
+      </div>
+    </div>
+
+    <div class="rank-guide">
+      <b>등급 기준 (맞힌 개수):</b> S(20개↑) · A(15개↑) · B(12개↑) · C(7개↑) · D(5개↑) · E(3개↑) · F(2개↓)
+    </div>
+
+    <button type="button" class="restart-btn" onclick="resetToStart()">🔄 난이도 선택 및 다시 도전하기</button>
+  </div>
+</div>
+
+<script>
+  /* ================= Web Audio API 효과음 ================= */
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTone(freq, type, duration, delay = 0, vol = 0.14) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + delay);
+    osc.stop(audioCtx.currentTime + delay + duration);
+  }
+
+  function playCorrectSound() {
+    playTone(523.25, 'sine', 0.13, 0, 0.15);
+    playTone(659.25, 'sine', 0.13, 0.08, 0.15);
+    playTone(783.99, 'sine', 0.22, 0.16, 0.17);
+  }
+
+  function playWrongSound() {
+    playTone(220, 'sawtooth', 0.18, 0, 0.13);
+    playTone(170, 'sawtooth', 0.25, 0.14, 0.13);
+  }
+
+  function playWarningBeep() {
+    playTone(880, 'square', 0.09, 0, 0.09);
+  }
+
+  /* ================= 일체형 관절 인체 & 물리 그리기 도우미 ================= */
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function drawArrow(x1, y1, x2, y2, color, label, labelOffset = { dx: 0, dy: -10 }) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 4) return;
+    const angle = Math.atan2(dy, dx);
+    const headLen = 11;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2 - Math.cos(angle) * 6, y2 - Math.sin(angle) * 6);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+
+    if (label) {
+      ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const mx = (x1 + x2) / 2 + labelOffset.dx;
+      const my = (y1 + y2) / 2 + labelOffset.dy;
+      const textW = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillRect(mx - textW / 2 - 4, my - 9, textW + 8, 18);
+      ctx.fillStyle = color;
+      ctx.fillText(label, mx, my);
+    }
+    ctx.restore();
+  }
+
+  function drawDashedBox(x, y, w, h, label) {
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    if (label) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px "Malgun Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + w / 2, y - 6);
+    }
+    ctx.restore();
+  }
+
+  function drawDashedCircle(cx, cy, r, label) {
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    if (label) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px "Malgun Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, cy - r - 7);
+    }
+    ctx.restore();
+  }
+
+  function drawGround(y = 195) {
+    ctx.save();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(20, y);
+    ctx.lineTo(740, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * 절대 분리되지 않는 일체형 관절 인체 그리기
+   */
+  function drawPerson(p) {
+    const hip = p.hip;
+    const shoulder = p.shoulder;
+    const headAngle = Math.atan2(shoulder.y - hip.y, shoulder.x - hip.x);
+    const head = {
+      x: shoulder.x + Math.cos(headAngle) * 20,
+      y: shoulder.y + Math.sin(headAngle) * 20
+    };
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 뒷다리
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(p.kneeB.x, p.kneeB.y);
+    ctx.lineTo(p.footB.x, p.footB.y);
+    ctx.stroke();
+
+    // 뒷팔
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x, shoulder.y + 2);
+    ctx.lineTo(p.elbowB.x, p.elbowB.y);
+    ctx.lineTo(p.handB.x, p.handB.y);
+    ctx.stroke();
+
+    // 몸통 (척추와 상체 스웨터)
+    ctx.strokeStyle = p.shirtColor || '#2563eb';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(shoulder.x, shoulder.y);
+    ctx.stroke();
+
+    // 앞다리
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(p.kneeF.x, p.kneeF.y);
+    ctx.lineTo(p.footF.x, p.footF.y);
+    ctx.stroke();
+
+    // 신발
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(p.footB.x + 4, p.footB.y, 8, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.footF.x + 4, p.footF.y, 8, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 머리
+    ctx.fillStyle = '#fde68a';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 머리카락 캡
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(head.x, head.y - 2, 13, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.fill();
+
+    // 눈 (진행 방향)
+    const dir = p.facing || 1;
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(head.x + dir * 5, head.y - 1, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 앞팔 (가장 앞에 그려 자연스럽게 연결)
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 7.5;
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x, shoulder.y + 2);
+    ctx.lineTo(p.elbowF.x, p.elbowF.y);
+    ctx.lineTo(p.handF.x, p.handF.y);
+    ctx.stroke();
+
+    // 손
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(p.handF.x, p.handF.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function makeWalkingPose(baseX, groundY, walkPhase, lean = 4, armMode = 'swing', handTarget = null) {
+    const s = Math.sin(walkPhase);
+    const c = Math.cos(walkPhase);
+    const bob = Math.abs(s) * 3;
+    const hip = { x: baseX, y: groundY - 56 + bob };
+    const shoulder = { x: baseX + lean, y: hip.y - 44 };
+
+    const footF = { x: baseX + s * 18, y: groundY - Math.max(0, -c * 8) };
+    const kneeF = { x: (hip.x + footF.x) / 2 + 5, y: (hip.y + footF.y) / 2 - 2 };
+
+    const footB = { x: baseX - s * 18, y: groundY - Math.max(0, c * 8) };
+    const kneeB = { x: (hip.x + footB.x) / 2 + 4, y: (hip.y + footB.y) / 2 - 2 };
+
+    let elbowF, handF, elbowB, handB;
+    if (armMode === 'push' && handTarget) {
+      handF = { x: handTarget.x, y: handTarget.y };
+      elbowF = { x: (shoulder.x + handF.x) / 2 - 2, y: (shoulder.y + handF.y) / 2 + 8 };
+      handB = { x: handTarget.x - 4, y: handTarget.y - 8 };
+      elbowB = { x: (shoulder.x + handB.x) / 2 - 4, y: (shoulder.y + handB.y) / 2 + 4 };
+    } else if (armMode === 'carry' && handTarget) {
+      handF = { x: handTarget.x, y: handTarget.y };
+      elbowF = { x: shoulder.x - 2, y: (shoulder.y + handF.y) / 2 + 4 };
+      handB = { x: handTarget.x + 6, y: handTarget.y - 2 };
+      elbowB = { x: shoulder.x + 4, y: (shoulder.y + handB.y) / 2 + 2 };
+    } else {
+      elbowF = { x: shoulder.x - s * 8, y: shoulder.y + 20 };
+      handF = { x: elbowF.x - s * 10 + 4, y: elbowF.y + 18 };
+      elbowB = { x: shoulder.x + s * 8, y: shoulder.y + 20 };
+      handB = { x: elbowB.x + s * 10 + 4, y: elbowB.y + 18 };
+    }
+
+    return { hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 };
+  }
+
+  /* ================= 24가지 다양한 과학 상황 데이터 ================= */
+  const QUESTIONS = [
+    // ---------- [쉬움 12문제] ----------
+    {
+      diff: 'easy',
+      text: '바닥에 놓인 상자를 오른쪽으로 밀어 이동시켰다.',
+      isWork: true,
+      reason: '오른쪽으로 힘(F)을 주었고, 상자가 힘의 방향(오른쪽)으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const startX = 270;
+        const moveX = p * 180;
+        const boxX = startX + moveX;
+        drawDashedBox(startX, 130, 65, 65, '출발 위치');
+
+        const pose = makeWalkingPose(boxX - 36, 195, p * Math.PI * 4, 14, 'push', { x: boxX, y: 158 });
+        drawPerson(pose);
+
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(boxX, 130, 65, 65);
+        ctx.strokeRect(boxX, 130, 65, 65);
+
+        drawArrow(boxX + 65, 162, boxX + 125, 162, '#ef4444', '힘 (F)', { dx: 0, dy: -14 });
+        if (moveX > 12) {
+          drawArrow(startX, 212, boxX, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '바닥에 놓인 무거운 책가방을 허리 높이까지 번쩍 들어 올렸다.',
+      isWork: true,
+      reason: '위쪽으로 힘(F)을 작용해 가방이 힘의 방향(위쪽)으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(198);
+        const cycle = (t % 3.0) / 3.0;
+        const lift = cycle < 0.7 ? Math.sin((cycle / 0.7) * (Math.PI / 2)) : 1;
+
+        const bagX = 345;
+        const bagBottomY = 198 - lift * 68;
+        drawDashedBox(bagX, 152, 46, 46, '원래 위치');
+
+        // 일체형 무릎/허리 굽혔다 펴는 동작
+        const crouch = (1 - lift) * 26;
+        const hip = { x: 298 - (1 - lift) * 10, y: 142 + crouch };
+        const shoulder = { x: 312 + (1 - lift) * 12, y: 98 + crouch * 0.8 };
+        const kneeF = { x: 318 + (1 - lift) * 8, y: 170 + crouch * 0.4 };
+        const footF = { x: 314, y: 198 };
+        const kneeB = { x: 292 + (1 - lift) * 6, y: 170 + crouch * 0.4 };
+        const footB = { x: 288, y: 198 };
+
+        const handleY = bagBottomY - 46;
+        const handF = { x: bagX + 18, y: handleY };
+        const elbowF = { x: (shoulder.x + handF.x) / 2 - 6, y: (shoulder.y + handF.y) / 2 + 8 };
+        const handB = { x: bagX + 26, y: handleY };
+        const elbowB = { x: (shoulder.x + handB.x) / 2 + 4, y: (shoulder.y + handB.y) / 2 + 6 };
+
+        drawPerson({ hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 });
+
+        // 가방
+        ctx.fillStyle = '#0ea5e9';
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(bagX, bagBottomY - 46, 46, 46, 8);
+        ctx.fill();
+        ctx.stroke();
+        // 손잡이
+        ctx.beginPath();
+        ctx.arc(bagX + 23, bagBottomY - 46, 10, Math.PI, 0);
+        ctx.stroke();
+
+        // 위쪽 힘 F 화살표
+        drawArrow(bagX + 23, bagBottomY - 54, bagX + 23, bagBottomY - 102, '#ef4444', '힘 (F)', { dx: 34, dy: 0 });
+        // 위로 올라간 이동 거리 s 화살표
+        if (lift * 68 > 10) {
+          drawArrow(bagX + 64, 198, bagX + 64, bagBottomY, '#2563eb', '이동 거리 (s)', { dx: 48, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '가방을 메고 계단을 한 칸씩 위쪽으로 걸어 올라갔다.',
+      isWork: true,
+      reason: '중력을 이기고 위쪽으로 힘(F)을 주어 위쪽으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        const p = (t % 3.0) / 3.0;
+        // 계단 4단
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const sx = 220 + i * 75;
+          const sy = 195 - i * 32;
+          ctx.fillRect(sx, sy, 260 - i * 30, 32);
+          ctx.strokeRect(sx, sy, 260 - i * 30, 32);
+        }
+
+        const startX = 245, startY = 195;
+        const curX = startX + p * 210;
+        const curY = startY - p * 90;
+        drawDashedCircle(startX, startY - 45, 16, '출발');
+
+        const pose = makeWalkingPose(curX, curY, p * Math.PI * 6, 10, 'swing');
+        drawPerson(pose);
+
+        // 등에 멘 가방
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(pose.shoulder.x - 16, pose.shoulder.y + 4, 14, 28);
+
+        drawArrow(curX - 32, curY - 45, curX - 32, curY - 100, '#ef4444', '힘 (F)', { dx: -28, dy: 0 });
+        if (p > 0.08) {
+          drawArrow(startX + 35, startY - 10, curX + 35, curY - 10, '#2563eb', '이동 (s)', { dx: 34, dy: 10 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '볼링공을 뒤로 당겼다가 앞으로 힘껏 굴려 레인 위로 굴러가게 했다.',
+      isWork: true,
+      reason: '앞으로 힘(F)을 주어 볼링공이 힘의 방향(앞쪽)으로 굴러 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const cycle = (t % 3.2) / 3.2;
+        const releaseT = 0.35;
+        const startX = 235;
+        let ballX, ballY, rotAngle, armAngle;
+
+        if (cycle < releaseT) {
+          const k = cycle / releaseT;
+          armAngle = -0.7 + k * 1.4; // 뒤에서 앞으로 스윙
+          ballX = startX - 24 + Math.sin(armAngle) * 34;
+          ballY = 148 + Math.cos(armAngle) * 32;
+          rotAngle = armAngle;
+        } else {
+          const k = (cycle - releaseT) / (1 - releaseT);
+          armAngle = 0.7 - k * 0.3;
+          ballX = startX + k * 330;
+          ballY = 179;
+          rotAngle = (ballX - startX) / 16;
+        }
+
+        drawDashedCircle(startX, 179, 16, '출발 위치');
+
+        // 볼링 자세 인체
+        const hip = { x: 205, y: 145 };
+        const shoulder = { x: 222, y: 104 };
+        const kneeF = { x: 236, y: 170 };
+        const footF = { x: 242, y: 195 };
+        const kneeB = { x: 185, y: 174 };
+        const footB = { x: 172, y: 195 };
+        const handF = cycle < releaseT
+          ? { x: ballX, y: ballY - 10 }
+          : { x: shoulder.x + Math.sin(armAngle) * 36, y: shoulder.y + Math.cos(armAngle) * 36 };
+        const elbowF = { x: (shoulder.x + handF.x) / 2 - 3, y: (shoulder.y + handF.y) / 2 + 4 };
+        const elbowB = { x: shoulder.x - 14, y: shoulder.y + 18 };
+        const handB = { x: elbowB.x - 10, y: elbowB.y + 16 };
+
+        drawPerson({ hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 });
+
+        // 회전하는 볼링공
+        ctx.save();
+        ctx.translate(ballX, ballY);
+        ctx.rotate(rotAngle);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        // 손가락 구멍 3개 (회전 시각화)
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(5, -5, 2.3, 0, Math.PI * 2);
+        ctx.arc(9, -1, 2.3, 0, Math.PI * 2);
+        ctx.arc(4, 1, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawArrow(ballX + 18, ballY, ballX + 74, ballY, '#ef4444', '힘 (F)', { dx: 0, dy: -14 });
+        if (ballX - startX > 15) {
+          drawArrow(startX, 212, ballX, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '낚싯대를 위로 들어 올려 물에 있던 물고기를 낚아 올렸다.',
+      isWork: true,
+      reason: '낚싯줄이 물고기에 위쪽 힘(F)을 가해 물고기가 위쪽으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        const cycle = (t % 3.0) / 3.0;
+        const lift = cycle < 0.7 ? Math.sin((cycle / 0.7) * (Math.PI / 2)) : 1;
+
+        // 강둑과 물
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(40, 150, 260, 65);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(300, 165, 420, 50);
+
+        const fishX = 470;
+        const fishY = 185 - lift * 85;
+        drawDashedCircle(fishX, 185, 14, '원래 위치');
+
+        // 사람
+        const pose = makeWalkingPose(245, 150, 0, -4 + lift * 8, 'carry', { x: 265, y: 102 });
+        drawPerson(pose);
+
+        // 낚싯대
+        const tipX = 470;
+        const tipY = 58 - lift * 22;
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(255, 115);
+        ctx.quadraticCurveTo(360, 72 - lift * 15, tipX, tipY);
+        ctx.stroke();
+
+        // 낚싯줄
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(fishX, fishY);
+        ctx.stroke();
+
+        // 물고기
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(fishX, fishY, 16, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(fishX + 14, fishY);
+        ctx.lineTo(fishX + 24, fishY - 7);
+        ctx.lineTo(fishX + 24, fishY + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        drawArrow(fishX - 24, fishY + 5, fishX - 24, fishY - 45, '#ef4444', '힘 (F)', { dx: -28, dy: 0 });
+        if (lift * 85 > 12) {
+          drawArrow(fishX + 36, 185, fishX + 36, fishY, '#2563eb', '이동 (s)', { dx: 34, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '마트에서 쇼핑 카트를 앞으로 밀어 통로를 따라 이동했다.',
+      isWork: true,
+      reason: '앞쪽으로 힘(F)을 작용하여 카트가 힘의 방향으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const startX = 275;
+        const moveX = p * 185;
+        const cartX = startX + moveX;
+
+        drawDashedBox(startX, 132, 74, 52, '출발 위치');
+        const pose = makeWalkingPose(cartX - 34, 195, p * Math.PI * 4, 10, 'push', { x: cartX - 4, y: 132 });
+        drawPerson(pose);
+
+        // 카트 본체
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cartX, 132, 72, 44);
+        ctx.beginPath();
+        ctx.moveTo(cartX, 132);
+        ctx.lineTo(cartX - 10, 122);
+        ctx.stroke();
+        // 바퀴 회전
+        [cartX + 14, cartX + 58].forEach(wx => {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(wx, 188, 7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        drawArrow(cartX + 74, 154, cartX + 132, 154, '#ef4444', '힘 (F)', { dx: 0, dy: -14 });
+        if (moveX > 12) {
+          drawArrow(startX, 212, cartX, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '운동장 바닥에 놓인 축구공을 발로 차서 앞쪽으로 날려 보냈다.',
+      isWork: true,
+      reason: '발로 앞쪽 힘(F)을 가하는 동안 공이 힘의 방향으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const cycle = (t % 2.8) / 2.8;
+        const startX = 275;
+        const kickT = 0.25;
+        let kickSwing, ballX, rot;
+
+        if (cycle < kickT) {
+          const k = cycle / kickT;
+          kickSwing = -0.6 + k * 1.3;
+          ballX = startX;
+          rot = 0;
+        } else {
+          const k = (cycle - kickT) / (1 - kickT);
+          kickSwing = 0.7 * (1 - k);
+          ballX = startX + k * 270;
+          rot = k * 12;
+        }
+
+        drawDashedCircle(startX, 181, 14, '출발');
+
+        const hip = { x: 242, y: 140 };
+        const shoulder = { x: 238, y: 96 };
+        const footB = { x: 236, y: 195 };
+        const kneeB = { x: 238, y: 168 };
+        const footF = { x: hip.x + Math.sin(kickSwing) * 48, y: hip.y + Math.cos(kickSwing) * 52 };
+        const kneeF = { x: (hip.x + footF.x) / 2 + 4, y: (hip.y + footF.y) / 2 };
+        const elbowF = { x: shoulder.x - 12, y: shoulder.y + 18 };
+        const handF = { x: elbowF.x - 8, y: elbowF.y + 16 };
+        const elbowB = { x: shoulder.x + 12, y: shoulder.y + 18 };
+        const handB = { x: elbowB.x + 8, y: elbowB.y + 16 };
+
+        drawPerson({ hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 });
+
+        // 축구공
+        ctx.save();
+        ctx.translate(ballX, 181);
+        ctx.rotate(rot);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawArrow(ballX + 16, 181, ballX + 70, 181, '#ef4444', '힘 (F)', { dx: 0, dy: -14 });
+        if (ballX - startX > 15) {
+          drawArrow(startX, 212, ballX, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'easy',
+      text: '단단한 콘크리트 벽을 온 힘을 다해 밀었지만 벽이 전혀 움직이지 않았다.',
+      isWork: false,
+      reason: '힘(F)은 작용했지만 이동 거리(s)가 0이므로 과학에서의 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        const strain = Math.sin(t * 14) * 1.8;
+
+        // 콘크리트 벽
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 3;
+        ctx.fillRect(420, 45, 55, 150);
+        ctx.strokeRect(420, 45, 55, 150);
+
+        const pose = makeWalkingPose(374 + strain, 195, 0, 18, 'push', { x: 420, y: 132 });
+        drawPerson(pose);
+
+        drawArrow(420, 132, 485, 132, '#ef4444', '힘 (F)', { dx: 0, dy: -15 });
+        ctx.fillStyle = '#2563eb';
+        ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+        ctx.fillText('이동 거리 (s) = 0', 448, 213);
+      }
+    },
+    {
+      diff: 'easy',
+      text: '책상 의자에 가만히 앉아서 과학 문제집을 열심히 풀고 있다.',
+      isWork: false,
+      reason: '머리를 쓰며 공부를 해도 물체에 힘을 주어 이동시킨 거리(s)가 없으므로 과학에서의 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        // 책상
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(350, 135, 110, 10);
+        ctx.strokeRect(350, 135, 110, 10);
+        ctx.fillRect(360, 145, 8, 50);
+        ctx.fillRect(442, 145, 8, 50);
+
+        // 의자
+        ctx.strokeStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(300, 155);
+        ctx.lineTo(335, 155);
+        ctx.moveTo(305, 155);
+        ctx.lineTo(305, 195);
+        ctx.moveTo(330, 155);
+        ctx.lineTo(330, 195);
+        ctx.stroke();
+
+        // 앉은 자세 인체
+        const nod = Math.sin(t * 4) * 2;
+        const hip = { x: 318, y: 150 };
+        const shoulder = { x: 326, y: 106 + nod };
+        const kneeF = { x: 350, y: 152 };
+        const footF = { x: 352, y: 195 };
+        const kneeB = { x: 344, y: 152 };
+        const footB = { x: 346, y: 195 };
+        const elbowF = { x: 348, y: 126 };
+        const handF = { x: 382, y: 132 };
+        const elbowB = { x: 354, y: 124 };
+        const handB = { x: 390, y: 132 };
+
+        drawPerson({ hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 });
+
+        ctx.fillStyle = '#2563eb';
+        ctx.font = 'bold 15px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('물체의 이동 거리 (s) = 0  →  과학에서의 일 = 0', 380, 42);
+      }
+    },
+    {
+      diff: 'easy',
+      text: '무거운 역기를 머리 위로 들어 올린 채 제자리에서 10초 동안 버티고 있다.',
+      isWork: false,
+      reason: '위쪽으로 힘(F)을 주고 있지만, 그 자리에서 멈춰 있어 이동 거리(s)가 0이므로 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        const shake = Math.sin(t * 18) * 1.5;
+        const cx = 380;
+
+        const hip = { x: cx, y: 140 };
+        const shoulder = { x: cx, y: 95 };
+        const kneeF = { x: cx + 14, y: 168 };
+        const footF = { x: cx + 16, y: 195 };
+        const kneeB = { x: cx - 14, y: 168 };
+        const footB = { x: cx - 16, y: 195 };
+        const handF = { x: cx + 26, y: 52 + shake };
+        const elbowF = { x: cx + 22, y: 74 };
+        const handB = { x: cx - 26, y: 52 + shake };
+        const elbowB = { x: cx - 22, y: 74 };
+
+        drawPerson({ hip, shoulder, kneeF, footF, kneeB, footB, elbowF, handF, elbowB, handB, facing: 1 });
+
+        // 역기
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 58, 52 + shake);
+        ctx.lineTo(cx + 58, 52 + shake);
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cx - 64, 38 + shake, 10, 28);
+        ctx.fillRect(cx + 54, 38 + shake, 10, 28);
+
+        drawArrow(cx, 48 + shake, cx, 12 + shake, '#ef4444', '힘 (F)', { dx: 32, dy: 0 });
+        ctx.fillStyle = '#2563eb';
+        ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('정지 상태 (이동 거리 s = 0)', cx, 213);
+      }
+    },
+    {
+      diff: 'easy',
+      text: '마트 계산대 줄에서 장바구니를 손에 들고 가만히 서서 차례를 기다리고 있다.',
+      isWork: false,
+      reason: '바구니가 떨어지지 않게 위쪽으로 힘(F)을 주고 있지만, 이동 거리(s)가 0이므로 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        const cx = 365;
+        const pose = makeWalkingPose(cx, 195, 0, 2, 'carry', { x: cx + 24, y: 132 });
+        drawPerson(pose);
+
+        // 장바구니
+        ctx.fillStyle = '#10b981';
+        ctx.strokeStyle = '#047857';
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx + 12, 135, 34, 28);
+        ctx.strokeRect(cx + 12, 135, 34, 28);
+
+        drawArrow(cx + 29, 132, cx + 29, 86, '#ef4444', '힘 (F)', { dx: 30, dy: 0 });
+        ctx.fillStyle = '#2563eb';
+        ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('제자리 정지 (이동 거리 s = 0)', cx + 10, 213);
+      }
+    },
+    {
+      diff: 'easy',
+      text: '외발 손수레의 손잡이를 들고 앞으로 밀어 흙을 운반했다.',
+      isWork: true,
+      reason: '앞쪽 방향으로 힘(F)을 가하여 손수레가 힘의 방향으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const startX = 285;
+        const moveX = p * 185;
+        const barrowX = startX + moveX;
+
+        drawDashedBox(startX, 145, 70, 35, '출발 위치');
+        const pose = makeWalkingPose(barrowX - 38, 195, p * Math.PI * 4, 12, 'push', { x: barrowX - 8, y: 148 });
+        drawPerson(pose);
+
+        // 손수레
+        ctx.fillStyle = '#65a30d';
+        ctx.beginPath();
+        ctx.moveTo(barrowX, 145);
+        ctx.lineTo(barrowX + 75, 145);
+        ctx.lineTo(barrowX + 60, 175);
+        ctx.lineTo(barrowX + 12, 175);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(barrowX - 10, 148);
+        ctx.lineTo(barrowX + 65, 182);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(barrowX + 68, 183, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawArrow(barrowX + 78, 160, barrowX + 135, 160, '#ef4444', '힘 (F)', { dx: 0, dy: -14 });
+        if (moveX > 12) {
+          drawArrow(startX, 212, barrowX, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+
+    // ---------- [어려움 12문제] ----------
+    {
+      diff: 'hard',
+      text: '빗면을 따라 수레를 위쪽으로 끌어 올렸다.',
+      isWork: true,
+      reason: '빗면 위쪽 방향으로 힘(F)을 작용했고, 수레가 힘의 방향(빗면 위쪽)으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        const p = (t % 2.8) / 2.8;
+        // 빗면 삼각형
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(190, 195);
+        ctx.lineTo(560, 195);
+        ctx.lineTo(560, 85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const angle = Math.atan2(-110, 370);
+        const startDist = 65;
+        const moveDist = p * 210;
+        const sx = 190 + Math.cos(angle) * startDist;
+        const sy = 195 + Math.sin(angle) * startDist;
+        const cx = 190 + Math.cos(angle) * (startDist + moveDist);
+        const cy = 195 + Math.sin(angle) * (startDist + moveDist);
+
+        drawDashedCircle(sx, sy - 16, 15, '출발');
+
+        // 수레
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(-24, -28, 48, 20);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-14, -5, 5, 0, Math.PI * 2);
+        ctx.arc(14, -5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 빗면 위쪽 힘 F와 이동 거리 s
+        const fx1 = cx + Math.cos(angle) * 26;
+        const fy1 = cy + Math.sin(angle) * 26 - 14;
+        drawArrow(fx1, fy1, fx1 + Math.cos(angle) * 65, fy1 + Math.sin(angle) * 65, '#ef4444', '힘 (F)', { dx: -16, dy: -16 });
+
+        if (moveDist > 15) {
+          drawArrow(sx + 10, sy + 18, cx + 10, cy + 18, '#2563eb', '이동 거리 (s)', { dx: 24, dy: 16 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '벽에 고정된 용수철을 오른쪽으로 잡아당겨 길이를 늘렸다.',
+      isWork: true,
+      reason: '오른쪽으로 힘(F)을 주어 용수철 끝이 힘의 방향(오른쪽)으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const stretch = Math.sin(p * (Math.PI / 2)) * 125;
+
+        // 왼쪽 벽
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(140, 60, 22, 135);
+
+        const wallX = 162;
+        const naturalEndX = 290;
+        const currentEndX = naturalEndX + stretch;
+        const springY = 128;
+
+        // 원래 길이 기준선
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(naturalEndX, 75);
+        ctx.lineTo(naturalEndX, 180);
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('원래 길이', naturalEndX, 68);
+        ctx.restore();
+
+        // 용수철 지그재그 (실제 끝점 currentEndX까지 실시간 늘어남)
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wallX, springY);
+        const coils = 12;
+        const span = currentEndX - wallX;
+        for (let i = 1; i < coils; i++) {
+          const x = wallX + (span * i) / coils;
+          const y = springY + (i % 2 === 0 ? -14 : 14);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(currentEndX, springY);
+        ctx.stroke();
+
+        // 손잡이 고리 & 손
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(currentEndX, springY, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 용수철 끝점과 정확히 동기화된 힘(F) 화살표
+        drawArrow(currentEndX + 10, springY, currentEndX + 75, springY, '#ef4444', '힘 (F)', { dx: 0, dy: -15 });
+
+        // 늘어난 길이만큼 정확히 동기화된 이동 거리(s) 화살표
+        if (stretch > 10) {
+          drawArrow(naturalEndX, 165, currentEndX, 165, '#2563eb', '늘어난 길이 (s)', { dx: 0, dy: 14 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '나무에서 떨어진 사과가 중력을 받아 아래쪽으로 떨어졌다. (중력이 한 일)',
+      isWork: true,
+      reason: '중력(F)이 아래쪽으로 작용하고, 사과가 중력의 방향(아래쪽)으로 이동(s)했으므로 중력이 일을 했습니다!',
+      draw(t) {
+        drawGround(198);
+        const p = (t % 2.6) / 2.6;
+        const drop = p * p * 125;
+        const startY = 55;
+        const curY = startY + drop;
+        const cx = 380;
+
+        drawDashedCircle(cx, startY, 13, '떨어진 위치');
+
+        // 사과
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, curY, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(cx + 4, curY - 15, 6, 3, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawArrow(cx - 24, curY, cx - 24, curY + 48, '#ef4444', '중력 (F)', { dx: -28, dy: 0 });
+        if (drop > 12) {
+          drawArrow(cx + 26, startY, cx + 26, curY, '#2563eb', '이동 거리 (s)', { dx: 44, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '고정 도르래의 줄을 아래로 잡아당겨 반대쪽 화물을 위로 들어 올렸다.',
+      isWork: true,
+      reason: '줄에 힘(F)을 가하여 화물이 위쪽 힘의 방향으로 이동(s)했으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(198);
+        const p = (t % 2.8) / 2.8;
+        const lift = Math.sin(p * (Math.PI / 2)) * 75;
+
+        // 천장 및 고정 도르래
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(320, 15, 120, 10);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(380, 25);
+        ctx.lineTo(380, 50);
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(380, 50, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const boxX = 342;
+        const boxY = 165 - lift;
+        const pullY = 95 + lift;
+
+        drawDashedBox(boxX, 165, 40, 32, '원래 위치');
+
+        // 밧줄
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(362, boxY);
+        ctx.lineTo(362, 50);
+        ctx.arc(380, 50, 18, Math.PI, 0);
+        ctx.lineTo(398, pullY);
+        ctx.stroke();
+
+        // 화물
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(boxX, boxY, 40, 32);
+        ctx.strokeRect(boxX, boxY, 40, 32);
+
+        drawArrow(398, pullY, 398, pullY + 46, '#ef4444', '당기는 힘 (F)', { dx: 46, dy: 0 });
+        if (lift > 10) {
+          drawArrow(326, 197, 326, boxY + 32, '#2563eb', '이동 (s)', { dx: -30, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '책상 위에 놓인 책을 들어 올려 높은 책장 칸에 꽂았다.',
+      isWork: true,
+      reason: '중력을 이기고 위쪽으로 힘(F)을 주어 책을 위쪽으로 이동(s)시켰으므로 일을 했습니다!',
+      draw(t) {
+        drawGround(198);
+        const p = (t % 2.8) / 2.8;
+        const lift = Math.sin(p * (Math.PI / 2)) * 85;
+        const bx = 350;
+        const by = 165 - lift;
+
+        drawDashedBox(bx, 165, 44, 28, '원래 위치');
+
+        ctx.fillStyle = '#6366f1';
+        ctx.strokeStyle = '#312e81';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, 44, 28);
+        ctx.strokeRect(bx, by, 44, 28);
+
+        drawArrow(bx + 22, by - 4, bx + 22, by - 50, '#ef4444', '힘 (F)', { dx: 30, dy: 0 });
+        if (lift > 10) {
+          drawArrow(bx + 62, 193, bx + 62, by + 28, '#2563eb', '이동 거리 (s)', { dx: 44, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '공을 위로 던져 올렸을 때 공이 위로 올라가는 동안 중력이 한 일',
+      isWork: true,
+      reason: '중력(아래)과 이동 방향(위)이 서로 나란하므로 중력이 음(-)의 일을 합니다! (과학에서의 일 ≠ 0)',
+      draw(t) {
+        drawGround(198);
+        const p = (t % 2.6) / 2.6;
+        const rise = Math.sin(p * (Math.PI / 2)) * 115;
+        const cx = 380;
+        const startY = 175;
+        const curY = startY - rise;
+
+        drawDashedCircle(cx, startY, 13, '출발');
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(cx, curY, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 중력은 아래 방향, 이동은 위 방향 (일직선상 반대 방향)
+        drawArrow(cx - 24, curY, cx - 24, curY + 48, '#ef4444', '중력 (F)', { dx: -30, dy: 0 });
+        if (rise > 12) {
+          drawArrow(cx + 26, startY, cx + 26, curY, '#2563eb', '이동 (s)', { dx: 32, dy: 0 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '가방을 손에 들고 수평인 복도를 일정한 속력으로 걸어갔다.',
+      isWork: false,
+      reason: '가방을 드는 힘(위쪽)과 이동 방향(오른쪽)이 서로 수직(90°)이므로 과학에서의 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const startX = 240;
+        const moveX = p * 230;
+        const curX = startX + moveX;
+
+        drawDashedBox(startX + 12, 134, 34, 34, '출발');
+        const pose = makeWalkingPose(curX, 195, p * Math.PI * 5, 4, 'carry', { x: curX + 20, y: 132 });
+        drawPerson(pose);
+
+        // 가방
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(curX + 12, 134, 34, 34);
+
+        // 수직 표시 (90도)
+        drawArrow(curX + 29, 132, curX + 29, 80, '#ef4444', '힘 (F: 위쪽)', { dx: 40, dy: 0 });
+        if (moveX > 15) {
+          drawArrow(startX + 29, 212, curX + 29, 212, '#2563eb', '이동 (s: 수평 → 90° 수직!)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '지게차가 화물을 위로 들어 올린 상태로 평평한 창고 바닥을 수평 이동했다.',
+      isWork: false,
+      reason: '지게차가 화물을 받치는 힘(위쪽)과 이동 방향(수평)이 90° 수직이므로 과학에서의 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        const p = (t % 2.8) / 2.8;
+        const startX = 250;
+        const moveX = p * 220;
+        const fx = startX + moveX;
+
+        drawDashedBox(startX + 58, 120, 44, 40, '출발');
+
+        // 지게차 본체
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(fx, 130, 52, 48);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(fx + 54, 95);
+        ctx.lineTo(fx + 54, 180);
+        ctx.lineTo(fx + 102, 180);
+        ctx.stroke();
+
+        // 화물
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(fx + 58, 120, 44, 40);
+
+        drawArrow(fx + 80, 118, fx + 80, 68, '#ef4444', '힘 (F: 위쪽)', { dx: 42, dy: 0 });
+        if (moveX > 15) {
+          drawArrow(startX + 80, 212, fx + 80, 212, '#2563eb', '이동 (s: 수평 → 90° 수직!)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '마찰이 없는 매끄러운 얼음판 위에서 썰매가 힘(F=0)을 받지 않고 등속 직선 운동을 한다.',
+      isWork: false,
+      reason: '물체가 이동(s)하고 있지만 작용하는 힘(F)이 0이므로 과학에서의 일은 0입니다!',
+      draw(t) {
+        // 얼음판 바닥
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(40, 195);
+        ctx.lineTo(720, 195);
+        ctx.stroke();
+
+        const p = (t % 2.6) / 2.6;
+        const startX = 210;
+        const moveX = p * 280;
+        const sx = startX + moveX;
+
+        drawDashedBox(startX, 158, 68, 26, '출발');
+
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(sx, 158, 68, 26);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sx - 6, 191);
+        ctx.lineTo(sx + 74, 191);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('작용하는 힘 (F) = 0 (등속 직선 운동)', sx + 34, 136);
+
+        if (moveX > 15) {
+          drawArrow(startX, 212, sx, 212, '#2563eb', '이동 거리 (s)', { dx: 0, dy: 12 });
+        }
+      }
+    },
+    {
+      diff: 'hard',
+      text: '실에 매단 공을 수평면 위에서 일정한 속력으로 빙글빙글 등속 원운동시켰다. (구심력이 한 일)',
+      isWork: false,
+      reason: '구심력(중심 방향)과 공의 이동 방향(접선 방향)이 매 순간 수직(90°)이므로 일은 0입니다!',
+      draw(t) {
+        const cx = 380, cy = 118, r = 68;
+        const angle = t * 2.4;
+        const bx = cx + Math.cos(angle) * r;
+        const by = cy + Math.sin(angle) * r;
+
+        // 원 궤도
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 중심점과 실
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        // 공
+        ctx.fillStyle = '#8b5cf6';
+        ctx.beginPath();
+        ctx.arc(bx, by, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 구심력 (중심 방향)
+        const fx = bx - Math.cos(angle) * 44;
+        const fy = by - Math.sin(angle) * 44;
+        drawArrow(bx, by, fx, fy, '#ef4444', '구심력 (F)', { dx: 0, dy: -12 });
+
+        // 접선 이동 방향 (90도 수직)
+        const tx = bx - Math.sin(angle) * 46;
+        const ty = by + Math.cos(angle) * 46;
+        drawArrow(bx, by, tx, ty, '#2563eb', '이동 (90°)', { dx: 26, dy: 0 });
+      }
+    },
+    {
+      diff: 'hard',
+      text: '지구 주위를 원 궤도로 도는 인공위성에 작용하는 지구 중력이 한 일',
+      isWork: false,
+      reason: '지구 중력(지구 중심 방향)과 인공위성의 이동 방향(접선 방향)이 항상 90° 수직이므로 일은 0입니다!',
+      draw(t) {
+        const cx = 380, cy = 118, r = 74;
+        const angle = t * 2.0;
+        const sx = cx + Math.cos(angle) * r;
+        const sy = cy + Math.sin(angle) * r;
+
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 지구
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(cx - 5, cy - 4, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 인공위성
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(sx - 8, sy - 6, 16, 12);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(sx - 20, sy - 4, 10, 8);
+        ctx.fillRect(sx + 10, sy - 4, 10, 8);
+
+        // 중력 (지구 중심)
+        drawArrow(sx, sy, sx - Math.cos(angle) * 42, sy - Math.sin(angle) * 42, '#ef4444', '중력 (F)', { dx: 0, dy: -12 });
+        // 접선 이동
+        drawArrow(sx, sy, sx - Math.sin(angle) * 46, sy + Math.cos(angle) * 46, '#2563eb', '이동 (90°)', { dx: 26, dy: 0 });
+      }
+    },
+    {
+      diff: 'hard',
+      text: '책상 위에 놓인 필통을 밀지 않고 손가락으로 위에서 아래로 꾹 누르기만 했다.',
+      isWork: false,
+      reason: '아래쪽으로 힘(F)을 주었지만 필통이 책상 위에서 움직이지 않아 이동 거리(s)가 0이므로 일은 0입니다!',
+      draw(t) {
+        drawGround(195);
+        // 책상
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(260, 145, 240, 14);
+
+        const press = Math.sin(t * 10) * 1.5;
+        // 필통
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(352, 121, 56, 24);
+
+        drawArrow(380, 62 + press, 380, 118, '#ef4444', '누르는 힘 (F)', { dx: 46, dy: 0 });
+        ctx.fillStyle = '#2563eb';
+        ctx.font = 'bold 14px "Malgun Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('이동 거리 (s) = 0  →  일 = 0', 380, 180);
+      }
+    }
+  ];
+
+  /* ================= 게임 상태 및 중복 방지 셔플 덱 ================= */
+  let selectedDiff = 'easy';
+  let score = 0;
+  let correctCount = 0;
+  let wrongCount = 0;
+  let timeLeft = 60;
+  let timerId = null;
+  let animId = null;
+  let qStartTime = 0;
+  let currentQuestion = null;
+  let isAnswered = false;
+  let lastQuestionText = '';
+  let shuffleDeck = [];
+
+  function selectDifficulty(diff) {
+    selectedDiff = diff;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.diff === diff);
+    });
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function refillDeck() {
+    const pool = QUESTIONS.filter(q => q.diff === selectedDiff);
+    const copy = [...pool];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    if (copy.length > 1 && copy[0].text === lastQuestionText) {
+      [copy[0], copy[copy.length - 1]] = [copy[copy.length - 1], copy[0]];
+    }
+    shuffleDeck = copy;
+  }
+
+  function nextQuestion() {
+    isAnswered = false;
+    document.getElementById('btn-yes').disabled = false;
+    document.getElementById('btn-no').disabled = false;
+
+    if (shuffleDeck.length === 0) {
+      refillDeck();
+    }
+    currentQuestion = shuffleDeck.shift();
+    lastQuestionText = currentQuestion.text;
+    qStartTime = performance.now();
+
+    const qNum = correctCount + wrongCount + 1;
+    document.getElementById('q-counter').textContent = `문제 ${qNum}`;
+    document.getElementById('q-text').textContent = currentQuestion.text;
+
+    const fb = document.getElementById('feedback-box');
+    fb.className = 'feedback-box';
+    fb.textContent = '그림 속 사람의 움직임과 화살표 방향을 보고 아래 버튼을 누르세요!';
+  }
+
+  function renderLoop(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (currentQuestion) {
+      const elapsedSec = (now - qStartTime) / 1000;
+      currentQuestion.draw(elapsedSec);
+    }
+    animId = requestAnimationFrame(renderLoop);
+  }
+
+  function flashLED(type) {
+    const app = document.getElementById('app');
+    const green = document.getElementById('led-green');
+    const red = document.getElementById('led-red');
+
+    app.classList.remove('glow-green', 'glow-red');
+    green.classList.remove('green-on');
+    red.classList.remove('red-on');
+
+    if (type === 'green') {
+      app.classList.add('glow-green');
+      green.classList.add('green-on');
+      setTimeout(() => {
+        app.classList.remove('glow-green');
+        green.classList.remove('green-on');
+      }, 450);
+    } else if (type === 'red') {
+      app.classList.add('glow-red');
+      red.classList.add('red-on');
+      setTimeout(() => {
+        app.classList.remove('glow-red');
+        red.classList.remove('red-on');
+      }, 450);
+    }
+  }
+
+  function submitAnswer(userChoice) {
+    if (isAnswered || !currentQuestion) return;
+    isAnswered = true;
+    document.getElementById('btn-yes').disabled = true;
+    document.getElementById('btn-no').disabled = true;
+
+    const fb = document.getElementById('feedback-box');
+    if (userChoice === currentQuestion.isWork) {
+      correctCount++;
+      score += 10;
+      playCorrectSound();
+      flashLED('green');
+      fb.className = 'feedback-box correct';
+      fb.textContent = `⭕ 정답! (+10점) — ${currentQuestion.reason}`;
+    } else {
+      wrongCount++;
+      score = Math.max(0, score - 5);
+      playWrongSound();
+      flashLED('red');
+      fb.className = 'feedback-box wrong';
+      fb.textContent = `❌ 오답! (-5점) — ${currentQuestion.reason}`;
+    }
+
+    document.getElementById('score-display').textContent = `${score}점`;
+
+    setTimeout(() => {
+      if (timeLeft > 0) {
+        nextQuestion();
+      }
+    }, 1050);
+  }
+
+  function updateTimerUI() {
+    const timeEl = document.getElementById('time-display');
+    const timePill = document.getElementById('time-pill');
+    const banner = document.getElementById('alert-banner');
+
+    timeEl.textContent = `${timeLeft}초`;
+
+    if (timeLeft <= 10 && timeLeft > 0) {
+      timePill.classList.add('time-danger');
+      banner.className = 'alert-banner show-10';
+      banner.textContent = `🚨 10초 미만 경고! 남은 시간 ${timeLeft}초! 마지막까지 집중하세요!`;
+      flashLED('red');
+      playWarningBeep();
+    } else if (timeLeft <= 30 && timeLeft > 25) {
+      banner.className = 'alert-banner show-30';
+      banner.textContent = '⏰ 절반 경과! 남은 시간 30초입니다!';
+    } else if (timeLeft > 10) {
+      timePill.classList.remove('time-danger');
+      banner.className = 'alert-banner';
+      banner.textContent = '';
+    }
+  }
+
+  function startGame() {
+    initAudio();
+    score = 0;
+    correctCount = 0;
+    wrongCount = 0;
+    timeLeft = 60;
+    lastQuestionText = '';
+    shuffleDeck = [];
+
+    document.getElementById('score-display').textContent = '0점';
+    document.getElementById('time-pill').classList.remove('time-danger');
+    document.getElementById('alert-banner').className = 'alert-banner';
+
+    showScreen('game-screen');
+    nextQuestion();
+
+    if (animId) cancelAnimationFrame(animId);
+    animId = requestAnimationFrame(renderLoop);
+
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(() => {
+      timeLeft--;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateTimerUI();
+        endGame();
+      } else {
+        updateTimerUI();
+      }
+    }, 1000);
+  }
+
+  function getRankInfo(correct) {
+    if (correct >= 20) return { rank: 'S', title: '전설의 물리학자' };
+    if (correct >= 15) return { rank: 'A', title: '수석 과학 탐구원' };
+    if (correct >= 12) return { rank: 'B', title: '우수 실험 연구원' };
+    if (correct >= 7)  return { rank: 'C', title: '성실한 과학도' };
+    if (correct >= 5)  return { rank: 'D', title: '기초 판독 수련생' };
+    if (correct >= 3)  return { rank: 'E', title: '새싹 탐구자' };
+    return { rank: 'F', title: '개념 복습 필요' };
+  }
+
+  function endGame() {
+    clearInterval(timerId);
+    timerId = null;
+    if (animId) cancelAnimationFrame(animId);
+    animId = null;
+
+    const total = correctCount + wrongCount;
+    const accuracy = total === 0 ? 0 : Math.round((correctCount / total) * 100);
+    const rankInfo = getRankInfo(correctCount);
+
+    document.getElementById('final-score').textContent = `${score}점`;
+    document.getElementById('final-detail').textContent = `정답 ${correctCount}개 / 오답 ${wrongCount}개`;
+    document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+    document.getElementById('final-total').textContent = `총 ${total}문제 풀이`;
+
+    const rankCard = document.getElementById('rank-card');
+    rankCard.className = `res-card rank-${rankInfo.rank}`;
+    document.getElementById('final-rank').textContent = rankInfo.rank;
+    document.getElementById('final-rank-title').textContent = rankInfo.title;
+
+    showScreen('result-screen');
+  }
+
+  function resetToStart() {
+    showScreen('start-screen');
+  }
+</script>
+</body>
+</html>
+```[cite: 1]

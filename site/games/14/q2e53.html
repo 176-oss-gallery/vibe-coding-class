@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>방구석 연금술사: 원소 결합 시뮬레이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+
+    .lab-grid-bg {
+      background-color: #0b1120;
+      background-image:
+        radial-gradient(circle at 50% 15%, rgba(56, 189, 248, 0.12), transparent 55%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    @keyframes flaskShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      15% { transform: translateX(-11px) rotate(-2.2deg); }
+      30% { transform: translateX(10px) rotate(2deg); }
+      45% { transform: translateX(-8px) rotate(-1.5deg); }
+      60% { transform: translateX(7px) rotate(1.2deg); }
+      75% { transform: translateX(-4px) rotate(-0.6deg); }
+      90% { transform: translateX(3px) rotate(0.4deg); }
+    }
+
+    .animate-flask-shake {
+      animation: flaskShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes successPulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.035); }
+      100% { transform: scale(1); }
+    }
+
+    .animate-success-pulse {
+      animation: successPulse 0.45s ease-out;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.75);
+    }
+  </style>
+</head>
+<body class="lab-grid-bg flex flex-col select-none">
+
+  <!-- 상단 헤더 -->
+  <header class="border-b border-slate-800/90 bg-slate-950/85 px-4 sm:px-6 py-3.5 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 via-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-md">
+          ⚗️
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight text-white flex items-center gap-2">
+            <span>방구석 연금술사: 원소 결합 시뮬레이터</span>
+            <span class="hidden md:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              중등 화학 실험실
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">원소를 투입하고 올바른 비율로 결합해 9가지 분자를 발견해 보세요!</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 px-3 py-1.5 rounded-xl">
+          <span class="text-xs text-slate-400 font-medium">도감 발견</span>
+          <span id="discovered-count" class="text-sm sm:text-base font-black text-emerald-400">0 / 9</span>
+        </div>
+
+        <button
+          id="sound-toggle-btn"
+          type="button"
+          class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">소리 켜짐</span>
+        </button>
+
+        <button
+          id="reset-encyclopedia-btn"
+          type="button"
+          class="bg-slate-900 hover:bg-rose-950/60 active:scale-95 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-800/60 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer"
+        >
+          초기화
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 3단 그리드 -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+    <!-- 1. 왼쪽 패널: 원소 보관함 -->
+    <section class="lg:col-span-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5">
+            <span>🧲</span>
+            <span>원소 보관함</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">원소를 클릭해 플라스크에 넣으세요</p>
+        </div>
+        <span class="text-[11px] font-semibold text-slate-400 bg-slate-800 px-2 py-1 rounded-lg">
+          6종 원소
+        </span>
+      </div>
+
+      <div id="element-palette" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3 my-auto"></div>
+
+      <div class="mt-4 pt-3.5 border-t border-slate-800/90 text-xs text-slate-400 leading-relaxed">
+        💡 <strong class="text-slate-200">실험 팁:</strong> 같은 원소를 여러 번 눌러 개수를 늘릴 수 있으며, 담긴 원소 칩을 누르면 1개씩 빼낼 수 있습니다. (최대 12개)
+      </div>
+    </section>
+
+    <!-- 2. 중앙 패널: 연금술 플라스크 및 작업대 -->
+    <section
+      id="center-workbench"
+      class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl relative overflow-hidden"
+    >
+      <!-- 알림창 -->
+      <div
+        id="status-banner"
+        class="rounded-xl px-4 py-3 border border-slate-700/80 bg-slate-950/80 text-slate-200 transition-all duration-300 min-h-[68px] flex items-center gap-3 z-10"
+      >
+        <div id="status-icon" class="text-2xl shrink-0">🧪</div>
+        <div class="flex-1 min-w-0">
+          <div id="status-title" class="text-sm font-extrabold text-cyan-300">플라스크가 준비되었습니다</div>
+          <div id="status-desc" class="text-xs text-slate-400 mt-0.5">
+            왼쪽 원소 보관함에서 원소를 선택해 플라스크에 넣고 [합성하기]를 눌러 보세요.
+          </div>
+        </div>
+      </div>
+
+      <!-- 플라스크 그래픽 무대 -->
+      <div class="relative my-3 flex flex-col items-center justify-center min-h-[310px] sm:min-h-[340px]">
+        <div
+          id="chamber-glow"
+          class="w-64 h-64 rounded-full blur-3xl opacity-0 pointer-events-none transition-all duration-300 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+        ></div>
+
+        <div id="flask-shake-wrapper" class="relative w-[290px] h-[320px] flex items-center justify-center">
+          <svg
+            id="flask-svg"
+            viewBox="0 0 300 330"
+            class="w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.55)] overflow-visible"
+          >
+            <defs>
+              <clipPath id="flask-inner-clip">
+                <path d="M 118 82 L 182 82 L 266 276 Q 272 292 254 294 L 46 294 Q 28 292 34 276 Z" />
+              </clipPath>
+
+              <linearGradient id="flask-liquid-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop id="liquid-stop-1" offset="0%" stop-color="#38bdf8" stop-opacity="0.14" />
+                <stop id="liquid-stop-2" offset="100%" stop-color="#0284c7" stop-opacity="0.28" />
+              </linearGradient>
+
+              <linearGradient id="glass-shine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+                <stop offset="35%" stop-color="#ffffff" stop-opacity="0.04" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14" />
+              </linearGradient>
+            </defs>
+
+            <g clip-path="url(#flask-inner-clip)">
+              <rect x="20" y="75" width="260" height="230" fill="url(#flask-liquid-grad)" />
+              <line x1="95" y1="185" x2="125" y2="185" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+              <line x1="80" y1="225" x2="115" y2="225" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+              <line x1="65" y1="265" x2="105" y2="265" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+            </g>
+
+            <!-- 원자 물리 구슬 레이어 -->
+            <g id="atom-sim-layer" clip-path="url(#flask-inner-clip)"></g>
+
+            <!-- 플라스크 외곽선 -->
+            <path
+              d="M 118 32 L 118 82 L 34 276 Q 28 292 46 294 L 254 294 Q 272 292 266 276 L 182 82 L 182 32"
+              fill="none"
+              stroke="url(#glass-shine)"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              id="flask-rim-stroke"
+              d="M 118 32 L 118 82 L 34 276 Q 28 292 46 294 L 254 294 Q 272 292 266 276 L 182 82 L 182 32"
+              fill="none"
+              stroke="#7dd3fc"
+              stroke-opacity="0.55"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
+            <!-- 플라스크 입구 -->
+            <rect
+              x="110"
+              y="22"
+              width="80"
+              height="12"
+              rx="6"
+              fill="#e0f2fe"
+              fill-opacity="0.22"
+              stroke="#bae6fd"
+              stroke-opacity="0.75"
+              stroke-width="2.5"
+            />
+
+            <!-- 파티클 레이어 -->
+            <g id="particle-layer"></g>
+          </svg>
+
+          <div
+            id="empty-flask-hint"
+            class="pointer-events-none absolute inset-x-0 top-[58%] -translate-y-1/2 text-center px-6"
+          >
+            <p class="text-xs font-bold text-slate-400/90">플라스크가 비어 있어요</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">원소를 넣어 구슬이 떠다니는 모습을 보세요</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 작업대 컨트롤 -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-3 z-10">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-300">
+            담긴 원소 (<span id="atom-total-count" class="text-cyan-400">0</span>개)
+          </span>
+          <span id="formula-preview" class="text-xs font-mono font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-md">
+            조합: -
+          </span>
+        </div>
+
+        <div
+          id="active-atoms-list"
+          class="min-h-[42px] max-h-[84px] overflow-y-auto flex flex-wrap gap-1.5 items-center bg-slate-900/90 border border-slate-800/90 rounded-lg p-2"
+        >
+          <span class="text-xs text-slate-500 px-1">아직 투입된 원소가 없습니다.</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 pt-0.5">
+          <button
+            id="clear-flask-btn"
+            type="button"
+            class="col-span-1 py-3 px-3 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <span>🗑️</span>
+            <span>비우기</span>
+          </button>
+
+          <button
+            id="synthesize-btn"
+            type="button"
+            class="col-span-2 py-3 px-5 rounded-xl font-black text-base bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 active:scale-[0.99] text-slate-950 shadow-lg shadow-emerald-500/25 transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <span>⚡</span>
+            <span>합성하기</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 오른쪽 패널: 발견한 물질 도감 -->
+    <section class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl lg:max-h-[calc(100vh-104px)]">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5">
+            <span>📖</span>
+            <span>발견한 물질 도감</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">중학교 필수 분자 9종을 모두 찾아보세요</p>
+        </div>
+        <span id="progress-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          0%
+        </span>
+      </div>
+
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-3.5 shrink-0">
+        <div
+          id="progress-bar"
+          class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500 rounded-full"
+          style="width: 0%"
+        ></div>
+      </div>
+
+      <div id="encyclopedia-list" class="space-y-2.5 overflow-y-auto pr-1 flex-1"></div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const ELEMENTS = {
+        H: {
+          symbol: 'H',
+          name: '수소',
+          atomicNumber: 1,
+          color: '#38bdf8',
+          textDark: true,
+          badgeBg: 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+        },
+        O: {
+          symbol: 'O',
+          name: '산소',
+          atomicNumber: 8,
+          color: '#f43f5e',
+          textDark: false,
+          badgeBg: 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+        },
+        C: {
+          symbol: 'C',
+          name: '탄소',
+          atomicNumber: 6,
+          color: '#64748b',
+          textDark: false,
+          badgeBg: 'bg-slate-500/20 border-slate-400/40 text-slate-200'
+        },
+        Na: {
+          symbol: 'Na',
+          name: '나트륨',
+          atomicNumber: 11,
+          color: '#f59e0b',
+          textDark: true,
+          badgeBg: 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+        },
+        Cl: {
+          symbol: 'Cl',
+          name: '염소',
+          atomicNumber: 17,
+          color: '#10b981',
+          textDark: true,
+          badgeBg: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+        },
+        N: {
+          symbol: 'N',
+          name: '질소',
+          atomicNumber: 7,
+          color: '#818cf8',
+          textDark: false,
+          badgeBg: 'bg-indigo-500/15 border-indigo-400/40 text-indigo-200'
+        }
+      };
+
+      const ELEMENT_ORDER = ['H', 'O', 'C', 'Na', 'Cl', 'N'];
+
+      const MOLECULES = [
+        {
+          id: 'h2o',
+          name: '물',
+          formulaHtml: 'H<sub>2</sub>O',
+          formulaText: 'H2O',
+          counts: { H: 2, O: 1 },
+          hint: '수소 2개와 산소 1개가 만나 생명의 액체를 만들어요.',
+          usage: '우리 몸의 약 60~70%를 구성하며, 음료·세척·냉각수 등 일상 전반에 쓰입니다.'
+        },
+        {
+          id: 'co2',
+          name: '이산화 탄소',
+          formulaHtml: 'CO<sub>2</sub>',
+          formulaText: 'CO2',
+          counts: { C: 1, O: 2 },
+          hint: '탄소 1개와 산소 2개가 결합한 기체예요.',
+          usage: '탄산음료의 톡 쏘는 기포, 소화기, 식물의 광합성 원료로 쓰입니다.'
+        },
+        {
+          id: 'co',
+          name: '일산화 탄소',
+          formulaHtml: 'CO',
+          formulaText: 'CO',
+          counts: { C: 1, O: 1 },
+          hint: '탄소 1개와 산소 1개가 1:1로 결합한 기체예요.',
+          usage: '제철 공정에서 환원제로 활용되지만, 무색·무취의 유독 기체이므로 환기가 중요합니다.'
+        },
+        {
+          id: 'nacl',
+          name: '염화 나트륨',
+          formulaHtml: 'NaCl',
+          formulaText: 'NaCl',
+          counts: { Na: 1, Cl: 1 },
+          hint: '나트륨 1개와 염소 1개가 결합한 짭짤한 물질이에요.',
+          usage: '우리가 음식 간을 맞출 때 쓰는 소금의 주성분이며, 제설제나 식품 보존에도 쓰입니다.'
+        },
+        {
+          id: 'nh3',
+          name: '암모니아',
+          formulaHtml: 'NH<sub>3</sub>',
+          formulaText: 'NH3',
+          counts: { N: 1, H: 3 },
+          hint: '질소 1개와 수소 3개가 결합해 특유의 자극적인 냄새가 나요.',
+          usage: '질소 비료의 원료로 쓰이고, 과거 냉장고 냉매나 세정제 성분으로도 활용됩니다.'
+        },
+        {
+          id: 'ch4',
+          name: '메테인',
+          formulaHtml: 'CH<sub>4</sub>',
+          formulaText: 'CH4',
+          counts: { C: 1, H: 4 },
+          hint: '탄소 1개와 수소 4개가 결합한 가장 단순한 탄화수소예요.',
+          usage: '천연가스(LNG)의 주성분으로 가정용 난방·취사 연료나 발전용 연료로 쓰입니다.'
+        },
+        {
+          id: 'o2',
+          name: '산소 기체',
+          formulaHtml: 'O<sub>2</sub>',
+          formulaText: 'O2',
+          counts: { O: 2 },
+          hint: '같은 산소 원자 2개가 손잡은 분자예요.',
+          usage: '생물의 호흡과 물질의 연소에 필수적이며, 병원 산소 호흡기나 용접에도 쓰입니다.'
+        },
+        {
+          id: 'h2',
+          name: '수소 기체',
+          formulaHtml: 'H<sub>2</sub>',
+          formulaText: 'H2',
+          counts: { H: 2 },
+          hint: '가장 가벼운 원소인 수소 2개가 결합한 분자예요.',
+          usage: '수소 연료전지 자동차의 친환경 에너지원과 암모니아 합성 원료로 주목받습니다.'
+        },
+        {
+          id: 'hcl',
+          name: '염화 수소',
+          formulaHtml: 'HCl',
+          formulaText: 'HCl',
+          counts: { H: 1, Cl: 1 },
+          hint: '수소 1개와 염소 1개가 결합하며, 물에 녹으면 염산이 돼요.',
+          usage: '물에 녹인 염산은 금속 표면 세척, 실험실 시약, 공업용 산 처리 등에 쓰입니다.'
+        }
+      ];
+
+      const STORAGE_KEY = 'alchemist_discovered_molecules_v2';
+      const MAX_ATOMS = 12;
+
+      // Web Audio API 사운드 효과
+      const SoundFX = (() => {
+        let ctx = null;
+        let enabled = true;
+
+        function ensureContext() {
+          if (!enabled) return null;
+          try {
+            if (!ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              ctx = new AudioCtx();
+            }
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(() => {});
+            }
+            return ctx;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function playDrop() {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const now = audio.currentTime;
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+            osc.connect(gain);
+            gain.connect(audio.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } catch (_) {}
+        }
+
+        function playSuccess() {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, idx) => {
+              const start = audio.currentTime + idx * 0.075;
+              const osc = audio.createOscillator();
+              const gain = audio.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, start);
+
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+
+              osc.connect(gain);
+              gain.connect(audio.destination);
+              osc.start(start);
+              osc.stop(start + 0.3);
+            });
+          } catch (_) {}
+        }
+
+        function playFail() {
+          const audio = ensureContext();
+          if (!audio) return;
+          try {
+            const now = audio.currentTime;
+            const osc = audio.createOscillator();
+            const oscGain = audio.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(165, now);
+            osc.frequency.exponentialRampToValueAtTime(46, now + 0.26);
+
+            oscGain.gain.setValueAtTime(0.2, now);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+            osc.connect(oscGain);
+            oscGain.connect(audio.destination);
+            osc.start(now);
+            osc.stop(now + 0.29);
+
+            const bufferSize = Math.floor(audio.sampleRate * 0.22);
+            const noiseBuffer = audio.createBuffer(1, bufferSize, audio.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+            }
+
+            const noise = audio.createBufferSource();
+            noise.buffer = noiseBuffer;
+
+            const filter = audio.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(950, now);
+            filter.frequency.exponentialRampToValueAtTime(220, now + 0.22);
+
+            const noiseGain = audio.createGain();
+            noiseGain.gain.setValueAtTime(0.16, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(audio.destination);
+            noise.start(now);
+          } catch (_) {}
+        }
+
+        function toggle() {
+          enabled = !enabled;
+          if (enabled) {
+            ensureContext();
+            playDrop();
+          }
+          return enabled;
+        }
+
+        return { playDrop, playSuccess, playFail, toggle };
+      })();
+
+      // 상태 변수
+      let discoveredIds = new Set();
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(saved)) {
+          saved.forEach((id) => {
+            if (MOLECULES.some((m) => m.id === id)) discoveredIds.add(id);
+          });
+        }
+      } catch (_) {
+        discoveredIds = new Set();
+      }
+
+      function saveDiscovered() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify([...discoveredIds]));
+        } catch (_) {}
+      }
+
+      let flaskAtoms = [];
+      let nextAtomId = 1;
+      let feedbackTimeout = null;
+      let particles = [];
+
+      // DOM 참조
+      const elementPaletteEl = document.getElementById('element-palette');
+      const atomSimLayerEl = document.getElementById('atom-sim-layer');
+      const particleLayerEl = document.getElementById('particle-layer');
+      const emptyFlaskHintEl = document.getElementById('empty-flask-hint');
+      const activeAtomsListEl = document.getElementById('active-atoms-list');
+      const atomTotalCountEl = document.getElementById('atom-total-count');
+      const formulaPreviewEl = document.getElementById('formula-preview');
+      const encyclopediaListEl = document.getElementById('encyclopedia-list');
+      const discoveredCountEl = document.getElementById('discovered-count');
+      const progressPillEl = document.getElementById('progress-pill');
+      const progressBarEl = document.getElementById('progress-bar');
+
+      const statusBannerEl = document.getElementById('status-banner');
+      const statusIconEl = document.getElementById('status-icon');
+      const statusTitleEl = document.getElementById('status-title');
+      const statusDescEl = document.getElementById('status-desc');
+
+      const flaskShakeWrapperEl = document.getElementById('flask-shake-wrapper');
+      const chamberGlowEl = document.getElementById('chamber-glow');
+      const flaskRimStrokeEl = document.getElementById('flask-rim-stroke');
+      const liquidStop1El = document.getElementById('liquid-stop-1');
+      const liquidStop2El = document.getElementById('liquid-stop-2');
+
+      function renderElementPalette() {
+        elementPaletteEl.innerHTML = '';
+        ELEMENT_ORDER.forEach((sym) => {
+          const elInfo = ELEMENTS[sym];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'group relative flex flex-col items-start justify-between p-3.5 rounded-xl bg-slate-950/80 hover:bg-slate-800 active:scale-[0.97] border border-slate-800 hover:border-slate-600 transition text-left cursor-pointer';
+          btn.innerHTML = `
+            <div class="w-full flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold text-slate-400">#${elInfo.atomicNumber}</span>
+              <span
+                class="w-7 h-7 rounded-full flex items-center justify-center font-black text-xs transition-transform group-hover:scale-110"
+                style="background-color: ${elInfo.color}; color: ${elInfo.textDark ? '#090d16' : '#ffffff'};"
+              >
+                ${elInfo.symbol}
+              </span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-sm font-extrabold text-white">${elInfo.name}</span>
+              <span class="text-xs font-mono font-bold text-slate-400">(${elInfo.symbol})</span>
+            </div>
+          `;
+          btn.addEventListener('click', () => addAtom(sym));
+          elementPaletteEl.appendChild(btn);
+        });
+      }
+
+      function renderEncyclopedia(newlyUnlockedId = null) {
+        encyclopediaListEl.innerHTML = '';
+
+        MOLECULES.forEach((mol) => {
+          const unlocked = discoveredIds.has(mol.id);
+          const isJustUnlocked = mol.id === newlyUnlockedId;
+
+          const card = document.createElement('div');
+          card.className = unlocked
+            ? `rounded-xl p-3.5 border transition-all duration-300 ${
+                isJustUnlocked
+                  ? 'bg-emerald-950/60 border-emerald-400 shadow-lg'
+                  : 'bg-slate-950/75 border-emerald-500/30 hover:border-emerald-400/50'
+              }`
+            : 'rounded-xl p-3.5 border border-slate-800/90 bg-slate-950/50 opacity-85';
+
+          if (unlocked) {
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                  <h3 class="text-sm font-extrabold text-white">${mol.name}</h3>
+                </div>
+                <span class="text-xs font-mono font-black px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  ${mol.formulaHtml}
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed pl-4">
+                <span class="text-emerald-400 font-semibold">생활 속 활용:</span> ${mol.usage}
+              </p>
+            `;
+          } else {
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+                  <h3 class="text-sm font-extrabold text-slate-400 tracking-wider">???</h3>
+                </div>
+                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/70">
+                  미발견
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 leading-relaxed pl-4">
+                힌트: ${mol.hint}
+              </p>
+            `;
+          }
+
+          encyclopediaListEl.appendChild(card);
+        });
+
+        const count = discoveredIds.size;
+        const total = MOLECULES.length;
+        const pct = Math.round((count / total) * 100);
+
+        discoveredCountEl.textContent = `${count} / ${total}`;
+        progressPillEl.textContent = `${pct}%`;
+        progressBarEl.style.width = `${pct}%`;
+      }
+
+      function getAtomCounts() {
+        const counts = {};
+        for (const atom of flaskAtoms) {
+          counts[atom.symbol] = (counts[atom.symbol] || 0) + 1;
+        }
+        return counts;
+      }
+
+      function formatFormulaPreview(counts) {
+        const entries = ELEMENT_ORDER.filter((sym) => counts[sym] > 0);
+        if (entries.length === 0) return '조합: -';
+        return (
+          '조합: ' +
+          entries.map((sym) => `${sym}${counts[sym] > 1 ? counts[sym] : ''}`).join(' + ')
+        );
+      }
+
+      function updateWorkbenchUI() {
+        const counts = getAtomCounts();
+        atomTotalCountEl.textContent = String(flaskAtoms.length);
+        formulaPreviewEl.textContent = formatFormulaPreview(counts);
+        emptyFlaskHintEl.classList.toggle('hidden', flaskAtoms.length > 0);
+
+        activeAtomsListEl.innerHTML = '';
+        if (flaskAtoms.length === 0) {
+          activeAtomsListEl.innerHTML =
+            '<span class="text-xs text-slate-500 px-1">아직 투입된 원소가 없습니다.</span>';
+          return;
+        }
+
+        flaskAtoms.forEach((atom) => {
+          const info = ELEMENTS[atom.symbol];
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold transition hover:brightness-110 active:scale-95 cursor-pointer ${info.badgeBg}`;
+          chip.title = `${info.name}(${info.symbol}) 1개 제거`;
+          chip.innerHTML = `<span>${info.symbol}</span><span class="text-[10px] opacity-75">✕</span>`;
+          chip.addEventListener('click', () => removeAtomById(atom.id));
+          activeAtomsListEl.appendChild(chip);
+        });
+      }
+
+      function setBanner(mode, icon, title, desc) {
+        statusIconEl.textContent = icon;
+        statusTitleEl.textContent = title;
+        statusDescEl.textContent = desc;
+
+        statusBannerEl.classList.remove(
+          'border-slate-700/80', 'bg-slate-950/80',
+          'border-emerald-400', 'bg-emerald-950/80',
+          'border-rose-500', 'bg-rose-950/80'
+        );
+        statusTitleEl.classList.remove('text-cyan-300', 'text-emerald-300', 'text-rose-300');
+
+        if (mode === 'success') {
+          statusBannerEl.classList.add('border-emerald-400', 'bg-emerald-950/80');
+          statusTitleEl.classList.add('text-emerald-300');
+        } else if (mode === 'fail') {
+          statusBannerEl.classList.add('border-rose-500', 'bg-rose-950/80');
+          statusTitleEl.classList.add('text-rose-300');
+        } else {
+          statusBannerEl.classList.add('border-slate-700/80', 'bg-slate-950/80');
+          statusTitleEl.classList.add('text-cyan-300');
+        }
+      }
+
+      function resetVisualFeedback() {
+        if (feedbackTimeout) {
+          clearTimeout(feedbackTimeout);
+          feedbackTimeout = null;
+        }
+        chamberGlowEl.classList.remove('bg-emerald-400', 'bg-rose-500', 'opacity-40');
+        chamberGlowEl.classList.add('opacity-0');
+
+        flaskRimStrokeEl.setAttribute('stroke', '#7dd3fc');
+        flaskRimStrokeEl.setAttribute('stroke-opacity', '0.55');
+        liquidStop1El.setAttribute('stop-color', '#38bdf8');
+        liquidStop2El.setAttribute('stop-color', '#0284c7');
+
+        flaskShakeWrapperEl.classList.remove('animate-flask-shake', 'animate-success-pulse');
+      }
+
+      function addAtom(symbol) {
+        if (!ELEMENTS[symbol]) return;
+        if (flaskAtoms.length >= MAX_ATOMS) {
+          setBanner(
+            'neutral',
+            '⚠️',
+            '플라스크 용량 가득 참!',
+            `한 번에 최대 ${MAX_ATOMS}개까지 넣을 수 있어요. [합성하기] 또는 [비우기]를 눌러 보세요.`
+          );
+          return;
+        }
+
+        resetVisualFeedback();
+        SoundFX.playDrop();
+
+        const r = 17;
+        const startX = 150 + (Math.random() * 70 - 35);
+        const startY = 235 + (Math.random() * 30 - 15);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.1 + Math.random() * 1.1;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const circle = document.createElementNS(svgNS, 'circle');
+        circle.setAttribute('r', String(r));
+        circle.setAttribute('fill', ELEMENTS[symbol].color);
+        circle.setAttribute('stroke', 'rgba(255,255,255,0.65)');
+        circle.setAttribute('stroke-width', '2');
+
+        const text = document.createElementNS(svgNS, 'text');
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'central');
+        text.setAttribute('font-size', symbol.length > 1 ? '11' : '13');
+        text.setAttribute('font-weight', '900');
+        text.setAttribute('fill', ELEMENTS[symbol].textDark ? '#090d16' : '#ffffff');
+        text.setAttribute('pointer-events', 'none');
+        text.textContent = symbol;
+
+        atomSimLayerEl.appendChild(circle);
+        atomSimLayerEl.appendChild(text);
+
+        flaskAtoms.push({
+          id: nextAtomId++,
+          symbol,
+          x: startX,
+          y: startY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.5,
+          r,
+          elCircle: circle,
+          elText: text
+        });
+
+        updateWorkbenchUI();
+        setBanner(
+          'neutral',
+          '🫧',
+          `${ELEMENTS[symbol].name}(${symbol}) 투입!`,
+          '원자들이 플라스크 속에서 떠다니고 있어요. 원하는 비율이 되면 [합성하기]를 누르세요.'
+        );
+      }
+
+      function removeAtomById(id) {
+        const idx = flaskAtoms.findIndex((a) => a.id === id);
+        if (idx === -1) return;
+        const [removed] = flaskAtoms.splice(idx, 1);
+        removed.elCircle.remove();
+        removed.elText.remove();
+        updateWorkbenchUI();
+      }
+
+      function clearFlask(silent = false) {
+        flaskAtoms.forEach((a) => {
+          a.elCircle.remove();
+          a.elText.remove();
+        });
+        flaskAtoms = [];
+        updateWorkbenchUI();
+        if (!silent) {
+          resetVisualFeedback();
+          setBanner('neutral', '🧪', '플라스크를 비웠습니다', '새로운 원소 조합으로 실험을 시작해 보세요.');
+        }
+      }
+
+      function findMatchingMolecule(counts) {
+        const inputSymbols = Object.keys(counts).filter((k) => counts[k] > 0);
+        if (inputSymbols.length === 0) return null;
+
+        for (const mol of MOLECULES) {
+          const reqSymbols = Object.keys(mol.counts);
+          if (inputSymbols.length !== reqSymbols.length) continue;
+          if (reqSymbols.every((sym) => counts[sym] === mol.counts[sym])) {
+            return mol;
+          }
+        }
+        return null;
+      }
+
+      function spawnSuccessSparkles() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const colors = ['#34d399', '#6ee7b7', '#a7f3d0', '#fde047', '#22d3ee'];
+        for (let i = 0; i < 34; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.8 + Math.random() * 4.5;
+          const cx = 150 + (Math.random() * 90 - 45);
+          const cy = 215 + (Math.random() * 60 - 30);
+          const r = 3 + Math.random() * 4.5;
+
+          const el = document.createElementNS(svgNS, 'circle');
+          el.setAttribute('r', String(r));
+          el.setAttribute('fill', colors[i % colors.length]);
+          particleLayerEl.appendChild(el);
+
+          particles.push({
+            el,
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            r,
+            life: 0,
+            maxLife: 42 + Math.floor(Math.random() * 22),
+            type: 'sparkle'
+          });
+        }
+      }
+
+      function spawnFailureSmoke() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        for (let i = 0; i < 28; i++) {
+          const spreadAngle = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+          const speed = 1.6 + Math.random() * 3.8;
+          const startX = 150 + (Math.random() * 34 - 17);
+          const startY = 26 + (Math.random() * 10 - 5);
+          const r = 8 + Math.random() * 13;
+
+          const el = document.createElementNS(svgNS, 'circle');
+          el.setAttribute('r', String(r));
+          el.setAttribute('fill', i % 3 === 0 ? '#1e293b' : '#0f172a');
+          el.setAttribute('stroke', '#334155');
+          el.setAttribute('stroke-width', '1');
+          particleLayerEl.appendChild(el);
+
+          particles.push({
+            el,
+            x: startX,
+            y: startY,
+            vx: Math.cos(spreadAngle) * speed,
+            vy: Math.sin(spreadAngle) * speed - 0.8,
+            r,
+            life: 0,
+            maxLife: 45 + Math.floor(Math.random() * 25),
+            type: 'smoke'
+          });
+        }
+      }
+
+      function triggerFailureVisuals(title, desc) {
+        chamberGlowEl.classList.remove('bg-emerald-400', 'opacity-0');
+        chamberGlowEl.classList.add('bg-rose-500', 'opacity-40');
+
+        flaskRimStrokeEl.setAttribute('stroke', '#f43f5e');
+        flaskRimStrokeEl.setAttribute('stroke-opacity', '1');
+        liquidStop1El.setAttribute('stop-color', '#f43f5e');
+        liquidStop2El.setAttribute('stop-color', '#be123c');
+
+        flaskShakeWrapperEl.classList.remove('animate-flask-shake');
+        void flaskShakeWrapperEl.offsetWidth;
+        flaskShakeWrapperEl.classList.add('animate-flask-shake');
+
+        spawnFailureSmoke();
+        setBanner('fail', '💥', title, desc);
+
+        feedbackTimeout = setTimeout(() => {
+          resetVisualFeedback();
+        }, 1900);
+      }
+
+      function handleSynthesize() {
+        resetVisualFeedback();
+
+        if (flaskAtoms.length === 0) {
+          SoundFX.playFail();
+          triggerFailureVisuals(
+            '빈 플라스크예요!',
+            '원소 보관함에서 원소를 하나 이상 투입한 뒤 [합성하기]를 눌러 주세요.'
+          );
+          return;
+        }
+
+        const counts = getAtomCounts();
+        const matched = findMatchingMolecule(counts);
+
+        if (matched) {
+          SoundFX.playSuccess();
+          const isNew = !discoveredIds.has(matched.id);
+          if (isNew) {
+            discoveredIds.add(matched.id);
+            saveDiscovered();
+          }
+          renderEncyclopedia(isNew ? matched.id : null);
+
+          chamberGlowEl.classList.remove('bg-rose-500', 'opacity-0');
+          chamberGlowEl.classList.add('bg-emerald-400', 'opacity-40');
+
+          flaskRimStrokeEl.setAttribute('stroke', '#34d399');
+          flaskRimStrokeEl.setAttribute('stroke-opacity', '1');
+          liquidStop1El.setAttribute('stop-color', '#34d399');
+          liquidStop2El.setAttribute('stop-color', '#059669');
+
+          void flaskShakeWrapperEl.offsetWidth;
+          flaskShakeWrapperEl.classList.add('animate-success-pulse');
+
+          spawnSuccessSparkles();
+
+          const badgeText = isNew ? '✨ 새로 발견한 물질!' : '📘 이미 도감에 등록된 물질이에요!';
+          setBanner(
+            'success',
+            '🎉',
+            `합성 성공! ${matched.name} (${matched.formulaText})`,
+            `${badgeText} ${matched.usage}`
+          );
+
+          clearFlask(true);
+
+          feedbackTimeout = setTimeout(() => {
+            resetVisualFeedback();
+          }, 2600);
+        } else {
+          SoundFX.playFail();
+          triggerFailureVisuals(
+            `합성 실패! (${formatFormulaPreview(counts).replace('조합: ', '')})`,
+            '존재하지 않는 조합이거나 원자 개수가 맞지 않아요. 플라스크 입구에서 검은 연기가 피어올랐습니다!'
+          );
+        }
+      }
+
+      function clampAtomToFlask(atom) {
+        const floorY = 290 - atom.r;
+        const ceilY = 86 + atom.r;
+
+        if (atom.y > floorY) {
+          atom.y = floorY;
+          atom.vy = -Math.abs(atom.vy) * 0.85;
+        }
+        if (atom.y < ceilY) {
+          atom.y = ceilY;
+          atom.vy = Math.abs(atom.vy) * 0.85;
+        }
+
+        const t = Math.max(0, Math.min(1, (atom.y - 84) / (288 - 84)));
+        const halfWidth = 32 + t * 88 - atom.r * 0.85;
+        const centerX = 150;
+        const minX = centerX - halfWidth;
+        const maxX = centerX + halfWidth;
+
+        if (atom.x < minX) {
+          atom.x = minX;
+          atom.vx = Math.abs(atom.vx) * 0.88 + 0.15;
+        } else if (atom.x > maxX) {
+          atom.x = maxX;
+          atom.vx = -Math.abs(atom.vx) * 0.88 - 0.15;
+        }
+      }
+
+      function stepPhysics() {
+        for (let i = 0; i < flaskAtoms.length; i++) {
+          const a = flaskAtoms[i];
+          a.vx += (Math.random() - 0.5) * 0.08;
+          a.vy += (Math.random() - 0.5) * 0.08;
+
+          const maxSpeed = 2.4;
+          const speed = Math.hypot(a.vx, a.vy);
+          if (speed > maxSpeed) {
+            a.vx = (a.vx / speed) * maxSpeed;
+            a.vy = (a.vy / speed) * maxSpeed;
+          }
+
+          a.x += a.vx;
+          a.y += a.vy;
+          clampAtomToFlask(a);
+        }
+
+        for (let i = 0; i < flaskAtoms.length; i++) {
+          for (let j = i + 1; j < flaskAtoms.length; j++) {
+            const a = flaskAtoms[i];
+            const b = flaskAtoms[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.r + b.r;
+
+            if (dist > 0 && dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+
+              if (velAlongNormal < 0) {
+                const impulse = -velAlongNormal * 0.9;
+                a.vx -= impulse * nx;
+                a.vy -= impulse * ny;
+                b.vx += impulse * nx;
+                b.vy += impulse * ny;
+              }
+
+              clampAtomToFlask(a);
+              clampAtomToFlask(b);
+            }
+          }
+        }
+
+        for (const a of flaskAtoms) {
+          a.elCircle.setAttribute('cx', a.x.toFixed(1));
+          a.elCircle.setAttribute('cy', a.y.toFixed(1));
+          a.elText.setAttribute('x', a.x.toFixed(1));
+          a.elText.setAttribute('y', a.y.toFixed(1));
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life++;
+          if (p.life >= p.maxLife) {
+            p.el.remove();
+            particles.splice(i, 1);
+            continue;
+          }
+
+          const progress = p.life / p.maxLife;
+          p.x += p.vx;
+          p.y += p.vy;
+
+          if (p.type === 'smoke') {
+            p.vx *= 0.96;
+            p.vy -= 0.03;
+            const currentR = p.r * (1 + progress * 1.15);
+            p.el.setAttribute('r', currentR.toFixed(1));
+            p.el.setAttribute('opacity', String((1 - progress) * 0.85));
+          } else {
+            p.vy += 0.06;
+            p.el.setAttribute('opacity', String(1 - progress));
+          }
+
+          p.el.setAttribute('cx', p.x.toFixed(1));
+          p.el.setAttribute('cy', p.y.toFixed(1));
+        }
+
+        requestAnimationFrame(stepPhysics);
+      }
+
+      document.getElementById('clear-flask-btn').addEventListener('click', () => clearFlask(false));
+      document.getElementById('synthesize-btn').addEventListener('click', handleSynthesize);
+
+      document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+        const on = SoundFX.toggle();
+        document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = on ? '소리 켜짐' : '음소거됨';
+      });
+
+      document.getElementById('reset-encyclopedia-btn').addEventListener('click', () => {
+        discoveredIds.clear();
+        saveDiscovered();
+        renderEncyclopedia();
+        setBanner('neutral', '🔄', '도감 기록이 초기화되었습니다', '다시 9가지 분자를 찾아 도감을 채워 보세요!');
+      });
+
+      renderElementPalette();
+      renderEncyclopedia();
+      updateWorkbenchUI();
+      requestAnimationFrame(stepPhysics);
+    })();
+  </script>
+</body>
+</html>
