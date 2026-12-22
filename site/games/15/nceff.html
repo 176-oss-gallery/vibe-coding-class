@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원소 쇼핑 - 원소기호 학급 도우미</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(160deg, #e8f3ff 0%, #f7f9fc 55%, #eef7ee 100%);
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      color: #1e293b;
+      padding: 12px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      background: #ffffff;
+      border: 3px solid #cbd5e1;
+      border-radius: 22px;
+      box-shadow: 0 14px 35px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 상태바 (하트, 점수, 타이머, 제어 버튼) */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: #f1f5f9;
+      border-bottom: 2px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+
+    .hearts {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .heart {
+      transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    .heart.lost {
+      opacity: 0.25;
+      filter: grayscale(100%);
+      transform: scale(0.85);
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .badge {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 5px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge.score {
+      border-color: #3b82f6;
+      color: #1d4ed8;
+    }
+
+    .badge.timer {
+      border-color: #0ea5e9;
+      color: #0369a1;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 메인 게임 무대 */
+    .game-stage {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      background:
+        radial-gradient(circle at 15% 18%, rgba(186, 230, 253, 0.45) 0%, transparent 35%),
+        radial-gradient(circle at 85% 22%, rgba(254, 240, 138, 0.35) 0%, transparent 35%),
+        linear-gradient(180deg, #f8fafc 0%, #eff6ff 72%, #dcfce7 72%, #bbf7d0 100%);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* 스케치북 모양 문제 틀 */
+    .sketchbook {
+      position: relative;
+      margin: 14px auto 0;
+      width: 310px;
+      max-width: calc(100% - 32px);
+      background: #fffdf5;
+      border: 3px solid #94a3b8;
+      border-radius: 10px 10px 16px 16px;
+      box-shadow:
+        0 6px 0 #cbd5e1,
+        0 10px 20px rgba(15, 23, 42, 0.1);
+      padding: 24px 18px 16px;
+      text-align: center;
+      z-index: 5;
+    }
+
+    /* 스케치북 상단 스프링 구멍 표현 */
+    .sketchbook::before {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 12px;
+      right: 12px;
+      height: 14px;
+      background-image: radial-gradient(circle, #475569 4.5px, transparent 5px);
+      background-size: 24px 14px;
+      background-repeat: repeat-x;
+    }
+
+    .sketchbook-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .target-element-name {
+      font-size: 34px;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.2;
+      min-height: 42px;
+    }
+
+    .target-hint {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #475569;
+      min-height: 16px;
+    }
+
+    /* 피드백 토스트(점수/오답 알림) */
+    .feedback-banner {
+      position: absolute;
+      top: 132px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      z-index: 8;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .feedback-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -4px);
+    }
+
+    .feedback-banner.good {
+      background: #dcfce7;
+      color: #166534;
+      border: 2px solid #22c55e;
+    }
+
+    .feedback-banner.bad {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 2px solid #ef4444;
+    }
+
+    /* 떨어지는 원소기호 아이템 */
+    .falling-symbol {
+      position: absolute;
+      top: -60px;
+      width: 66px;
+      height: 66px;
+      border-radius: 18px;
+      background: #ffffff;
+      border: 3px solid #2563eb;
+      box-shadow: 0 5px 0 #93c5fd, 0 8px 14px rgba(37, 99, 235, 0.18);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 24px;
+      color: #1e3a8a;
+      z-index: 4;
+      will-change: transform;
+    }
+
+    .falling-symbol:nth-child(3n + 1) {
+      border-color: #0284c7;
+      box-shadow: 0 5px 0 #7dd3fc, 0 8px 14px rgba(2, 132, 199, 0.18);
+      color: #0c4a6e;
+    }
+
+    .falling-symbol:nth-child(3n + 2) {
+      border-color: #0d9488;
+      box-shadow: 0 5px 0 #5eead4, 0 8px 14px rgba(13, 148, 136, 0.18);
+      color: #134e4a;
+    }
+
+    /* 쇼핑 바구니 */
+    .basket {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      width: 118px;
+      height: 62px;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border: 3px solid #92400e;
+      border-radius: 10px 10px 24px 24px;
+      box-shadow: 0 6px 0 #b45309, 0 10px 18px rgba(146, 64, 14, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+      will-change: left;
+    }
+
+    /* 바구니 손잡이(CSS 표현) */
+    .basket::before {
+      content: "";
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 68px;
+      height: 18px;
+      border: 4px solid #92400e;
+      border-bottom: none;
+      border-radius: 20px 20px 0 0;
+    }
+
+    .basket-label {
+      font-size: 15px;
+      font-weight: 900;
+      color: #fffbeb;
+      letter-spacing: 1px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    /* 하단 보조 조작 바 */
+    .mobile-pad {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: #f8fafc;
+      border-top: 2px solid #e2e8f0;
+      gap: 12px;
+    }
+
+    .move-btn {
+      flex: 1;
+      max-width: 150px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2px solid #94a3b8;
+      background: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      color: #1e293b;
+      cursor: pointer;
+    }
+
+    .move-btn:active {
+      background: #e2e8f0;
+    }
+
+    .help-text {
+      font-size: 13px;
+      color: #475569;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    /* 오버레이(시작 화면 / 일시정지 / 종료 화면) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 470px;
+      background: #ffffff;
+      border-radius: 20px;
+      border: 3px solid #cbd5e1;
+      padding: 26px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 30px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .modal-subtitle {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    .rule-box {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: left;
+      margin-bottom: 20px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .rule-box ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 28px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #1e40af;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.05);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #1e40af;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .summary-item {
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .summary-label {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .summary-value {
+      font-size: 22px;
+      font-weight: 900;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .game-stage {
+        height: 490px;
+      }
+
+      .target-element-name {
+        font-size: 28px;
+      }
+
+      .help-text {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container" id="app">
+    <!-- 상단 HUD -->
+    <header class="hud-bar">
+      <div class="hearts" id="heartsContainer" aria-label="남은 생명 하트 5개">
+        <span class="heart">❤️</span>
+        <span class="heart">❤️</span>
+        <span class="heart">❤️</span>
+        <span class="heart">❤️</span>
+        <span class="heart">❤️</span>
+      </div>
+
+      <div class="stats-group">
+        <div class="badge score">⭐ 점수: <span id="scoreValue">0</span>점</div>
+        <div class="badge timer">⏱️ 시간: <span id="timerValue">00:00</span></div>
+      </div>
+
+      <div class="controls-group">
+        <button type="button" class="icon-btn" id="soundBtn" aria-pressed="true">🔊 소리 켜짐</button>
+        <button type="button" class="icon-btn" id="pauseBtn">⏸️ 일시정지</button>
+      </div>
+    </header>
+
+    <!-- 메인 게임 무대 -->
+    <main class="game-stage" id="gameStage">
+      <!-- 스케치북 모양 원소 이름 틀 -->
+      <section class="sketchbook" aria-live="polite">
+        <div class="sketchbook-label">📒 오늘 쇼핑할 원소</div>
+        <div class="target-element-name" id="targetName">수소</div>
+        <div class="target-hint" id="targetHint">알맞은 원소기호 바구니에 담기 (+20점)</div>
+      </section>
+
+      <!-- 피드백 배너 -->
+      <div class="feedback-banner" id="feedbackBanner"></div>
+
+      <!-- 떨어지는 원소기호들이 생성되는 영역 -->
+      <div id="fallingLayer"></div>
+
+      <!-- 쇼핑 바구니 -->
+      <div class="basket" id="basket" role="img" aria-label="원소기호 쇼핑 바구니">
+        <span class="basket-label">🧺 담기</span>
+      </div>
+
+      <!-- 시작 / 일시정지 / 종료 오버레이 -->
+      <div class="overlay" id="overlay">
+        <div class="modal-card" id="modalCard">
+          <h1 class="modal-title" id="modalTitle">🧪 원소 쇼핑</h1>
+          <p class="modal-subtitle" id="modalSubtitle">
+            스케치북에 뜬 한글 원소 이름을 보고, 알맞은 알파벳 원소기호를 바구니로 받아내세요!
+          </p>
+          <div class="rule-box" id="ruleBox">
+            <ul>
+              <li><strong>생명(하트):</strong> 하트 <strong>5개</strong>로 시작합니다.</li>
+              <li><strong>정답(+20점):</strong> 문제 원소와 맞는 원소기호를 담으면 <strong>+20점</strong>과 함께 새 문제가 나옵니다.</li>
+              <li><strong>오답/놓침(-1하트):</strong> 틀린 원소기호를 담거나 정답 기호를 바닥에 떨어뜨리면 하트가 <strong>1개</strong> 줄어듭니다.</li>
+              <li><strong>조작법:</strong> 좌우 방향키(←, →) 또는 A/D, 마우스·터치 드래그, 하단 버튼으로 이동하세요.</li>
+            </ul>
+          </div>
+          <button type="button" class="primary-btn" id="startBtn">게임 시작</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 하단 조작 보조 바 -->
+    <footer class="mobile-pad">
+      <button type="button" class="move-btn" id="leftBtn" aria-label="왼쪽으로 이동">◀ 왼쪽</button>
+      <div class="help-text">← → 또는 A / D · 마우스/터치로 바구니 이동</div>
+      <button type="button" class="move-btn" id="rightBtn" aria-label="오른쪽으로 이동">오른쪽 ▶</button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 과학적으로 정확한 IUPAC 원소기호 및 한국 표준 원소명 목록
+      const ELEMENTS = [
+        { symbol: "H", name: "수소", atomicNumber: 1 },
+        { symbol: "He", name: "헬륨", atomicNumber: 2 },
+        { symbol: "Li", name: "리튬", atomicNumber: 3 },
+        { symbol: "Be", name: "베릴륨", atomicNumber: 4 },
+        { symbol: "B", name: "붕소", atomicNumber: 5 },
+        { symbol: "C", name: "탄소", atomicNumber: 6 },
+        { symbol: "N", name: "질소", atomicNumber: 7 },
+        { symbol: "O", name: "산소", atomicNumber: 8 },
+        { symbol: "F", name: "플루오린", atomicNumber: 9 },
+        { symbol: "Ne", name: "네온", atomicNumber: 10 },
+        { symbol: "Na", name: "나트륨", atomicNumber: 11 },
+        { symbol: "Mg", name: "마그네슘", atomicNumber: 12 },
+        { symbol: "Al", name: "알루미늄", atomicNumber: 13 },
+        { symbol: "Si", name: "규소", atomicNumber: 14 },
+        { symbol: "P", name: "인", atomicNumber: 15 },
+        { symbol: "S", name: "황", atomicNumber: 16 },
+        { symbol: "Cl", name: "염소", atomicNumber: 17 },
+        { symbol: "Ar", name: "아르곤", atomicNumber: 18 },
+        { symbol: "K", name: "칼륨", atomicNumber: 19 },
+        { symbol: "Ca", name: "칼슘", atomicNumber: 20 },
+        { symbol: "Ti", name: "타이타늄", atomicNumber: 22 },
+        { symbol: "Cr", name: "크로뮴", atomicNumber: 24 },
+        { symbol: "Mn", name: "망가니즈", atomicNumber: 25 },
+        { symbol: "Fe", name: "철", atomicNumber: 26 },
+        { symbol: "Co", name: "코발트", atomicNumber: 27 },
+        { symbol: "Ni", name: "니켈", atomicNumber: 28 },
+        { symbol: "Cu", name: "구리", atomicNumber: 29 },
+        { symbol: "Zn", name: "아연", atomicNumber: 30 },
+        { symbol: "Br", name: "브로민", atomicNumber: 35 },
+        { symbol: "Ag", name: "은", atomicNumber: 47 },
+        { symbol: "Sn", name: "주석", atomicNumber: 50 },
+        { symbol: "I", name: "아이오딘", atomicNumber: 53 },
+        { symbol: "Ba", name: "바륨", atomicNumber: 56 },
+        { symbol: "Pt", name: "백금", atomicNumber: 78 },
+        { symbol: "Au", name: "금", atomicNumber: 79 },
+        { symbol: "Hg", name: "수은", atomicNumber: 80 },
+        { symbol: "Pb", name: "납", atomicNumber: 82 },
+        { symbol: "U", name: "우라늄", atomicNumber: 92 }
+      ];
+
+      const INITIAL_HEARTS = 5;
+      const SCORE_PER_CORRECT = 20;
+      const BASKET_SPEED = 480; // px/sec
+
+      // DOM 요소 참조
+      const heartsContainer = document.getElementById("heartsContainer");
+      const scoreValue = document.getElementById("scoreValue");
+      const timerValue = document.getElementById("timerValue");
+      const soundBtn = document.getElementById("soundBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const gameStage = document.getElementById("gameStage");
+      const targetNameEl = document.getElementById("targetName");
+      const targetHintEl = document.getElementById("targetHint");
+      const feedbackBanner = document.getElementById("feedbackBanner");
+      const fallingLayer = document.getElementById("fallingLayer");
+      const basketEl = document.getElementById("basket");
+      const overlay = document.getElementById("overlay");
+      const modalCard = document.getElementById("modalCard");
+      const startBtn = document.getElementById("startBtn");
+      const leftBtn = document.getElementById("leftBtn");
+      const rightBtn = document.getElementById("rightBtn");
+
+      // Web Audio API 사운드 효과 (사용자 버튼 조작 이후에만 초기화/재생)
+      let audioCtx = null;
+      let soundEnabled = true;
+      let hasUserInteracted = false;
+
+      function ensureAudioContext() {
+        hasUserInteracted = true;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(function () {});
+        }
+      }
+
+      function playTone(type) {
+        if (!soundEnabled || !hasUserInteracted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "correct") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.33);
+        } else if (type === "wrong") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(145, now + 0.24);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        } else if (type === "gameover") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(392.0, now);
+          osc.frequency.setValueAtTime(349.23, now + 0.14);
+          osc.frequency.setValueAtTime(261.63, now + 0.28);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+          osc.start(now);
+          osc.stop(now + 0.54);
+        }
+      }
+
+      // 게임 상태
+      const state = {
+        status: "idle", // "idle" | "playing" | "paused" | "gameover"
+        hearts: INITIAL_HEARTS,
+        score: 0,
+        correctCount: 0,
+        elapsedSeconds: 0,
+        targetElement: ELEMENTS[0],
+        basketX: 400,
+        moveLeft: false,
+        moveRight: false,
+        fallingItems: [],
+        spawnAccumulator: 0,
+        lastFrameTime: 0,
+        rafId: null,
+        feedbackTimeout: null
+      };
+
+      function getStageWidth() {
+        return gameStage.clientWidth || 800;
+      }
+
+      function getStageHeight() {
+        return gameStage.clientHeight || 540;
+      }
+
+      function getBasketWidth() {
+        return basketEl.offsetWidth || 118;
+      }
+
+      function setBasketPosition(x) {
+        const stageW = getStageWidth();
+        const halfW = getBasketWidth() / 2;
+        const clampedX = Math.max(halfW + 8, Math.min(stageW - halfW - 8, x));
+        state.basketX = clampedX;
+        basketEl.style.left = clampedX + "px";
+      }
+
+      function renderHearts() {
+        const heartNodes = heartsContainer.querySelectorAll(".heart");
+        heartNodes.forEach(function (node, idx) {
+          if (idx < state.hearts) {
+            node.classList.remove("lost");
+          } else {
+            node.classList.add("lost");
+          }
+        });
+      }
+
+      function renderScore() {
+        scoreValue.textContent = String(state.score);
+      }
+
+      function formatTime(sec) {
+        const total = Math.floor(sec);
+        const mins = Math.floor(total / 60);
+        const rem = total % 60;
+        return String(mins).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+      }
+
+      function renderTimer() {
+        timerValue.textContent = formatTime(state.elapsedSeconds);
+      }
+
+      function showFeedback(text, isGood) {
+        feedbackBanner.textContent = text;
+        feedbackBanner.className = "feedback-banner show " + (isGood ? "good" : "bad");
+        if (state.feedbackTimeout) {
+          clearTimeout(state.feedbackTimeout);
+        }
+        state.feedbackTimeout = setTimeout(function () {
+          feedbackBanner.classList.remove("show");
+        }, 900);
+      }
+
+      function pickNextTarget() {
+        let candidate = ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)];
+        if (ELEMENTS.length > 1) {
+          while (candidate.symbol === state.targetElement.symbol) {
+            candidate = ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)];
+          }
+        }
+        state.targetElement = candidate;
+        targetNameEl.textContent = candidate.name;
+        targetHintEl.textContent = "알맞은 원소기호를 바구니에 담으세요! (+20점)";
+      }
+
+      function clearFallingItems() {
+        state.fallingItems.forEach(function (item) {
+          if (item.el && item.el.parentNode) {
+            item.el.parentNode.removeChild(item.el);
+          }
+        });
+        state.fallingItems = [];
+      }
+
+      function spawnFallingItem(forceCorrect) {
+        const stageW = getStageWidth();
+        const itemSize = 66;
+        const margin = 24;
+        const minX = margin;
+        const maxX = Math.max(margin + 10, stageW - itemSize - margin);
+
+        // 기존 떨어지는 기호와 너무 겹치지 않게 위치 선정
+        let x = minX + Math.random() * (maxX - minX);
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const testX = minX + Math.random() * (maxX - minX);
+          const overlaps = state.fallingItems.some(function (existing) {
+            return existing.y < 140 && Math.abs(existing.x - testX) < 82;
+          });
+          if (!overlaps) {
+            x = testX;
+            break;
+          }
+        }
+
+        // 화면에 정답 기호가 없으면 정답 기호 출현 확률을 높임
+        const hasTargetOnScreen = state.fallingItems.some(function (it) {
+          return it.symbol === state.targetElement.symbol;
+        });
+
+        let chosenElement;
+        if (forceCorrect || (!hasTargetOnScreen && Math.random() < 0.55)) {
+          chosenElement = state.targetElement;
+        } else {
+          const distractors = ELEMENTS.filter(function (el) {
+            return el.symbol !== state.targetElement.symbol;
+          });
+          chosenElement = distractors[Math.floor(Math.random() * distractors.length)];
+        }
+
+        // 점수가 오를수록 낙하 속도가 약간씩 증가(상한 설정)
+        const difficultyBoost = Math.min(95, Math.floor(state.score / 40) * 10);
+        const speed = 115 + difficultyBoost + Math.random() * 35;
+
+        const el = document.createElement("div");
+        el.className = "falling-symbol";
+        el.textContent = chosenElement.symbol;
+        el.style.left = x + "px";
+        el.style.transform = "translateY(-68px)";
+        fallingLayer.appendChild(el);
+
+        state.fallingItems.push({
+          symbol: chosenElement.symbol,
+          name: chosenElement.name,
+          x: x,
+          y: -68,
+          width: itemSize,
+          height: itemSize,
+          speed: speed,
+          el: el
+        });
+      }
+
+      function loseHeart(reasonText) {
+        state.hearts = Math.max(0, state.hearts - 1);
+        renderHearts();
+        playTone("wrong");
+        showFeedback(reasonText + " (하트 -1)", false);
+
+        if (state.hearts <= 0) {
+          finishGame();
+        }
+      }
+
+      function handleCaughtItem(item) {
+        if (item.symbol === state.targetElement.symbol) {
+          state.score += SCORE_PER_CORRECT;
+          state.correctCount += 1;
+          renderScore();
+          playTone("correct");
+          showFeedback(item.name + " (" + item.symbol + ") 정답! +20점", true);
+          pickNextTarget();
+          // 새 원소 이름이 나오면 바로 화면에 등장하도록 보충
+          spawnFallingItem(true);
+        } else {
+          loseHeart(item.symbol + "은(는) " + state.targetElement.name + " 기호가 아니에요");
+        }
+      }
+
+      function finishGame() {
+        state.status = "gameover";
+        state.moveLeft = false;
+        state.moveRight = false;
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        playTone("gameover");
+        pauseBtn.textContent = "⏸️ 일시정지";
+
+        modalCard.innerHTML =
+          '<h2 class="modal-title">🎉 게임 종료!</h2>' +
+          '<p class="modal-subtitle">하트가 모두 소진되었습니다. 원소기호 쇼핑 기록을 확인해 보세요!</p>' +
+          '<div class="summary-grid">' +
+          '  <div class="summary-item"><div class="summary-label">최종 점수</div><div class="summary-value">' + state.score + '점</div></div>' +
+          '  <div class="summary-item"><div class="summary-label">맞춘 원소 수</div><div class="summary-value">' + state.correctCount + '개</div></div>' +
+          '  <div class="summary-item"><div class="summary-label">플레이 시간</div><div class="summary-value">' + formatTime(state.elapsedSeconds) + '</div></div>' +
+          '  <div class="summary-item"><div class="summary-label">남은 하트</div><div class="summary-value">' + state.hearts + '개</div></div>' +
+          '</div>' +
+          '<button type="button" class="primary-btn" id="restartBtn">다시 시작</button>';
+
+        overlay.classList.remove("hidden");
+
+        const restartBtn = document.getElementById("restartBtn");
+        restartBtn.addEventListener("click", function () {
+          ensureAudioContext();
+          startGame();
+        });
+      }
+
+      function setPaused(paused) {
+        if (state.status !== "playing" && state.status !== "paused") return;
+        if (paused) {
+          state.status = "paused";
+          state.moveLeft = false;
+          state.moveRight = false;
+          pauseBtn.textContent = "▶️ 계속하기";
+          if (state.rafId) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          modalCard.innerHTML =
+            '<h2 class="modal-title">⏸️ 일시정지</h2>' +
+            '<p class="modal-subtitle">잠시 쉬는 중입니다. 준비되면 이어서 쇼핑하세요!</p>' +
+            '<button type="button" class="primary-btn" id="resumeBtn">계속하기</button>';
+          overlay.classList.remove("hidden");
+          document.getElementById("resumeBtn").addEventListener("click", function () {
+            ensureAudioContext();
+            setPaused(false);
+          });
+        } else {
+          state.status = "playing";
+          pauseBtn.textContent = "⏸️ 일시정지";
+          overlay.classList.add("hidden");
+          state.lastFrameTime = performance.now();
+          state.rafId = requestAnimationFrame(gameLoop);
+        }
+      }
+
+      function startGame() {
+        state.status = "playing";
+        state.hearts = INITIAL_HEARTS;
+        state.score = 0;
+        state.correctCount = 0;
+        state.elapsedSeconds = 0;
+        state.moveLeft = false;
+        state.moveRight = false;
+        state.spawnAccumulator = 0.65; // 시작 직후 빠르게 기호 등장
+
+        clearFallingItems();
+        renderHearts();
+        renderScore();
+        renderTimer();
+        pickNextTarget();
+        setBasketPosition(getStageWidth() / 2);
+
+        pauseBtn.textContent = "⏸️ 일시정지";
+        overlay.classList.add("hidden");
+
+        // 첫 문제에 맞는 정답 기호 1개를 포함해 2개 먼저 생성
+        spawnFallingItem(true);
+        spawnFallingItem(false);
+
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+        }
+        state.lastFrameTime = performance.now();
+        state.rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function gameLoop(timestamp) {
+        if (state.status !== "playing") return;
+
+        const dt = Math.min(0.05, Math.max(0.001, (timestamp - state.lastFrameTime) / 1000));
+        state.lastFrameTime = timestamp;
+
+        state.elapsedSeconds += dt;
+        renderTimer();
+
+        // 키보드 / 버튼 바구니 이동
+        let dx = 0;
+        if (state.moveLeft) dx -= 1;
+        if (state.moveRight) dx += 1;
+        if (dx !== 0) {
+          setBasketPosition(state.basketX + dx * BASKET_SPEED * dt);
+        }
+
+        // 떨어지는 기호 생성 간격
+        state.spawnAccumulator += dt;
+        const spawnInterval = Math.max(0.75, 1.35 - Math.min(0.45, state.score / 500));
+        if (state.spawnAccumulator >= spawnInterval && state.fallingItems.length < 7) {
+          state.spawnAccumulator = 0;
+          spawnFallingItem(false);
+        }
+
+        // 바구니 충돌 영역 계산
+        const stageH = getStageHeight();
+        const basketW = getBasketWidth();
+        const basketLeft = state.basketX - basketW / 2 + 6;
+        const basketRight = state.basketX + basketW / 2 - 6;
+        const basketTop = stageH - 84;
+        const basketBottom = stageH - 22;
+
+        // 기호 이동 및 충돌 판정
+        const remaining = [];
+        for (let i = 0; i < state.fallingItems.length; i++) {
+          const item = state.fallingItems[i];
+          item.y += item.speed * dt;
+          item.el.style.transform = "translateY(" + item.y + "px)";
+
+          const itemLeft = item.x + 4;
+          const itemRight = item.x + item.width - 4;
+          const itemTop = item.y + 4;
+          const itemBottom = item.y + item.height - 4;
+
+          const hitBasket =
+            itemRight >= basketLeft &&
+            itemLeft <= basketRight &&
+            itemBottom >= basketTop &&
+            itemTop <= basketBottom;
+
+          if (hitBasket) {
+            if (item.el.parentNode) {
+              item.el.parentNode.removeChild(item.el);
+            }
+            handleCaughtItem(item);
+            if (state.status !== "playing") {
+              // 게임오버 시 남은 DOM 정리
+              for (let j = i + 1; j < state.fallingItems.length; j++) {
+                const rest = state.fallingItems[j];
+                if (rest.el && rest.el.parentNode) rest.el.parentNode.removeChild(rest.el);
+              }
+              state.fallingItems = [];
+              return;
+            }
+          } else if (item.y + item.height >= stageH - 12) {
+            // 바닥에 떨어짐
+            const wasTarget = item.symbol === state.targetElement.symbol;
+            if (item.el.parentNode) {
+              item.el.parentNode.removeChild(item.el);
+            }
+            if (wasTarget) {
+              loseHeart("정답 기호 " + item.symbol + "을(를) 놓쳤어요");
+              if (state.status !== "playing") {
+                for (let j = i + 1; j < state.fallingItems.length; j++) {
+                  const rest = state.fallingItems[j];
+                  if (rest.el && rest.el.parentNode) rest.el.parentNode.removeChild(rest.el);
+                }
+                state.fallingItems = [];
+                return;
+              }
+            }
+          } else {
+            remaining.push(item);
+          }
+        }
+        state.fallingItems = remaining;
+
+        state.rafId = requestAnimationFrame(gameLoop);
+      }
+
+      // 이벤트 리스너 등록
+      startBtn.addEventListener("click", function () {
+        ensureAudioContext();
+        startGame();
+      });
+
+      pauseBtn.addEventListener("click", function () {
+        ensureAudioContext();
+        if (state.status === "playing") {
+          setPaused(true);
+        } else if (state.status === "paused") {
+          setPaused(false);
+        }
+      });
+
+      soundBtn.addEventListener("click", function () {
+        ensureAudioContext();
+        soundEnabled = !soundEnabled;
+        soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+        soundBtn.textContent = soundEnabled ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+      });
+
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          state.moveLeft = true;
+          if (state.status === "playing") e.preventDefault();
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          state.moveRight = true;
+          if (state.status === "playing") e.preventDefault();
+        } else if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+          ensureAudioContext();
+          if (state.status === "playing") setPaused(true);
+          else if (state.status === "paused") setPaused(false);
+        }
+      });
+
+      window.addEventListener("keyup", function (e) {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          state.moveLeft = false;
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          state.moveRight = false;
+        }
+      });
+
+      // 마우스 / 터치 이동
+      gameStage.addEventListener("pointermove", function (e) {
+        if (state.status !== "playing") return;
+        const rect = gameStage.getBoundingClientRect();
+        const relX = e.clientX - rect.left;
+        setBasketPosition(relX);
+      });
+
+      gameStage.addEventListener("pointerdown", function (e) {
+        if (state.status !== "playing") return;
+        ensureAudioContext();
+        const rect = gameStage.getBoundingClientRect();
+        const relX = e.clientX - rect.left;
+        setBasketPosition(relX);
+      });
+
+      // 하단 좌우 버튼 홀드 지원
+      function bindHoldButton(btn, direction) {
+        const press = function (e) {
+          e.preventDefault();
+          ensureAudioContext();
+          if (direction === "left") state.moveLeft = true;
+          else state.moveRight = true;
+        };
+        const release = function () {
+          if (direction === "left") state.moveLeft = false;
+          else state.moveRight = false;
+        };
+        btn.addEventListener("pointerdown", press);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointerleave", release);
+        btn.addEventListener("pointercancel", release);
+      }
+
+      bindHoldButton(leftBtn, "left");
+      bindHoldButton(rightBtn, "right");
+
+      window.addEventListener("resize", function () {
+        setBasketPosition(state.basketX);
+      });
+
+      // 초기 배치
+      setBasketPosition(getStageWidth() / 2);
+      renderHearts();
+      renderScore();
+      renderTimer();
+    })();
+  </script>
+</body>
+</html>

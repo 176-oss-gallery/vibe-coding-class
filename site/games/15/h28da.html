@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>중력 마찰력 슬링샷</title>
+<style>
+  :root {
+    --bg-main: #ffffff;
+    --bg-panel: #f8fafc;
+    --border-color: #cbd5e1;
+    --text-main: #0f172a;
+    --text-sub: #475569;
+    --accent-blue: #2563eb;
+    --accent-orange: #ea580c;
+    --accent-gold: #eab308;
+    --accent-red: #dc2626;
+    --accent-green: #16a34a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* 상단 헤더 & 스테이지 바 */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background: var(--bg-panel);
+    border-bottom: 2px solid var(--border-color);
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .title-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .title-area h1 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .badge-class {
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid #93c5fd;
+  }
+
+  .stage-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stage-btn {
+    padding: 6px 12px;
+    border: 1.5px solid var(--border-color);
+    background: #ffffff;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text-sub);
+  }
+
+  .stage-btn:hover {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+  }
+
+  .stage-btn.active {
+    background: var(--accent-blue);
+    color: #ffffff;
+    border-color: var(--accent-blue);
+  }
+
+  .stage-btn.cleared::after {
+    content: " ✓";
+    color: #16a34a;
+    font-weight: 900;
+  }
+
+  .stage-btn.active.cleared::after {
+    color: #fef08a;
+  }
+
+  .score-board {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  .score-item span {
+    color: var(--accent-blue);
+    font-size: 1.1rem;
+  }
+
+  .btn-retry {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1.5px solid #fca5a5;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 800;
+    cursor: pointer;
+    font-size: 0.88rem;
+    transition: 0.15s;
+  }
+
+  .btn-retry:hover {
+    background: #fecaca;
+  }
+
+  /* 메인 영역: 캔버스 + 우측 조작 패널 */
+  main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    flex: 1;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  canvas {
+    background: #ffffff;
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  canvas:active {
+    cursor: grabbing;
+  }
+
+  /* 스테이지 목표 안내 배너 (캔버스 상단) */
+  .mission-banner {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.5px solid var(--border-color);
+    border-radius: 10px;
+    padding: 10px 14px;
+    max-width: 440px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    pointer-events: none;
+  }
+
+  .mission-title {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--text-main);
+    margin-bottom: 3px;
+  }
+
+  .mission-desc {
+    font-size: 0.82rem;
+    color: var(--text-sub);
+    line-height: 1.4;
+  }
+
+  /* 실시간 측정기 HUD (캔버스 우측 상단) */
+  .telemetry-hud {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: rgba(248, 250, 252, 0.94);
+    border: 1.5px solid var(--border-color);
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 0.8rem;
+    color: var(--text-main);
+    pointer-events: none;
+    line-height: 1.55;
+    min-width: 175px;
+  }
+
+  .telemetry-hud strong {
+    color: var(--accent-blue);
+  }
+
+  /* 우측 과학 조작 & 원리 패널 */
+  aside.control-panel {
+    width: 330px;
+    background: var(--bg-panel);
+    border-left: 2px solid var(--border-color);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .panel-card {
+    background: #ffffff;
+    border: 1.5px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .panel-card h2 {
+    font-size: 0.92rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .val-tag {
+    font-size: 0.85rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+
+  .val-gravity {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  .val-friction {
+    background: #ffedd5;
+    color: #c2410c;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    margin: 6px 0 8px 0;
+    cursor: pointer;
+    accent-color: var(--accent-blue);
+  }
+
+  input[type="range"].friction-slider {
+    accent-color: var(--accent-orange);
+  }
+
+  .preset-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .preset-group.four-cols {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .preset-btn {
+    padding: 5px 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: 0.12s;
+  }
+
+  .preset-btn:hover {
+    background: #e2e8f0;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .toggle-row input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    cursor: pointer;
+    accent-color: var(--accent-blue);
+  }
+
+  .legend-list {
+    font-size: 0.78rem;
+    color: var(--text-sub);
+    line-height: 1.5;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #cbd5e1;
+  }
+
+  .dot-blue { color: #2563eb; font-weight: 900; }
+  .dot-orange { color: #ea580c; font-weight: 900; }
+
+  .science-note {
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+    border-radius: 10px;
+    padding: 11px;
+    font-size: 0.79rem;
+    line-height: 1.5;
+    color: #14532d;
+  }
+
+  .science-note h3 {
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    color: #166534;
+  }
+
+  .shortcut-hint {
+    font-size: 0.75rem;
+    color: var(--text-sub);
+    text-align: center;
+  }
+
+  /* 스테이지 클리어 모달 */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+  }
+
+  .modal-overlay.show {
+    display: flex;
+  }
+
+  .modal-box {
+    background: #ffffff;
+    border: 2px solid var(--border-color);
+    border-radius: 14px;
+    padding: 22px 26px;
+    width: 370px;
+    max-width: 92vw;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    text-align: center;
+  }
+
+  .modal-box h2 {
+    font-size: 1.3rem;
+    color: var(--accent-blue);
+    margin-bottom: 6px;
+  }
+
+  .modal-stars {
+    font-size: 1.7rem;
+    margin: 6px 0 12px 0;
+    letter-spacing: 4px;
+  }
+
+  .score-breakdown {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 0.86rem;
+    margin-bottom: 14px;
+  }
+
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+  }
+
+  .score-row.total {
+    border-top: 1.5px solid #cbd5e1;
+    margin-top: 5px;
+    padding-top: 6px;
+    font-weight: 800;
+    font-size: 0.98rem;
+    color: var(--accent-blue);
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .btn-primary {
+    background: var(--accent-blue);
+    color: #ffffff;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-weight: 800;
+    cursor: pointer;
+    font-size: 0.9rem;
+    flex: 1;
+  }
+
+  .btn-secondary {
+    background: #e2e8f0;
+    color: var(--text-main);
+    border: none;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>중력 마찰력 슬링샷</h1>
+    <span class="badge-class">우리반 과학 실험 게임</span>
+  </div>
+
+  <div class="stage-nav" id="stageNav"></div>
+
+  <div class="score-board">
+    <div class="score-item">누적 점수: <span id="totalScoreDisplay">0</span>점</div>
+    <div class="score-item">시도: <span id="attemptsDisplay">0</span>회</div>
+    <button class="btn-retry" id="retryBtn" title="단축키: R 또는 Space">↻ 즉시 재시도 (R)</button>
+  </div>
+</header>
+
+<main>
+  <div class="canvas-wrapper" id="canvasWrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="mission-banner">
+      <div class="mission-title" id="missionTitle">스테이지 1</div>
+      <div class="mission-desc" id="missionDesc">설명</div>
+    </div>
+
+    <div class="telemetry-hud">
+      <div>상태: <strong id="hudState">조준 대기 중</strong></div>
+      <div>속력: <strong id="hudSpeed">0.0 m/s</strong></div>
+      <div>중력 크기: <strong id="hudGravity">9.8 m/s²</strong></div>
+      <div>바닥 마찰계수(μ): <strong id="hudFriction">0.20</strong></div>
+    </div>
+  </div>
+
+  <aside class="control-panel">
+    <!-- 1. 중력 조절 -->
+    <div class="panel-card">
+      <h2>
+        <span>1. 중력 가속도 (g)</span>
+        <span class="val-tag val-gravity" id="gravityLabel">9.8 m/s² (지구)</span>
+      </h2>
+      <input type="range" id="gravitySlider" min="1.6" max="24.8" step="0.2" value="9.8">
+      <div class="preset-group">
+        <button class="preset-btn" data-g="1.6">달 (1.6)</button>
+        <button class="preset-btn" data-g="3.7">화성 (3.7)</button>
+        <button class="preset-btn" data-g="9.8">지구 (9.8)</button>
+        <button class="preset-btn" data-g="16.0">큰 행성 (16.0)</button>
+        <button class="preset-btn" data-g="24.8">목성 (24.8)</button>
+        <button class="preset-btn" id="resetStageDefaultBtn">스테이지 기본값</button>
+      </div>
+    </div>
+
+    <!-- 2. 마찰력 조절 -->
+    <div class="panel-card">
+      <h2>
+        <span>2. 바닥 마찰 계수 (μ)</span>
+        <span class="val-tag val-friction" id="frictionLabel">0.20 (나무 바닥)</span>
+      </h2>
+      <input type="range" id="frictionSlider" class="friction-slider" min="0.00" max="0.80" step="0.02" value="0.20">
+      <div class="preset-group four-cols">
+        <button class="preset-btn" data-mu="0.02">얼음판 (0.02)</button>
+        <button class="preset-btn" data-mu="0.20">나무 바닥 (0.20)</button>
+        <button class="preset-btn" data-mu="0.45">흙·잔디 (0.45)</button>
+        <button class="preset-btn" data-mu="0.75">거친 사포 (0.75)</button>
+      </div>
+    </div>
+
+    <!-- 3. 예상 궤적 미리보기 -->
+    <div class="panel-card">
+      <div class="toggle-row">
+        <label for="previewToggle">3. 예상 궤적 미리보기</label>
+        <input type="checkbox" id="previewToggle" checked>
+      </div>
+      <div class="legend-list">
+        <div><span class="dot-blue">● 파란 점선</span>: 공중 구간 (중력만 작용 → 포물선)</div>
+        <div><span class="dot-orange">● 주황 점선</span>: 바닥 구간 (마찰력 작용 → 감속)</div>
+      </div>
+    </div>
+
+    <!-- 중학교 과학 핵심 개념 -->
+    <div class="science-note">
+      <h3>중학교 과학 핵심 원리</h3>
+      <p>
+        • <strong>중력</strong>: 지구나 행성이 공을 아래로 당기는 힘입니다. 중력이 클수록 공이 더 빠르게 아래로 떨어져 포물선이 급격히 휘어집니다.<br>
+        • <strong>마찰력</strong>: 공이 바닥과 접촉해 움직일 때 운동을 방해하는 힘입니다. 마찰 계수(μ)가 크고 중력이 클수록 바닥에서 더 빨리 멈춥니다.<br>
+        • <em>참고: 실험의 직관적 비교를 위해 공기 저항은 무시하고, 공은 미끄러지며 감속하는 단순 물리 모델로 계산합니다.</em>
+      </p>
+    </div>
+
+    <div class="shortcut-hint">
+      조작법: 공을 뒤로 드래그 후 놓아 발사 | 재시도: <strong>R</strong> 또는 <strong>Space</strong>
+    </div>
+  </aside>
+</main>
+
+<!-- 스테이지 클리어 점수 정산 모달 -->
+<div class="modal-overlay" id="clearModal">
+  <div class="modal-box">
+    <h2 id="modalTitle">스테이지 클리어!</h2>
+    <div class="modal-stars" id="modalStars">★ ★ ★</div>
+    <div class="score-breakdown" id="scoreBreakdown"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="modalRetryBtn">다시 도전</button>
+      <button class="btn-primary" id="modalNextBtn">다음 스테이지 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // 논리 좌표계 (1000 x 560 비율 유지)
+  const WORLD_W = 1000;
+  const WORLD_H = 560;
+  const GROUND_Y = 470;
+  const BALL_RADIUS = 16;
+
+  // 물리 스케일 상수 (1m = 32px)
+  const PX_PER_METER = 32;
+  const DT = 1 / 60;
+  const MAX_PULL_DIST = 150;
+  const POWER_SCALE = 5.4; // 당긴 거리 -> 초기 속도(px/s) 변환
+
+  // 5단계 다중 스테이지 구성
+  const STAGES = [
+    {
+      id: 1,
+      title: "1단계: 중력의 기본 포물선",
+      desc: "공을 뒤로 당겨 보너스 별(★)을 통과하고 골인 깃발(🚩)에 도착하세요. 중력을 조절해 포물선 높이를 바꿔보세요!",
+      defaultG: 9.8,
+      defaultMu: 0.25,
+      ballStart: { x: 130, y: 360 },
+      slingshotBase: { x: 130, y: 360 },
+      flag: { x: 840, y: GROUND_Y },
+      stars: [
+        { x: 350, y: 240 },
+        { x: 520, y: 210 },
+        { x: 690, y: 290 }
+      ],
+      walls: []
+    },
+    {
+      id: 2,
+      title: "2단계: 얼음판 vs 사포 (마찰력 체험)",
+      desc: "공이 바닥에 착지한 뒤 깃발까지 미끄러져 가야 합니다. 마찰 계수(μ)를 낮추면 멀리 가고, 높이면 깃발 앞에서 멈춥니다!",
+      defaultG: 9.8,
+      defaultMu: 0.50,
+      ballStart: { x: 120, y: 420 },
+      slingshotBase: { x: 120, y: 420 },
+      flag: { x: 860, y: GROUND_Y },
+      stars: [
+        { x: 430, y: GROUND_Y - 22 },
+        { x: 610, y: GROUND_Y - 22 },
+        { x: 760, y: GROUND_Y - 22 }
+      ],
+      walls: [
+        { x: 320, y: 0, w: 30, h: 320 } // 위쪽 장애물 -> 낮게 굴려야 통과
+      ]
+    },
+    {
+      id: 3,
+      title: "3단계: 낮은 중력 점프 (달 탐사)",
+      desc: "높은 장애물 너머에 깃발이 있습니다. 중력을 달(1.6)이나 화성(3.7)처럼 낮추면 같은 힘으로도 훨씬 멀리 날아갑니다!",
+      defaultG: 14.0,
+      defaultMu: 0.20,
+      ballStart: { x: 120, y: 390 },
+      slingshotBase: { x: 120, y: 390 },
+      flag: { x: 850, y: GROUND_Y },
+      stars: [
+        { x: 340, y: 170 },
+        { x: 510, y: 120 },
+        { x: 680, y: 220 }
+      ],
+      walls: [
+        { x: 490, y: 230, w: 34, h: GROUND_Y - 230 }
+      ]
+    },
+    {
+      id: 4,
+      title: "4단계: 강한 중력과 정밀 브레이크",
+      desc: "장애물 아래 틈을 통과한 뒤, 깃발 뒤쪽 위험 벽에 부딪히기 전에 마찰력으로 정확히 멈춰 세우세요!",
+      defaultG: 6.0,
+      defaultMu: 0.10,
+      ballStart: { x: 120, y: 340 },
+      slingshotBase: { x: 120, y: 340 },
+      flag: { x: 750, y: GROUND_Y },
+      stars: [
+        { x: 370, y: 350 },
+        { x: 540, y: GROUND_Y - 22 },
+        { x: 660, y: GROUND_Y - 22 }
+      ],
+      walls: [
+        { x: 355, y: 0, w: 30, h: 270 },
+        { x: 880, y: 280, w: 35, h: GROUND_Y - 280, hazard: true }
+      ]
+    },
+    {
+      id: 5,
+      title: "5단계: 종합 마스터 실험실",
+      desc: "중력과 마찰력을 모두 자유롭게 조합해 두 개의 벽 사이를 통과하고 별 3개와 함께 깃발에 도달하세요!",
+      defaultG: 9.8,
+      defaultMu: 0.20,
+      ballStart: { x: 115, y: 370 },
+      slingshotBase: { x: 115, y: 370 },
+      flag: { x: 870, y: GROUND_Y },
+      stars: [
+        { x: 330, y: 190 },
+        { x: 550, y: 360 },
+        { x: 740, y: GROUND_Y - 22 }
+      ],
+      walls: [
+        { x: 315, y: 270, w: 28, h: GROUND_Y - 270 },
+        { x: 535, y: 0, w: 28, h: 275 }
+      ]
+    }
+  ];
+
+  // 게임 상태
+  let currentStageIdx = 0;
+  let gravity = 9.8;     // m/s^2
+  let frictionMu = 0.20; // 무차원 마찰계수
+  let showPreview = true;
+
+  let totalScore = 0;
+  let stageBestScores = new Array(STAGES.length).fill(0);
+  let stageCleared = new Array(STAGES.length).fill(false);
+  let attempts = 0;
+
+  // 공 및 발사 상태
+  let ball = {
+    x: 130,
+    y: 360,
+    vx: 0,
+    vy: 0,
+    state: 'IDLE', // 'IDLE' | 'DRAGGING' | 'FLYING' | 'STOPPED' | 'CLEARED'
+    onGround: false,
+    trail: []
+  };
+
+  let starsState = [];
+  let lastPullRatio = 0;
+  let stopTimer = 0;
+
+  // UI 요소 참조
+  const stageNav = document.getElementById('stageNav');
+  const totalScoreDisplay = document.getElementById('totalScoreDisplay');
+  const attemptsDisplay = document.getElementById('attemptsDisplay');
+  const missionTitle = document.getElementById('missionTitle');
+  const missionDesc = document.getElementById('missionDesc');
+
+  const hudState = document.getElementById('hudState');
+  const hudSpeed = document.getElementById('hudSpeed');
+  const hudGravity = document.getElementById('hudGravity');
+  const hudFriction = document.getElementById('hudFriction');
+
+  const gravitySlider = document.getElementById('gravitySlider');
+  const gravityLabel = document.getElementById('gravityLabel');
+  const frictionSlider = document.getElementById('frictionSlider');
+  const frictionLabel = document.getElementById('frictionLabel');
+  const previewToggle = document.getElementById('previewToggle');
+
+  const clearModal = document.getElementById('clearModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalStars = document.getElementById('modalStars');
+  const scoreBreakdown = document.getElementById('scoreBreakdown');
+
+  // 스테이지 버튼 생성
+  function renderStageNav() {
+    stageNav.innerHTML = '';
+    STAGES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-btn' +
+        (idx === currentStageIdx ? ' active' : '') +
+        (stageCleared[idx] ? ' cleared' : '');
+      btn.textContent = `${st.id}단계`;
+      btn.onclick = () => loadStage(idx, true);
+      stageNav.appendChild(btn);
+    });
+  }
+
+  // 중력 설명 텍스트
+  function getGravityName(g) {
+    if (g <= 2.0) return '달 수준';
+    if (g <= 4.5) return '화성 수준';
+    if (Math.abs(g - 9.8) < 0.3) return '지구 표준';
+    if (g <= 18.0) return '큰 행성';
+    return '목성 수준';
+  }
+
+  // 마찰 계수 설명 텍스트
+  function getFrictionName(mu) {
+    if (mu <= 0.05) return '얼음판 (매우 미끄러움)';
+    if (mu <= 0.25) return '나무 바닥 (보통)';
+    if (mu <= 0.50) return '흙·잔디 (거침)';
+    return '거친 사포 (강한 마찰)';
+  }
+
+  function updatePhysicsUI() {
+    gravitySlider.value = gravity;
+    frictionSlider.value = frictionMu;
+
+    gravityLabel.textContent = `${gravity.toFixed(1)} m/s² (${getGravityName(gravity)})`;
+    frictionLabel.textContent = `${frictionMu.toFixed(2)} (${getFrictionName(frictionMu)})`;
+
+    hudGravity.textContent = `${gravity.toFixed(1)} m/s²`;
+    hudFriction.textContent = frictionMu.toFixed(2);
+  }
+
+  // 스테이지 로드 및 초기화
+  function loadStage(idx, resetPhysicsToDefault = false) {
+    currentStageIdx = idx;
+    const st = STAGES[idx];
+
+    if (resetPhysicsToDefault) {
+      gravity = st.defaultG;
+      frictionMu = st.defaultMu;
+      attempts = 0;
+    }
+
+    missionTitle.textContent = st.title;
+    missionDesc.textContent = st.desc;
+
+    resetBallOnly();
+    updatePhysicsUI();
+    renderStageNav();
+    clearModal.classList.remove('show');
+  }
+
+  // 공 위치 및 별만 즉시 초기화 (현재 중력/마찰력 설정 유지!)
+  function resetBallOnly() {
+    const st = STAGES[currentStageIdx];
+    ball.x = st.ballStart.x;
+    ball.y = st.ballStart.y;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.state = 'IDLE';
+    ball.onGround = false;
+    ball.trail = [];
+    stopTimer = 0;
+
+    starsState = st.stars.map(s => ({ x: s.x, y: s.y, collected: false }));
+    attemptsDisplay.textContent = attempts;
+    clearModal.classList.remove('show');
+  }
+
+  // 좌표 변환 (화면 마우스 -> 논리 1000x560 좌표)
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = WORLD_W / rect.width;
+    const scaleY = WORLD_H / rect.height;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  // 캔버스 해상도 맞춤
+  function resizeCanvas() {
+    const wrapper = document.getElementById('canvasWrapper');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = wrapper.clientWidth * dpr;
+    canvas.height = wrapper.clientHeight * dpr;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // 물리 1스텝 시뮬레이션 (실제 게임과 예상 궤적 미리보기가 동일한 함수 공유)
+  function stepPhysics(simState, gVal, muVal, dt) {
+    const gPx = gVal * PX_PER_METER; // px/s^2
+
+    // 중력 적용
+    simState.vy += gPx * dt;
+
+    // 위치 이동
+    simState.x += simState.vx * dt;
+    simState.y += simState.vy * dt;
+
+    // 바닥 충돌 및 마찰력 처리
+    if (simState.y + BALL_RADIUS >= GROUND_Y) {
+      simState.y = GROUND_Y - BALL_RADIUS;
+
+      // 수직 반발 (비탄성 충돌 계수 적용, 작은 속도는 바닥 안착)
+      if (simState.vy > 45) {
+        simState.vy = -simState.vy * 0.35;
+      } else {
+        simState.vy = 0;
+      }
+      simState.onGround = true;
+
+      // 운동 마찰력에 의한 감속: a_friction = mu * g
+      // (중력이 클수록 수직항력 N = mg 가 커져 마찰력 f = mu * N 도 커짐)
+      const frictionDecel = muVal * gPx * dt;
+      if (Math.abs(simState.vx) <= frictionDecel) {
+        simState.vx = 0;
+      } else {
+        simState.vx -= Math.sign(simState.vx) * frictionDecel;
+      }
+    } else {
+      simState.onGround = false;
+    }
+
+    // 좌우 화면 경계 반사
+    if (simState.x - BALL_RADIUS < 15) {
+      simState.x = 15 + BALL_RADIUS;
+      simState.vx = Math.abs(simState.vx) * 0.6;
+    } else if (simState.x + BALL_RADIUS > WORLD_W - 15) {
+      simState.x = WORLD_W - 15 - BALL_RADIUS;
+      simState.vx = -Math.abs(simState.vx) * 0.6;
+    }
+  }
+
+  // 벽 충돌 검사
+  function checkWallCollision(simState, walls) {
+    for (const w of walls) {
+      // 원과 사각형 가장자리 최단 거리 계산
+      const closestX = Math.max(w.x, Math.min(simState.x, w.x + w.w));
+      const closestY = Math.max(w.y, Math.min(simState.y, w.y + w.h));
+      const dx = simState.x - closestX;
+      const dy = simState.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < BALL_RADIUS * BALL_RADIUS) {
+        if (w.hazard) {
+          return 'HAZARD';
+        }
+        const dist = Math.sqrt(distSq) || 1;
+        const overlap = BALL_RADIUS - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        simState.x += nx * overlap;
+        simState.y += ny * overlap;
+
+        const dot = simState.vx * nx + simState.vy * ny;
+        if (dot < 0) {
+          simState.vx -= 1.45 * dot * nx;
+          simState.vy -= 1.45 * dot * ny;
+          simState.vx *= 0.85;
+          simState.vy *= 0.85;
+        }
+        return 'WALL';
+      }
+    }
+    return null;
+  }
+
+  // 예상 궤적 계산
+  function computeTrajectoryPreview() {
+    const st = STAGES[currentStageIdx];
+    const base = st.slingshotBase;
+    const pullX = base.x - ball.x;
+    const pullY = base.y - ball.y;
+
+    const sim = {
+      x: ball.x,
+      y: ball.y,
+      vx: pullX * POWER_SCALE,
+      vy: pullY * POWER_SCALE,
+      onGround: false
+    };
+
+    const points = [];
+    const maxSteps = 210; // 약 3.5초 분량 궤적 예측
+    for (let i = 0; i < maxSteps; i++) {
+      stepPhysics(sim, gravity, frictionMu, DT);
+      const hit = checkWallCollision(sim, st.walls);
+      if (i % 3 === 0) {
+        points.push({ x: sim.x, y: sim.y, onGround: sim.onGround });
+      }
+      if (hit === 'HAZARD') break;
+      if (sim.onGround && Math.abs(sim.vx) < 2 && Math.abs(sim.vy) < 2) break;
+    }
+    return points;
+  }
+
+  // 마우스 / 터치 입력 이벤트
+  function onPointerDown(clientX, clientY) {
+    if (ball.state !== 'IDLE') return;
+    const pos = getCanvasCoords(clientX, clientY);
+    const dx = pos.x - ball.x;
+    const dy = pos.y - ball.y;
+    if (Math.hypot(dx, dy) <= BALL_RADIUS + 28) {
+      ball.state = 'DRAGGING';
+    }
+  }
+
+  function onPointerMove(clientX, clientY) {
+    if (ball.state !== 'DRAGGING') return;
+    const pos = getCanvasCoords(clientX, clientY);
+    const base = STAGES[currentStageIdx].slingshotBase;
+    let dx = pos.x - base.x;
+    let dy = pos.y - base.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > MAX_PULL_DIST) {
+      dx = (dx / dist) * MAX_PULL_DIST;
+      dy = (dy / dist) * MAX_PULL_DIST;
+    }
+
+    ball.x = base.x + dx;
+    ball.y = base.y + dy;
+    lastPullRatio = Math.min(1, dist / MAX_PULL_DIST);
+  }
+
+  function onPointerUp() {
+    if (ball.state !== 'DRAGGING') return;
+    const base = STAGES[currentStageIdx].slingshotBase;
+    const pullX = base.x - ball.x;
+    const pullY = base.y - ball.y;
+    const pullDist = Math.hypot(pullX, pullY);
+
+    if (pullDist < 12) {
+      // 너무 약하게 당기면 취소
+      ball.x = base.x;
+      ball.y = base.y;
+      ball.state = 'IDLE';
+      return;
+    }
+
+    ball.vx = pullX * POWER_SCALE;
+    ball.vy = pullY * POWER_SCALE;
+    ball.state = 'FLYING';
+    ball.trail = [];
+    attempts++;
+    attemptsDisplay.textContent = attempts;
+  }
+
+  canvas.addEventListener('mousedown', e => onPointerDown(e.clientX, e.clientY));
+  window.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', onPointerUp);
+
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    onPointerDown(t.clientX, t.clientY);
+  }, { passive: false });
+
+  window.addEventListener('touchmove', e => {
+    if (ball.state === 'DRAGGING') {
+      e.preventDefault();
+      const t = e.touches[0];
+      onPointerMove(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchend', onPointerUp);
+
+  // 슬라이더 및 버튼 이벤트
+  gravitySlider.addEventListener('input', e => {
+    gravity = parseFloat(e.target.value);
+    updatePhysicsUI();
+  });
+
+  frictionSlider.addEventListener('input', e => {
+    frictionMu = parseFloat(e.target.value);
+    updatePhysicsUI();
+  });
+
+  document.querySelectorAll('[data-g]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      gravity = parseFloat(btn.dataset.g);
+      updatePhysicsUI();
+    });
+  });
+
+  document.querySelectorAll('[data-mu]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      frictionMu = parseFloat(btn.dataset.mu);
+      updatePhysicsUI();
+    });
+  });
+
+  document.getElementById('resetStageDefaultBtn').addEventListener('click', () => {
+    const st = STAGES[currentStageIdx];
+    gravity = st.defaultG;
+    frictionMu = st.defaultMu;
+    updatePhysicsUI();
+  });
+
+  previewToggle.addEventListener('change', e => {
+    showPreview = e.target.checked;
+  });
+
+  document.getElementById('retryBtn').addEventListener('click', resetBallOnly);
+  document.getElementById('modalRetryBtn').addEventListener('click', resetBallOnly);
+  document.getElementById('modalNextBtn').addEventListener('click', () => {
+    const nextIdx = (currentStageIdx + 1) % STAGES.length;
+    loadStage(nextIdx, true);
+  });
+
+  // 키보드 단축키 (R 또는 Space로 즉시 재시도)
+  window.addEventListener('keydown', e => {
+    if (e.code === 'KeyR' || e.code === 'Space') {
+      e.preventDefault();
+      resetBallOnly();
+    }
+  });
+
+  // 스테이지 클리어 및 단계별 점수 보너스 정산
+  function handleStageClear() {
+    ball.state = 'CLEARED';
+    ball.vx = 0;
+    ball.vy = 0;
+
+    const collectedCount = starsState.filter(s => s.collected).length;
+    const baseScore = 500;
+    const starBonus = collectedCount * 200;
+    const attemptBonus = Math.max(0, 300 - (attempts - 1) * 75);
+    const precisionBonus = lastPullRatio < 0.85 ? 100 : 50;
+
+    const stageTotal = baseScore + starBonus + attemptBonus + precisionBonus;
+
+    if (stageTotal > stageBestScores[currentStageIdx]) {
+      stageBestScores[currentStageIdx] = stageTotal;
+    }
+    stageCleared[currentStageIdx] = true;
+
+    totalScore = stageBestScores.reduce((acc, v) => acc + v, 0);
+    totalScoreDisplay.textContent = totalScore;
+    renderStageNav();
+
+    // 모달 표시
+    const st = STAGES[currentStageIdx];
+    modalTitle.textContent = `${st.id}단계 목표 달성!`;
+    modalStars.textContent = '★ '.repeat(collectedCount) + '☆ '.repeat(3 - collectedCount);
+
+    scoreBreakdown.innerHTML = `
+      <div class="score-row"><span>깃발 골인 기본 점수</span><strong>+${baseScore}점</strong></div>
+      <div class="score-row"><span>보너스 별 획득 (${collectedCount}/3개)</span><strong>+${starBonus}점</strong></div>
+      <div class="score-row"><span>적은 시도 횟수 보너스 (${attempts}회 시도)</span><strong>+${attemptBonus}점</strong></div>
+      <div class="score-row"><span>슬링샷 힘 조절 보너스</span><strong>+${precisionBonus}점</strong></div>
+      <div class="score-row total"><span>이번 스테이지 점수</span><span>${stageTotal}점</span></div>
+    `;
+
+    const nextBtn = document.getElementById('modalNextBtn');
+    nextBtn.textContent = currentStageIdx === STAGES.length - 1 ? '1단계부터 다시하기 ↻' : '다음 스테이지 →';
+
+    clearModal.classList.add('show');
+  }
+
+  // 프레임 업데이트
+  function update() {
+    const st = STAGES[currentStageIdx];
+
+    if (ball.state === 'FLYING') {
+      // 정밀도를 위해 서브스텝 2회 분할 계산
+      for (let sub = 0; sub < 2; sub++) {
+        stepPhysics(ball, gravity, frictionMu, DT / 2);
+        const hit = checkWallCollision(ball, st.walls);
+
+        if (hit === 'HAZARD') {
+          // 위험 벽에 닿으면 즉시 재시도 대기
+          resetBallOnly();
+          return;
+        }
+
+        // 보너스 별(★) 획득 판정
+        for (const star of starsState) {
+          if (!star.collected) {
+            const d = Math.hypot(ball.x - star.x, ball.y - star.y);
+            if (d <= BALL_RADIUS + 18) {
+              star.collected = true;
+            }
+          }
+        }
+
+        // 골인 깃발(🚩) 도착 판정
+        const flagDx = Math.abs(ball.x - st.flag.x);
+        const flagDy = Math.abs(ball.y - (st.flag.y - 26));
+        if (flagDx <= 26 && flagDy <= 38) {
+          handleStageClear();
+          return;
+        }
+      }
+
+      // 궤적 잔상 저장
+      if (ball.trail.length === 0 ||
+          Math.hypot(ball.x - ball.trail[ball.trail.length - 1].x, ball.y - ball.trail[ball.trail.length - 1].y) > 10) {
+        ball.trail.push({ x: ball.x, y: ball.y, onGround: ball.onGround });
+        if (ball.trail.length > 90) ball.trail.shift();
+      }
+
+      // 정지 판정
+      const speedPx = Math.hypot(ball.vx, ball.vy);
+      if (ball.onGround && speedPx < 4) {
+        stopTimer += DT;
+        if (stopTimer > 0.55) {
+          ball.state = 'STOPPED';
+          ball.vx = 0;
+          ball.vy = 0;
+        }
+      } else {
+        stopTimer = 0;
+      }
+    }
+
+    // HUD 업데이트
+    const speedMs = Math.hypot(ball.vx, ball.vy) / PX_PER_METER;
+    hudSpeed.textContent = `${speedMs.toFixed(1)} m/s`;
+
+    const stateMap = {
+      'IDLE': '공을 뒤로 당겨 발사하세요',
+      'DRAGGING': '조준 중 (놓으면 발사)',
+      'FLYING': ball.onGround ? '바닥 이동 중 (마찰력 작용)' : '공중 비행 중 (중력 작용)',
+      'STOPPED': '정지됨 (R키로 즉시 재시도)',
+      'CLEARED': '목표 지점 도착 완료!'
+    };
+    hudState.textContent = stateMap[ball.state] || '';
+  }
+
+  // 그리기 유틸리티: 별(★)
+  function drawStar(cx, cy, spikes, outerR, innerR, collected) {
+    ctx.save();
+    ctx.beginPath();
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+
+    if (collected) {
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.22)';
+      ctx.strokeStyle = '#eab308';
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 그리기 유틸리티: 골인지점 깃발(🚩)
+  function drawFlag(fx, fy) {
+    ctx.save();
+    // 깃발 도착 구역 바닥 강조 원
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.10)';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 깃대
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx, fy - 68);
+    ctx.stroke();
+
+    // 붉은 깃발 천
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy - 68);
+    ctx.lineTo(fx + 36, fy - 54);
+    ctx.lineTo(fx, fy - 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // GOAL 라벨
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 12px Malgun Gothic, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GOAL', fx, fy + 18);
+    ctx.restore();
+  }
+
+  // 그리기 유틸리티: 마찰력에 따라 질감이 달라지는 바닥
+  function drawGround() {
+    // 하얀 배경 위 연한 눈금선 (거리 감각 제공)
+    ctx.save();
+    ctx.strokeStyle = '#f1f5f9';
+    ctx.lineWidth = 1;
+    for (let x = 50; x < WORLD_W; x += 50) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, GROUND_Y);
+      ctx.stroke();
+    }
+    for (let y = 50; y < GROUND_Y; y += 50) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_W, y);
+      ctx.stroke();
+    }
+
+    // 바닥 재질 색상 결정
+    let groundFill = '#f8fafc';
+    let surfaceColor = '#64748b';
+    if (frictionMu <= 0.05) {
+      groundFill = '#ecfeff'; // 얼음판 하늘빛
+      surfaceColor = '#06b6d4';
+    } else if (frictionMu <= 0.25) {
+      groundFill = '#fefce8'; // 나무/매끈한 바닥
+      surfaceColor = '#ca8a04';
+    } else if (frictionMu <= 0.50) {
+      groundFill = '#f0fdf4'; // 흙/잔디
+      surfaceColor = '#16a34a';
+    } else {
+      groundFill = '#fff7ed'; // 거친 사포
+      surfaceColor = '#ea580c';
+    }
+
+    ctx.fillStyle = groundFill;
+    ctx.fillRect(0, GROUND_Y, WORLD_W, WORLD_H - GROUND_Y);
+
+    // 바닥 표면 경계선
+    ctx.strokeStyle = surfaceColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(WORLD_W, GROUND_Y);
+    ctx.stroke();
+
+    // 마찰 거칠기 시각 패턴 (μ가 클수록 촘촘한 돌기 표시)
+    if (frictionMu > 0.04) {
+      const step = Math.max(8, Math.round(42 - frictionMu * 42));
+      ctx.strokeStyle = surfaceColor;
+      ctx.lineWidth = 1.5;
+      for (let x = 12; x < WORLD_W - 12; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y);
+        ctx.lineTo(x - 4, GROUND_Y + 6);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 그리기 유틸리티: 중력을 시각적으로 나타내는 공
+  function drawGravityBall() {
+    ctx.save();
+
+    // 공 본체 (하얀 배경에서 선명히 보이도록 푸른 그라데이션과 진한 테두리)
+    const grad = ctx.createRadialGradient(
+      ball.x - 5, ball.y - 5, 3,
+      ball.x, ball.y, BALL_RADIUS
+    );
+    grad.addColorStop(0, '#60a5fa');
+    grad.addColorStop(1, '#1d4ed8');
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 공 내부 'g' 표시
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('g', ball.x, ball.y);
+
+    // 중력의 크기와 방향(아래쪽)을 실시간으로 나타내는 벡터 화살표
+    const arrowLen = 14 + (gravity / 24.8) * 34; // 중력에 비례해 길어짐
+    const startY = ball.y + BALL_RADIUS + 3;
+    const endY = startY + arrowLen;
+
+    ctx.strokeStyle = '#2563eb';
+    ctx.fillStyle = '#2563eb';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ball.x, startY);
+    ctx.lineTo(ball.x, endY);
+    ctx.stroke();
+
+    // 화살촉
+    ctx.beginPath();
+    ctx.moveTo(ball.x, endY + 4);
+    ctx.lineTo(ball.x - 4.5, endY - 3);
+    ctx.lineTo(ball.x + 4.5, endY - 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // 공 옆에 현재 중력 값 표기
+    ctx.fillStyle = '#1e40af';
+    ctx.font = 'bold 11px Malgun Gothic, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`중력 ${gravity.toFixed(1)}`, ball.x + BALL_RADIUS + 6, ball.y - 4);
+
+    ctx.restore();
+  }
+
+  // 전체 렌더링
+  function render() {
+    const st = STAGES[currentStageIdx];
+    const dpr = window.devicePixelRatio || 1;
+    ctx.save();
+    ctx.scale(canvas.width / WORLD_W, canvas.height / WORLD_H);
+
+    // 1. 순수 하얀 배경
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. 바닥 및 마찰 질감
+    drawGround();
+
+    // 3. 장애물 벽 렌더링
+    for (const w of st.walls) {
+      ctx.save();
+      if (w.hazard) {
+        ctx.fillStyle = '#fee2e2';
+        ctx.strokeStyle = '#dc2626';
+      } else {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#475569';
+      }
+      ctx.lineWidth = 2;
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+
+      if (w.hazard) {
+        ctx.fillStyle = '#dc2626';
+        ctx.font = 'bold 11px Malgun Gothic, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('위험', w.x + w.w / 2, w.y + w.h / 2);
+      }
+      ctx.restore();
+    }
+
+    // 4. 보너스 점수 별(★)
+    for (const star of starsState) {
+      drawStar(star.x, star.y, 5, 16, 7, star.collected);
+    }
+
+    // 5. 골인 지점 깃발(🚩)
+    drawFlag(st.flag.x, st.flag.y);
+
+    // 6. 슬링샷 지지대 및 고무줄
+    const base = st.slingshotBase;
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(base.x, GROUND_Y);
+    ctx.lineTo(base.x, base.y);
+    ctx.stroke();
+
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(base.x, base.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 당기는 중일 때 고무줄 & 예상 궤적 미리보기
+    if (ball.state === 'DRAGGING') {
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(ball.x, ball.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 실시간 예상 궤적 미리보기
+      if (showPreview) {
+        const previewPts = computeTrajectoryPreview();
+        previewPts.forEach((pt, idx) => {
+          const alpha = Math.max(0.2, 1 - idx / previewPts.length);
+          ctx.fillStyle = pt.onGround
+            ? `rgba(234, 88, 12, ${alpha})`   // 주황 점선 (마찰 구간)
+            : `rgba(37, 99, 235, ${alpha})`;  // 파란 점선 (중력 포물선 구간)
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+    ctx.restore();
+
+    // 7. 실제 비행 지나온 경로 잔상
+    ball.trail.forEach((pt, idx) => {
+      const alpha = (idx / ball.trail.length) * 0.55;
+      ctx.fillStyle = pt.onGround
+        ? `rgba(234, 88, 12, ${alpha})`
+        : `rgba(37, 99, 235, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 8. 중력을 나타내는 공
+    drawGravityBall();
+
+    // 9. 정지 시 안내 문구
+    if (ball.state === 'STOPPED') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.font = 'bold 14px Malgun Gothic, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('공이 멈췄습니다! [R] 키나 [즉시 재시도]를 눌러 중력·마찰력을 조절해 보세요.', WORLD_W / 2, 115);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 메인 게임 루프
+  function loop() {
+    update();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // 초기 시작
+  loadStage(0, true);
+  loop();
+})();
+</script>
+</body>
+</html>

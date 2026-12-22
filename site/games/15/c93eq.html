@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>원소 기호 스나이퍼</title>
+    <style>
+        /* =========================================================
+           1. 밀리터리 전술 훈련장 테마 컬러 변수
+           ========================================================= */
+        :root {
+            --accent-color: #f59e0b;     /* 전술 앰버 골드 */
+            --point-color: #fbbf24;      /* 하이라이트 골드 */
+            --olive-light: #a3b18a;      /* 밝은 올리브 카키 */
+            --olive-mid: #586943;        /* 중간 올리브 드랩 */
+            --olive-dark: #252c21;       /* 짙은 전술 올리브 */
+            --bg-dark: #141813;          /* 깊은 탄약고 다크 */
+            --bg-panel: #1d231a;         /* 전술 패널 배경 */
+            --border-color: #465239;     /* 금속 프레임 테두리 */
+            --text-light: #f3f4ef;       /* 고대비 아이보리 텍스트 */
+            --danger-color: #ef4444;     /* 경고/감점 크림슨 */
+            --glass-bg: rgba(18, 22, 16, 0.90);
+            --crosshair-color: #22c55e;  /* 전술 홀로그램 그린 기본값 */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+            background-color: #10130f;
+            color: var(--text-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* =========================================================
+           2. 게임 전체 셸 (가로 800px 기준 전술 프레임)
+           ========================================================= */
+        #game-shell {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            height: 620px;
+            background: radial-gradient(circle at center, #252c21 0%, #141813 100%);
+            border: 3px solid var(--border-color);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(163, 177, 138, 0.15);
+        }
+        @media (max-width: 760px) {
+            #game-shell { height: 620px; border-radius: 0; border-left: none; border-right: none; }
+        }
+
+        /* =========================================================
+           3. 공통 오버레이 화면 (시작, 난이도, 일시정지, 결과)
+           ========================================================= */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: var(--glass-bg);
+            backdrop-filter: blur(6px);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            overflow-y: auto;
+            padding: 16px 12px;
+        }
+        .overlay-screen.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .main-title {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #fff;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8), 0 0 20px rgba(245, 158, 11, 0.35);
+            text-align: center;
+        }
+        .main-title span { color: var(--accent-color); }
+
+        /* =========================================================
+           4. 전술 버튼 컴포넌트
+           ========================================================= */
+        .main-btn {
+            background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+            color: #141813;
+            border: 1px solid #fcd34d;
+            padding: 11px 26px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+            transition: all 0.15s;
+            letter-spacing: 0.5px;
+        }
+        .main-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.55);
+            filter: brightness(1.08);
+        }
+        .main-btn:active { transform: translateY(1px); }
+        .main-btn.outline {
+            background: rgba(37, 44, 33, 0.85);
+            color: var(--text-light);
+            border: 1px solid var(--olive-mid);
+            box-shadow: none;
+        }
+        .main-btn.outline:hover {
+            background: var(--olive-mid);
+            color: #fff;
+        }
+
+        /* =========================================================
+           5. 난이도 선택 카드 & 순위 보드
+           ========================================================= */
+        .diff-cards {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .diff-card {
+            background: rgba(29, 35, 26, 0.92);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            min-width: 145px;
+        }
+        .diff-card:hover { background: rgba(56, 68, 46, 0.9); }
+        .diff-card.selected {
+            border-color: var(--accent-color);
+            background: rgba(245, 158, 11, 0.14);
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.3);
+        }
+        .diff-card h3 { font-size: 1.15rem; margin-bottom: 4px; color: #fff; }
+        .diff-card p { font-size: 0.82rem; color: var(--olive-light); line-height: 1.4; }
+
+        .leaderboard-panel {
+            background: rgba(20, 24, 19, 0.88);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 16px;
+            width: 92%;
+            max-width: 480px;
+            margin-bottom: 14px;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5);
+        }
+        .lb-title {
+            text-align: center;
+            font-size: 1rem;
+            color: var(--point-color);
+            margin-bottom: 8px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .lb-grid {
+            display: grid;
+            grid-template-columns: 50px 1fr 80px 80px;
+            gap: 4px;
+            font-size: 0.88rem;
+            text-align: right;
+        }
+        .lb-grid.header {
+            color: var(--olive-light);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+        .lb-row { padding: 3px 0; display: contents; color: #e5e7eb; }
+        .lb-col.left { text-align: left; }
+        .lb-col.center { text-align: center; }
+        .lb-row.highlight .lb-col { color: var(--point-color); font-weight: bold; }
+
+        /* =========================================================
+           6. 인게임 화면: 상단 HUD, 4칸 분할 밀리터리 사격장, 하단 탄창
+           ========================================================= */
+        #game-ui {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 18px;
+            background: linear-gradient(180deg, rgba(16, 20, 15, 0.96) 0%, rgba(26, 32, 23, 0.9) 100%);
+            border-bottom: 2px solid var(--border-color);
+            pointer-events: auto;
+        }
+        .hud-stat {
+            font-size: 1.1rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--olive-light);
+        }
+        .hud-stat .val { color: #fff; font-family: 'Courier New', monospace; font-size: 1.45rem; font-weight: 900; }
+        .hud-stat .val.score { color: var(--point-color); }
+        .hud-btn {
+            background: rgba(58, 70, 48, 0.75);
+            border: 1px solid var(--olive-mid);
+            color: #f3f4ef;
+            padding: 6px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-weight: 700;
+            transition: 0.15s;
+        }
+        .hud-btn:hover { background: var(--olive-mid); border-color: var(--accent-color); }
+
+        /* 밀리터리 사격장 (4개 칸 분할 구조) */
+        #shooting-range {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            pointer-events: auto;
+            cursor: none;
+            background:
+                linear-gradient(180deg, #1d241b 0%, #2a3326 45%, #37402f 78%, #282d22 100%);
+        }
+
+        /* 사격장 거리선 및 전술 배경 데코 */
+        .range-backdrop {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .range-horizon {
+            position: absolute;
+            top: 42%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: rgba(163, 177, 138, 0.18);
+            border-top: 1px dashed rgba(245, 158, 11, 0.25);
+        }
+        .range-dist-tag {
+            position: absolute;
+            left: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.72rem;
+            font-weight: bold;
+            color: rgba(245, 158, 11, 0.55);
+            background: rgba(0, 0, 0, 0.35);
+            padding: 1px 5px;
+            border-radius: 3px;
+        }
+
+        /* 4개의 독립된 사격 레인(칸) 그리드 - 과녁 겹침 방지 */
+        .range-lanes {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .range-lane {
+            position: relative;
+            border-right: 2px dashed rgba(163, 177, 138, 0.24);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 6px 0 6px;
+        }
+        .range-lane:last-child { border-right: none; }
+        .range-lane:nth-child(even) { background: rgba(0, 0, 0, 0.12); }
+
+        .lane-badge {
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            font-weight: 900;
+            color: var(--olive-light);
+            background: rgba(16, 20, 15, 0.72);
+            border: 1px solid rgba(163, 177, 138, 0.35);
+            padding: 2px 10px;
+            border-radius: 4px;
+            letter-spacing: 1px;
+        }
+
+        /* 각 칸 하단 모래주머니/콘크리트 엄폐물 */
+        .lane-bunker {
+            width: 92%;
+            height: 22px;
+            background: linear-gradient(180deg, #57534e 0%, #3f3b36 100%);
+            border: 1px solid #78716c;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+            box-shadow: 0 -3px 8px rgba(0, 0, 0, 0.45);
+            position: relative;
+        }
+        .lane-bunker::after {
+            content: '';
+            position: absolute;
+            top: 9px;
+            left: 8%;
+            right: 8%;
+            height: 2px;
+            background: rgba(0, 0, 0, 0.45);
+        }
+
+        /* 표적 레이어 */
+        #targets-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+        }
+
+        /* 사람 모양 전술 표적 래퍼 */
+        .target-wrapper {
+            position: absolute;
+            width: 76px;
+            height: 124px;
+            transform-origin: bottom center;
+            transform: translateY(90px) scale(0.92);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .target-wrapper.alive {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            transition: transform 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.18s;
+        }
+        .target-wrapper.knockdown {
+            transform: perspective(300px) rotateX(82deg) translateY(18px);
+            opacity: 0;
+            transition: transform 0.22s ease-in, opacity 0.22s 0.08s;
+        }
+        .target-wrapper.retracting {
+            transform: translateY(95px);
+            opacity: 0;
+            transition: transform 0.28s ease-in, opacity 0.2s 0.05s;
+        }
+
+        /* 사람 실루엣 SVG 컨테이너 */
+        .target-silhouette {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+        }
+
+        /* 표적 하단 원소 이름 명찰 */
+        .target-label {
+            position: absolute;
+            bottom: -27px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #141813;
+            border: 2px solid var(--accent-color);
+            color: #fff;
+            padding: 2px 10px;
+            font-size: 0.92rem;
+            font-weight: 900;
+            white-space: nowrap;
+            border-radius: 4px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+            letter-spacing: 0.5px;
+        }
+        .target-timer-bar {
+            position: absolute;
+            bottom: -34px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 74px;
+            height: 4px;
+            background: #1f241d;
+            border: 1px solid #3f4a36;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .target-timer-fill {
+            height: 100%;
+            background: var(--accent-color);
+            width: 100%;
+        }
+
+        /* 하단 탄창 장전 UI */
+        .hud-bottom {
+            background: linear-gradient(180deg, #1b2118 0%, #121610 100%);
+            border-top: 2px solid var(--border-color);
+            padding: 12px 6px;
+            pointer-events: auto;
+        }
+        .magazine-rack {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .mag-slot {
+            position: relative;
+            background: linear-gradient(180deg, #272f22 0%, #1a2017 100%);
+            border: 2px solid #3f4b35;
+            border-radius: 6px;
+            width: 66px;
+            height: 74px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.14s;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+        }
+        .mag-slot:hover { border-color: var(--olive-light); background: #2f3929; }
+        .mag-slot.active {
+            border-color: var(--accent-color);
+            background: linear-gradient(180deg, rgba(245, 158, 11, 0.25) 0%, rgba(180, 83, 9, 0.25) 100%);
+            transform: translateY(-5px);
+            box-shadow: 0 5px 14px rgba(245, 158, 11, 0.4);
+        }
+        .mag-key {
+            position: absolute;
+            top: 3px;
+            left: 6px;
+            font-size: 0.72rem;
+            color: var(--olive-light);
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .mag-symbol { font-size: 1.45rem; font-weight: 900; color: #f3f4ef; transition: 0.1s; }
+        .mag-slot.active .mag-symbol { color: var(--point-color); }
+        .mag-name { font-size: 0.7rem; color: #cbd5e1; margin-top: 2px; }
+
+        /* =========================================================
+           7. 크로스헤어 (조준점) & 사격 이펙트
+           ========================================================= */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 34px;
+            height: 34px;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .ch-ring {
+            position: absolute;
+            inset: 4px;
+            border: 1.5px solid var(--crosshair-color);
+            border-radius: 50%;
+            opacity: 0.65;
+        }
+        .ch-line {
+            position: absolute;
+            background: var(--crosshair-color);
+            box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+        }
+        .ch-h { width: 10px; height: 2px; top: 16px; }
+        .ch-h.left { left: 0; }
+        .ch-h.right { right: 0; }
+        .ch-v { width: 2px; height: 10px; left: 16px; }
+        .ch-v.top { top: 0; }
+        .ch-v.bottom { bottom: 0; }
+        .ch-dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--crosshair-color);
+            border-radius: 50%;
+            top: 15px;
+            left: 15px;
+        }
+        .ch-tag {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            font-size: 0.92rem;
+            font-weight: 900;
+            color: var(--crosshair-color);
+            background: rgba(16, 20, 15, 0.75);
+            padding: 0 4px;
+            border-radius: 3px;
+            border: 1px solid rgba(255,255,255,0.15);
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* 총알 궤적(트레이서) */
+        .bullet-tracer {
+            position: absolute;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(251, 191, 36, 0.05), rgba(251, 191, 36, 0.95));
+            transform-origin: 0 50%;
+            pointer-events: none;
+            z-index: 35;
+            animation: tracerFade 0.16s ease-out forwards;
+        }
+        @keyframes tracerFade {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .hit-marker {
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            pointer-events: none;
+            transform: translate(-50%, -50%) scale(0.6);
+            opacity: 1;
+            z-index: 45;
+            animation: hitMarkAnim 0.28s ease-out forwards;
+        }
+        .hit-marker::before, .hit-marker::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 24px; height: 3px;
+            background: #fbbf24;
+            border-radius: 2px;
+            box-shadow: 0 0 6px #ef4444;
+        }
+        .hit-marker::before { transform: translate(-50%, -50%) rotate(45deg); }
+        .hit-marker::after { transform: translate(-50%, -50%) rotate(-45deg); }
+        @keyframes hitMarkAnim {
+            100% { transform: translate(-50%, -50%) scale(1.35); opacity: 0; }
+        }
+
+        /* =========================================================
+           8. 파티클 및 플로팅 텍스트
+           ========================================================= */
+        .spark {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 40;
+            box-shadow: 0 0 5px currentColor;
+        }
+        .floating-text {
+            position: absolute;
+            font-weight: 900;
+            font-size: 1.15rem;
+            pointer-events: none;
+            z-index: 60;
+            transform: translate(-50%, -50%);
+            animation: floatUp 0.85s forwards ease-out;
+            text-shadow: 1px 1px 4px #000, 0 0 8px rgba(0,0,0,0.8);
+            white-space: nowrap;
+        }
+        .floating-text.score { color: var(--point-color); }
+        .floating-text.miss { color: var(--danger-color); font-size: 1.02rem; }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(0.85); }
+            100% { opacity: 0; transform: translate(-50%, -135%) scale(1.08); }
+        }
+
+        /* =========================================================
+           9. 설정 메뉴 (ESC)
+           ========================================================= */
+        .settings-group {
+            margin: 12px 0;
+            text-align: left;
+            width: 100%;
+            max-width: 320px;
+        }
+        .settings-group label { display: block; font-size: 0.92rem; color: var(--olive-light); margin-bottom: 6px; font-weight: bold; }
+        .settings-group input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-color);
+        }
+        .settings-group select {
+            width: 100%;
+            padding: 9px;
+            background: #141813;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.92rem;
+        }
+
+        /* =========================================================
+           10. 초기 타이틀 시작 화면 (무기 룰렛 배경 + 전술 엠블럼)
+           ========================================================= */
+        #title-screen {
+            background: radial-gradient(circle at center, #262e21 0%, #121610 100%);
+            text-align: center;
+        }
+        .roulette-bg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 960px;
+            height: 960px;
+            margin-top: -480px;
+            margin-left: -480px;
+            opacity: 0.08;
+            animation: spinRoulette 28s linear infinite;
+        }
+        @keyframes spinRoulette {
+            100% { transform: rotate(360deg); }
+        }
+        .title-emblem {
+            width: 106px;
+            height: 106px;
+            margin: 0 auto 14px auto;
+            filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.45));
+        }
+        .edu-tag {
+            font-size: 0.88rem;
+            color: var(--accent-color);
+            letter-spacing: 3px;
+            margin-bottom: 6px;
+            font-weight: 800;
+            font-family: 'Courier New', monospace;
+        }
+        .title-feature-pills {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 22px 0 34px 0;
+            flex-wrap: wrap;
+        }
+        .feature-pill {
+            background: rgba(37, 44, 33, 0.85);
+            border: 1px solid var(--border-color);
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 0.86rem;
+            color: #e5e7eb;
+        }
+        .feature-pill strong { color: var(--point-color); }
+        
+        .start-hero-btn {
+            font-size: 1.5rem;
+            padding: 15px 56px;
+            border-radius: 8px;
+            letter-spacing: 3px;
+            animation: pulseBtn 2s infinite;
+        }
+        @keyframes pulseBtn {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65); }
+            70% { box-shadow: 0 0 0 15px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        
+        /* =========================================================
+           11. READY 준비 시간 오버레이
+           ========================================================= */
+        #ready-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 80;
+            pointer-events: none;
+        }
+        .ready-text {
+            font-size: 4.5rem;
+            font-weight: 900;
+            color: var(--point-color);
+            text-shadow: 0 0 20px rgba(245, 158, 11, 0.8), 3px 3px 6px #000;
+            animation: readyPulse 0.8s infinite alternate;
+            letter-spacing: 4px;
+        }
+        @keyframes readyPulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-shell">
+    <!-- =========================================================
+         1단계: 초기 타이틀 시작 화면
+         ========================================================= -->
+    <section id="title-screen" class="overlay-screen active">
+        <div style="position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0;">
+            <svg class="roulette-bg" viewBox="0 0 500 500" aria-hidden="true">
+                <defs>
+                    <g id="wpn-sniper">
+                        <path d="M0,10 L30,10 L35,15 L70,15 L70,12 L100,12 L105,14 L130,14 L130,16 L100,16 L80,20 L40,20 L30,25 L0,25 Z" fill="#a3b18a"/>
+                        <rect x="45" y="6" width="30" height="5" fill="#f59e0b"/>
+                    </g>
+                    <g id="wpn-ar">
+                        <path d="M0,10 L25,10 L30,15 L80,15 L80,12 L110,12 L110,16 L80,16 L75,22 L40,22 L35,28 L25,28 L25,22 L0,22 Z" fill="#a3b18a"/>
+                        <path d="M45,5 L65,5 L65,10 L45,10 Z" fill="#f59e0b"/>
+                        <rect x="85" y="16" width="5" height="8" fill="#a3b18a"/>
+                    </g>
+                    <g id="wpn-smg">
+                        <path d="M0,10 L20,10 L20,25 L10,25 L10,20 L0,20 Z" fill="#a3b18a"/>
+                        <path d="M22,10 L60,10 L60,15 L80,15 L80,18 L60,18 L55,25 L45,25 L45,18 L22,18 Z" fill="#a3b18a"/>
+                        <rect x="30" y="4" width="20" height="5" fill="#f59e0b"/>
+                    </g>
+                </defs>
+                <g transform="translate(250, 250)">
+                    <g transform="rotate(0) translate(100, -15)"><use href="#wpn-sniper"/></g>
+                    <g transform="rotate(60) translate(100, -15)"><use href="#wpn-ar"/></g>
+                    <g transform="rotate(120) translate(100, -15)"><use href="#wpn-smg"/></g>
+                    <g transform="rotate(180) translate(100, -15)"><use href="#wpn-sniper"/></g>
+                    <g transform="rotate(240) translate(100, -15)"><use href="#wpn-ar"/></g>
+                    <g transform="rotate(300) translate(100, -15)"><use href="#wpn-smg"/></g>
+                </g>
+            </svg>
+        </div>
+
+        <div style="position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center;">
+            <div class="edu-tag">TACTICAL SCIENCE RANGE // CHEM-01</div>
+
+            <!-- 밀리터리 스코프 + 원자 엠블럼 -->
+            <svg class="title-emblem" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="42" fill="rgba(20, 24, 19, 0.9)" stroke="#f59e0b" stroke-width="2.5"/>
+                <circle cx="50" cy="50" r="34" fill="none" stroke="#586943" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <ellipse cx="50" cy="50" rx="13" ry="34" fill="none" stroke="#a3b18a" stroke-width="1.8" transform="rotate(30 50 50)"/>
+                <ellipse cx="50" cy="50" rx="13" ry="34" fill="none" stroke="#a3b18a" stroke-width="1.8" transform="rotate(90 50 50)"/>
+                <ellipse cx="50" cy="50" rx="13" ry="34" fill="none" stroke="#a3b18a" stroke-width="1.8" transform="rotate(150 50 50)"/>
+                <circle cx="50" cy="50" r="6" fill="#ef4444"/>
+                <line x1="8" y1="50" x2="34" y2="50" stroke="#f59e0b" stroke-width="2"/>
+                <line x1="66" y1="50" x2="92" y2="50" stroke="#f59e0b" stroke-width="2"/>
+                <line x1="50" y1="8" x2="50" y2="34" stroke="#f59e0b" stroke-width="2"/>
+                <line x1="50" y1="66" x2="50" y2="92" stroke="#f59e0b" stroke-width="2"/>
+            </svg>
+
+            <h1 class="main-title">원소 기호<br><span>스나이퍼</span></h1>
+            
+            <div class="title-feature-pills">
+                <span class="feature-pill">🎯 <strong>1~9번</strong> 원소 기호 탄환</span>
+                <span class="feature-pill">🪖 <strong>4개 레인</strong> 전술 인체 표적</span>
+                <span class="feature-pill">⚙️ <strong>ESC</strong> 감도 & 조준점 설정</span>
+            </div>
+
+            <button id="btn-enter-lobby" class="main-btn start-hero-btn">START</button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         2단계: 난이도 선택 창
+         ========================================================= -->
+    <section id="difficulty-screen" class="overlay-screen">
+        <h1 class="main-title" style="font-size: 1.85rem;">사격 훈련 난이도 선택</h1>
+        <p style="margin-bottom: 14px; color: var(--olive-light); font-size: 0.9rem;">훈련 수준을 선택하고 최고 기록을 확인하세요.</p>
+        
+        <div class="diff-cards">
+            <div class="diff-card selected" data-diff="easy">
+                <h3>쉬움 (EASY)</h3>
+                <p>기초 원소 9종<br>표적 유지: 10초</p>
+            </div>
+            <div class="diff-card" data-diff="normal">
+                <h3>보통 (NORMAL)</h3>
+                <p>중급 원소 9종<br>표적 유지: 8초</p>
+            </div>
+            <div class="diff-card" data-diff="hard">
+                <h3>어려움 (HARD)</h3>
+                <p>금속/할로젠 9종<br>표적 유지: 6초</p>
+            </div>
+        </div>
+
+        <!-- 선택된 난이도 전용 1~3등 순위 보드 -->
+        <div class="leaderboard-panel" id="lobby-leaderboard">
+            <div class="lb-title">🏆 <span id="lb-diff-label">쉬움</span> 난이도 최고 기록 (1~3등)</div>
+            <div class="lb-grid header">
+                <div class="lb-col center">순위</div>
+                <div class="lb-col left">점수</div>
+                <div class="lb-col right">명중률</div>
+                <div class="lb-col right">명중수</div>
+            </div>
+            <div id="lobby-lb-content"></div>
+        </div>
+
+        <div style="background: rgba(16, 20, 15, 0.75); padding: 11px 14px; border-radius: 6px; border: 1px dashed var(--border-color); margin-bottom: 14px; font-size: 0.84rem; max-width: 480px;">
+            <ul style="padding-left: 18px; color: #d1d5db; line-height: 1.48;">
+                <li>4개의 사격 레인(<strong>LANE 01~04</strong>)에 등장하는 인체 표적의 <strong>원소 이름</strong>을 확인하세요.</li>
+                <li>하단 탄창에서 일치하는 <strong>원소 기호 탄환</strong>을 <strong>클릭</strong> 또는 <strong>숫자키(1~9)</strong>로 장전합니다.</li>
+                <li>표적의 머리나 몸통을 조준해 <strong>클릭으로 사격</strong>합니다.</li>
+                <li style="color: var(--danger-color);">오답 탄환 사격 또는 시간 초과 시 <strong>-50점</strong> 감점됩니다.</li>
+            </ul>
+        </div>
+
+        <div style="display: flex; gap: 12px;">
+            <button id="btn-back-title" class="main-btn outline">← 시작 화면</button>
+            <button id="btn-start-game" class="main-btn">🎯 게임 시작 (훈련 개시)</button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         3단계: 메인 게임 UI (HUD, 4칸 분할 사격장, 탄창)
+         ========================================================= -->
+    <div id="game-ui">
+        <div class="hud-top">
+            <div class="hud-stat">⏳ 남은 시간: <span id="hud-time" class="val">60</span>s</div>
+            <button id="btn-pause" class="hud-btn">⚙️ ESC (설정)</button>
+            <div class="hud-stat">🎖️ 점수: <span id="hud-score" class="val score">0</span></div>
+        </div>
+
+        <div id="shooting-range">
+            <!-- 전술 배경 & 거리 표지 -->
+            <div class="range-backdrop">
+                <div class="range-horizon"></div>
+                <div class="range-dist-tag" style="top: 14%;">200M</div>
+                <div class="range-dist-tag" style="top: 40%;">150M</div>
+                <div class="range-dist-tag" style="top: 68%;">100M</div>
+            </div>
+
+            <!-- 4개 레인(칸) 구분선 & 엄폐물 -->
+            <div class="range-lanes">
+                <div class="range-lane"><span class="lane-badge">LANE 01</span><div class="lane-bunker"></div></div>
+                <div class="range-lane"><span class="lane-badge">LANE 02</span><div class="lane-bunker"></div></div>
+                <div class="range-lane"><span class="lane-badge">LANE 03</span><div class="lane-bunker"></div></div>
+                <div class="range-lane"><span class="lane-badge">LANE 04</span><div class="lane-bunker"></div></div>
+            </div>
+
+            <!-- 사람 모양 표적들이 배치되는 레이어 -->
+            <div id="targets-layer"></div>
+            
+            <!-- READY 준비 텍스트 -->
+            <div id="ready-overlay" style="display: none;">
+                <div class="ready-text">READY?</div>
+            </div>
+
+            <!-- 조준점 (크로스헤어) -->
+            <div id="crosshair">
+                <div class="ch-ring"></div>
+                <div class="ch-line ch-h left"></div>
+                <div class="ch-line ch-h right"></div>
+                <div class="ch-line ch-v top"></div>
+                <div class="ch-line ch-v bottom"></div>
+                <div class="ch-dot"></div>
+                <div class="ch-tag" id="ch-loaded-tag">H</div>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="magazine-rack" id="mag-rack"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         설정 및 일시정지 메뉴 (ESC)
+         ========================================================= -->
+    <section id="pause-menu" class="overlay-screen">
+        <h2 class="main-title" style="font-size: 1.9rem;">전술 장비 설정 (ESC)</h2>
+        
+        <div class="settings-group">
+            <label>수평 감도 (X축) : <span id="sens-x-val">1.0</span></label>
+            <input type="range" id="sens-x" min="0.2" max="3.0" step="0.1" value="1.0">
+        </div>
+        <div class="settings-group">
+            <label>수직 감도 (Y축) : <span id="sens-y-val">1.0</span></label>
+            <input type="range" id="sens-y" min="0.2" max="3.0" step="0.1" value="1.0">
+        </div>
+        <div class="settings-group">
+            <label>조준점 (크로스헤어) 색상</label>
+            <select id="ch-color-sel">
+                <option value="#22c55e">홀로그램 그린 (기본)</option>
+                <option value="#ef4444">레드 도트</option>
+                <option value="#f59e0b">전술 앰버 골드</option>
+                <option value="#38bdf8">아이스 블루</option>
+                <option value="#ffffff">화이트</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 14px; margin-top: 22px;">
+            <button id="btn-resume" class="main-btn">▶ 훈련 재개</button>
+            <button id="btn-quit" class="main-btn outline" style="color: var(--danger-color); border-color: var(--danger-color);">메인 화면으로</button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         결과 화면
+         ========================================================= -->
+    <section id="result-screen" class="overlay-screen">
+        <h2 class="main-title" style="font-size: 2.2rem;">사격 훈련 종료</h2>
+        
+        <div style="font-size: 1.1rem; margin: 12px 0; line-height: 1.6; text-align: center;">
+            <p>최종 점수: <strong id="res-score" style="color: var(--point-color); font-size: 1.75rem;">0</strong> 점</p>
+            <p style="color: #d1d5db; margin-top: 4px;">명중 / 사격: <span id="res-hits">0</span> / <span id="res-shots">0</span></p>
+            <p style="color: #d1d5db;">명중률: <strong id="res-acc" style="color: #fff;">0</strong>%</p>
+            <p id="res-new-record" style="color: var(--point-color); font-weight: bold; font-size: 1.25rem; margin-top: 10px; display: none;">🏆 신기록 달성!</p>
+        </div>
+
+        <div class="leaderboard-panel">
+            <div class="lb-title">현재 난이도 1~3등 기록</div>
+            <div class="lb-grid header">
+                <div class="lb-col center">순위</div>
+                <div class="lb-col left">점수</div>
+                <div class="lb-col right">명중률</div>
+                <div class="lb-col right">명중수</div>
+            </div>
+            <div id="res-lb-content"></div>
+        </div>
+
+        <button id="btn-back-lobby" class="main-btn">난이도 선택으로 복귀</button>
+    </section>
+</div>
+
+<script>
+    /* =========================================================================
+       1. 과학 개념 원소 데이터 및 게임 상태
+       ========================================================================= */
+    const GAME_DATA = {
+        easy: {
+            time: 10.0, // 표적 유지 시간: 10초
+            elements: [
+                { symbol: 'H', name: '수소' }, { symbol: 'He', name: '헬륨' }, { symbol: 'C', name: '탄소' },
+                { symbol: 'N', name: '질소' }, { symbol: 'O', name: '산소' }, { symbol: 'Na', name: '나트륨' },
+                { symbol: 'Mg', name: '마그네슘' }, { symbol: 'Al', name: '알루미늄' }, { symbol: 'Fe', name: '철' }
+            ]
+        },
+        normal: {
+            time: 8.0, // 표적 유지 시간: 8초
+            elements: [
+                { symbol: 'Li', name: '리튬' }, { symbol: 'F', name: '플루오린' }, { symbol: 'Ne', name: '네온' },
+                { symbol: 'Si', name: '규소' }, { symbol: 'P', name: '인' }, { symbol: 'S', name: '황' },
+                { symbol: 'Cl', name: '염소' }, { symbol: 'K', name: '칼륨' }, { symbol: 'Ca', name: '칼슘' }
+            ]
+        },
+        hard: {
+            time: 6.0, // 표적 유지 시간: 6초
+            elements: [
+                { symbol: 'Cu', name: '구리' }, { symbol: 'Zn', name: '아연' }, { symbol: 'Br', name: '브로민' },
+                { symbol: 'Ag', name: '은' }, { symbol: 'Sn', name: '주석' }, { symbol: 'I', name: '아이오딘' },
+                { symbol: 'Ba', name: '바륨' }, { symbol: 'Au', name: '금' }, { symbol: 'Pb', name: '납' }
+            ]
+        }
+    };
+
+    const LANE_COUNT = 4; // 4개 레인으로 사격장 분할 (겹침 방지)
+    let leaderboards = { easy: [], normal: [], hard: [] };
+
+    let state = {
+        screen: 'title',
+        difficulty: 'easy',
+        score: 0,
+        timeLeft: 60,
+        shots: 0,
+        hits: 0,
+        combo: 0,
+        loadedIdx: 0,
+        isPaused: false,
+        isReady: false,
+        readyTime: 2000,
+        gameLoopId: null,
+        lastTime: 0,
+        spawnTimer: 0,
+        targets: []
+    };
+
+    let settings = {
+        sensX: 1.0,
+        sensY: 1.0,
+        chColor: '#22c55e'
+    };
+
+    let cx = 400, cy = 200;
+
+    /* =========================================================================
+       2. 효과음 합성 (버튼/사격 인터랙션 이후 작동)
+       ========================================================================= */
+    let sharedAudioCtx = null;
+    function getAudioCtx() {
+        if (!sharedAudioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) sharedAudioCtx = new AudioContext();
+        }
+        if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume();
+        }
+        return sharedAudioCtx;
+    }
+
+    const sfx = {
+        play: (freq, type, dur, vol) => {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const t = ctx.currentTime;
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                if (type === 'sawtooth') osc.frequency.exponentialRampToValueAtTime(freq * 0.12, t + dur);
+                gain.gain.setValueAtTime(vol, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur);
+            } catch (e) {}
+        },
+        playShoot: () => {
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+
+                // 1. 묵직한 타격감(Thump)을 위한 오실레이터 (저음 펀치감)
+                const osc = ctx.createOscillator();
+                const oscGain = ctx.createGain();
+                osc.type = 'square'; // 더 거친 타격감을 위해 square 파형 사용
+                osc.frequency.setValueAtTime(160, t);
+                osc.frequency.exponentialRampToValueAtTime(30, t + 0.1);
+                oscGain.gain.setValueAtTime(1.5, t);
+                oscGain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+                osc.connect(oscGain);
+                oscGain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.2);
+
+                // 2. 화약 폭발음(Blast)을 위한 노이즈 합성
+                const bufferSize = ctx.sampleRate * 0.4;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.06));
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                // 3. 노이즈 필터링 (총열 내부의 울림을 표현하는 밴드패스 필터)
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass'; 
+                filter.frequency.setValueAtTime(2500, t); 
+                filter.frequency.exponentialRampToValueAtTime(200, t + 0.25);
+                filter.Q.value = 0.8;
+
+                const noiseGain = ctx.createGain();
+                noiseGain.gain.setValueAtTime(2.2, t);
+                noiseGain.gain.exponentialRampToValueAtTime(0.01, t + 0.4);
+
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(ctx.destination);
+                noise.start(t);
+            } catch (e) {}
+        },
+        playTargetHit: () => {
+            try {
+                // 철판(Steel Target)을 맞춘 듯한 경쾌한 '깡!' 금속성 소리
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+                const freqs = [880, 1108, 1318]; 
+                freqs.forEach(freq => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.35, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.4);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.5);
+                });
+            } catch (e) {}
+        },
+        playRicochet: () => {
+            try {
+                // 장갑판에 튕겨나가는 '피융!' (도탄) 소리 (오답 탄환 명중 시)
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(1400, t);
+                osc.frequency.exponentialRampToValueAtTime(200, t + 0.25);
+                gain.gain.setValueAtTime(0.7, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.35);
+            } catch (e) {}
+        },
+        playError: () => {
+            try {
+                // 과녁을 시간 초과로 놓쳤을 때 울리는 둔탁한 버저 소리
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const t = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, t);
+                osc.frequency.exponentialRampToValueAtTime(100, t + 0.2);
+                gain.gain.setValueAtTime(0.4, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.25);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.3);
+            } catch (e) {}
+        },
+        playLoad: () => sfx.play(620, 'sine', 0.05, 0.18)
+    };
+
+    function flashScreen(type) {
+        const shell = document.getElementById('game-shell');
+        const color = type === 'hit' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(239, 68, 68, 0.32)';
+        const overlay = document.createElement('div');
+        overlay.style.position = 'absolute';
+        overlay.style.inset = '0';
+        overlay.style.backgroundColor = color;
+        overlay.style.zIndex = '30';
+        overlay.style.pointerEvents = 'none';
+        shell.appendChild(overlay);
+        setTimeout(() => overlay.remove(), 60);
+    }
+
+    /* =========================================================================
+       3. 화면 전환 및 난이도별 1~3등 순위 관리
+       ========================================================================= */
+    function qs(sel) { return document.querySelector(sel); }
+    function switchScreen(id) {
+        document.querySelectorAll('.overlay-screen').forEach(el => el.classList.remove('active'));
+        if (id) {
+            const el = qs(`#${id}`);
+            if (el) el.classList.add('active');
+        }
+    }
+
+    function addRecord(diff, score, acc, hits) {
+        const list = leaderboards[diff];
+        const record = { score, acc, hits };
+        list.push(record);
+        list.sort((a, b) => b.score - a.score || b.acc - a.acc);
+        if (list.length > 3) list.length = 3;
+        return list.indexOf(record);
+    }
+
+    function renderLeaderboardGrid(diff, containerId, highlightIdx = -1) {
+        const container = qs(`#${containerId}`);
+        container.innerHTML = '';
+        const list = leaderboards[diff];
+        const medals = ['🥇 1등', '🥈 2등', '🥉 3등'];
+        
+        if (list.length === 0) {
+            container.innerHTML = `<div style="text-align:center; padding:12px; color:var(--olive-light); font-size:0.85rem;">아직 기록된 훈련 점수가 없습니다.</div>`;
+            return;
+        }
+
+        list.forEach((rec, idx) => {
+            const isHighlight = idx === highlightIdx ? 'highlight' : '';
+            const html = `
+                <div class="lb-row ${isHighlight}">
+                    <div class="lb-col center">${medals[idx]}</div>
+                    <div class="lb-col left">${rec.score}점</div>
+                    <div class="lb-col right">${rec.acc}%</div>
+                    <div class="lb-col right">${rec.hits}회</div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+        });
+    }
+
+    function renderLeaderboardPanel() {
+        const diffStr = state.difficulty === 'easy' ? '쉬움' : state.difficulty === 'normal' ? '보통' : '어려움';
+        qs('#lb-diff-label').innerText = diffStr;
+        renderLeaderboardGrid(state.difficulty, 'lobby-lb-content');
+    }
+
+    /* =========================================================================
+       4. 하단 1~9번 탄창 장전 시스템
+       ========================================================================= */
+    function buildMagazineSlots() {
+        const rack = qs('#mag-rack');
+        rack.innerHTML = '';
+        const items = GAME_DATA[state.difficulty].elements;
+        items.forEach((item, idx) => {
+            const el = document.createElement('div');
+            el.className = 'mag-slot';
+            el.dataset.idx = idx;
+            el.innerHTML = `
+                <span class="mag-key">${idx + 1}</span>
+                <span class="mag-symbol">${item.symbol}</span>
+            `;
+            el.addEventListener('mousedown', (e) => { e.stopPropagation(); loadMagazine(idx); });
+            el.addEventListener('touchstart', (e) => { e.stopPropagation(); loadMagazine(idx); }, { passive: false });
+            rack.appendChild(el);
+        });
+        loadMagazine(0);
+    }
+
+    function loadMagazine(idx) {
+        state.loadedIdx = idx;
+        const slots = document.querySelectorAll('.mag-slot');
+        slots.forEach(s => s.classList.remove('active'));
+        if (slots[idx]) slots[idx].classList.add('active');
+        
+        const symbol = GAME_DATA[state.difficulty].elements[idx].symbol;
+        qs('#ch-loaded-tag').innerText = symbol;
+        sfx.playLoad();
+    }
+
+    function updateHudDisplay() {
+        qs('#hud-time').innerText = Math.max(0, Math.ceil(state.timeLeft));
+        qs('#hud-score').innerText = state.score;
+    }
+
+    /* =========================================================================
+       5. 사람 모양 표적 생성 & 4개 레인(칸) 비겹침 배치
+       ========================================================================= */
+    function createHumanTargetSVG() {
+        return `
+            <svg class="target-silhouette" viewBox="0 0 80 130" aria-hidden="true">
+                <!-- 전술 헬멧 및 머리 -->
+                <path d="M27,20 C27,8 53,8 53,20 L54,25 L26,25 Z" fill="#4b5542" stroke="#d6d3d1" stroke-width="2"/>
+                <rect x="28" y="24" width="24" height="13" rx="6" fill="#9ca3af" stroke="#e5e7eb" stroke-width="1.8"/>
+                <!-- 목 -->
+                <rect x="34" y="36" width="12" height="7" fill="#6b7280"/>
+                <!-- 어깨 및 상체 전술 표적판 -->
+                <path d="M12,56 C12,45 22,42 34,42 L46,42 C58,42 68,45 68,56 L64,124 L16,124 Z"
+                      fill="#525c48" stroke="#e7e5e4" stroke-width="2.2"/>
+                <!-- 방탄 조끼 디테일 라인 -->
+                <path d="M23,44 L23,118 M57,44 L57,118 M23,66 L57,66" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+                <!-- 가슴 조준 동심원 과녁 -->
+                <circle cx="40" cy="78" r="20" fill="rgba(20, 24, 19, 0.55)" stroke="#f8fafc" stroke-width="1.8"/>
+                <circle cx="40" cy="78" r="12" fill="none" stroke="#f59e0b" stroke-width="2"/>
+                <circle cx="40" cy="78" r="5" fill="#ef4444"/>
+            </svg>
+        `;
+    }
+
+    function spawnTarget() {
+        // 비어 있는 레인(0~3)만 찾아서 배치하므로 과녁끼리 절대 겹치지 않음
+        const occupiedLanes = new Set(state.targets.map(t => t.laneIndex));
+        const freeLanes = [];
+        for (let i = 0; i < LANE_COUNT; i++) {
+            if (!occupiedLanes.has(i)) freeLanes.push(i);
+        }
+        if (freeLanes.length === 0) return;
+
+        const laneIndex = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+
+        const rangeEl = qs('#shooting-range');
+        const rangeW = rangeEl.clientWidth || 794;
+        const rangeH = rangeEl.clientHeight || 460;
+
+        const targetW = 76;
+        const targetH = 124;
+
+        // 해당 칸(laneIndex) 내부 좌우 경계 계산
+        const laneW = rangeW / LANE_COUNT;
+        const lanePad = 12;
+        const minX = laneIndex * laneW + lanePad;
+        const maxX = Math.max(minX, (laneIndex + 1) * laneW - targetW - lanePad);
+        const x = minX + Math.random() * (maxX - minX);
+
+        // 레인별 깊이감을 주는 세로 위치 (하단 명찰 공간 40px 확보)
+        const minY = Math.max(34, rangeH * 0.14);
+        const maxY = Math.max(minY + 10, rangeH - targetH - 44);
+        const y = minY + Math.random() * (maxY - minY);
+
+        // 현재 화면에 나와있는 원소와 가급적 겹치지 않게 선택
+        const allEls = GAME_DATA[state.difficulty].elements;
+        const activeSymbols = new Set(state.targets.filter(t => t.status === 'alive').map(t => t.element.symbol));
+        const candidates = allEls.filter(el => !activeSymbols.has(el.symbol));
+        const pool = candidates.length > 0 ? candidates : allEls;
+        const rEl = pool[Math.floor(Math.random() * pool.length)];
+
+        const targetId = 'tgt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+        const tDiv = document.createElement('div');
+        tDiv.className = 'target-wrapper';
+        tDiv.id = targetId;
+        tDiv.style.left = `${x}px`;
+        tDiv.style.top = `${y}px`;
+
+        tDiv.innerHTML = `
+            ${createHumanTargetSVG()}
+            <div class="target-label">${rEl.name}</div>
+            <div class="target-timer-bar"><div class="target-timer-fill"></div></div>
+        `;
+
+        qs('#targets-layer').appendChild(tDiv);
+
+        requestAnimationFrame(() => {
+            tDiv.classList.add('alive');
+        });
+
+        // 칸 내부에서만 좌우로 순찰 이동
+        const baseSpeed = state.difficulty === 'easy' ? 16 : state.difficulty === 'normal' ? 28 : 42;
+        const vx = (Math.random() < 0.5 ? 1 : -1) * (baseSpeed + Math.random() * 14);
+
+        state.targets.push({
+            id: targetId,
+            laneIndex: laneIndex,
+            domEl: tDiv,
+            element: rEl,
+            x: x,
+            y: y,
+            width: targetW,
+            height: targetH,
+            minX: minX,
+            maxX: maxX,
+            vx: vx,
+            maxTime: GAME_DATA[state.difficulty].time * 1000,
+            remainingMs: GAME_DATA[state.difficulty].time * 1000,
+            status: 'alive'
+        });
+    }
+
+    function removeTargetById(id) {
+        const idx = state.targets.findIndex(t => t.id === id);
+        if (idx > -1) {
+            const t = state.targets[idx];
+            if (t.domEl && t.domEl.parentNode) t.domEl.parentNode.removeChild(t.domEl);
+            state.targets.splice(idx, 1);
+        }
+    }
+
+    function updateTargets(dtMs) {
+        for (let i = state.targets.length - 1; i >= 0; i--) {
+            const t = state.targets[i];
+            if (t.status !== 'alive') continue;
+
+            t.remainingMs -= dtMs;
+
+            if (t.domEl) {
+                const fill = t.domEl.querySelector('.target-timer-fill');
+                if (fill) {
+                    const pct = Math.max(0, (t.remainingMs / t.maxTime) * 100);
+                    fill.style.width = `${pct}%`;
+                    if (pct < 30) fill.style.background = 'var(--danger-color)';
+                }
+            }
+
+            // 자신의 레인(칸) 경계 안에서만 이동
+            if (t.maxX > t.minX) {
+                t.x += t.vx * (dtMs / 1000);
+                if (t.x <= t.minX) {
+                    t.x = t.minX;
+                    t.vx = Math.abs(t.vx);
+                } else if (t.x >= t.maxX) {
+                    t.x = t.maxX;
+                    t.vx = -Math.abs(t.vx);
+                }
+                if (t.domEl) t.domEl.style.left = `${t.x}px`;
+            }
+
+            // 시간 초과 시 감점 (-50점)
+            if (t.remainingMs <= 0) {
+                t.status = 'retracting';
+                if (t.domEl) {
+                    t.domEl.classList.remove('alive');
+                    t.domEl.classList.add('retracting');
+                }
+                state.combo = 0;
+                state.score -= 50;
+
+                sfx.playError(); // 과녁 놓침 사운드(경고 버저) 추가
+
+                const centerX = t.x + t.width / 2;
+                const centerY = t.y + t.height * 0.45;
+                spawnFloatingPopup(centerX, centerY, '-50 (시간 초과)', 'miss');
+
+                updateHudDisplay();
+                const expiredId = t.id;
+                setTimeout(() => removeTargetById(expiredId), 300);
+            }
+        }
+    }
+
+    /* =========================================================================
+       6. 사격 판정 (인체 실루엣 전체 정밀 히트박스) & 특수 효과
+       ========================================================================= */
+    function spawnTracer(toX, toY) {
+        const range = qs('#shooting-range');
+        const startX = range.clientWidth / 2;
+        const startY = range.clientHeight;
+        const dx = toX - startX;
+        const dy = toY - startY;
+        const len = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+        const tracer = document.createElement('div');
+        tracer.className = 'bullet-tracer';
+        tracer.style.left = `${startX}px`;
+        tracer.style.top = `${startY}px`;
+        tracer.style.width = `${len}px`;
+        tracer.style.transform = `rotate(${angle}deg)`;
+        qs('#targets-layer').appendChild(tracer);
+        setTimeout(() => tracer.remove(), 170);
+    }
+
+    function spawnSparks(x, y, color) {
+        const layer = qs('#targets-layer');
+        for (let i = 0; i < 6; i++) {
+            const spark = document.createElement('div');
+            spark.className = 'spark';
+            spark.style.color = color;
+            spark.style.backgroundColor = color;
+            spark.style.left = `${x}px`;
+            spark.style.top = `${y}px`;
+            layer.appendChild(spark);
+
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 32 + 10;
+            const tx = Math.cos(angle) * dist;
+            const ty = Math.sin(angle) * dist - 18;
+
+            spark.animate([
+                { transform: 'translate(0,0) scale(1)', opacity: 1 },
+                { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
+            ], { duration: 280, easing: 'ease-out' });
+
+            setTimeout(() => spark.remove(), 290);
+        }
+    }
+
+    function spawnFloatingPopup(x, y, text, type) {
+        const pop = document.createElement('div');
+        pop.className = `floating-text ${type}`;
+        pop.innerText = text;
+        pop.style.left = `${x}px`;
+        pop.style.top = `${y}px`;
+        qs('#targets-layer').appendChild(pop);
+        setTimeout(() => pop.remove(), 850);
+    }
+
+    function spawnHitMarker(x, y) {
+        const mk = document.createElement('div');
+        mk.className = 'hit-marker';
+        mk.style.left = `${x}px`;
+        mk.style.top = `${y}px`;
+        qs('#targets-layer').appendChild(mk);
+        setTimeout(() => mk.remove(), 290);
+    }
+
+    function triggerTargetRicochet(t) {
+        if (!t.domEl) return;
+        t.domEl.animate([
+            { transform: 'translateY(0) rotate(0deg)' },
+            { transform: 'translateY(0) rotate(-6deg)' },
+            { transform: 'translateY(0) rotate(6deg)' },
+            { transform: 'translateY(0) rotate(0deg)' }
+        ], { duration: 140, iterations: 2 });
+    }
+
+    function isPointInsideHumanTarget(px, py, t) {
+        // 표적의 실제 시각적 영역: 가로 [t.x, t.x + t.width], 세로 [t.y, t.y + t.height]
+        const centerX = t.x + t.width / 2;
+
+        // 1) 머리/헬멧 영역 판정 (여유 반경 포함)
+        const headCenterY = t.y + 21;
+        const headDx = px - centerX;
+        const headDy = py - headCenterY;
+        if (headDx * headDx + headDy * headDy <= 22 * 22) {
+            return true;
+        }
+
+        // 2) 어깨 및 상·하체 몸통 + 하단 명찰 영역 판정
+        const padX = 4;
+        const bodyLeft = t.x - padX;
+        const bodyRight = t.x + t.width + padX;
+        const bodyTop = t.y + 32;
+        const bodyBottom = t.y + t.height + 28; // 명찰 영역까지 관대하게 허용
+
+        return px >= bodyLeft && px <= bodyRight && py >= bodyTop && py <= bodyBottom;
+    }
+
+    function processShot() {
+        if (state.screen !== 'play' || state.isPaused || state.isReady) return;
+
+        state.shots++;
+        sfx.playShoot();
+
+        const shell = qs('#game-shell');
+        shell.style.transform = 'translate(0px, 3px)';
+        setTimeout(() => { shell.style.transform = 'none'; }, 50);
+
+        const shootX = cx;
+        const shootY = cy;
+
+        // 총알 궤적 및 탄착 불꽃 표시
+        spawnTracer(shootX, shootY);
+        spawnSparks(shootX, shootY, '#d6d3d1');
+
+        const loadedEl = GAME_DATA[state.difficulty].elements[state.loadedIdx];
+
+        let hitTarget = null;
+        for (let i = 0; i < state.targets.length; i++) {
+            const t = state.targets[i];
+            if (t.status !== 'alive') continue;
+
+            if (isPointInsideHumanTarget(shootX, shootY, t)) {
+                hitTarget = t;
+                break;
+            }
+        }
+
+        if (hitTarget) {
+            if (hitTarget.element.symbol === loadedEl.symbol) {
+                // 정답 탄환 명중!
+                state.hits++;
+                state.combo++;
+                // 콤보 보너스: 2연속부터 10점, 20점... 식으로 증가
+                const comboBonus = (state.combo - 1) * 10;
+                const gained = 100 + comboBonus;
+                state.score += gained;
+
+                hitTarget.status = 'knockdown';
+                if (hitTarget.domEl) {
+                    hitTarget.domEl.classList.remove('alive');
+                    hitTarget.domEl.classList.add('knockdown');
+                }
+
+                sfx.playTargetHit();
+                flashScreen('hit');
+                spawnHitMarker(shootX, shootY);
+                spawnSparks(shootX, shootY, '#fbbf24');
+                
+                let popupText = `+${gained} (${loadedEl.symbol})`;
+                if (state.combo >= 2) {
+                    popupText += ` 🔥 ${state.combo} COMBO!`;
+                }
+                spawnFloatingPopup(shootX, shootY - 22, popupText, 'score');
+
+                const knockedId = hitTarget.id;
+                setTimeout(() => removeTargetById(knockedId), 320);
+            } else {
+                // 오답 탄환 명중 감점 (-50점)
+                state.combo = 0;
+                state.score -= 50;
+                sfx.playRicochet();
+                flashScreen('error');
+                spawnSparks(shootX, shootY, '#ef4444');
+                spawnFloatingPopup(
+                    shootX,
+                    shootY - 22,
+                    `-50! (${loadedEl.symbol} ≠ ${hitTarget.element.name})`,
+                    'miss'
+                );
+                
+                hitTarget.status = 'retracting';
+                if (hitTarget.domEl) {
+                    hitTarget.domEl.classList.remove('alive');
+                    hitTarget.domEl.classList.add('retracting');
+                }
+                const wrongId = hitTarget.id;
+                setTimeout(() => removeTargetById(wrongId), 300);
+            }
+        } else {
+            state.combo = 0;
+        }
+
+        updateHudDisplay();
+    }
+
+    function gameLoop(timestamp) {
+        if (!state.lastTime) state.lastTime = timestamp;
+        const dt = timestamp - state.lastTime;
+        state.lastTime = timestamp;
+
+        if (state.screen === 'play' && !state.isPaused) {
+            if (state.isReady) {
+                state.readyTime -= dt;
+                if (state.readyTime <= 0) {
+                    state.isReady = false;
+                    qs('#ready-overlay').style.display = 'none';
+                    spawnTarget();
+                    spawnTarget();
+                }
+            } else {
+                state.timeLeft -= dt / 1000;
+                if (state.timeLeft <= 0) {
+                    endGame();
+                    return;
+                }
+
+                state.spawnTimer += dt;
+                if (state.spawnTimer > 1200) { // 과녁 등장 간격을 1.2초로 단축 (더 자주 등장)
+                    if (state.targets.filter(t => t.status === 'alive').length < LANE_COUNT) {
+                        spawnTarget();
+                    }
+                    state.spawnTimer = 0;
+                }
+
+                updateTargets(dt);
+            }
+            updateHudDisplay();
+        }
+
+        state.gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function startGame() {
+        // 게임 시작 시 1~9번 슬롯에 들어갈 원소 순서를 무작위로 섞음
+        shuffleArray(GAME_DATA[state.difficulty].elements);
+
+        state.screen = 'play';
+        state.score = 0;
+        state.timeLeft = 60;
+        state.shots = 0;
+        state.hits = 0;
+        state.combo = 0;
+        state.targets.forEach(t => { if (t.domEl && t.domEl.parentNode) t.domEl.parentNode.removeChild(t.domEl); });
+        state.targets = [];
+        state.spawnTimer = 0;
+        state.isPaused = false;
+        state.isReady = true;
+        state.readyTime = 2000;
+        state.lastTime = 0;
+
+        qs('#ready-overlay').style.display = 'flex';
+
+        switchScreen('');
+        buildMagazineSlots();
+        updateHudDisplay();
+
+        const range = qs('#shooting-range');
+        cx = range.clientWidth / 2;
+        cy = range.clientHeight / 2;
+        updateCrosshair();
+
+        if (state.gameLoopId) cancelAnimationFrame(state.gameLoopId);
+        state.gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+        state.screen = 'result';
+        cancelAnimationFrame(state.gameLoopId);
+        switchScreen('result-screen');
+        if (document.pointerLockElement) {
+            try { document.exitPointerLock(); } catch (e) {}
+        }
+
+        qs('#res-score').innerText = state.score;
+        qs('#res-shots').innerText = state.shots;
+        qs('#res-hits').innerText = state.hits;
+        const acc = state.shots > 0 ? Math.round((state.hits / state.shots) * 100) : 0;
+        qs('#res-acc').innerText = acc;
+
+        const rankIdx = addRecord(state.difficulty, state.score, acc, state.hits);
+        const newRecEl = qs('#res-new-record');
+        newRecEl.style.display = rankIdx !== -1 ? 'block' : 'none';
+
+        renderLeaderboardGrid(state.difficulty, 'res-lb-content', rankIdx);
+    }
+
+    function togglePause() {
+        if (state.screen !== 'play') return;
+        state.isPaused = !state.isPaused;
+        if (state.isPaused) {
+            if (document.pointerLockElement) {
+                try { document.exitPointerLock(); } catch (e) {}
+            }
+            switchScreen('pause-menu');
+        } else {
+            switchScreen('');
+            state.lastTime = performance.now();
+        }
+    }
+
+    /* =========================================================================
+       7. 조준 및 사격 입력 이벤트 (마우스/터치/키보드)
+       ========================================================================= */
+    function updateCrosshair() {
+        const ch = qs('#crosshair');
+        ch.style.left = `${cx}px`;
+        ch.style.top = `${cy}px`;
+    }
+
+    document.addEventListener('mousemove', (e) => {
+        if (state.screen === 'play' && !state.isPaused) {
+            const range = qs('#shooting-range');
+            if (document.pointerLockElement === range) {
+                cx += e.movementX * settings.sensX;
+                cy += e.movementY * settings.sensY;
+            } else {
+                // 포인터 잠금이 지원되지 않는 환경(미리보기 창 등)에서도 감도 설정을 적용
+                const rect = range.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const centerX = range.clientWidth / 2;
+                const centerY = range.clientHeight / 2;
+                
+                cx = centerX + (mouseX - centerX) * settings.sensX;
+                cy = centerY + (mouseY - centerY) * settings.sensY;
+            }
+
+            cx = Math.max(0, Math.min(range.clientWidth, cx));
+            cy = Math.max(0, Math.min(range.clientHeight, cy));
+            updateCrosshair();
+        }
+    });
+
+    qs('#shooting-range').addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (state.screen === 'play' && !state.isPaused) {
+            const range = e.currentTarget;
+            
+            if (document.pointerLockElement !== range) {
+                const rect = range.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const centerX = range.clientWidth / 2;
+                const centerY = range.clientHeight / 2;
+                
+                cx = centerX + (mouseX - centerX) * settings.sensX;
+                cy = centerY + (mouseY - centerY) * settings.sensY;
+                cx = Math.max(0, Math.min(range.clientWidth, cx));
+                cy = Math.max(0, Math.min(range.clientHeight, cy));
+                updateCrosshair();
+                
+                if (range.requestPointerLock) {
+                    const p = range.requestPointerLock();
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+            processShot();
+        }
+    });
+
+    qs('#shooting-range').addEventListener('touchstart', (e) => {
+        if (state.screen === 'play' && !state.isPaused) {
+            e.preventDefault();
+            const range = e.currentTarget;
+            const rect = range.getBoundingClientRect();
+            const touchX = e.touches[0].clientX - rect.left;
+            const touchY = e.touches[0].clientY - rect.top;
+            const centerX = range.clientWidth / 2;
+            const centerY = range.clientHeight / 2;
+            
+            cx = centerX + (touchX - centerX) * settings.sensX;
+            cy = centerY + (touchY - centerY) * settings.sensY;
+            cx = Math.max(0, Math.min(range.clientWidth, cx));
+            cy = Math.max(0, Math.min(range.clientHeight, cy));
+            updateCrosshair();
+            
+            processShot();
+        }
+    }, { passive: false });
+
+    document.addEventListener('keydown', (e) => {
+        if (state.screen === 'play') {
+            if (e.key === 'Escape') togglePause();
+            else if (!state.isPaused) {
+                const num = parseInt(e.key, 10);
+                if (num >= 1 && num <= 9) loadMagazine(num - 1);
+            }
+        }
+    });
+
+    qs('#btn-enter-lobby').addEventListener('click', () => {
+        state.screen = 'lobby';
+        switchScreen('difficulty-screen');
+        renderLeaderboardPanel();
+    });
+
+    qs('#btn-back-title').addEventListener('click', () => {
+        state.screen = 'title';
+        switchScreen('title-screen');
+    });
+
+    document.querySelectorAll('.diff-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+            document.querySelectorAll('.diff-card').forEach(c => c.classList.remove('selected'));
+            e.currentTarget.classList.add('selected');
+            state.difficulty = e.currentTarget.dataset.diff;
+            renderLeaderboardPanel();
+        });
+    });
+
+    qs('#btn-start-game').addEventListener('click', startGame);
+    qs('#btn-pause').addEventListener('click', togglePause);
+
+    qs('#sens-x').addEventListener('input', e => {
+        settings.sensX = parseFloat(e.target.value);
+        qs('#sens-x-val').innerText = settings.sensX.toFixed(1);
+    });
+    qs('#sens-y').addEventListener('input', e => {
+        settings.sensY = parseFloat(e.target.value);
+        qs('#sens-y-val').innerText = settings.sensY.toFixed(1);
+    });
+
+    qs('#ch-color-sel').addEventListener('change', e => {
+        settings.chColor = e.target.value;
+        document.documentElement.style.setProperty('--crosshair-color', settings.chColor);
+    });
+
+    qs('#btn-resume').addEventListener('click', () => {
+        togglePause();
+        const range = qs('#shooting-range');
+        if (range.requestPointerLock) {
+            const p = range.requestPointerLock();
+            if (p && p.catch) p.catch(() => {});
+        }
+    });
+
+    qs('#btn-quit').addEventListener('click', () => {
+        state.isPaused = false;
+        cancelAnimationFrame(state.gameLoopId);
+        state.screen = 'lobby';
+        switchScreen('difficulty-screen');
+        renderLeaderboardPanel();
+    });
+
+    qs('#btn-back-lobby').addEventListener('click', () => {
+        state.screen = 'lobby';
+        switchScreen('difficulty-screen');
+        renderLeaderboardPanel();
+    });
+</script>
+</body>
+</html>

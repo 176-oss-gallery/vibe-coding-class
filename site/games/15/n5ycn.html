@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원소 맞추기 - 원소 기호 블록 블라스트</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0b0e17;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      min-height: 640px;
+      background: linear-gradient(180deg, #131829 0%, #0d111d 100%);
+      border: 2px solid #232b45;
+      border-radius: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* 파티클 캔버스 */
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* 화면 전환 */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      z-index: 10;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 1. 시작 화면 */
+    .title-blocks {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .mini-block {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: inset 0 3px 0 rgba(255,255,255,0.35), inset 0 -4px 0 rgba(0,0,0,0.35), 0 8px 16px rgba(0,0,0,0.4);
+      animation: floatBlock 2.4s ease-in-out infinite;
+    }
+
+    .mini-block:nth-child(1) { background: #ef4444; animation-delay: 0s; }
+    .mini-block:nth-child(2) { background: #f59e0b; animation-delay: 0.2s; }
+    .mini-block:nth-child(3) { background: #10b981; animation-delay: 0.4s; }
+    .mini-block:nth-child(4) { background: #3b82f6; animation-delay: 0.6s; }
+    .mini-block:nth-child(5) { background: #a855f7; animation-delay: 0.8s; }
+
+    @keyframes floatBlock {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .game-title {
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #f43f5e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .game-subtitle {
+      font-size: 16px;
+      color: #94a3b8;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    .rules-box {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px 24px;
+      width: 100%;
+      max-width: 520px;
+      margin-bottom: 30px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #e2e8f0;
+    }
+
+    .rules-box li {
+      list-style: none;
+      margin-bottom: 6px;
+    }
+
+    .badge-plus {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .badge-minus {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 16px;
+      padding: 16px 48px;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.3), 0 10px 25px rgba(99, 102, 241, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+    }
+
+    /* 2. 플레이 화면 상단 HUD */
+    .hud {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #171e31;
+      border: 1px solid #283350;
+      border-radius: 16px;
+      padding: 12px 20px;
+      margin-bottom: 14px;
+    }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: 26px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #score-display {
+      color: #38bdf8;
+    }
+
+    #timer-display {
+      color: #fbbf24;
+    }
+
+    #timer-display.urgent {
+      color: #ef4444;
+      animation: pulseUrgent 0.6s infinite alternate;
+    }
+
+    @keyframes pulseUrgent {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .sound-toggle {
+      background: #232d48;
+      border: 1px solid #364469;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .timer-bar-wrap {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    #timer-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #38bdf8, #a855f7);
+      transition: width 0.25s linear;
+    }
+
+    /* 문제 블록 보드 */
+    .board-area {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      min-height: 215px;
+    }
+
+    #element-card {
+      position: relative;
+      width: 340px;
+      height: 145px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+      box-shadow:
+        inset 0 4px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -6px 0 rgba(0, 0, 0, 0.35),
+        0 14px 28px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    /* 블록 블라스트 그리드 무늬 효과 */
+    #element-card::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 2px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      pointer-events: none;
+    }
+
+    .atomic-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(0, 0, 0, 0.25);
+      padding: 3px 12px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    #element-name {
+      font-size: 40px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 입력 슬롯 */
+    .input-slots {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .symbol-slot {
+      width: 68px;
+      height: 68px;
+      background: #161d31;
+      border: 3px solid #334155;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      font-weight: 900;
+      color: #f8fafc;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.5);
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+    }
+
+    .symbol-slot.filled {
+      border-color: #38bdf8;
+      background: #1e293b;
+      transform: scale(1.04);
+    }
+
+    .symbol-slot.correct {
+      border-color: #10b981;
+      background: #064e3b;
+      color: #34d399;
+    }
+
+    .symbol-slot.wrong {
+      border-color: #ef4444;
+      background: #7f1d1d;
+      color: #fca5a5;
+    }
+
+    /* 상태 피드백 & 쿨다운 오버레이 */
+    #feedback-banner {
+      height: 28px;
+      margin-top: 8px;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    #cooldown-overlay {
+      position: absolute;
+      inset: -6px;
+      background: rgba(11, 14, 23, 0.88);
+      backdrop-filter: blur(4px);
+      border-radius: 18px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      border: 2px solid #ef4444;
+      padding: 12px;
+      text-align: center;
+    }
+
+    #cooldown-overlay.active {
+      display: flex;
+    }
+
+    .cooldown-title {
+      color: #f87171;
+      font-size: 20px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .cooldown-answer {
+      color: #fef08a;
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .cooldown-timer {
+      color: #cbd5e1;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* 온스크린 쿼티 키보드 */
+    .keyboard {
+      width: 100%;
+      background: #141a2b;
+      border: 1px solid #25304d;
+      border-radius: 18px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .key-btn {
+      flex: 1;
+      max-width: 64px;
+      height: 48px;
+      background: linear-gradient(180deg, #2b3654 0%, #1f2840 100%);
+      border: 1px solid #3b4970;
+      border-bottom: 4px solid #131929;
+      border-radius: 10px;
+      color: #f1f5f9;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.06s, background 0.1s;
+    }
+
+    .key-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #37456b 0%, #27324f 100%);
+    }
+
+    .key-btn:active:not(:disabled),
+    .key-btn.pressed {
+      transform: translateY(3px);
+      border-bottom-width: 1px;
+    }
+
+    .key-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .key-btn.action-del {
+      max-width: 96px;
+      background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+      border-color: #b91c1c;
+      border-bottom-color: #450a0a;
+      font-size: 15px;
+    }
+
+    .key-btn.action-enter {
+      max-width: 112px;
+      background: linear-gradient(180deg, #059669 0%, #047857 100%);
+      border-color: #10b981;
+      border-bottom-color: #022c22;
+      font-size: 16px;
+    }
+
+    /* 애니메이션 효과 */
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-12px); }
+      40% { transform: translateX(12px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+
+    .shake {
+      animation: shakeCard 0.35s ease;
+    }
+
+    @keyframes blastPop {
+      0% { transform: scale(1); opacity: 1; }
+      40% { transform: scale(1.16); filter: brightness(1.5); }
+      100% { transform: scale(0.2); opacity: 0; }
+    }
+
+    .blast-out {
+      animation: blastPop 0.28s ease-out forwards;
+    }
+
+    /* 3. 결과 화면 */
+    .result-badge {
+      font-size: 56px;
+      margin-bottom: 10px;
+    }
+
+    .result-title {
+      font-size: 34px;
+      font-weight: 900;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    .final-score-card {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 24px 48px;
+      margin: 18px 0 24px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.2);
+    }
+
+    .final-score-label {
+      font-size: 15px;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .final-score-num {
+      font-size: 52px;
+      font-weight: 900;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .stat-pill {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .stat-pill span {
+      color: #fbbf24;
+      font-weight: 900;
+      margin-left: 4px;
+    }
+
+    @media (max-width: 640px) {
+      #game-container {
+        border-radius: 0;
+        border: none;
+        padding: 14px;
+      }
+      .game-title { font-size: 34px; }
+      #element-card { width: 280px; height: 125px; }
+      #element-name { font-size: 34px; }
+      .key-btn { height: 42px; font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- 1. 시작 화면 -->
+    <div id="start-screen" class="screen active">
+      <div class="title-blocks">
+        <div class="mini-block">H</div>
+        <div class="mini-block">He</div>
+        <div class="mini-block">C</div>
+        <div class="mini-block">O</div>
+        <div class="mini-block">Na</div>
+      </div>
+      <h1 class="game-title">원소 맞추기</h1>
+      <p class="game-subtitle">중학교 과학 필수 원소 기호 블록 블라스트 챌린지!</p>
+
+      <ul class="rules-box">
+        <li>🧪 화면의 블록에 나타난 <strong>원소 이름</strong>을 보고 <strong>원소 기호</strong>를 입력하세요.</li>
+        <li>✨ 첫 글자는 <strong>대문자</strong>, 둘째 글자는 <strong>소문자</strong>로 자동 변환됩니다.</li>
+        <li>🎯 정답을 맞히면 <span class="badge-plus">+10,000점</span> 과 함께 블록이 팡! 터집니다.</li>
+        <li>⏳ 틀리면 <span class="badge-minus">-2,000점</span> 감점되고 <strong>2.5초</strong> 동안 대기해야 합니다.</li>
+        <li>⏱️ 제한 시간은 총 <strong>90초</strong>! 화면 키보드나 PC 키보드 모두 사용 가능합니다.</li>
+      </ul>
+
+      <button id="start-btn" class="btn-primary">게임 시작하기</button>
+    </div>
+
+    <!-- 2. 플레이 화면 -->
+    <div id="play-screen" class="screen">
+      <div class="hud">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="score-display" class="hud-value">0</span>
+        </div>
+        <div class="hud-item" style="align-items: center;">
+          <span class="hud-label">남은 시간</span>
+          <span id="timer-display" class="hud-value">90초</span>
+        </div>
+        <button id="sound-btn" class="sound-toggle" type="button">🔊 효과음 켜짐</button>
+      </div>
+
+      <div class="timer-bar-wrap">
+        <div id="timer-bar"></div>
+      </div>
+
+      <div class="board-area">
+        <div id="element-card">
+          <span id="atomic-hint" class="atomic-hint">원자번호 1번 · 비금속</span>
+          <div id="element-name">수소</div>
+        </div>
+
+        <div class="input-slots">
+          <div id="slot-0" class="symbol-slot"></div>
+          <div id="slot-1" class="symbol-slot"></div>
+        </div>
+
+        <div id="feedback-banner"></div>
+
+        <!-- 오답 시 2.5초 쿨다운 오버레이 -->
+        <div id="cooldown-overlay">
+          <div class="cooldown-title">❌ 오답! (-2,000점)</div>
+          <div id="cooldown-answer" class="cooldown-answer">정답은 H 입니다</div>
+          <div id="cooldown-timer" class="cooldown-timer">2.5초 후 다시 입력할 수 있습니다...</div>
+        </div>
+      </div>
+
+      <!-- 화면 온스크린 쿼티 키보드 -->
+      <div id="keyboard" class="keyboard">
+        <div class="kb-row">
+          <button type="button" class="key-btn" data-key="Q">Q</button>
+          <button type="button" class="key-btn" data-key="W">W</button>
+          <button type="button" class="key-btn" data-key="E">E</button>
+          <button type="button" class="key-btn" data-key="R">R</button>
+          <button type="button" class="key-btn" data-key="T">T</button>
+          <button type="button" class="key-btn" data-key="Y">Y</button>
+          <button type="button" class="key-btn" data-key="U">U</button>
+          <button type="button" class="key-btn" data-key="I">I</button>
+          <button type="button" class="key-btn" data-key="O">O</button>
+          <button type="button" class="key-btn" data-key="P">P</button>
+        </div>
+        <div class="kb-row">
+          <button type="button" class="key-btn" data-key="A">A</button>
+          <button type="button" class="key-btn" data-key="S">S</button>
+          <button type="button" class="key-btn" data-key="D">D</button>
+          <button type="button" class="key-btn" data-key="F">F</button>
+          <button type="button" class="key-btn" data-key="G">G</button>
+          <button type="button" class="key-btn" data-key="H">H</button>
+          <button type="button" class="key-btn" data-key="J">J</button>
+          <button type="button" class="key-btn" data-key="K">K</button>
+          <button type="button" class="key-btn" data-key="L">L</button>
+        </div>
+        <div class="kb-row">
+          <button type="button" class="key-btn action-del" data-key="BACKSPACE">⌫ 지우기</button>
+          <button type="button" class="key-btn" data-key="Z">Z</button>
+          <button type="button" class="key-btn" data-key="X">X</button>
+          <button type="button" class="key-btn" data-key="C">C</button>
+          <button type="button" class="key-btn" data-key="V">V</button>
+          <button type="button" class="key-btn" data-key="B">B</button>
+          <button type="button" class="key-btn" data-key="N">N</button>
+          <button type="button" class="key-btn" data-key="M">M</button>
+          <button type="button" class="key-btn action-enter" data-key="ENTER">확인 ↵</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 결과 화면 -->
+    <div id="result-screen" class="screen">
+      <div class="result-badge">🏆</div>
+      <h2 class="result-title">시간 종료! 최종 결과</h2>
+
+      <div class="final-score-card">
+        <div class="final-score-label">최종 획득 점수</div>
+        <div id="final-score" class="final-score-num">0</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-pill">정답 수<span id="stat-correct">0개</span></div>
+        <div class="stat-pill">오답 수<span id="stat-wrong">0개</span></div>
+        <div class="stat-pill">정확도<span id="stat-accuracy">0%</span></div>
+      </div>
+
+      <button id="restart-btn" class="btn-primary">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    // 중학교 과학 교과 핵심 원소 데이터 (원자번호, 원소 이름, 원소 기호, 분류)
+    const ELEMENTS = [
+      { num: 1,  name: "수소",     symbol: "H",  type: "비금속" },
+      { num: 2,  name: "헬륨",     symbol: "He", type: "비금속" },
+      { num: 3,  name: "리튬",     symbol: "Li", type: "금속" },
+      { num: 4,  name: "베릴륨",   symbol: "Be", type: "금속" },
+      { num: 5,  name: "붕소",     symbol: "B",  type: "준금속" },
+      { num: 6,  name: "탄소",     symbol: "C",  type: "비금속" },
+      { num: 7,  name: "질소",     symbol: "N",  type: "비금속" },
+      { num: 8,  name: "산소",     symbol: "O",  type: "비금속" },
+      { num: 9,  name: "플루오린", symbol: "F",  type: "비금속" },
+      { num: 10, name: "네온",     symbol: "Ne", type: "비금속" },
+      { num: 11, name: "나트륨",   symbol: "Na", type: "금속" },
+      { num: 12, name: "마그네슘", symbol: "Mg", type: "금속" },
+      { num: 13, name: "알루미늄", symbol: "Al", type: "금속" },
+      { num: 14, name: "규소",     symbol: "Si", type: "준금속" },
+      { num: 15, name: "인",       symbol: "P",  type: "비금속" },
+      { num: 16, name: "황",       symbol: "S",  type: "비금속" },
+      { num: 17, name: "염소",     symbol: "Cl", type: "비금속" },
+      { num: 18, name: "아르곤",   symbol: "Ar", type: "비금속" },
+      { num: 19, name: "칼륨",     symbol: "K",  type: "금속" },
+      { num: 20, name: "칼슘",     symbol: "Ca", type: "금속" },
+      { num: 26, name: "철",       symbol: "Fe", type: "금속" },
+      { num: 29, name: "구리",     symbol: "Cu", type: "금속" },
+      { num: 30, name: "아연",     symbol: "Zn", type: "금속" },
+      { num: 47, name: "은",       symbol: "Ag", type: "금속" },
+      { num: 53, name: "아이오딘", symbol: "I",  type: "비금속" },
+      { num: 56, name: "바륨",     symbol: "Ba", type: "금속" },
+      { num: 79, name: "금",       symbol: "Au", type: "금속" },
+      { num: 80, name: "수은",     symbol: "Hg", type: "금속" },
+      { num: 82, name: "납",       symbol: "Pb", type: "금속" }
+    ];
+
+    // 블록 블라스트 스타일 네온 컬러 팔레트
+    const BLOCK_THEMES = [
+      ["#ef4444", "#b91c1c"], // 레드
+      ["#f59e0b", "#b45309"], // 오렌지
+      ["#10b981", "#047857"], // 에메랄드
+      ["#3b82f6", "#1d4ed8"], // 블루
+      ["#8b5cf6", "#5b21b6"], // 바이올렛
+      ["#ec4899", "#be185d"], // 핑크
+      ["#06b6d4", "#0e7490"]  // 시안
+    ];
+
+    const PARTICLE_COLORS = [
+      "#ff3b30", "#ff9500", "#ffcc00", "#34c759",
+      "#00c7be", "#32ade6", "#5856d6", "#af52de", "#ff2d55"
+    ];
+
+    // 게임 상태 변수
+    const GAME_DURATION = 90;
+    const COOLDOWN_MS = 2500;
+
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let currentElement = null;
+    let lastElementSymbol = "";
+    let currentInput = "";
+    let isPlaying = false;
+    let isLocked = false;
+    let soundEnabled = true;
+
+    let mainTimerId = null;
+    let cooldownIntervalId = null;
+
+    // DOM 요소
+    const startScreen = document.getElementById("start-screen");
+    const playScreen = document.getElementById("play-screen");
+    const resultScreen = document.getElementById("result-screen");
+
+    const startBtn = document.getElementById("start-btn");
+    const restartBtn = document.getElementById("restart-btn");
+    const soundBtn = document.getElementById("sound-btn");
+
+    const scoreDisplay = document.getElementById("score-display");
+    const timerDisplay = document.getElementById("timer-display");
+    const timerBar = document.getElementById("timer-bar");
+
+    const elementCard = document.getElementById("element-card");
+    const atomicHint = document.getElementById("atomic-hint");
+    const elementNameEl = document.getElementById("element-name");
+    const slot0 = document.getElementById("slot-0");
+    const slot1 = document.getElementById("slot-1");
+    const feedbackBanner = document.getElementById("feedback-banner");
+
+    const cooldownOverlay = document.getElementById("cooldown-overlay");
+    const cooldownAnswer = document.getElementById("cooldown-answer");
+    const cooldownTimer = document.getElementById("cooldown-timer");
+
+    const finalScoreEl = document.getElementById("final-score");
+    const statCorrectEl = document.getElementById("stat-correct");
+    const statWrongEl = document.getElementById("stat-wrong");
+    const statAccuracyEl = document.getElementById("stat-accuracy");
+
+    const keyButtons = document.querySelectorAll(".key-btn");
+
+    // Web Audio API 효과음 (사용자 버튼 클릭 이후에만 작동)
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, duration, delay = 0, gainVal = 0.14) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playKeySound() {
+      playTone(520, "triangle", 0.06, 0, 0.08);
+    }
+
+    function playBlastSound() {
+      // 블록 블라스트 스타일 상쾌한 화음 아르페지오
+      playTone(523.25, "sine", 0.18, 0.00, 0.16); // C5
+      playTone(659.25, "sine", 0.18, 0.05, 0.16); // E5
+      playTone(783.99, "sine", 0.22, 0.10, 0.16); // G5
+      playTone(1046.50, "triangle", 0.30, 0.15, 0.18); // C6
+    }
+
+    function playWrongSound() {
+      playTone(190, "sawtooth", 0.18, 0.00, 0.14);
+      playTone(145, "sawtooth", 0.28, 0.12, 0.14);
+    }
+
+    // 파티클 폭죽 엔진
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+    const container = document.getElementById("game-container");
+    let particles = [];
+    let animFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnBlastParticles() {
+      const cardRect = elementCard.getBoundingClientRect();
+      const contRect = container.getBoundingClientRect();
+      const centerX = cardRect.left - contRect.left + cardRect.width / 2;
+      const centerY = cardRect.top - contRect.top + cardRect.height / 2;
+
+      // 알록달록한 블록 조각 + 별빛 파티클 65개 생성
+      for (let i = 0; i < 65; i++) {
+        const angle = (Math.PI * 2 * i) / 65 + (Math.random() - 0.5) * 0.3;
+        const speed = 3 + Math.random() * 9.5;
+        const size = 6 + Math.random() * 10;
+        const color = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
+        const isSquare = Math.random() > 0.35;
+
+        particles.push({
+          x: centerX + (Math.random() - 0.5) * 140,
+          y: centerY + (Math.random() - 0.5) * 60,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.5,
+          gravity: 0.28,
+          size: size,
+          color: color,
+          alpha: 1,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          isSquare: isSquare
+        });
+      }
+
+      if (!animFrameId) {
+        updateParticles();
+      }
+    }
+
+    function updateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.98;
+        p.rotation += p.vRot;
+        p.alpha -= 0.018;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+
+        if (p.isSquare) {
+          // 블록 블라스트 조각 느낌의 둥근 사각형
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          ctx.strokeStyle = "rgba(255,255,255,0.6)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (particles.length > 0) {
+        animFrameId = requestAnimationFrame(updateParticles);
+      } else {
+        animFrameId = null;
+      }
+    }
+
+    // 화면 전환 함수
+    function showScreen(target) {
+      [startScreen, playScreen, resultScreen].forEach((s) => s.classList.remove("active"));
+      target.classList.add("active");
+      resizeCanvas();
+    }
+
+    // 점수 및 타이머 UI 갱신
+    function updateHUD() {
+      scoreDisplay.textContent = score.toLocaleString("ko-KR");
+      timerDisplay.textContent = `${timeLeft}초`;
+      const pct = Math.max(0, (timeLeft / GAME_DURATION) * 100);
+      timerBar.style.width = `${pct}%`;
+
+      if (timeLeft <= 15) {
+        timerDisplay.classList.add("urgent");
+      } else {
+        timerDisplay.classList.remove("urgent");
+      }
+    }
+
+    // 입력 슬롯 갱신
+    function renderInputSlots(stateClass = "") {
+      const ch0 = currentInput[0] || "";
+      const ch1 = currentInput[1] || "";
+
+      slot0.textContent = ch0;
+      slot1.textContent = ch1;
+
+      slot0.className = "symbol-slot" + (ch0 ? " filled" : "") + (stateClass ? ` ${stateClass}` : "");
+      slot1.className = "symbol-slot" + (ch1 ? " filled" : "") + (stateClass ? ` ${stateClass}` : "");
+    }
+
+    // 키보드 활성화/비활성화 제어
+    function setKeyboardDisabled(disabled) {
+      keyButtons.forEach((btn) => {
+        btn.disabled = disabled;
+      });
+    }
+
+    // 새로운 원소 문제 출제
+    function nextElement() {
+      let candidates = ELEMENTS.filter((el) => el.symbol !== lastElementSymbol);
+      currentElement = candidates[Math.floor(Math.random() * candidates.length)];
+      lastElementSymbol = currentElement.symbol;
+
+      const theme = BLOCK_THEMES[Math.floor(Math.random() * BLOCK_THEMES.length)];
+      elementCard.classList.remove("blast-out", "shake");
+      elementCard.style.background = `linear-gradient(145deg, ${theme[0]}, ${theme[1]})`;
+
+      atomicHint.textContent = `원자번호 ${currentElement.num}번 · ${currentElement.type}`;
+      elementNameEl.textContent = currentElement.name;
+
+      currentInput = "";
+      renderInputSlots();
+    }
+
+    // 문자 입력 처리 (첫 글자 대문자, 둘째 글자 소문자 자동 변환)
+    function handleLetterInput(rawChar) {
+      if (!isPlaying || isLocked) return;
+      const letter = rawChar.toUpperCase();
+      if (!/^[A-Z]$/.test(letter)) return;
+      if (currentInput.length >= 2) return;
+
+      playKeySound();
+      if (currentInput.length === 0) {
+        currentInput = letter.toUpperCase();
+      } else {
+        currentInput += letter.toLowerCase();
+      }
+      renderInputSlots();
+    }
+
+    // 지우기 처리
+    function handleBackspace() {
+      if (!isPlaying || isLocked) return;
+      if (currentInput.length === 0) return;
+      playKeySound();
+      currentInput = currentInput.slice(0, -1);
+      renderInputSlots();
+    }
+
+    // 정답 확인 처리
+    function handleSubmit() {
+      if (!isPlaying || isLocked) return;
+      if (currentInput.length === 0) return;
+
+      if (currentInput === currentElement.symbol) {
+        // 정답 처리 (+10,000점 & 폭죽)
+        isLocked = true;
+        score += 10000;
+        correctCount += 1;
+        updateHUD();
+
+        renderInputSlots("correct");
+        feedbackBanner.innerHTML = `<span style="color:#34d399;">🎉 정답! ${currentElement.name} (${currentElement.symbol}) +10,000점!</span>`;
+
+        playBlastSound();
+        spawnBlastParticles();
+        elementCard.classList.add("blast-out");
+
+        setTimeout(() => {
+          if (!isPlaying) return;
+          feedbackBanner.textContent = "";
+          isLocked = false;
+          nextElement();
+        }, 320);
+      } else {
+        // 오답 처리 (-2,000점 & 2.5초 대기)
+        isLocked = true;
+        setKeyboardDisabled(true);
+        score -= 2000;
+        wrongCount += 1;
+        updateHUD();
+
+        renderInputSlots("wrong");
+        playWrongSound();
+        elementCard.classList.remove("shake");
+        void elementCard.offsetWidth; // 리플로우 트리거
+        elementCard.classList.add("shake");
+
+        cooldownAnswer.textContent = `'${currentElement.name}'의 원소 기호는 [ ${currentElement.symbol} ] 입니다`;
+        cooldownOverlay.classList.add("active");
+
+        let remainMs = COOLDOWN_MS;
+        cooldownTimer.textContent = `${(remainMs / 1000).toFixed(1)}초 후 다시 도전할 수 있습니다...`;
+
+        clearInterval(cooldownIntervalId);
+        cooldownIntervalId = setInterval(() => {
+          remainMs -= 100;
+          if (!isPlaying) {
+            clearInterval(cooldownIntervalId);
+            return;
+          }
+          if (remainMs <= 0) {
+            clearInterval(cooldownIntervalId);
+            cooldownOverlay.classList.remove("active");
+            isLocked = false;
+            setKeyboardDisabled(false);
+            currentInput = "";
+            renderInputSlots();
+            nextElement();
+          } else {
+            cooldownTimer.textContent = `${(remainMs / 1000).toFixed(1)}초 후 다시 도전할 수 있습니다...`;
+          }
+        }, 100);
+      }
+    }
+
+    // 게임 시작
+    function startGame() {
+      initAudio();
+      score = 0;
+      timeLeft = GAME_DURATION;
+      correctCount = 0;
+      wrongCount = 0;
+      currentInput = "";
+      isPlaying = true;
+      isLocked = false;
+
+      clearInterval(mainTimerId);
+      clearInterval(cooldownIntervalId);
+      cooldownOverlay.classList.remove("active");
+      setKeyboardDisabled(false);
+      feedbackBanner.textContent = "";
+
+      showScreen(playScreen);
+      updateHUD();
+      nextElement();
+
+      mainTimerId = setInterval(() => {
+        timeLeft -= 1;
+        updateHUD();
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    // 게임 종료
+    function endGame() {
+      isPlaying = false;
+      isLocked = true;
+      clearInterval(mainTimerId);
+      clearInterval(cooldownIntervalId);
+      cooldownOverlay.classList.remove("active");
+
+      finalScoreEl.textContent = `${score.toLocaleString("ko-KR")}점`;
+      statCorrectEl.textContent = `${correctCount}개`;
+      statWrongEl.textContent = `${wrongCount}개`;
+
+      const totalAttempts = correctCount + wrongCount;
+      const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
+      statAccuracyEl.textContent = `${accuracy}%`;
+
+      showScreen(resultScreen);
+    }
+
+    // 버튼 이벤트 바인딩
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    soundBtn.addEventListener("click", () => {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "🔊 효과음 켜짐" : "🔇 효과음 꺼짐";
+    });
+
+    // 온스크린 키보드 클릭 이벤트
+    keyButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        initAudio();
+        const key = btn.getAttribute("data-key");
+        if (key === "BACKSPACE") {
+          handleBackspace();
+        } else if (key === "ENTER") {
+          handleSubmit();
+        } else {
+          handleLetterInput(key);
+        }
+      });
+    });
+
+    // 물리 키보드 지원 (중학생이 PC에서도 편하게 입력 가능)
+    window.addEventListener("keydown", (e) => {
+      if (!isPlaying || isLocked) return;
+
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        highlightVirtualKey("BACKSPACE");
+        handleBackspace();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        highlightVirtualKey("ENTER");
+        handleSubmit();
+      } else if (/^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
+        const upper = e.key.toUpperCase();
+        highlightVirtualKey(upper);
+        handleLetterInput(upper);
+      }
+    });
+
+    function highlightVirtualKey(keyCode) {
+      const btn = document.querySelector(`.key-btn[data-key="${keyCode}"]`);
+      if (!btn) return;
+      btn.classList.add("pressed");
+      setTimeout(() => btn.classList.remove("pressed"), 100);
+    }
+  </script>
+</body>
+</html>

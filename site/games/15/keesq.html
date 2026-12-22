@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중력 슬링샷: 행성 탐사 (Gravity Slingshot)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body {
+      background-color: #050814;
+      color: #e2e8f0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    /* 상단 HUD */
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+    .stage-title {
+      font-size: 13px;
+      color: #38bdf8;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .stage-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .telemetry {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+    .metric {
+      display: flex;
+      flex-direction: column;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+    .metric-value {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #f1f5f9;
+    }
+    .metric-value.highlight {
+      color: #fbbf24;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    button {
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    button:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    button.active {
+      background: rgba(14, 165, 233, 0.25);
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+    button.hint-btn {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.35));
+      border-color: #fbbf24;
+      color: #fde68a;
+      box-shadow: 0 0 15px rgba(251, 191, 36, 0.35);
+      animation: pulseGlow 2s infinite;
+    }
+    button.auto-btn {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.35));
+      border-color: #34d399;
+      color: #a7f3d0;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(251, 191, 36, 0.3); }
+      50% { box-shadow: 0 0 22px rgba(251, 191, 36, 0.65); }
+    }
+    /* 하단 안내 배너 */
+    #banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 14px;
+      color: #cbd5e1;
+      pointer-events: none;
+      z-index: 10;
+      text-align: center;
+      transition: opacity 0.25s ease;
+    }
+    /* 모달 창 (스테이지 클리어 / 스테이지 선택) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+    }
+    .modal-backdrop.show {
+      display: flex;
+    }
+    .modal {
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 20px;
+      max-width: 520px;
+      width: 100%;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .modal h2 {
+      font-size: 22px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+    .modal p {
+      font-size: 14px;
+      line-height: 1.65;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+    .science-box {
+      background: rgba(30, 41, 59, 0.7);
+      border-left: 4px solid #38bdf8;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .science-box h4 {
+      font-size: 13px;
+      color: #7dd3fc;
+      margin-bottom: 6px;
+    }
+    .science-box p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stage-item {
+      text-align: left;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.65);
+    }
+    .stage-item strong {
+      display: block;
+      color: #f8fafc;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+    .stage-item span {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 상단 계기판 HUD -->
+  <div id="hud">
+    <div class="panel">
+      <div class="stage-title" id="stageNumText">STAGE 1 / 8</div>
+      <div class="stage-name" id="stageNameText">만유인력의 기초</div>
+    </div>
+
+    <div class="panel telemetry">
+      <div class="metric">
+        <span class="metric-label">탐사선 속력</span>
+        <span class="metric-value" id="speedText">0.0 km/s</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">운동 에너지 (½mv²)</span>
+        <span class="metric-value" id="energyText">0.0 MJ</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">실패 (힌트 해금)</span>
+        <span class="metric-value highlight" id="failText">0 / 10</span>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <button id="toggleFieldBtn" class="active">중력장 ON</button>
+      <button id="hintBtn" class="hint-btn" style="display: none;">💡 경로 힌트 OFF</button>
+      <button id="autoLaunchBtn" class="auto-btn" style="display: none;">🎯 자동 조준 발사</button>
+      <button id="resetBtn">↺ 초기화</button>
+      <button id="stageSelectBtn">☰ 스테이지</button>
+    </div>
+  </div>
+
+  <!-- 하단 상태 안내 배너 -->
+  <div id="banner">탐사선을 클릭한 뒤 뒤로 드래그하여 발사 각도와 속도를 조절하세요.</div>
+
+  <!-- 스테이지 클리어 모달 -->
+  <div class="modal-backdrop" id="clearModal">
+    <div class="modal">
+      <h2 id="clearTitle">웜홀 진입 성공!</h2>
+      <p id="clearDesc">탐사선이 목표 궤도에 무사히 도달했습니다.</p>
+      <div class="science-box">
+        <h4>🔭 천체물리학 원리 노트</h4>
+        <p id="scienceNote"></p>
+      </div>
+      <div class="modal-actions">
+        <button id="replayStageBtn">다시 플레이</button>
+        <button id="nextStageBtn" class="btn-primary">다음 스테이지 ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 스테이지 선택 모달 -->
+  <div class="modal-backdrop" id="selectModal">
+    <div class="modal">
+      <h2>탐사 미션 선택</h2>
+      <p>체험하고 싶은 중력 역학 스테이지를 선택하세요.</p>
+      <div class="stage-grid" id="stageGrid"></div>
+      <div class="modal-actions">
+        <button id="closeSelectBtn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 물리 및 게임 상수
+    const G = 0.42;
+    const SUBSTEPS = 8;
+    const MAX_DRAG = 190;
+    const LAUNCH_SCALE = 0.052;
+    const HINT_UNLOCK_FAILURES = 10;
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    // 배경 별 생성
+    const stars = Array.from({ length: 160 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: Math.random() * 1.6 + 0.4,
+      alpha: Math.random() * 0.7 + 0.2,
+      twinkle: Math.random() * 0.02 + 0.005
+    }));
+
+    // 8개 스테이지 데이터 (상대 좌표 0~1 기준)
+    const STAGES = [
+      {
+        name: '만유인력의 기초',
+        subtitle: '행성의 중력을 이용해 직선 경로를 휘어 웜홀에 도달하세요.',
+        science: '뉴턴의 만유인력 법칙(F = G·m₁m₂/r²)에 따라 질량을 가진 모든 물체는 서로를 끌어당깁니다. 행성 옆을 스치듯 지나가면 탐사선의 진행 방향이 부드럽게 휘어집니다.',
+        probe: { x: 0.14, y: 0.5 },
+        goal: { x: 0.86, y: 0.5, r: 26 },
+        bodies: [
+          { x: 0.5, y: 0.36, r: 38, mass: 3600, type: 'planet', color1: '#38bdf8', color2: '#1d4ed8' }
+        ],
+        obstacles: [
+          { x: 0.5, y: 0.58, r: 22 }
+        ]
+      },
+      {
+        name: '가스 거인 스윙바이',
+        subtitle: '거대 행성의 강한 중력 우물을 이용해 가속 스윙바이를 수행하세요.',
+        science: '스윙바이(Gravity Assist)는 행성의 중력장을 이용해 연료 소모 없이 탐사선의 속력과 방향을 바꾸는 항법입니다. 실제 보이저 호가 목성과 토성을 지나며 이 원리로 태양계를 벗어났습니다.',
+        probe: { x: 0.14, y: 0.75 },
+        goal: { x: 0.86, y: 0.22, r: 26 },
+        bodies: [
+          { x: 0.52, y: 0.55, r: 54, mass: 6800, type: 'gas', color1: '#fb923c', color2: '#9a3412' }
+        ],
+        obstacles: []
+      },
+      {
+        name: '쌍성계 8자 궤도',
+        subtitle: '두 개의 항성 사이를 S자(8자) 곡선으로 통과하세요.',
+        science: '두 천체가 마주 보는 쌍성계에서는 각 천체의 중력이 상쇄되는 라그랑주 점 부근과 중력 경계면을 정밀하게 통과해야 안정적인 궤도를 그릴 수 있습니다.',
+        probe: { x: 0.12, y: 0.25 },
+        goal: { x: 0.88, y: 0.75, r: 26 },
+        bodies: [
+          { x: 0.38, y: 0.56, r: 36, mass: 3800, type: 'planet', color1: '#f472b6', color2: '#9d174d' },
+          { x: 0.64, y: 0.42, r: 36, mass: 3800, type: 'planet', color1: '#60a5fa', color2: '#1e40af' }
+        ],
+        obstacles: []
+      },
+      {
+        name: '반물질 척력 행성',
+        subtitle: '보라색 반물질 행성은 탐사선을 바깥으로 밀어냅니다.',
+        science: '일반 물질은 인력만 작용하지만, 가상 물리 실험인 음의 질량(척력) 모델에서는 거리의 제곱에 반비례해 물체를 밀어내는 반발력장이 형성됩니다.',
+        probe: { x: 0.14, y: 0.5 },
+        goal: { x: 0.86, y: 0.5, r: 26 },
+        bodies: [
+          { x: 0.48, y: 0.42, r: 40, mass: -4200, type: 'repulsor', color1: '#c084fc', color2: '#581c87' },
+          { x: 0.52, y: 0.78, r: 30, mass: 2600, type: 'planet', color1: '#34d399', color2: '#065f46' }
+        ],
+        obstacles: []
+      },
+      {
+        name: '블랙홀 사건의 지평선',
+        subtitle: '초고밀도 블랙홀의 강한 인력을 견디며 극단적으로 궤도를 꺾으세요.',
+        science: '블랙홀은 작은 반지름 안에 막대한 질량이 집중되어 있어 가까운 거리에서 중력 가속도가 급격히 증가합니다. 사건의 지평선 안쪽으로 들어가면 탈출할 수 없습니다.',
+        probe: { x: 0.15, y: 0.22 },
+        goal: { x: 0.18, y: 0.78, r: 26 },
+        bodies: [
+          { x: 0.62, y: 0.5, r: 26, mass: 7800, type: 'blackhole', color1: '#000000', color2: '#f59e0b' }
+        ],
+        obstacles: [
+          { x: 0.34, y: 0.5, r: 24 }
+        ]
+      },
+      {
+        name: '중력 슬링샷 연쇄 가속',
+        subtitle: '인력과 척력 천체를 연속으로 활용해 장애물 벽을 우회하세요.',
+        science: '다체 문제(N-body Problem)에서는 여러 천체의 중력 벡터가 매 순간 합산되어 복합적인 가속도와 비선형 궤적을 만들어냅니다.',
+        probe: { x: 0.12, y: 0.8 },
+        goal: { x: 0.88, y: 0.8, r: 26 },
+        bodies: [
+          { x: 0.32, y: 0.42, r: 36, mass: 4200, type: 'planet', color1: '#38bdf8', color2: '#0369a1' },
+          { x: 0.5, y: 0.22, r: 32, mass: -3200, type: 'repulsor', color1: '#e879f9', color2: '#701a75' },
+          { x: 0.68, y: 0.42, r: 36, mass: 4200, type: 'planet', color1: '#fbbf24', color2: '#b45309' }
+        ],
+        obstacles: [
+          { x: 0.5, y: 0.76, r: 32 },
+          { x: 0.5, y: 0.62, r: 24 }
+        ]
+      },
+      {
+        name: '공전하는 위성 시스템',
+        subtitle: '움직이는 행성의 공전 타이밍을 맞춰 웜홀로 진입하세요.',
+        science: '실제 우주에서는 행성 역시 항성 주위를 공전합니다. 움직이는 행성 앞쪽이나 뒤쪽을 지날 때 행성의 공전 운동량이 탐사선에 전달되어 가속 또는 감속이 일어납니다.',
+        probe: { x: 0.14, y: 0.5 },
+        goal: { x: 0.86, y: 0.5, r: 26 },
+        bodies: [
+          {
+            x: 0.5, y: 0.5, r: 42, mass: 5200, type: 'gas', color1: '#f97316', color2: '#7c2d12',
+            orbit: { cx: 0.5, cy: 0.5, rx: 0, ry: 0.22, speed: 1.5, phase: 0 }
+          }
+        ],
+        obstacles: []
+      },
+      {
+        name: '심우주 그랜드 투어',
+        subtitle: '블랙홀과 척력 행성, 거대 행성이 공존하는 최종 항법 시험입니다.',
+        science: '행성 간 탐사선은 여러 천체의 중력 도움을 연쇄적으로 결합해 최소한의 추진제로 태양계 외곽까지 도달하는 그랜드 투어 궤적을 설계합니다.',
+        probe: { x: 0.1, y: 0.5 },
+        goal: { x: 0.9, y: 0.5, r: 26 },
+        bodies: [
+          { x: 0.34, y: 0.3, r: 34, mass: 4000, type: 'planet', color1: '#38bdf8', color2: '#1e3a8a' },
+          { x: 0.52, y: 0.68, r: 34, mass: -3800, type: 'repulsor', color1: '#c084fc', color2: '#4c1d95' },
+          { x: 0.7, y: 0.32, r: 24, mass: 6400, type: 'blackhole', color1: '#000000', color2: '#fbbf24' }
+        ],
+        obstacles: [
+          { x: 0.52, y: 0.36, r: 20 }
+        ]
+      }
+    ];
+
+    // 게임 상태 변수
+    let currentStageIdx = 0;
+    let state = 'aiming'; // 'aiming' | 'flying' | 'cleared'
+    let showField = true;
+    let simTime = 0;
+
+    // 실패 및 힌트 상태
+    let stageFailures = 0;
+    let hintUnlocked = false;
+    let showHint = false;
+    let cachedHint = null;
+
+    // 탐사선 및 객체 상태
+    let probe = { x: 0, y: 0, vx: 0, vy: 0, r: 8, trail: [] };
+    let isDragging = false;
+    let dragCurrent = { x: 0, y: 0 };
+    let particles = [];
+
+    // DOM 참조
+    const stageNumText = document.getElementById('stageNumText');
+    const stageNameText = document.getElementById('stageNameText');
+    const speedText = document.getElementById('speedText');
+    const energyText = document.getElementById('energyText');
+    const failText = document.getElementById('failText');
+    const banner = document.getElementById('banner');
+    const hintBtn = document.getElementById('hintBtn');
+    const autoLaunchBtn = document.getElementById('autoLaunchBtn');
+
+    function getStageEntities(stage, t = 0) {
+      const bodies = stage.bodies.map((b) => {
+        let bx = b.x * width;
+        let by = b.y * height;
+        if (b.orbit) {
+          bx = (b.orbit.cx + Math.cos(t * b.orbit.speed + b.orbit.phase) * b.orbit.rx) * width;
+          by = (b.orbit.cy + Math.sin(t * b.orbit.speed + b.orbit.phase) * b.orbit.ry) * height;
+        }
+        return { ...b, px: bx, py: by };
+      });
+      const obstacles = stage.obstacles.map((o) => ({
+        ...o,
+        px: o.x * width,
+        py: o.y * height
+      }));
+      const goal = {
+        ...stage.goal,
+        px: stage.goal.x * width,
+        py: stage.goal.y * height
+      };
+      return { bodies, obstacles, goal };
+    }
+
+    function loadStage(idx, resetFailures = true) {
+      currentStageIdx = idx;
+      const stage = STAGES[currentStageIdx];
+      stageNumText.textContent = `STAGE ${currentStageIdx + 1} / ${STAGES.length}`;
+      stageNameText.textContent = stage.name;
+
+      if (resetFailures) {
+        stageFailures = 0;
+        hintUnlocked = false;
+        showHint = false;
+        cachedHint = null;
+      }
+
+      updateFailureUI();
+      resetProbe();
+      banner.textContent = stage.subtitle;
+    }
+
+    function resetProbe() {
+      const stage = STAGES[currentStageIdx];
+      state = 'aiming';
+      simTime = 0;
+      isDragging = false;
+      probe = {
+        x: stage.probe.x * width,
+        y: stage.probe.y * height,
+        vx: 0,
+        vy: 0,
+        r: 8,
+        trail: []
+      };
+      updateTelemetry(0);
+    }
+
+    function updateFailureUI() {
+      failText.textContent = `${stageFailures} / ${HINT_UNLOCK_FAILURES}`;
+      if (hintUnlocked) {
+        hintBtn.style.display = 'inline-block';
+        autoLaunchBtn.style.display = 'inline-block';
+        hintBtn.textContent = showHint ? '💡 경로 힌트 ON' : '💡 경로 힌트 OFF';
+      } else {
+        hintBtn.style.display = 'none';
+        autoLaunchBtn.style.display = 'none';
+      }
+    }
+
+    function registerFailure(reason) {
+      stageFailures++;
+      if (stageFailures >= HINT_UNLOCK_FAILURES && !hintUnlocked) {
+        hintUnlocked = true;
+        showHint = true;
+        cachedHint = computeOptimalTrajectory();
+        banner.textContent = `💡 ${HINT_UNLOCK_FAILURES}회 실패 달성! 황금빛 추천 경로 힌트와 자동 조준 기능이 해금되었습니다.`;
+      } else {
+        banner.textContent = `${reason} (실패 ${stageFailures}/${HINT_UNLOCK_FAILURES}) - 다시 조준해보세요.`;
+      }
+      updateFailureUI();
+      spawnExplosion(probe.x, probe.y, '#f87171');
+      resetProbe();
+    }
+
+    // 실제 물리 엔진 서브스텝으로 최적 발사 궤도 탐색 (힌트 시스템)
+    function computeOptimalTrajectory() {
+      const stage = STAGES[currentStageIdx];
+      const startX = stage.probe.x * width;
+      const startY = stage.probe.y * height;
+
+      let bestSolution = null;
+      let closestDist = Infinity;
+
+      const angleSteps = 120;
+      const powerSteps = 22;
+
+      for (let a = 0; a < angleSteps; a++) {
+        const angle = (a / angleSteps) * Math.PI * 2;
+        for (let p = 4; p <= powerSteps; p++) {
+          const dragDist = (p / powerSteps) * MAX_DRAG;
+          const vx0 = Math.cos(angle) * dragDist * LAUNCH_SCALE;
+          const vy0 = Math.sin(angle) * dragDist * LAUNCH_SCALE;
+
+          const result = simulateShot(startX, startY, vx0, vy0, stage);
+          if (result.success) {
+            return {
+              vx: vx0,
+              vy: vy0,
+              dragX: startX - Math.cos(angle) * dragDist,
+              dragY: startY - Math.sin(angle) * dragDist,
+              angleDeg: Math.round(((angle * 180) / Math.PI + 360) % 360),
+              powerPct: Math.round((dragDist / MAX_DRAG) * 100),
+              path: result.path
+            };
+          }
+          if (result.minDist < closestDist) {
+            closestDist = result.minDist;
+            bestSolution = {
+              vx: vx0,
+              vy: vy0,
+              dragX: startX - Math.cos(angle) * dragDist,
+              dragY: startY - Math.sin(angle) * dragDist,
+              angleDeg: Math.round(((angle * 180) / Math.PI + 360) % 360),
+              powerPct: Math.round((dragDist / MAX_DRAG) * 100),
+              path: result.path
+            };
+          }
+        }
+      }
+      return bestSolution;
+    }
+
+    function simulateShot(startX, startY, vx0, vy0, stage) {
+      let x = startX;
+      let y = startY;
+      let vx = vx0;
+      let vy = vy0;
+      let t = 0;
+      const path = [{ x, y }];
+      let minDist = Infinity;
+
+      for (let step = 0; step < 520; step++) {
+        for (let s = 0; s < SUBSTEPS; s++) {
+          const dt = 1 / SUBSTEPS;
+          t += dt * 0.016;
+          const { bodies, obstacles, goal } = getStageEntities(stage, t);
+
+          let ax = 0;
+          let ay = 0;
+          for (const b of bodies) {
+            const dx = b.px - x;
+            const dy = b.py - y;
+            const distSq = dx * dx + dy * dy;
+            const dist = Math.sqrt(distSq);
+            if (dist < b.r + 7) {
+              return { success: false, minDist, path };
+            }
+            const force = (G * b.mass) / Math.max(distSq, 400);
+            ax += (force * dx) / dist;
+            ay += (force * dy) / dist;
+          }
+
+          vx += ax * dt;
+          vy += ay * dt;
+          x += vx * dt;
+          y += vy * dt;
+
+          for (const o of obstacles) {
+            if (Math.hypot(o.px - x, o.py - y) < o.r + 7) {
+              return { success: false, minDist, path };
+            }
+          }
+
+          const dGoal = Math.hypot(goal.px - x, goal.py - y);
+          if (dGoal < minDist) minDist = dGoal;
+          if (dGoal < goal.r + 6) {
+            path.push({ x, y });
+            return { success: true, minDist: 0, path };
+          }
+
+          if (x < -120 || x > width + 120 || y < -120 || y > height + 120) {
+            return { success: false, minDist, path };
+          }
+        }
+        if (step % 2 === 0) path.push({ x, y });
+      }
+      return { success: false, minDist, path };
+    }
+
+    // 발사 시 예상 궤적 미리보기 계산
+    function getPreviewPath(vx0, vy0) {
+      const stage = STAGES[currentStageIdx];
+      let x = probe.x;
+      let y = probe.y;
+      let vx = vx0;
+      let vy = vy0;
+      let t = simTime;
+      const points = [];
+
+      for (let step = 0; step < 95; step++) {
+        for (let s = 0; s < SUBSTEPS; s++) {
+          const dt = 1 / SUBSTEPS;
+          t += dt * 0.016;
+          const { bodies } = getStageEntities(stage, t);
+          let ax = 0;
+          let ay = 0;
+          for (const b of bodies) {
+            const dx = b.px - x;
+            const dy = b.py - y;
+            const distSq = dx * dx + dy * dy;
+            const dist = Math.sqrt(distSq);
+            if (dist < b.r + 6) return points;
+            const force = (G * b.mass) / Math.max(distSq, 400);
+            ax += (force * dx) / dist;
+            ay += (force * dy) / dist;
+          }
+          vx += ax * dt;
+          vy += ay * dt;
+          x += vx * dt;
+          y += vy * dt;
+        }
+        points.push({ x, y });
+      }
+      return points;
+    }
+
+    function spawnExplosion(x, y, color) {
+      for (let i = 0; i < 28; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 4.5 + 1;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function updateTelemetry(speed) {
+      const kmPerSec = (speed * 2.4).toFixed(1);
+      const kineticEnergy = (0.5 * 2.0 * Math.pow(speed * 2.4, 2)).toFixed(1);
+      speedText.textContent = `${kmPerSec} km/s`;
+      energyText.textContent = `${kineticEnergy} MJ`;
+    }
+
+    // 물리 업데이트 루프
+    function update() {
+      const stage = STAGES[currentStageIdx];
+
+      if (state === 'flying') {
+        for (let s = 0; s < SUBSTEPS; s++) {
+          const dt = 1 / SUBSTEPS;
+          simTime += dt * 0.016;
+          const { bodies, obstacles, goal } = getStageEntities(stage, simTime);
+
+          let ax = 0;
+          let ay = 0;
+
+          for (const b of bodies) {
+            const dx = b.px - probe.x;
+            const dy = b.py - probe.y;
+            const distSq = dx * dx + dy * dy;
+            const dist = Math.sqrt(distSq);
+
+            if (dist < b.r + probe.r) {
+              const msg = b.type === 'blackhole' ? '블랙홀 사건의 지평선에 흡수되었습니다!' : '행성 표면에 충돌했습니다!';
+              registerFailure(msg);
+              return;
+            }
+
+            const force = (G * b.mass) / Math.max(distSq, 400);
+            ax += (force * dx) / dist;
+            ay += (force * dy) / dist;
+          }
+
+          probe.vx += ax * dt;
+          probe.vy += ay * dt;
+          probe.x += probe.vx * dt;
+          probe.y += probe.vy * dt;
+
+          // 소행성 장애물 충돌 검사
+          for (const o of obstacles) {
+            if (Math.hypot(o.px - probe.x, o.py - probe.y) < o.r + probe.r) {
+              registerFailure('소행성 지대와 충돌했습니다!');
+              return;
+            }
+          }
+
+          // 웜홀 목표 도달 검사
+          if (Math.hypot(goal.px - probe.x, goal.py - probe.y) < goal.r + probe.r) {
+            state = 'cleared';
+            spawnExplosion(goal.px, goal.py, '#34d399');
+            showClearModal();
+            return;
+          }
+
+          // 화면 이탈 검사
+          if (probe.x < -120 || probe.x > width + 120 || probe.y < -120 || probe.y > height + 120) {
+            registerFailure('탐사선이 심우주 궤도를 이탈했습니다!');
+            return;
+          }
+        }
+
+        probe.trail.push({ x: probe.x, y: probe.y });
+        if (probe.trail.length > 140) probe.trail.shift();
+        updateTelemetry(Math.hypot(probe.vx, probe.vy));
+      } else {
+        simTime += 0.012;
+      }
+
+      // 파티클 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.025;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // 렌더링 루프
+    function draw() {
+      ctx.fillStyle = '#050814';
+      ctx.fillRect(0, 0, width, height);
+
+      // 배경 별
+      for (const s of stars) {
+        s.alpha += s.twinkle;
+        if (s.alpha > 0.95 || s.alpha < 0.2) s.twinkle *= -1;
+        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const stage = STAGES[currentStageIdx];
+      const { bodies, obstacles, goal } = getStageEntities(stage, simTime);
+
+      // 중력 벡터장 시각화
+      if (showField) {
+        const spacing = 64;
+        for (let gx = spacing / 2; gx < width; gx += spacing) {
+          for (let gy = spacing / 2; gy < height; gy += spacing) {
+            let fx = 0;
+            let fy = 0;
+            for (const b of bodies) {
+              const dx = b.px - gx;
+              const dy = b.py - gy;
+              const distSq = dx * dx + dy * dy;
+              const dist = Math.sqrt(distSq);
+              if (dist < b.r) continue;
+              const f = (G * b.mass) / Math.max(distSq, 1200);
+              fx += (f * dx) / dist;
+              fy += (f * dy) / dist;
+            }
+            const mag = Math.hypot(fx, fy);
+            if (mag > 0.02) {
+              const len = Math.min(mag * 42, 18);
+              const ang = Math.atan2(fy, fx);
+              ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(mag * 0.9, 0.28)})`;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(gx, gy);
+              ctx.lineTo(gx + Math.cos(ang) * len, gy + Math.sin(ang) * len);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      // 웜홀(목표) 그리기
+      const pulse = Math.sin(simTime * 5) * 4;
+      const goalGrad = ctx.createRadialGradient(goal.px, goal.py, 4, goal.px, goal.py, goal.r + 16 + pulse);
+      goalGrad.addColorStop(0, '#ffffff');
+      goalGrad.addColorStop(0.35, '#34d399');
+      goalGrad.addColorStop(0.75, 'rgba(16, 185, 129, 0.25)');
+      goalGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = goalGrad;
+      ctx.beginPath();
+      ctx.arc(goal.px, goal.py, goal.r + 16 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(goal.px, goal.py, goal.r, simTime * 2, simTime * 2 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 천체(행성 / 반물질 / 블랙홀) 그리기
+      for (const b of bodies) {
+        // 등포텐셜 링
+        ctx.strokeStyle = b.mass < 0 ? 'rgba(192, 132, 252, 0.14)' : 'rgba(148, 163, 184, 0.12)';
+        ctx.lineWidth = 1;
+        for (let ring = 1; ring <= 3; ring++) {
+          ctx.beginPath();
+          ctx.arc(b.px, b.py, b.r + ring * 34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const grad = ctx.createRadialGradient(
+          b.px - b.r * 0.3,
+          b.py - b.r * 0.3,
+          b.r * 0.15,
+          b.px,
+          b.py,
+          b.r
+        );
+        grad.addColorStop(0, b.color1);
+        grad.addColorStop(1, b.color2);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.px, b.py, b.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (b.type === 'blackhole') {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(b.px, b.py, b.r + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 소행성 장애물 그리기
+      for (const o of obstacles) {
+        ctx.fillStyle = '#475569';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(o.px, o.py, o.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 경로 힌트 오버레이 (10회 실패 후 해금)
+      if (hintUnlocked && showHint && cachedHint && state === 'aiming') {
+        // 황금빛 추천 비행 궤도
+        if (cachedHint.path && cachedHint.path.length > 1) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(cachedHint.path[0].x, cachedHint.path[0].y);
+          for (const pt of cachedHint.path) {
+            ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 에메랄드빛 드래그 목표 지점
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(probe.x, probe.y);
+        ctx.lineTo(cachedHint.dragX, cachedHint.dragY);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.25)';
+        ctx.beginPath();
+        ctx.arc(cachedHint.dragX, cachedHint.dragY, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(
+          `추천 조준점 (${cachedHint.angleDeg}°, 파워 ${cachedHint.powerPct}%)`,
+          cachedHint.dragX + 14,
+          cachedHint.dragY + 4
+        );
+      }
+
+      // 드래그 조준선 및 예측 궤적
+      if (state === 'aiming' && isDragging) {
+        const dx = probe.x - dragCurrent.x;
+        const dy = probe.y - dragCurrent.y;
+        const dist = Math.min(Math.hypot(dx, dy), MAX_DRAG);
+        const angle = Math.atan2(dy, dx);
+        const vx0 = Math.cos(angle) * dist * LAUNCH_SCALE;
+        const vy0 = Math.sin(angle) * dist * LAUNCH_SCALE;
+
+        // 예측 궤적 점선
+        const preview = getPreviewPath(vx0, vy0);
+        for (let i = 0; i < preview.length; i++) {
+          const alpha = 1 - i / preview.length;
+          ctx.fillStyle = `rgba(125, 211, 252, ${alpha * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(preview[i].x, preview[i].y, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 슬링샷 당김 선
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(probe.x, probe.y);
+        ctx.lineTo(probe.x - Math.cos(angle) * dist, probe.y - Math.sin(angle) * dist);
+        ctx.stroke();
+
+        updateTelemetry(Math.hypot(vx0, vy0));
+      }
+
+      // 탐사선 비행 궤적
+      if (probe.trail.length > 1) {
+        for (let i = 1; i < probe.trail.length; i++) {
+          const alpha = i / probe.trail.length;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.7})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(probe.trail[i - 1].x, probe.trail[i - 1].y);
+          ctx.lineTo(probe.trail[i].x, probe.trail[i].y);
+          ctx.stroke();
+        }
+      }
+
+      // 탐사선 본체
+      ctx.fillStyle = '#f8fafc';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(probe.x, probe.y, probe.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 폭발 파티클
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // 마우스 & 터치 조준 이벤트
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function onPointerDown(e) {
+      if (state !== 'aiming') return;
+      const pos = getPointerPos(e);
+      if (Math.hypot(pos.x - probe.x, pos.y - probe.y) < 48) {
+        isDragging = true;
+        dragCurrent = pos;
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!isDragging) return;
+      dragCurrent = getPointerPos(e);
+    }
+
+    function onPointerUp() {
+      if (!isDragging) return;
+      isDragging = false;
+      const dx = probe.x - dragCurrent.x;
+      const dy = probe.y - dragCurrent.y;
+      const dist = Math.min(Math.hypot(dx, dy), MAX_DRAG);
+      if (dist > 12) {
+        const angle = Math.atan2(dy, dx);
+        probe.vx = Math.cos(angle) * dist * LAUNCH_SCALE;
+        probe.vy = Math.sin(angle) * dist * LAUNCH_SCALE;
+        state = 'flying';
+        banner.textContent = '탐사선 비행 중... 중력장의 휘어짐을 관찰하세요.';
+      }
+    }
+
+    canvas.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    // 버튼 이벤트
+    document.getElementById('toggleFieldBtn').addEventListener('click', (e) => {
+      showField = !showField;
+      e.target.textContent = showField ? '중력장 ON' : '중력장 OFF';
+      e.target.classList.toggle('active', showField);
+    });
+
+    hintBtn.addEventListener('click', () => {
+      showHint = !showHint;
+      if (showHint && !cachedHint) {
+        cachedHint = computeOptimalTrajectory();
+      }
+      updateFailureUI();
+    });
+
+    autoLaunchBtn.addEventListener('click', () => {
+      if (!cachedHint) cachedHint = computeOptimalTrajectory();
+      if (cachedHint) {
+        resetProbe();
+        probe.vx = cachedHint.vx;
+        probe.vy = cachedHint.vy;
+        state = 'flying';
+        banner.textContent = '🎯 힌트 최적 궤도로 자동 발사되었습니다!';
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      resetProbe();
+      banner.textContent = STAGES[currentStageIdx].subtitle;
+    });
+
+    // 스테이지 클리어 모달
+    const clearModal = document.getElementById('clearModal');
+    function showClearModal() {
+      const stage = STAGES[currentStageIdx];
+      document.getElementById('clearTitle').textContent = `Stage ${currentStageIdx + 1} 클리어!`;
+      document.getElementById('clearDesc').textContent = `'${stage.name}' 미션을 완수했습니다.`;
+      document.getElementById('scienceNote').textContent = stage.science;
+      document.getElementById('nextStageBtn').style.display =
+        currentStageIdx < STAGES.length - 1 ? 'inline-block' : 'none';
+      clearModal.classList.add('show');
+    }
+
+    document.getElementById('replayStageBtn').addEventListener('click', () => {
+      clearModal.classList.remove('show');
+      loadStage(currentStageIdx, false);
+    });
+
+    document.getElementById('nextStageBtn').addEventListener('click', () => {
+      clearModal.classList.remove('show');
+      if (currentStageIdx < STAGES.length - 1) {
+        loadStage(currentStageIdx + 1, true);
+      }
+    });
+
+    // 스테이지 선택 모달
+    const selectModal = document.getElementById('selectModal');
+    const stageGrid = document.getElementById('stageGrid');
+    STAGES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'stage-item';
+      btn.innerHTML = `<strong>Stage ${idx + 1}. ${st.name}</strong><span>${st.subtitle}</span>`;
+      btn.addEventListener('click', () => {
+        selectModal.classList.remove('show');
+        loadStage(idx, true);
+      });
+      stageGrid.appendChild(btn);
+    });
+
+    document.getElementById('stageSelectBtn').addEventListener('click', () => {
+      selectModal.classList.add('show');
+    });
+
+    document.getElementById('closeSelectBtn').addEventListener('click', () => {
+      selectModal.classList.remove('show');
+    });
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      if (hintUnlocked) cachedHint = computeOptimalTrajectory();
+      resetProbe();
+    });
+
+    // 초기화 및 루프 시작
+    loadStage(0, true);
+    loop();
+  </script>
+</body>
+</html>

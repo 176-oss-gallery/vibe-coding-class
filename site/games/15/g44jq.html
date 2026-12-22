@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원소 퀴즈~</title>
+  <style>
+    /* =====================================================================
+       1. 기본 초기화 및 교실 벽 배경
+       ===================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: #e8e0d2;
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+
+    /* =====================================================================
+       2. 나무 테두리 & 녹색 칠판 (가로 800px 기준 반응형)
+       ===================================================================== */
+    .board-wrapper {
+      width: 100%;
+      max-width: 800px;
+    }
+
+    .wood-frame {
+      background: #784b24;
+      border: 4px solid #533114;
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .chalkboard {
+      background: #1f4b3a;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 0),
+        linear-gradient(180deg, #1b4333 0%, #235340 100%);
+      background-size: 28px 28px, 100% 100%;
+      border: 3px solid #122e23;
+      border-radius: 12px;
+      min-height: 540px;
+      padding: 20px 22px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* 하단 분필 받침대 */
+    .chalk-tray {
+      height: 16px;
+      margin: 0 14px;
+      background: #613a18;
+      border-radius: 0 0 10px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 24px;
+      box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .chalk-group {
+      display: flex;
+      gap: 8px;
+      transform: translateY(-5px);
+    }
+
+    .chalk {
+      width: 30px;
+      height: 6px;
+      border-radius: 3px;
+    }
+    .chalk.white { background: #ffffff; }
+    .chalk.yellow { background: #fde047; }
+    .chalk.blue { background: #93c5fd; width: 22px; }
+
+    .eraser {
+      width: 58px;
+      height: 14px;
+      background: #d97706;
+      border-bottom: 5px solid #1e293b;
+      border-radius: 3px;
+      transform: translateY(-6px);
+    }
+
+    /* =====================================================================
+       3. 화면 전환 공통 스타일 (display 전환으로 단순하고 확실하게 제어)
+       ===================================================================== */
+    .view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    .top-bar-right {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 6px;
+    }
+
+    .sound-toggle {
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.88rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .sound-toggle:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* 노란 분필 스타일 주요 액션 버튼 */
+    .action-btn {
+      background: #fde047;
+      color: #142b21;
+      border: 3px solid #fef9c3;
+      border-radius: 16px;
+      padding: 16px 38px;
+      font-size: 1.4rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #ca8a04, 0 10px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: #fef08a;
+      transform: translateY(-2px);
+    }
+
+    .action-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #ca8a04;
+    }
+
+    /* =====================================================================
+       4. [화면 1] 시작 화면
+       ===================================================================== */
+    #startView {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 18px;
+      padding: 10px 0;
+    }
+
+    .class-tag {
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px dashed rgba(255, 255, 255, 0.5);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fef08a;
+    }
+
+    .main-title {
+      font-size: 3.4rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+      letter-spacing: -0.02em;
+    }
+
+    .main-title span {
+      color: #fde047;
+    }
+
+    .guide-card {
+      width: 100%;
+      max-width: 600px;
+      background: rgba(13, 35, 26, 0.65);
+      border: 2px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 16px;
+      padding: 18px 22px;
+      text-align: left;
+      line-height: 1.65;
+      font-size: 0.98rem;
+    }
+
+    .guide-card h2 {
+      font-size: 1.12rem;
+      color: #fde047;
+      margin-bottom: 8px;
+    }
+
+    .guide-card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guide-card li::before {
+      content: "🖍️ ";
+    }
+
+    /* =====================================================================
+       5. [화면 2] 퀴즈 진행 화면 (위: 점수·콤보·5초 타이머 & 문제 / 아래: 3개 네모 보기)
+       ===================================================================== */
+    #quizView {
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hud-area {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-box {
+      background: rgba(12, 32, 24, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .badge-box span {
+      color: #fde047;
+      font-size: 1.18rem;
+      margin-left: 4px;
+    }
+
+    .badge-combo {
+      border-color: #fb923c;
+    }
+    .badge-combo span {
+      color: #fdba74;
+    }
+
+    .q-counter {
+      margin-left: auto;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #a7f3d0;
+    }
+
+    /* 5초 타이머 바 */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-num {
+      min-width: 78px;
+      font-size: 0.98rem;
+      font-weight: 900;
+      color: #fef08a;
+    }
+
+    .timer-bar-bg {
+      flex: 1;
+      height: 14px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #4ade80, #fde047);
+      transition: width 0.08s linear;
+    }
+
+    .timer-bar-fill.danger {
+      background: linear-gradient(90deg, #f97316, #ef4444);
+    }
+
+    /* 위쪽 문제 칸 */
+    .question-box {
+      flex: 1;
+      min-height: 175px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px dashed rgba(255, 255, 255, 0.38);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+    }
+
+    .topic-pill {
+      background: rgba(253, 224, 71, 0.2);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      color: #fde047;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .q-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.45;
+      word-break: keep-all;
+      text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 정답/오답 안내 배너 (문제 칸 내부 하단 표시) */
+    .status-banner {
+      margin-top: 12px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      display: none;
+      word-break: keep-all;
+    }
+
+    .status-banner.show {
+      display: inline-block;
+    }
+
+    .status-banner.ok {
+      background: rgba(34, 197, 94, 0.28);
+      border: 1px solid #4ade80;
+      color: #bbf7d0;
+    }
+
+    .status-banner.no {
+      background: rgba(239, 68, 68, 0.28);
+      border: 1px solid #f87171;
+      color: #fecaca;
+    }
+
+    /* 아래쪽 3개의 네모 보기 칸 (가로 배치) */
+    .options-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: 100%;
+    }
+
+    .option-box {
+      min-height: 120px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 3px solid rgba(255, 255, 255, 0.7);
+      border-radius: 16px;
+      padding: 14px 12px;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .option-box:hover:not(:disabled) {
+      background: rgba(253, 224, 71, 0.2);
+      border-color: #fde047;
+      transform: translateY(-3px);
+    }
+
+    .option-box:disabled {
+      cursor: default;
+    }
+
+    .option-num {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      color: #fde047;
+      font-size: 0.85rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .option-label {
+      font-size: 1.28rem;
+      font-weight: 800;
+      line-height: 1.35;
+      word-break: keep-all;
+      margin-top: 4px;
+    }
+
+    .option-box.correct {
+      background: rgba(34, 197, 94, 0.35);
+      border-color: #4ade80;
+    }
+
+    .option-box.wrong {
+      background: rgba(239, 68, 68, 0.35);
+      border-color: #f87171;
+    }
+
+    /* =====================================================================
+       6. [화면 3] 결과 및 오답 노트 요약 화면
+       ===================================================================== */
+    #resultView {
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .result-top {
+      text-align: center;
+    }
+
+    .result-top h2 {
+      font-size: 1.95rem;
+      color: #fde047;
+      margin-bottom: 10px;
+    }
+
+    .result-stats {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .note-panel {
+      flex: 1;
+      background: rgba(12, 32, 24, 0.76);
+      border: 2px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      max-height: 280px;
+    }
+
+    .note-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #fde047;
+      margin-bottom: 10px;
+    }
+
+    .note-scroll {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .note-card {
+      background: rgba(255, 255, 255, 0.08);
+      border-left: 4px solid #f87171;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .note-card-q {
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .note-card-ans {
+      font-size: 0.88rem;
+      margin-bottom: 4px;
+    }
+
+    .mine-wrong {
+      color: #fca5a5;
+      margin-right: 12px;
+    }
+
+    .real-right {
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .note-card-desc {
+      color: #e2e8f0;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .all-clear-msg {
+      text-align: center;
+      padding: 36px 12px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #4ade80;
+      line-height: 1.6;
+    }
+
+    .result-bottom {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* =====================================================================
+       7. 모바일 반응형 대응
+       ===================================================================== */
+    @media (max-width: 640px) {
+      .main-title {
+        font-size: 2.5rem;
+      }
+      .q-title {
+        font-size: 1.22rem;
+      }
+      .options-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .option-box {
+        min-height: 70px;
+        padding: 12px 16px 12px 42px;
+        align-items: flex-start;
+        text-align: left;
+      }
+      .option-num {
+        top: 50%;
+        transform: translateY(-50%);
+      }
+      .option-label {
+        font-size: 1.1rem;
+        margin-top: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="board-wrapper">
+    <div class="wood-frame">
+      <main class="chalkboard">
+        <!-- 상단 소리 켜기/끄기 버튼 -->
+        <div class="top-bar-right">
+          <button type="button" id="soundBtn" class="sound-toggle">🔊 소리 켜짐</button>
+        </div>
+
+        <!-- ================================================================
+             [화면 1] 시작 화면
+             ================================================================ -->
+        <section id="startView" class="view active">
+          <div class="class-tag">👩‍🏫 우리 반 과학 교실 칠판 퀴즈</div>
+          <h1 class="main-title">원소 <span>퀴즈~</span></h1>
+
+          <div class="guide-card">
+            <h2>📋 퀴즈 규칙 안내</h2>
+            <ul>
+              <li>원소 문제 은행에서 <strong>무작위 20문제</strong>가 출제됩니다.</li>
+              <li>문제당 <strong>제한 시간 5초</strong>가 지나면 시간 초과(오답)로 다음 문제로 넘어갑니다.</li>
+              <li>아래 <strong>3개의 네모 보기 칸</strong> 중 정답을 누르거나 숫자키 <strong>1, 2, 3</strong>을 눌러 맞혀보세요!</li>
+              <li>연속 정답 시 <strong>콤보 보너스</strong>가 쌓이고, 끝나면 <strong>오답 노트 요약</strong>이 정리됩니다.</li>
+            </ul>
+          </div>
+
+          <button type="button" id="startBtn" class="action-btn">✏️ 퀴즈 시작!</button>
+        </section>
+
+        <!-- ================================================================
+             [화면 2] 퀴즈 플레이 화면
+             ================================================================ -->
+        <section id="quizView" class="view">
+          <!-- 위쪽: 점수, 콤보, 5초 타이머 -->
+          <div class="hud-area">
+            <div class="hud-row">
+              <div class="badge-box">점수 <span id="scoreVal">0</span></div>
+              <div class="badge-box badge-combo">콤보 <span id="comboVal">0</span></div>
+              <div id="progressVal" class="q-counter">문제 1 / 20</div>
+            </div>
+            <div class="timer-row">
+              <div id="timerLabel" class="timer-num">⏱️ 5.0초</div>
+              <div class="timer-bar-bg">
+                <div id="timerFill" class="timer-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 위쪽 중앙: 문제 칸 -->
+          <div class="question-box">
+            <div id="topicPill" class="topic-pill">원소 기호</div>
+            <div id="questionTitle" class="q-title">문제가 표시됩니다.</div>
+            <div id="statusBanner" class="status-banner"></div>
+          </div>
+
+          <!-- 아래쪽: 가로 3개의 네모 보기 칸 -->
+          <div class="options-row">
+            <button type="button" class="option-box" id="optBtn0">
+              <span class="option-num">1</span>
+              <span class="option-label" id="optText0">보기 1</span>
+            </button>
+            <button type="button" class="option-box" id="optBtn1">
+              <span class="option-num">2</span>
+              <span class="option-label" id="optText1">보기 2</span>
+            </button>
+            <button type="button" class="option-box" id="optBtn2">
+              <span class="option-num">3</span>
+              <span class="option-label" id="optText2">보기 3</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             [화면 3] 결과 및 오답 노트 요약 화면
+             ================================================================ -->
+        <section id="resultView" class="view">
+          <div class="result-top">
+            <h2>🎉 20문제 원소 퀴즈 완료!</h2>
+            <div class="result-stats">
+              <div class="badge-box">최종 점수 <span id="finalScoreVal">0</span>점</div>
+              <div class="badge-box">정답 수 <span id="finalCorrectVal">0 / 20</span></div>
+              <div class="badge-box badge-combo">최대 콤보 <span id="finalComboVal">0</span></div>
+            </div>
+          </div>
+
+          <div class="note-panel">
+            <div class="note-panel-header">
+              <span>📒 오답 노트 요약</span>
+              <span id="wrongCountText" style="font-size: 0.9rem; color: #cbd5e1;"></span>
+            </div>
+            <div id="noteList" class="note-scroll"></div>
+          </div>
+
+          <div class="result-bottom">
+            <button type="button" id="restartBtn" class="action-btn">🔄 다시 도전하기</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 칠판 하단 분필 & 지우개 장식 -->
+    <div class="chalk-tray" aria-hidden="true">
+      <div class="chalk-group">
+        <div class="chalk white"></div>
+        <div class="chalk yellow"></div>
+        <div class="chalk blue"></div>
+      </div>
+      <div class="eraser"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       1. 과학적으로 정확한 원소 퀴즈 문제 은행 (24문제)
+       ===================================================================== */
+    const ELEMENT_QUESTIONS = [
+      {
+        topic: "원자 번호 & 기본 원소",
+        q: "우주에서 가장 가볍고 풍부한 원소로, 원자 번호 1번이며 원소 기호가 'H'인 원소는?",
+        options: ["수소", "헬륨", "산소"],
+        answer: "수소",
+        desc: "수소(H)는 원자 번호 1번으로 가장 가벼운 원소이며, 산소와 결합해 물(H₂O)을 만듭니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "우리가 숨을 쉴 때 꼭 필요하며, 공기 부피의 약 21%를 차지하는 '산소'의 원소 기호는?",
+        options: ["O", "C", "N"],
+        answer: "O",
+        desc: "산소의 원소 기호는 O(Oxygen, 원자 번호 8번)입니다. C는 탄소, N은 질소입니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "공기 부피의 약 78%로 가장 많은 비율을 차지하는 '질소'의 원소 기호는?",
+        options: ["N", "Na", "Ne"],
+        answer: "N",
+        desc: "질소는 원소 기호 N(Nitrogen, 원자 번호 7번)이며, 과자 봉지 속 충전 기체로도 활용됩니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "연필심의 흑연과 다이아몬드를 이루는 기본 원소로, 원소 기호가 'C'인 것은?",
+        options: ["탄소", "칼슘", "염소"],
+        answer: "탄소",
+        desc: "탄소(C, 원자 번호 6번)는 원자 배열 방식에 따라 흑연이 되기도 하고 다이아몬드가 되기도 합니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "파티용 풍선이나 비행선을 하늘로 띄울 때 넣는 가볍고 안전한 비활성 기체 원소는?",
+        options: ["헬륨 (He)", "수소 (H)", "이산화탄소"],
+        answer: "헬륨 (He)",
+        desc: "헬륨(He, 원자 번호 2번)은 공기보다 가벼우면서도 불이 붙지 않아 풍선에 안전하게 쓰입니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "소금(염화 나트륨)의 성분 중 하나인 '나트륨(소듐)'의 원소 기호는 무엇일까요?",
+        options: ["Na", "N", "Ni"],
+        answer: "Na",
+        desc: "나트륨(소듐)의 원소 기호는 라틴어 Natrium에서 온 'Na'(원자 번호 11번)입니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "수영장 물 소독에 쓰이며, 나트륨과 결합해 소금을 만드는 '염소'의 원소 기호는?",
+        options: ["Cl", "Ca", "Cr"],
+        answer: "Cl",
+        desc: "염소의 원소 기호는 Cl(Chlorine, 원자 번호 17번)입니다. Ca는 칼슘, Cr은 크로뮴입니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "우리 몸의 뼈와 치아를 튼튼하게 만들어 주며, 우유와 멸치에 풍부한 원소(기호: Ca)는?",
+        options: ["칼슘", "칼륨", "구리"],
+        answer: "칼슘",
+        desc: "칼슘(Ca, 원자 번호 20번)은 뼈와 이를 구성하는 필수 무기질 원소입니다."
+      },
+      {
+        topic: "금속 원소",
+        q: "자석에 잘 붙고 건축물, 자동차, 선박 등을 만드는 데 널리 쓰이는 '철'의 원소 기호는?",
+        options: ["Fe", "Ir", "F"],
+        answer: "Fe",
+        desc: "철의 원소 기호는 라틴어 Ferrum에서 유래한 'Fe'(원자 번호 26번)입니다."
+      },
+      {
+        topic: "금속 원소",
+        q: "붉은빛을 띠며 전기와 열을 매우 잘 전달해 전선에 주로 사용되는 원소(기호: Cu)는?",
+        options: ["구리", "금", "은"],
+        answer: "구리",
+        desc: "구리(Cu, 원자 번호 29번)는 전기 전도성이 뛰어나 전선의 핵심 재료로 쓰입니다."
+      },
+      {
+        topic: "금속 원소",
+        q: "가볍고 녹이 잘 슬지 않아 음료수 캔이나 비행기 동체 재료로 쓰이는 원소(기호: Al)는?",
+        options: ["알루미늄", "마그네슘", "아연"],
+        answer: "알루미늄",
+        desc: "알루미늄(Al, 원자 번호 13번)은 지각에 가장 풍부한 금속 원소로 가볍고 가공하기 쉽습니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "노란색 광택을 띠고 공기나 물에 변하지 않아 장신구로 쓰이는 '금'의 원소 기호는?",
+        options: ["Au", "Ag", "Go"],
+        answer: "Au",
+        desc: "금의 원소 기호는 라틴어 Aurum에서 온 'Au'(원자 번호 79번)이며, 은은 'Ag'입니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "금속 중 전기와 열을 가장 잘 전달하며, 원소 기호가 'Ag'인 원소는 무엇일까요?",
+        options: ["은", "수은", "아르곤"],
+        answer: "은",
+        desc: "은(Ag, Argentum, 원자 번호 47번)은 모든 금속 중 전기 전도도가 가장 높습니다."
+      },
+      {
+        topic: "비금속 & 반도체",
+        q: "모래와 암석의 주성분이며, 컴퓨터 칩(반도체)을 만드는 핵심 원소(기호: Si)는?",
+        options: ["규소 (실리콘)", "황", "인"],
+        answer: "규소 (실리콘)",
+        desc: "규소(Si, 원자 번호 14번)는 지각에서 산소 다음으로 많은 원소이며 반도체 소자의 주재료입니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "야간 간판(네온사인)에 넣으면 붉은 오렌지빛을 내는 비활성 기체 원소(기호: Ne)는?",
+        options: ["네온", "아르곤", "제논"],
+        answer: "네온",
+        desc: "네온(Ne, 원자 번호 10번)은 유리관에 넣고 전기를 흘리면 밝은 붉은빛을 냅니다."
+      },
+      {
+        topic: "금속의 성질",
+        q: "상온(실온)에서 유일하게 액체 상태로 존재하는 금속 원소(기호: Hg)는 무엇일까요?",
+        options: ["수은", "브로민", "갈륨"],
+        answer: "수은",
+        desc: "수은(Hg, 원자 번호 80번)은 상온에서 액체인 유일한 금속 원소입니다. (비금속 중 액체는 브로민 Br)"
+      },
+      {
+        topic: "일상 속 원소",
+        q: "충치를 예방하기 위해 치약이나 수돗물에 미량 첨가하는 원소(기호: F)는?",
+        options: ["플루오린 (불소)", "인", "아이오딘"],
+        answer: "플루오린 (불소)",
+        desc: "플루오린(F, 원자 번호 9번)은 치아의 에나멜질을 단단하게 해 충치를 예방합니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "바나나에 많이 들어 있으며 식물의 3대 영양소 중 하나인 '칼륨(포타슘)'의 원소 기호는?",
+        options: ["K", "Ca", "P"],
+        answer: "K",
+        desc: "칼륨(포타슘)의 원소 기호는 독일어 Kalium에서 유래한 'K'(원자 번호 19번)입니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "스마트폰과 전기차 배터리의 핵심 재료로 쓰이는 가장 가벼운 금속 원소(기호: Li)는?",
+        options: ["리튬", "베릴륨", "티타늄"],
+        answer: "리튬",
+        desc: "리튬(Li, 원자 번호 3번)은 가장 가벼운 금속 원소로 리튬 이온 배터리에 널리 사용됩니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "화산 지대나 온천에서 특유의 냄새가 나며, 성냥이나 고무 가공에 쓰이는 노란색 비금속 원소(기호: S)는?",
+        options: ["황", "인", "염소"],
+        answer: "황",
+        desc: "황(S, Sulfur, 원자 번호 16번)은 노란색 고체 비금속 원소로 화약, 고무, 비료 제조에 쓰입니다."
+      },
+      {
+        topic: "원소 기호",
+        q: "성냥갑 옆면이나 비료의 원료로 쓰이며, 우리 몸의 DNA와 뼈에도 들어 있는 원소 '인'의 원소 기호는?",
+        options: ["P", "I", "In"],
+        answer: "P",
+        desc: "인의 원소 기호는 Phosphorus에서 온 'P'(원자 번호 15번)입니다. I는 아이오딘입니다."
+      },
+      {
+        topic: "일상 속 원소",
+        q: "미역과 다시마 같은 해조류에 풍부하며, 상처 소독약에도 쓰이는 원소(기호: I)는?",
+        options: ["아이오딘 (요오드)", "철", "아연"],
+        answer: "아이오딘 (요오드)",
+        desc: "아이오딘(I, 원자 번호 53번)은 갑상선 호르몬 합성에 꼭 필요한 원소입니다."
+      },
+      {
+        topic: "금속 원소",
+        q: "불꽃놀이에서 눈부신 흰색 불꽃을 내며, 가벼운 합금 재료로 쓰이는 원소(기호: Mg)는?",
+        options: ["마그네슘", "망가니즈", "몰리브데넘"],
+        answer: "마그네슘",
+        desc: "마그네슘(Mg, 원자 번호 12번)은 연소할 때 매우 밝은 흰빛을 내어 불꽃놀이와 조명탄에 쓰입니다."
+      },
+      {
+        topic: "공기 속 원소",
+        q: "전구 속 필라멘트가 타지 않도록 채워 넣는 비활성 기체로, 공기의 약 0.93%를 차지하는 원소(기호: Ar)는?",
+        options: ["아르곤", "헬륨", "크립톤"],
+        answer: "아르곤",
+        desc: "아르곤(Ar, 원자 번호 18번)은 반응성이 거의 없어 백열전구 충전 기체나 용접 보호 기체로 쓰입니다."
+      }
+    ];
+
+    /* =====================================================================
+       2. Web Audio API 소리 생성기 (버튼 클릭 후 작동, 외부 파일 없음)
+       ===================================================================== */
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        // 오디오 미지원 환경에서도 게임이 멈추지 않도록 무시
+      }
+    }
+
+    function playTone(freq, type, duration, delaySec, volume) {
+      if (isMuted || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime + delaySec;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // 재생 오류 방어
+      }
+    }
+
+    // 정답 시 밝은 '따라라~' 상승 멜로디
+    function playCorrectSound(comboCount) {
+      const boost = Math.min(comboCount * 12, 100);
+      const melody = [523.25, 659.25, 783.99, 1046.5];
+      melody.forEach((freq, idx) => {
+        const isLast = idx === melody.length - 1;
+        playTone(freq + boost, "triangle", isLast ? 0.28 : 0.11, idx * 0.075, 0.2);
+      });
+    }
+
+    // 오답 및 시간 초과 시 '삐삐!' 부저음
+    function playWrongSound() {
+      playTone(230, "square", 0.12, 0, 0.14);
+      playTone(195, "square", 0.16, 0.16, 0.14);
+    }
+
+    /* =====================================================================
+       3. 게임 상태 및 DOM 참조
+       ===================================================================== */
+    const TOTAL_Q = 20;
+    const TIME_LIMIT_MS = 5000; // 문제당 5초
+
+    let quizPool = [];
+    let currentIdx = 0;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let correctCount = 0;
+    let wrongNotes = [];
+    let currentOptions = [];
+    let isLocked = false;
+    let timerInterval = null;
+    let nextTimeout = null;
+    let deadline = 0;
+
+    // 화면 뷰 요소
+    const startView = document.getElementById("startView");
+    const quizView = document.getElementById("quizView");
+    const resultView = document.getElementById("resultView");
+
+    // 상단 HUD & 문제 요소
+    const soundBtn = document.getElementById("soundBtn");
+    const scoreVal = document.getElementById("scoreVal");
+    const comboVal = document.getElementById("comboVal");
+    const progressVal = document.getElementById("progressVal");
+    const timerLabel = document.getElementById("timerLabel");
+    const timerFill = document.getElementById("timerFill");
+    const topicPill = document.getElementById("topicPill");
+    const questionTitle = document.getElementById("questionTitle");
+    const statusBanner = document.getElementById("statusBanner");
+
+    // 보기 버튼 3개
+    const optBtns = [
+      document.getElementById("optBtn0"),
+      document.getElementById("optBtn1"),
+      document.getElementById("optBtn2")
+    ];
+    const optTexts = [
+      document.getElementById("optText0"),
+      document.getElementById("optText1"),
+      document.getElementById("optText2")
+    ];
+
+    /* =====================================================================
+       4. 유틸리티 함수 (배열 무작위 셔플 & 화면 전환)
+       ===================================================================== */
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const temp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = temp;
+      }
+      return copy;
+    }
+
+    function showView(viewEl) {
+      startView.classList.remove("active");
+      quizView.classList.remove("active");
+      resultView.classList.remove("active");
+      viewEl.classList.add("active");
+    }
+
+    function clearTimers() {
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      if (nextTimeout !== null) {
+        clearTimeout(nextTimeout);
+        nextTimeout = null;
+      }
+    }
+
+    /* =====================================================================
+       5. 퀴즈 시작 및 문제 출제 로직
+       ===================================================================== */
+    function startQuiz() {
+      initAudio();
+      playTone(587.33, "sine", 0.09, 0, 0.14);
+
+      clearTimers();
+
+      // 24문제 은행에서 무작위 20문제 추출
+      quizPool = shuffleArray(ELEMENT_QUESTIONS).slice(0, TOTAL_Q);
+      currentIdx = 0;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      correctCount = 0;
+      wrongNotes = [];
+      isLocked = false;
+
+      updateHud();
+      showView(quizView);
+      loadQuestion();
+    }
+
+    function updateHud() {
+      scoreVal.textContent = String(score);
+      comboVal.textContent = String(combo);
+      progressVal.textContent = "문제 " + (currentIdx + 1) + " / " + TOTAL_Q;
+    }
+
+    function loadQuestion() {
+      clearTimers();
+      isLocked = false;
+
+      const item = quizPool[currentIdx];
+      updateHud();
+
+      topicPill.textContent = item.topic;
+      questionTitle.textContent = item.q;
+      statusBanner.className = "status-banner";
+      statusBanner.textContent = "";
+
+      // 보기 3개 순서를 매번 무작위로 셔플
+      currentOptions = shuffleArray(item.options);
+
+      for (let i = 0; i < 3; i++) {
+        optTexts[i].textContent = currentOptions[i];
+        optBtns[i].className = "option-box";
+        optBtns[i].disabled = false;
+      }
+
+      // 5초 카운트다운 시작
+      deadline = Date.now() + TIME_LIMIT_MS;
+      timerLabel.textContent = "⏱️ 5.0초";
+      timerFill.style.width = "100%";
+      timerFill.classList.remove("danger");
+
+      timerInterval = setInterval(function () {
+        const remainMs = deadline - Date.now();
+        if (remainMs <= 0) {
+          timerLabel.textContent = "⏱️ 0.0초";
+          timerFill.style.width = "0%";
+          handleAnswer(-1); // 시간 초과 처리
+          return;
+        }
+        const sec = (remainMs / 1000).toFixed(1);
+        const pct = Math.max(0, (remainMs / TIME_LIMIT_MS) * 100);
+        timerLabel.textContent = "⏱️ " + sec + "초";
+        timerFill.style.width = pct + "%";
+        if (remainMs <= 1800) {
+          timerFill.classList.add("danger");
+        }
+      }, 50);
+    }
+
+    /* =====================================================================
+       6. 정답 판정, 시간 초과, 다음 문제 이동
+       ===================================================================== */
+    function handleAnswer(selectedIndex) {
+      if (isLocked) return;
+      isLocked = true;
+      clearTimers();
+
+      const item = quizPool[currentIdx];
+      const isTimeout = selectedIndex === -1;
+      const chosenText = isTimeout ? "시간 초과 (미선택)" : currentOptions[selectedIndex];
+      const isRight = !isTimeout && chosenText === item.answer;
+
+      // 모든 보기 버튼 비활성화 및 정답/오답 표시
+      for (let i = 0; i < 3; i++) {
+        optBtns[i].disabled = true;
+        if (currentOptions[i] === item.answer) {
+          optBtns[i].classList.add("correct");
+        } else if (i === selectedIndex) {
+          optBtns[i].classList.add("wrong");
+        }
+      }
+
+      if (isRight) {
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        correctCount += 1;
+        const gained = 100 + (combo - 1) * 20;
+        score += gained;
+
+        playCorrectSound(combo);
+        statusBanner.textContent = "⭕ 정답! (+" + gained + "점) " + item.desc;
+        statusBanner.className = "status-banner ok show";
+      } else {
+        combo = 0;
+        playWrongSound();
+
+        wrongNotes.push({
+          question: item.q,
+          myAnswer: chosenText,
+          correctAnswer: item.answer,
+          desc: item.desc
+        });
+
+        const prefix = isTimeout ? "⏰ 시간 초과! " : "❌ 아쉬워요! ";
+        statusBanner.textContent = prefix + "정답은 [" + item.answer + "] — " + item.desc;
+        statusBanner.className = "status-banner no show";
+      }
+
+      updateHud();
+
+      // 1.15초 뒤 다음 문제 또는 결과 화면으로 자동 이동
+      nextTimeout = setTimeout(function () {
+        currentIdx += 1;
+        if (currentIdx < TOTAL_Q) {
+          loadQuestion();
+        } else {
+          showResult();
+        }
+      }, 1150);
+    }
+
+    /* =====================================================================
+       7. 결과 및 오답 노트 요약 화면 출력
+       ===================================================================== */
+    function showResult() {
+      clearTimers();
+      showView(resultView);
+
+      document.getElementById("finalScoreVal").textContent = String(score);
+      document.getElementById("finalCorrectVal").textContent = correctCount + " / " + TOTAL_Q;
+      document.getElementById("finalComboVal").textContent = String(maxCombo);
+
+      const noteList = document.getElementById("noteList");
+      const wrongCountText = document.getElementById("wrongCountText");
+      noteList.innerHTML = "";
+
+      if (wrongNotes.length === 0) {
+        wrongCountText.textContent = "오답 0개 (만점!)";
+        const perfectDiv = document.createElement("div");
+        perfectDiv.className = "all-clear-msg";
+        perfectDiv.textContent = "🏆 와! 20문제를 모두 맞혔어요! 우리 반 최고의 원소 박사님입니다!";
+        noteList.appendChild(perfectDiv);
+      } else {
+        wrongCountText.textContent = "틀리거나 시간 초과한 문제 " + wrongNotes.length + "개";
+        wrongNotes.forEach(function (note, idx) {
+          const card = document.createElement("div");
+          card.className = "note-card";
+
+          const qEl = document.createElement("div");
+          qEl.className = "note-card-q";
+          qEl.textContent = (idx + 1) + ". " + note.question;
+
+          const ansEl = document.createElement("div");
+          ansEl.className = "note-card-ans";
+
+          const mySpan = document.createElement("span");
+          mySpan.className = "mine-wrong";
+          mySpan.textContent = "내 선택: " + note.myAnswer;
+
+          const rightSpan = document.createElement("span");
+          rightSpan.className = "real-right";
+          rightSpan.textContent = "정답: " + note.correctAnswer;
+
+          ansEl.appendChild(mySpan);
+          ansEl.appendChild(rightSpan);
+
+          const descEl = document.createElement("div");
+          descEl.className = "note-card-desc";
+          descEl.textContent = "💡 " + note.desc;
+
+          card.appendChild(qEl);
+          card.appendChild(ansEl);
+          card.appendChild(descEl);
+          noteList.appendChild(card);
+        });
+      }
+    }
+
+    /* =====================================================================
+       8. 버튼 및 키보드(1, 2, 3) 이벤트 연결
+       ===================================================================== */
+    document.getElementById("startBtn").addEventListener("click", startQuiz);
+    document.getElementById("restartBtn").addEventListener("click", startQuiz);
+
+    soundBtn.addEventListener("click", function () {
+      initAudio();
+      isMuted = !isMuted;
+      soundBtn.textContent = isMuted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐";
+    });
+
+    optBtns.forEach(function (btn, idx) {
+      btn.addEventListener("click", function () {
+        handleAnswer(idx);
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (!quizView.classList.contains("active") || isLocked) return;
+      if (e.key === "1") handleAnswer(0);
+      else if (e.key === "2") handleAnswer(1);
+      else if (e.key === "3") handleAnswer(2);
+    });
+  </script>
+</body>
+</html>
