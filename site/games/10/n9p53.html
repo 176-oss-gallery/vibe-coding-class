@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>소화기관 짝 맞추기 보드</title>
+    <style>
+        /* 기본 초기화 및 전체 화면 비율 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #e6fffa;
+            color: #1a202c;
+        }
+
+        /* 앱 전체 컨테이너: 가로·세로 화면에 100% 꽉 차게 배치 */
+        .app-container {
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ================= 1. 시작 화면 ================= */
+        #start-screen {
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            background: linear-gradient(135deg, #e6fffa 0%, #ebf8ff 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 14px;
+        }
+
+        .title-badge {
+            background-color: #319795;
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        h1 {
+            font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+            color: #1a202c;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #4a5568;
+            max-width: 640px;
+            line-height: 1.5;
+        }
+
+        .info-box {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 16px 24px;
+            max-width: 620px;
+            width: 100%;
+            text-align: left;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border: 1px solid #cbd5e0;
+        }
+
+        .info-box h3 {
+            font-size: 1rem;
+            color: #2b6cb0;
+            margin-bottom: 8px;
+        }
+
+        .info-box ul {
+            list-style: none;
+            font-size: 0.92rem;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+
+        .info-box li::before {
+            content: "✔ ";
+            color: #319795;
+            font-weight: bold;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .mode-btn {
+            padding: 10px 20px;
+            font-size: 0.98rem;
+            font-weight: bold;
+            border: 2px solid #cbd5e0;
+            background: #ffffff;
+            color: #4a5568;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            border-color: #3182ce;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            box-shadow: 0 2px 8px rgba(49, 130, 206, 0.2);
+        }
+
+        .start-btn {
+            padding: 14px 40px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #319795 0%, #2b6cb0 100%);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(43, 108, 176, 0.3);
+            transition: transform 0.15s;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        /* ================= 2. 메인 게임 보드 화면 ================= */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 상단 제목 · 점수 · 시도 횟수 표시줄 */
+        .top-bar {
+            background: #2b6cb0;
+            color: white;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .game-title-small {
+            font-size: 1.15rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stats-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .stat-pill {
+            background: rgba(255, 255, 255, 0.18);
+            padding: 5px 14px;
+            border-radius: 10px;
+            font-size: 0.92rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-pill.active-turn {
+            background: #f6e05e;
+            color: #1a202c;
+            box-shadow: 0 0 10px rgba(246, 224, 94, 0.7);
+        }
+
+        /* 현재 차례 및 진행 안내 줄 */
+        .turn-banner {
+            background: #edf2f7;
+            padding: 6px 20px;
+            font-size: 0.92rem;
+            font-weight: bold;
+            color: #2d3748;
+            border-bottom: 1px solid #cbd5e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        /* 중앙 4x4 카드 그리드 영역: 남은 세로 공간을 4등분하여 가로로 꽉 차게 배치 */
+        .board-wrapper {
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            padding: 12px 18px;
+            background: #f7fafc;
+            display: flex;
+        }
+
+        .card-grid {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        /* 개별 카드 및 3D 뒤집기 효과 */
+        .card {
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner,
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 6px 10px;
+            text-align: center;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        /* 카드 뒷면 (숫자 및 아이콘) */
+        .card-back {
+            background: linear-gradient(135deg, #4299e1 0%, #2b6cb0 100%);
+            color: white;
+            border: 2px solid #2c5282;
+            flex-direction: row;
+            gap: 8px;
+        }
+
+        .card-back:hover {
+            filter: brightness(1.06);
+        }
+
+        .card-back-icon {
+            font-size: 1.4rem;
+        }
+
+        .card-back-num {
+            font-size: 0.9rem;
+            font-weight: bold;
+            background: rgba(255, 255, 255, 0.22);
+            padding: 3px 10px;
+            border-radius: 10px;
+        }
+
+        /* 카드 앞면 (기관 카드 / 설명 카드) */
+        .card-front {
+            transform: rotateY(180deg);
+            background: #ffffff;
+            border: 2px solid #cbd5e0;
+        }
+
+        .card-front.type-organ {
+            background: #fffaf0;
+            border-color: #ed8936;
+        }
+
+        .card-front.type-desc {
+            background: #ebf8ff;
+            border-color: #4299e1;
+        }
+
+        .card.matched .card-front {
+            border-color: #38a169;
+            background: #f0fff4;
+        }
+
+        .card-tag {
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-bottom: 3px;
+            flex-shrink: 0;
+        }
+
+        .type-organ .card-tag {
+            background: #feebc8;
+            color: #c05621;
+        }
+
+        .type-desc .card-tag {
+            background: #bee3f8;
+            color: #2b6cb0;
+        }
+
+        .card-emoji {
+            font-size: 1.55rem;
+            line-height: 1.1;
+            margin-bottom: 2px;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #1a202c;
+        }
+
+        .card-desc-text {
+            font-size: 0.82rem;
+            line-height: 1.28;
+            font-weight: 600;
+            color: #2d3748;
+            word-break: keep-all;
+        }
+
+        /* 획득 배지 */
+        .owner-badge {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 0.65rem;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 6px;
+            color: white;
+            background: #38a169;
+        }
+
+        .owner-badge.team2 {
+            background: #dd6b20;
+        }
+
+        /* 하단 안내 문구 및 버튼 바 */
+        .bottom-bar {
+            padding: 8px 20px;
+            background: #ffffff;
+            border-top: 1px solid #cbd5e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .guide-text {
+            font-size: 0.88rem;
+            color: #4a5568;
+            font-weight: 600;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 7px 14px;
+            font-size: 0.88rem;
+            font-weight: bold;
+            border-radius: 8px;
+            border: 1px solid #cbd5e0;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .btn-sound {
+            background: #edf2f7;
+            color: #2d3748;
+        }
+
+        .btn-reset {
+            background: #fff5f5;
+            color: #c53030;
+            border-color: #feb2b2;
+        }
+
+        .btn-reset:hover {
+            background: #fed7d7;
+        }
+
+        /* ================= 3. 팝업 모달 (한 줄 요약 / 최종 결과) ================= */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(26, 32, 44, 0.65);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 26px 32px;
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            border: 3px solid #38a169;
+            animation: popIn 0.25s ease-out;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-emoji {
+            font-size: 3rem;
+            margin-bottom: 8px;
+        }
+
+        .modal-badge {
+            display: inline-block;
+            background: #c6f6d5;
+            color: #22543d;
+            font-size: 0.88rem;
+            font-weight: bold;
+            padding: 4px 14px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+        }
+
+        .modal-title {
+            font-size: 1.35rem;
+            font-weight: bold;
+            color: #1a202c;
+            margin-bottom: 12px;
+        }
+
+        .modal-summary {
+            background: #f7fafc;
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 0.98rem;
+            line-height: 1.55;
+            color: #2d3748;
+            margin-bottom: 18px;
+            border: 1px solid #e2e8f0;
+            word-break: keep-all;
+        }
+
+        .modal-btn {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.05rem;
+            font-weight: bold;
+            color: white;
+            background: #2b6cb0;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        .modal-btn:hover {
+            background: #2c5282;
+        }
+
+        /* 반응형 화면 대응 (가로 800px 이하 포함) */
+        @media (max-width: 820px) {
+            .top-bar {
+                padding: 8px 14px;
+            }
+            .game-title-small {
+                font-size: 1rem;
+            }
+            .stat-pill {
+                padding: 4px 10px;
+                font-size: 0.82rem;
+            }
+            .board-wrapper {
+                padding: 8px 12px;
+            }
+            .card-grid {
+                gap: 7px;
+            }
+            .card-emoji {
+                font-size: 1.25rem;
+            }
+            .card-title {
+                font-size: 0.88rem;
+            }
+            .card-desc-text {
+                font-size: 0.74rem;
+            }
+            .guide-text {
+                font-size: 0.78rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- 1. 시작 화면 -->
+    <div id="start-screen">
+        <span class="title-badge">🔬 초등·중등 과학 수업 도우미</span>
+        <h1>소화기관 짝 맞추기 보드</h1>
+        <p class="subtitle">
+            카드를 뒤집어 <strong>소화기관</strong>과 <strong>역할·소화 효소 설명</strong>의 짝을 맞춰보세요!<br>
+            짝을 맞추면 카드를 가져가고, 끝났을 때 카드가 더 많은 사람이 이깁니다.
+        </p>
+
+        <div class="info-box">
+            <h3>📚 배우는 핵심 과학 개념</h3>
+            <ul>
+                <li><strong>입 · 식도 · 위 · 소장 · 대장</strong>의 위치와 주요 역할</li>
+                <li><strong>탄수화물 · 단백질 · 지방</strong>이 소화되는 순서</li>
+                <li>주요 소화 효소(<strong>아밀레이스, 펩신, 쓸개즙, 라이페이스</strong> 등)의 기능</li>
+            </ul>
+        </div>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" id="mode-2p" onclick="selectMode(2)">👥 2팀 대결 (1팀 vs 2팀)</button>
+            <button class="mode-btn" id="mode-1p" onclick="selectMode(1)">👤 혼자 연습하기 (도전 모드)</button>
+        </div>
+
+        <button class="start-btn" onclick="startGame()">▶ 보드게임 시작하기</button>
+    </div>
+
+    <!-- 2. 메인 게임 보드 화면 -->
+    <div id="game-screen">
+        <!-- 상단 제목 · 점수 · 시도 횟수 표시줄 -->
+        <div class="top-bar">
+            <div class="game-title-small">🧬 소화기관 짝 맞추기 보드</div>
+            <div class="stats-group" id="stats-container"></div>
+        </div>
+
+        <!-- 현재 차례 및 맞춘 개수 안내 -->
+        <div class="turn-banner">
+            <span id="turn-indicator">🔵 현재 차례: 1팀 (카드를 2장 뒤집으세요)</span>
+            <span id="progress-indicator">맞춘 개수: 0쌍 (0장 / 16장)</span>
+        </div>
+
+        <!-- 중앙 4x4 카드 그리드 -->
+        <div class="board-wrapper">
+            <div class="card-grid" id="card-grid"></div>
+        </div>
+
+        <!-- 하단 안내 문구 및 초기화 버튼 -->
+        <div class="bottom-bar">
+            <div class="guide-text">💡 주황색 [소화기관] 카드와 파란색 [역할·소화 효소] 카드의 짝을 맞춰보세요!</div>
+            <div class="btn-group">
+                <button class="action-btn btn-sound" id="sound-toggle-btn" onclick="toggleSound()">🔊 소리 켜짐</button>
+                <button class="action-btn btn-reset" onclick="resetGame()">🔄 처음부터 다시 하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 짝 맞추기 성공 시 한 줄 요약 팝업 -->
+    <div class="modal-overlay" id="fact-modal">
+        <div class="modal-card">
+            <div class="modal-emoji" id="modal-emoji">👄</div>
+            <div class="modal-badge" id="modal-team-badge">🎉 1팀 카드 획득!</div>
+            <div class="modal-title" id="modal-title">입의 소화 작용</div>
+            <div class="modal-summary" id="modal-summary"></div>
+            <button class="modal-btn" onclick="closeFactModal()">확인 (계속하기)</button>
+        </div>
+    </div>
+
+    <!-- 4. 게임 종료 및 승자 발표 팝업 -->
+    <div class="modal-overlay" id="end-modal">
+        <div class="modal-card" style="border-color: #3182ce;">
+            <div class="modal-emoji" id="end-emoji">🏆</div>
+            <div class="modal-badge" style="background: #bee3f8; color: #2b6cb0;">학습 완료!</div>
+            <div class="modal-title" id="end-title">1팀 승리!</div>
+            <div class="modal-summary" id="end-summary"></div>
+            <button class="modal-btn" onclick="resetGame()">🔄 새 게임 다시 하기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /**
+     * 과학 교육용 소화기관 짝 맞추기 데이터 (8쌍 = 총 16장)
+     */
+    const DIGESTIVE_PAIRS = [
+        {
+            id: 1,
+            organName: "입",
+            emoji: "👄",
+            descText: "침 속 '아밀레이스'가 탄수화물(녹말)을 엿당으로 처음 분해",
+            summary: "입에서는 이로 음식물을 잘게 부수고, 침 속 소화 효소인 아밀레이스가 탄수화물(녹말)을 엿당으로 가장 먼저 분해합니다."
+        },
+        {
+            id: 2,
+            organName: "식도",
+            emoji: "🧣",
+            descText: "꿈틀운동으로 음식물을 입에서 위까지 내려보내는 통로",
+            summary: "식도는 소화 효소를 분비하지 않지만, 근육의 꿈틀운동(연동 운동)을 통해 음식물을 위까지 안전하게 운반합니다."
+        },
+        {
+            id: 3,
+            organName: "위",
+            emoji: "🫘",
+            descText: "위액 속 '펩신'과 염산이 단백질을 처음으로 분해",
+            summary: "위에서는 강한 산성인 염산이 세균을 없애고 소화 효소 '펩신'의 작용을 도와 단백질을 처음으로 분해합니다."
+        },
+        {
+            id: 4,
+            organName: "간과 쓸개",
+            emoji: "🍐",
+            descText: "효소는 없지만 지방을 잘게 섞어 소화를 돕는 '쓸개즙' 분비",
+            summary: "간에서 만들어져 쓸개에 저장된 쓸개즙은 소화 효소는 없지만, 지방을 작은 알갱이로 유화시켜 소화를 돕습니다."
+        },
+        {
+            id: 5,
+            organName: "이자",
+            emoji: "🌽",
+            descText: "탄수화물·단백질·지방을 모두 분해하는 종합 소화액 분비",
+            summary: "이자에서 분비되어 십이지장으로 나오는 이자액에는 3대 영양소를 모두 분해하는 효소(아밀레이스, 트립신, 라이페이스)가 들어 있습니다."
+        },
+        {
+            id: 6,
+            organName: "소장 (최종 소화)",
+            emoji: "🥨",
+            descText: "탄수화물·단백질·지방의 소화가 최종 완료되는 곳",
+            summary: "소장에서는 이자액과 소장 소화 효소가 작용해 탄수화물은 포도당, 단백질은 아미노산, 지방은 지방산과 모노글리세리드로 최종 분해됩니다."
+        },
+        {
+            id: 7,
+            organName: "소장의 융털",
+            emoji: "🌿",
+            descText: "최종 분해된 영양소를 혈액과 암죽관으로 흡수",
+            summary: "소장 안쪽 벽의 수많은 주름과 융털은 표면적을 넓혀 최종 소화된 영양소를 효율적으로 흡수합니다."
+        },
+        {
+            id: 8,
+            organName: "대장",
+            emoji: "🌀",
+            descText: "소화 효소는 없고 남은 찌꺼기에서 수분(물)을 주로 흡수",
+            summary: "대장은 소화 효소를 분비하지 않으며, 소장을 거친 음식물 찌꺼기에서 남은 물을 흡수하여 대변을 만듭니다."
+        }
+    ];
+
+    // 게임 상태 변수
+    let gameMode = 2; // 2: 2팀 대결, 1: 1인 연습
+    let currentTurn = 1;
+    let team1Cards = 0;
+    let team2Cards = 0;
+    let matchedPairs = 0;
+    let remainingAttempts = 18;
+    let totalAttempts = 0;
+
+    let cards = [];
+    let flippedCards = [];
+    let isLocked = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // Web Audio API 효과음 초기화 (버튼 클릭 이후 작동)
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                audioCtx = new AudioContext();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playTone(freq, type, duration, delay = 0) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+            gain.gain.setValueAtTime(0.12, audioCtx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(audioCtx.currentTime + delay);
+            osc.stop(audioCtx.currentTime + delay + duration);
+        } catch (e) {}
+    }
+
+    function playFlipSound() {
+        playTone(440, 'sine', 0.12);
+    }
+
+    function playMatchSound() {
+        playTone(523.25, 'triangle', 0.15, 0);
+        playTone(659.25, 'triangle', 0.15, 0.1);
+        playTone(783.99, 'triangle', 0.25, 0.2);
+    }
+
+    function playMissSound() {
+        playTone(260, 'sine', 0.18, 0);
+        playTone(220, 'sine', 0.22, 0.12);
+    }
+
+    function playWinSound() {
+        playTone(523.25, 'triangle', 0.15, 0);
+        playTone(659.25, 'triangle', 0.15, 0.12);
+        playTone(783.99, 'triangle', 0.15, 0.24);
+        playTone(1046.50, 'triangle', 0.4, 0.36);
+    }
+
+    function toggleSound() {
+        initAudio();
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('sound-toggle-btn');
+        btn.textContent = soundEnabled ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+        if (soundEnabled) playFlipSound();
+    }
+
+    function selectMode(mode) {
+        initAudio();
+        playFlipSound();
+        gameMode = mode;
+        document.getElementById('mode-2p').classList.toggle('active', mode === 2);
+        document.getElementById('mode-1p').classList.toggle('active', mode === 1);
+    }
+
+    function startGame() {
+        initAudio();
+        playFlipSound();
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'flex';
+        setupBoard();
+    }
+
+    function resetGame() {
+        initAudio();
+        playFlipSound();
+        document.getElementById('fact-modal').style.display = 'none';
+        document.getElementById('end-modal').style.display = 'none';
+        setupBoard();
+    }
+
+    function setupBoard() {
+        currentTurn = 1;
+        team1Cards = 0;
+        team2Cards = 0;
+        matchedPairs = 0;
+        remainingAttempts = 18;
+        totalAttempts = 0;
+        flippedCards = [];
+        isLocked = false;
+
+        let deck = [];
+        DIGESTIVE_PAIRS.forEach(pair => {
+            deck.push({
+                pairId: pair.id,
+                type: 'organ',
+                organName: pair.organName,
+                emoji: pair.emoji,
+                summary: pair.summary
+            });
+            deck.push({
+                pairId: pair.id,
+                type: 'desc',
+                organName: pair.organName,
+                emoji: pair.emoji,
+                descText: pair.descText,
+                summary: pair.summary
+            });
+        });
+
+        // 카드 무작위 섞기
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+
+        cards = deck;
+        renderBoard();
+        updateStatusUI();
+    }
+
+    function renderBoard() {
+        const grid = document.getElementById('card-grid');
+        grid.innerHTML = '';
+
+        cards.forEach((card, index) => {
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+            cardEl.dataset.index = index;
+            cardEl.onclick = () => handleCardClick(index, cardEl);
+
+            const frontContent = card.type === 'organ'
+                ? `
+                    <span class="card-tag">소화기관</span>
+                    <div class="card-emoji">${card.emoji}</div>
+                    <div class="card-title">${card.organName}</div>
+                  `
+                : `
+                    <span class="card-tag">역할 · 소화 효소</span>
+                    <div class="card-desc-text">${card.descText}</div>
+                  `;
+
+            cardEl.innerHTML = `
+                <div class="card-inner">
+                    <div class="card-face card-back">
+                        <div class="card-back-icon">🔬</div>
+                        <div class="card-back-num">${index + 1}번</div>
+                    </div>
+                    <div class="card-face card-front type-${card.type}">
+                        ${frontContent}
+                    </div>
+                </div>
+            `;
+
+            grid.appendChild(cardEl);
+        });
+    }
+
+    function updateStatusUI() {
+        const statsContainer = document.getElementById('stats-container');
+        const turnIndicator = document.getElementById('turn-indicator');
+        const progressIndicator = document.getElementById('progress-indicator');
+
+        progressIndicator.textContent = `맞춘 개수: ${matchedPairs}쌍 (${matchedPairs * 2}장 / 16장)`;
+
+        if (gameMode === 2) {
+            statsContainer.innerHTML = `
+                <div class="stat-pill ${currentTurn === 1 ? 'active-turn' : ''}">
+                    🔵 1팀 카드: <span>${team1Cards}장</span>
+                </div>
+                <div class="stat-pill ${currentTurn === 2 ? 'active-turn' : ''}">
+                    🟠 2팀 카드: <span>${team2Cards}장</span>
+                </div>
+                <div class="stat-pill">
+                    🔄 시도: <span>${totalAttempts}회</span>
+                </div>
+            `;
+            const teamIcon = currentTurn === 1 ? '🔵' : '🟠';
+            turnIndicator.innerHTML = `${teamIcon} 현재 차례: <strong>${currentTurn}팀</strong> (카드를 2장 뒤집으세요)`;
+        } else {
+            statsContainer.innerHTML = `
+                <div class="stat-pill active-turn">
+                    🏅 획득 카드: <span>${team1Cards}장</span>
+                </div>
+                <div class="stat-pill" style="${remainingAttempts <= 5 ? 'background:#e53e3e;' : ''}">
+                    ⏳ 남은 시도 횟수: <span>${remainingAttempts}회</span>
+                </div>
+            `;
+            turnIndicator.innerHTML = `👤 혼자 연습 모드: 남은 시도 횟수 안에 모든 짝을 맞춰보세요!`;
+        }
+    }
+
+    function handleCardClick(index, cardEl) {
+        if (isLocked) return;
+        if (cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+
+        initAudio();
+        playFlipSound();
+
+        cardEl.classList.add('flipped');
+        flippedCards.push({ index, cardEl, data: cards[index] });
+
+        if (flippedCards.length === 2) {
+            isLocked = true;
+            totalAttempts++;
+            if (gameMode === 1) {
+                remainingAttempts--;
+            }
+            updateStatusUI();
+            checkMatch();
+        }
+    }
+
+    function checkMatch() {
+        const [first, second] = flippedCards;
+        const isMatch = (first.data.pairId === second.data.pairId) && (first.data.type !== second.data.type);
+
+        if (isMatch) {
+            setTimeout(() => {
+                playMatchSound();
+                first.cardEl.classList.add('matched');
+                second.cardEl.classList.add('matched');
+
+                const ownerLabel = gameMode === 2 ? `${currentTurn}팀 획득` : '획득 완료';
+                const badgeClass = (gameMode === 2 && currentTurn === 2) ? 'owner-badge team2' : 'owner-badge';
+
+                [first.cardEl, second.cardEl].forEach(el => {
+                    const front = el.querySelector('.card-front');
+                    const badge = document.createElement('span');
+                    badge.className = badgeClass;
+                    badge.textContent = ownerLabel;
+                    front.appendChild(badge);
+                });
+
+                if (gameMode === 2 && currentTurn === 2) {
+                    team2Cards += 2;
+                } else {
+                    team1Cards += 2;
+                }
+
+                matchedPairs++;
+                flippedCards = [];
+                updateStatusUI();
+                showFactModal(first.data);
+            }, 450);
+        } else {
+            setTimeout(() => {
+                playMissSound();
+                first.cardEl.classList.remove('flipped');
+                second.cardEl.classList.remove('flipped');
+                flippedCards = [];
+
+                if (gameMode === 2) {
+                    currentTurn = currentTurn === 1 ? 2 : 1;
+                }
+
+                updateStatusUI();
+                isLocked = false;
+
+                if (gameMode === 1 && remainingAttempts <= 0 && matchedPairs < DIGESTIVE_PAIRS.length) {
+                    showEndModal(false);
+                }
+            }, 1050);
+        }
+    }
+
+    function showFactModal(cardData) {
+        const modal = document.getElementById('fact-modal');
+        document.getElementById('modal-emoji').textContent = cardData.emoji;
+        document.getElementById('modal-title').textContent = `🔬 ${cardData.organName}의 소화 작용`;
+        document.getElementById('modal-summary').textContent = cardData.summary;
+
+        const badge = document.getElementById('modal-team-badge');
+        if (gameMode === 2) {
+            badge.textContent = `🎉 ${currentTurn}팀 카드 2장 획득! (한 번 더 기회!)`;
+            badge.style.background = currentTurn === 1 ? '#bee3f8' : '#feebc8';
+            badge.style.color = currentTurn === 1 ? '#2b6cb0' : '#c05621';
+        } else {
+            badge.textContent = `🎉 짝 맞추기 성공! (+2장 획득)`;
+            badge.style.background = '#c6f6d5';
+            badge.style.color = '#22543d';
+        }
+
+        modal.style.display = 'flex';
+    }
+
+    function closeFactModal() {
+        initAudio();
+        playFlipSound();
+        document.getElementById('fact-modal').style.display = 'none';
+        isLocked = false;
+
+        if (matchedPairs === DIGESTIVE_PAIRS.length) {
+            showEndModal(true);
+        } else if (gameMode === 1 && remainingAttempts <= 0) {
+            showEndModal(false);
+        }
+    }
+
+    function showEndModal(isCleared) {
+        const endModal = document.getElementById('end-modal');
+        const endEmoji = document.getElementById('end-emoji');
+        const endTitle = document.getElementById('end-title');
+        const endSummary = document.getElementById('end-summary');
+
+        if (isCleared) {
+            playWinSound();
+        } else {
+            playMissSound();
+        }
+
+        if (gameMode === 2) {
+            if (team1Cards > team2Cards) {
+                endEmoji.textContent = '🏆';
+                endTitle.textContent = '1팀 최종 승리!';
+                endSummary.innerHTML = `
+                    <strong>🔵 1팀: ${team1Cards}장</strong> vs 🟠 2팀: ${team2Cards}장<br><br>
+                    1팀이 더 많은 소화기관 카드를 모아 승리했습니다!<br>
+                    (총 시도 횟수: ${totalAttempts}회)
+                `;
+            } else if (team2Cards > team1Cards) {
+                endEmoji.textContent = '🏆';
+                endTitle.textContent = '2팀 최종 승리!';
+                endSummary.innerHTML = `
+                    🔵 1팀: ${team1Cards}장 vs <strong>🟠 2팀: ${team2Cards}장</strong><br><br>
+                    2팀이 더 많은 소화기관 카드를 모아 승리했습니다!<br>
+                    (총 시도 횟수: ${totalAttempts}회)
+                `;
+            } else {
+                endEmoji.textContent = '🤝';
+                endTitle.textContent = '멋진 무승부입니다!';
+                endSummary.innerHTML = `
+                    <strong>🔵 1팀: ${team1Cards}장</strong> vs <strong>🟠 2팀: ${team2Cards}장</strong><br><br>
+                    두 팀 모두 똑같이 8장씩 카드를 획득했습니다!<br>
+                    (총 시도 횟수: ${totalAttempts}회)
+                `;
+            }
+        } else {
+            if (isCleared) {
+                endEmoji.textContent = '🎉';
+                endTitle.textContent = '모든 소화기관 정복 완료!';
+                endSummary.innerHTML = `
+                    총 <strong>16장(8쌍)</strong>의 카드를 모두 획득했습니다!<br>
+                    남은 시도 횟수: <strong>${remainingAttempts}회</strong><br><br>
+                    입 → 식도 → 위 → 소장 → 대장의 소화 과정을 완벽히 익혔습니다!
+                `;
+            } else {
+                endEmoji.textContent = '💪';
+                endTitle.textContent = '시도 횟수를 모두 사용했어요!';
+                endSummary.innerHTML = `
+                    획득한 카드: <strong>${team1Cards}장 (${matchedPairs}쌍 / 8쌍)</strong><br><br>
+                    다시 한 번 도전해서 모든 소화기관의 짝을 맞춰보세요!
+                `;
+            }
+        }
+
+        endModal.style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>

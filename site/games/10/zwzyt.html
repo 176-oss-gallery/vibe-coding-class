@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>기체 분자 피하기 대작전</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* 가로 800px 기준 메인 다크 글래스 컨테이너 */
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* 상단 헤더 */
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .game-title {
+      font-size: 1.32rem;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+
+    .sub-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .controls-top {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-small {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-small:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+
+    .btn-small:active {
+      transform: translateY(1px);
+    }
+
+    /* 초집중 목표 온도 게이지 카드 */
+    .goal-temp-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(56, 189, 248, 0.38);
+      border-radius: 16px;
+      padding: 13px 16px 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .goal-temp-card.boiled-active {
+      border-color: rgba(249, 115, 22, 0.75);
+      box-shadow: 0 8px 24px rgba(249, 115, 22, 0.28);
+    }
+
+    .goal-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .temp-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .temp-main-num {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: #38bdf8;
+      letter-spacing: -0.02em;
+      transition: color 0.25s ease;
+    }
+
+    .goal-temp-card.boiled-active .temp-main-num {
+      color: #fb923c;
+    }
+
+    .temp-kelvin-sub {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .phase-pill {
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      transition: all 0.25s ease;
+    }
+
+    .goal-temp-card.boiled-active .phase-pill {
+      background: rgba(234, 88, 12, 0.24);
+      color: #fdba74;
+      border-color: rgba(251, 146, 60, 0.65);
+    }
+
+    /* 고시인성 목표 온도 게이지 바 */
+    .temp-gauge-wrapper {
+      position: relative;
+      padding-top: 18px;
+      padding-bottom: 18px;
+    }
+
+    /* -10°C ~ 300°C 범위에서 100°C 끓는점 위치: (100 - (-10)) / 310 = 35.48% */
+    .boiling-goal-badge {
+      position: absolute;
+      left: 35.48%;
+      top: 0;
+      transform: translateX(-50%);
+      background: #fbbf24;
+      color: #0f172a;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(251, 191, 36, 0.45);
+      z-index: 4;
+    }
+
+    .goal-temp-card.boiled-active .boiling-goal-badge {
+      background: #f97316;
+      color: #ffffff;
+    }
+
+    .temp-track {
+      width: 100%;
+      height: 18px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      position: relative;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .boiling-line {
+      position: absolute;
+      left: 35.48%;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #ffffff;
+      z-index: 3;
+      box-shadow: 0 0 8px #ffffff, 0 0 12px #fbbf24;
+    }
+
+    .temp-fill {
+      height: 100%;
+      width: 4%;
+      background: linear-gradient(90deg, #38bdf8 0%, #2dd4bf 35.48%, #facc15 68%, #ef4444 100%);
+      border-radius: 999px;
+      transition: width 0.16s ease-out;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+    }
+
+    .scale-labels {
+      position: relative;
+      height: 14px;
+      margin-top: 4px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .scale-labels span {
+      position: absolute;
+      top: 0;
+    }
+
+    .scale-min {
+      left: 0;
+    }
+
+    .scale-boil {
+      left: 35.48%;
+      transform: translateX(-50%);
+      color: #fbbf24;
+    }
+
+    .scale-max {
+      right: 0;
+      color: #f87171;
+    }
+
+    /* 3열 콤팩트 보조 계기판 */
+    .sub-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-chip {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-chip-label {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .stat-chip-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    @media (max-width: 600px) {
+      .sub-stats-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+
+    /* 게임 캔버스 영역 */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 430px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(148, 163, 184, 0.32);
+      background-color: #dbeafe;
+      box-shadow: inset 0 0 20px rgba(15, 23, 42, 0.15);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 시작 및 종료 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.9);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.75rem;
+      margin: 0 0 12px 0;
+      color: #38bdf8;
+    }
+
+    .science-box {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 620px;
+      margin-bottom: 16px;
+      text-align: left;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    .science-box strong {
+      color: #fbbf24;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 36px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    /* 하단 콤팩트 범례 & 과학 팁 */
+    .bottom-bar {
+      margin-top: 12px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .tip-row {
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      background: #0284c7;
+      color: #ffffff;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.74rem;
+      flex-shrink: 0;
+    }
+
+    /* 하단 터치/클릭 보조 방향 버튼 */
+    .touch-controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 40px;
+      background: rgba(30, 41, 59, 0.95);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.1s;
+    }
+
+    .touch-btn:active {
+      background: #0284c7;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 상단 헤더 -->
+    <div class="header-bar">
+      <div class="title-group">
+        <h1 class="game-title">🧪 기체 분자 피하기 대작전</h1>
+        <span class="sub-tag">중등 과학 · 온도와 상태 변화</span>
+      </div>
+      <div class="controls-top">
+        <button id="soundToggleBtn" class="btn-small" type="button">🔇 소리: 끔</button>
+        <button id="restartTopBtn" class="btn-small" type="button">🔄 다시 시작</button>
+      </div>
+    </div>
+
+    <!-- 초집중 목표 온도 게이지 카드 -->
+    <div class="goal-temp-card" id="goalTempCard">
+      <div class="goal-top-row">
+        <div class="temp-readout">
+          <span class="temp-main-num" id="tempDisplay">-10°C</span>
+          <span class="temp-kelvin-sub" id="kelvinDisplay">(절대온도 263K)</span>
+        </div>
+        <div class="phase-pill" id="phasePill">❄️ 저온 구간: 상단 CO₂ 기체 활성 / 하단 H₂O 액체</div>
+      </div>
+
+      <div class="temp-gauge-wrapper">
+        <div class="boiling-goal-badge" id="boilingGoalBadge">🎯 100°C 물 끓는점 (기화 돌입!)</div>
+        <div class="temp-track">
+          <div class="boiling-line" title="물의 끓는점: 100°C"></div>
+          <div class="temp-fill" id="tempFill"></div>
+        </div>
+        <div class="scale-labels">
+          <span class="scale-min">-10°C 시작</span>
+          <span class="scale-boil">100°C (H₂O 기화)</span>
+          <span class="scale-max">300°C 초고온</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3열 콤팩트 보조 계기판 -->
+    <div class="sub-stats-grid">
+      <div class="stat-chip">
+        <span class="stat-chip-label">⏱️ 버틴 시간</span>
+        <span class="stat-chip-val" id="timeDisplay">0.0초</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">⚡ 분자 평균 속력</span>
+        <span class="stat-chip-val" id="speedDisplay">1.00배</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">🏆 관찰 점수</span>
+        <span class="stat-chip-val" id="scoreDisplay">0점</span>
+      </div>
+    </div>
+
+    <!-- 게임 캔버스 영역 -->
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="760" height="430"></canvas>
+
+      <!-- 첫 화면 오버레이 -->
+      <div class="overlay" id="startOverlay">
+        <h2>🧪 기체 분자 피하기 대작전</h2>
+        <div class="science-box">
+          <div><strong>🔬 핵심 과학 원리 (1기압 기준):</strong></div>
+          <div>• <strong>온도와 분자 운동:</strong> 기체 분자는 스스로 직선 운동을 하며, 온도가 높아질수록 평균 운동 에너지가 커져 속력이 <strong>절대온도(K = °C + 273.15)의 제곱근(√T)</strong>에 비례해 빨라집니다.</div>
+          <div>• <strong>상단 이산화탄소(CO₂) — 저온 구간(-10°C~99°C) 주역:</strong> 1기압에서 이산화탄소는 약 <strong>-78.5°C</strong>에서 승화하여 이미 기체 상태이므로, 저온 구간에서 위쪽 영역을 활발히 움직입니다.</div>
+          <div>• <strong>하단 물(H₂O) — 100°C 이상 고온 구간 주역:</strong> 100°C 미만에서는 바닥 액체 층에 머무르다가, 목표 온도인 <strong>100°C(끓는점)</strong>를 돌파하면 <strong>수증기(기체)</strong>로 기화해 용기 전체로 날아오릅니다!</div>
+          <div style="margin-top: 8px;"><strong>🎮 조작:</strong> <strong>방향키(↑ ↓ ← →)</strong>, <strong>WASD</strong> 또는 하단 방향 버튼으로 탐사 로봇(🤖)을 움직이세요.</div>
+        </div>
+        <button id="startBtn" class="btn-primary" type="button">▶ 실험 시작하기</button>
+      </div>
+
+      <!-- 게임 종료 오버레이 -->
+      <div class="overlay hidden" id="endOverlay">
+        <h2>⚠️ 분자와 충돌! 실험 종료</h2>
+        <div class="science-box" id="resultSummary"></div>
+        <button id="retryBtn" class="btn-primary" type="button">🔄 다시 도전하기</button>
+      </div>
+    </div>
+
+    <!-- 하단 콤팩트 범례 & 실시간 과학 팁 -->
+    <div class="bottom-bar">
+      <div class="legend-row">
+        <div class="legend-items">
+          <span><i class="legend-dot" style="background:#334155;"></i><strong>CO₂</strong> (상단·저온 활성 기체)</span>
+          <span><i class="legend-dot" style="background:#0284c7;"></i><strong>H₂O</strong> (하단 액체 → 100°C↑ 수증기 기화)</span>
+          <span><i class="legend-dot" style="background:#2563eb;"></i><strong>N₂</strong> / <i class="legend-dot" style="background:#dc2626;"></i><strong>O₂</strong> (기본 공기 기체)</span>
+        </div>
+        <div>조작: <strong>방향키 / WASD</strong></div>
+      </div>
+      <div class="tip-row">
+        <span class="badge">과학 팁</span>
+        <span id="liveScienceTip">1기압에서 CO₂는 -78.5°C에서 승화해 이미 기체 상태이고, 물(H₂O)은 100°C 미만에서 액체 상태입니다.</span>
+      </div>
+    </div>
+
+    <!-- 하단 터치/클릭 보조 방향 버튼 -->
+    <div class="touch-controls" aria-label="방향 조작 버튼">
+      <button class="touch-btn" type="button" data-dir="left">◀</button>
+      <button class="touch-btn" type="button" data-dir="up">▲</button>
+      <button class="touch-btn" type="button" data-dir="down">▼</button>
+      <button class="touch-btn" type="button" data-dir="right">▶</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const endOverlay = document.getElementById("endOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const restartTopBtn = document.getElementById("restartTopBtn");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+      const goalTempCard = document.getElementById("goalTempCard");
+      const tempDisplay = document.getElementById("tempDisplay");
+      const kelvinDisplay = document.getElementById("kelvinDisplay");
+      const phasePill = document.getElementById("phasePill");
+      const boilingGoalBadge = document.getElementById("boilingGoalBadge");
+      const tempFill = document.getElementById("tempFill");
+
+      const timeDisplay = document.getElementById("timeDisplay");
+      const speedDisplay = document.getElementById("speedDisplay");
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const liveScienceTip = document.getElementById("liveScienceTip");
+      const resultSummary = document.getElementById("resultSummary");
+
+      // Web Audio API 효과음 (사용자 버튼 클릭 후에만 초기화)
+      let soundEnabled = false;
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(freq, duration, type, volume) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume || 0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {
+          // 오디오 오류 안전 무시
+        }
+      }
+
+      soundToggleBtn.addEventListener("click", function () {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+          ensureAudioContext();
+          soundToggleBtn.textContent = "🔊 소리: 켬";
+          playTone(523.25, 0.12, "triangle", 0.08);
+        } else {
+          soundToggleBtn.textContent = "🔇 소리: 끔";
+        }
+      });
+
+      // 과학 물리 상수 (1기압 기준)
+      const MIN_TEMP_C = -10;     // 시작 온도: -10°C (263.15K)
+      const BOILING_TEMP_C = 100; // 물의 끓는점: 100°C (373.15K)
+      const MAX_TEMP_C = 300;     // 최대 온도: 300°C (573.15K)
+      const KELVIN_OFFSET = 273.15;
+      const START_KELVIN = MIN_TEMP_C + KELVIN_OFFSET; // 263.15K
+      const BASE_SPEED = 115;     // -10°C에서의 기준 평균 속력 (px/s)
+
+      const UPPER_CO2_ZONE_HEIGHT = 180; // 저온 구간 상단 CO2 활동 영역 높이
+      const LOWER_WATER_LAYER_HEIGHT = 62; // 100°C 미만 하단 액체 물 층 높이
+
+      // 기본 공기 기체 (질소 N2, 산소 O2)
+      const AIR_MOLECULE_TYPES = [
+        { label: "N₂", color: "#1d4ed8", radius: 12 },
+        { label: "N₂", color: "#2563eb", radius: 12 },
+        { label: "O₂", color: "#dc2626", radius: 11 }
+      ];
+
+      // 실시간 과학 팁 목록
+      const SCIENCE_TIPS = [
+        "1기압에서 CO₂는 -78.5°C에서 승화해 이미 기체 상태이고, 물(H₂O)은 100°C 미만에서 액체 상태입니다.",
+        "기체 분자는 스스로 끊임없이 직선 운동을 하며, 벽면에 부딪히면 탄성 충돌로 튕겨 나갑니다.",
+        "100°C(물의 끓는점)를 돌파하면 아래쪽 물(H₂O) 분자들이 수증기(기체)로 기화해 용기 전체로 날아오릅니다!",
+        "기체의 온도가 올라갈수록 분자의 평균 운동 에너지가 커져 속력이 절대온도(K)의 제곱근(√T)에 비례해 빨라집니다.",
+        "기화된 수증기 분자는 액체일 때보다 분자 사이의 거리가 매우 멀어지고 자유롭게 사방으로 운동합니다."
+      ];
+
+      // 게임 상태 변수
+      let isRunning = false;
+      let animationId = null;
+      let lastTimestamp = 0;
+
+      let elapsedTime = 0;
+      let currentTempC = MIN_TEMP_C;
+      let score = 0;
+      let lastStageNotified = 0;
+      let hasBoiled = false;
+      let boilBannerTimer = 0;
+
+      let airMolecules = [];   // 기본 공기 분자 (N2, O2)
+      let co2Molecules = [];   // 상단 배치 이산화탄소 (CO2) 분자 10개
+      let waterMolecules = []; // 하단 배치 물 (H2O) 분자 10개
+
+      const player = {
+        x: canvas.width / 2,
+        y: 260,
+        radius: 15,
+        speed: 260
+      };
+
+      const keys = {
+        ArrowUp: false,
+        ArrowDown: false,
+        ArrowLeft: false,
+        ArrowRight: false,
+        w: false,
+        a: false,
+        s: false,
+        d: false
+      };
+
+      // 키보드 조작 이벤트
+      window.addEventListener("keydown", function (e) {
+        const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (key in keys) {
+          keys[key] = true;
+          if (isRunning && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+            e.preventDefault();
+          }
+        }
+      });
+
+      window.addEventListener("keyup", function (e) {
+        const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (key in keys) {
+          keys[key] = false;
+        }
+      });
+
+      // 하단 터치/마우스 보조 버튼 이벤트
+      const touchBtns = document.querySelectorAll(".touch-btn");
+      touchBtns.forEach(function (btn) {
+        const dir = btn.getAttribute("data-dir");
+        const map = {
+          up: "ArrowUp",
+          down: "ArrowDown",
+          left: "ArrowLeft",
+          right: "ArrowRight"
+        };
+        const targetKey = map[dir];
+
+        btn.addEventListener("mousedown", function () {
+          keys[targetKey] = true;
+        });
+        btn.addEventListener("mouseup", function () {
+          keys[targetKey] = false;
+        });
+        btn.addEventListener("mouseleave", function () {
+          keys[targetKey] = false;
+        });
+        btn.addEventListener("touchstart", function (e) {
+          e.preventDefault();
+          keys[targetKey] = true;
+        });
+        btn.addEventListener("touchend", function (e) {
+          e.preventDefault();
+          keys[targetKey] = false;
+        });
+      });
+
+      // 기본 공기 기체 분자(N2, O2) 생성
+      function spawnAirMolecule() {
+        const type = AIR_MOLECULE_TYPES[Math.floor(Math.random() * AIR_MOLECULE_TYPES.length)];
+        let x = 0;
+        let y = 0;
+        let tries = 0;
+        const maxSpawnY = !hasBoiled
+          ? canvas.height - LOWER_WATER_LAYER_HEIGHT - type.radius - 10
+          : canvas.height - type.radius - 12;
+
+        do {
+          x = type.radius + 12 + Math.random() * (canvas.width - (type.radius + 12) * 2);
+          y = type.radius + 12 + Math.random() * Math.max(40, maxSpawnY - (type.radius + 12));
+          tries++;
+        } while (
+          Math.hypot(x - player.x, y - player.y) < 140 &&
+          tries < 50
+        );
+
+        const angle = Math.random() * Math.PI * 2;
+        airMolecules.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle),
+          vy: Math.sin(angle),
+          radius: type.radius,
+          label: type.label,
+          color: type.color,
+          factor: 0.8 + Math.random() * 0.4
+        });
+      }
+
+      // 상단 영역 이산화탄소(CO2) 분자 10개 생성
+      function spawnCo2Molecule(index, totalCount) {
+        const radius = 14;
+        const spacing = (canvas.width - 70) / Math.max(1, totalCount);
+        const x = 35 + spacing * (index + 0.5) + (Math.random() - 0.5) * 16;
+        const y = 24 + Math.random() * (UPPER_CO2_ZONE_HEIGHT - 48);
+        const angle = Math.random() * Math.PI * 2;
+
+        co2Molecules.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle),
+          vy: Math.sin(angle),
+          radius: radius,
+          label: "CO₂",
+          alpha: 1.0,
+          factor: 0.9 + Math.random() * 0.35
+        });
+      }
+
+      // 하단 액체 층 물(H2O) 분자 10개 생성
+      function spawnWaterMolecule(index, totalCount) {
+        const radius = 12;
+        const spacing = (canvas.width - 70) / Math.max(1, totalCount);
+        const x = 35 + spacing * (index + 0.5) + (Math.random() - 0.5) * 14;
+        const y = canvas.height - LOWER_WATER_LAYER_HEIGHT + 16 + Math.random() * (LOWER_WATER_LAYER_HEIGHT - 30);
+        const dirX = Math.random() < 0.5 ? -1 : 1;
+
+        waterMolecules.push({
+          x: x,
+          y: y,
+          vx: dirX * (0.75 + Math.random() * 0.55),
+          vy: (Math.random() - 0.5) * 0.3,
+          radius: radius,
+          label: "H₂O",
+          isGas: false,
+          factor: 0.95 + Math.random() * 0.4
+        });
+      }
+
+      // 온도에 따른 부드러운 배경색 보간
+      function getBackgroundColorByTemp(tempC) {
+        const stops = [
+          { temp: -10, r: 219, g: 234, b: 254 }, // -10°C: 차가운 연파랑
+          { temp: 100, r: 209, g: 250, b: 229 }, // 100°C: 끓는점 연초록
+          { temp: 200, r: 254, g: 243, b: 199 }, // 200°C: 고온 연노랑
+          { temp: 300, r: 254, g: 202, b: 202 }  // 300°C: 뜨거운 연붉은색
+        ];
+
+        const clamped = Math.min(MAX_TEMP_C, Math.max(MIN_TEMP_C, tempC));
+        for (let i = 0; i < stops.length - 1; i++) {
+          const s1 = stops[i];
+          const s2 = stops[i + 1];
+          if (clamped >= s1.temp && clamped <= s2.temp) {
+            const t = (clamped - s1.temp) / (s2.temp - s1.temp);
+            const r = Math.round(s1.r + (s2.r - s1.r) * t);
+            const g = Math.round(s1.g + (s2.g - s1.g) * t);
+            const b = Math.round(s1.b + (s2.b - s1.b) * t);
+            return "rgb(" + r + ", " + g + ", " + b + ")";
+          }
+        }
+        return "rgb(254, 202, 202)";
+      }
+
+      // 절대온도(K = °C + 273.15)의 제곱근(√T)에 비례하는 분자 평균 속력 배율 계산
+      function getSpeedMultiplier(tempC) {
+        const currentKelvin = tempC + KELVIN_OFFSET;
+        return Math.sqrt(currentKelvin / START_KELVIN);
+      }
+
+      // 상단 대시보드 및 고시인성 온도 게이지 UI 업데이트
+      function updateUI(speedMult) {
+        const roundedC = Math.round(currentTempC);
+        const kelvin = Math.round(currentTempC + KELVIN_OFFSET);
+
+        tempDisplay.textContent = roundedC + "°C";
+        kelvinDisplay.textContent = "(절대온도 " + kelvin + "K)";
+        timeDisplay.textContent = elapsedTime.toFixed(1) + "초";
+        speedDisplay.textContent = speedMult.toFixed(2) + "배";
+        scoreDisplay.textContent = Math.floor(score) + "점";
+
+        const percent = Math.min(100, Math.max(3, ((currentTempC - MIN_TEMP_C) / (MAX_TEMP_C - MIN_TEMP_C)) * 100));
+        tempFill.style.width = percent + "%";
+
+        if (!hasBoiled) {
+          goalTempCard.classList.remove("boiled-active");
+          const remainC = Math.max(0, Math.ceil(BOILING_TEMP_C - currentTempC));
+          boilingGoalBadge.textContent = "🎯 100°C 물 끓는점 (기화까지 " + remainC + "°C)";
+          phasePill.textContent = "❄️ 저온 구간: 상단 CO₂ 기체 활성 / 하단 H₂O 액체";
+        } else {
+          goalTempCard.classList.add("boiled-active");
+          boilingGoalBadge.textContent = "🔥 100°C 돌파! H₂O 수증기 기화 완료";
+          phasePill.textContent = "🔥 고온 구간: 하단 물(H₂O) 수증기 기화 · 난이도 상승!";
+        }
+      }
+
+      // 게임 초기화
+      function resetGame() {
+        elapsedTime = 0;
+        currentTempC = MIN_TEMP_C;
+        score = 0;
+        lastStageNotified = 0;
+        hasBoiled = false;
+        boilBannerTimer = 0;
+
+        airMolecules = [];
+        co2Molecules = [];
+        waterMolecules = [];
+
+        player.x = canvas.width / 2;
+        player.y = 260;
+
+        for (let i = 0; i < 6; i++) {
+          spawnAirMolecule();
+        }
+
+        const co2Count = 10;
+        for (let j = 0; j < co2Count; j++) {
+          spawnCo2Molecule(j, co2Count);
+        }
+
+        const waterCount = 10;
+        for (let k = 0; k < waterCount; k++) {
+          spawnWaterMolecule(k, waterCount);
+        }
+
+        updateUI(1.0);
+      }
+
+      // 게임 시작
+      function startGame() {
+        ensureAudioContext();
+        playTone(440, 0.1, "sine", 0.08);
+        setTimeout(function () {
+          playTone(659.25, 0.14, "sine", 0.08);
+        }, 90);
+
+        resetGame();
+        startOverlay.classList.add("hidden");
+        endOverlay.classList.add("hidden");
+        isRunning = true;
+        lastTimestamp = performance.now();
+        if (animationId) cancelAnimationFrame(animationId);
+        animationId = requestAnimationFrame(gameLoop);
+      }
+
+      // 게임 종료 및 결과 요약 표시
+      function endGame(collisionReason) {
+        isRunning = false;
+        playTone(220, 0.25, "sawtooth", 0.08);
+
+        const finalTemp = Math.round(currentTempC);
+        const finalKelvin = Math.round(currentTempC + KELVIN_OFFSET);
+        const finalMult = getSpeedMultiplier(currentTempC).toFixed(2);
+        const phaseSummary = hasBoiled
+          ? "100°C 끓는점을 돌파해 <strong>하단 물(H₂O) 분자들이 수증기(기체)로 기화</strong>하면서 용기 전체로 빠르게 날아다녔습니다."
+          : "100°C 미만 저온 구간으로, <strong>상단 이산화탄소(CO₂) 기체</strong>가 활발히 움직이고 <strong>물(H₂O)은 하단 액체 층</strong>에 머물렀습니다.";
+
+        resultSummary.innerHTML =
+          "<div><strong>💥 충돌 원인:</strong> " + collisionReason + "</div>" +
+          "<div><strong>⏱️ 버틴 시간:</strong> " + elapsedTime.toFixed(1) + "초 (관찰 점수: <strong>" + Math.floor(score) + "점</strong>)</div>" +
+          "<div><strong>🌡️ 도달 온도:</strong> " + finalTemp + "°C (" + finalKelvin + "K) — 시작(-10°C)보다 분자 평균 속력이 <strong>" + finalMult + "배</strong> 빨라졌습니다!</div>" +
+          "<div><strong>🧪 물질의 상태 변화:</strong> " + phaseSummary + "</div>" +
+          "<div style='margin-top:8px; color:#93c5fd;'><strong>💡 핵심 과학 복습:</strong> 1기압에서 CO₂는 -78.5°C에서 승화해 이미 기체 상태이고, 물(H₂O)은 100°C(끓는점) 이상에서 기체(수증기)로 상태 변화(기화)하여 운동 범위와 속력이 크게 증가합니다.</div>";
+
+        endOverlay.classList.remove("hidden");
+      }
+
+      // 100°C 돌파 시 하단 물(H2O) 기화 전환
+      function triggerWaterVaporization() {
+        hasBoiled = true;
+        boilBannerTimer = 4.8;
+
+        liveScienceTip.textContent = "🔥 100°C 돌파! 아래쪽 물(H₂O) 분자들이 수증기(기체)로 기화하여 용기 전체로 날아오릅니다!";
+
+        playTone(523.25, 0.12, "triangle", 0.09);
+        setTimeout(function () {
+          playTone(659.25, 0.12, "triangle", 0.09);
+        }, 80);
+        setTimeout(function () {
+          playTone(880.0, 0.2, "triangle", 0.09);
+        }, 160);
+
+        for (let i = 0; i < waterMolecules.length; i++) {
+          const w = waterMolecules[i];
+          w.isGas = true;
+          const upAngle = -Math.PI * (0.15 + Math.random() * 0.7);
+          w.vx = Math.cos(upAngle);
+          w.vy = Math.sin(upAngle);
+        }
+      }
+
+      // 프레임별 물리 업데이트
+      function update(dt) {
+        elapsedTime += dt;
+
+        // -10°C에서 시작해 초당 약 9.2°C씩 상승 (약 12초 경과 시 100°C 돌파, 최대 300°C)
+        currentTempC = Math.min(MAX_TEMP_C, MIN_TEMP_C + elapsedTime * 9.2);
+
+        if (boilBannerTimer > 0) {
+          boilBannerTimer = Math.max(0, boilBannerTimer - dt);
+        }
+
+        if (!hasBoiled && currentTempC >= BOILING_TEMP_C) {
+          triggerWaterVaporization();
+        }
+
+        const speedMult = getSpeedMultiplier(currentTempC);
+        const phaseMultiplier = hasBoiled ? 1.5 : 1.0;
+        score += dt * (10 + (currentTempC - MIN_TEMP_C) * 0.12) * phaseMultiplier;
+
+        const stage = Math.floor(elapsedTime / 6);
+        if (stage > lastStageNotified) {
+          lastStageNotified = stage;
+          if (airMolecules.length < 12) {
+            spawnAirMolecule();
+          }
+          if (boilBannerTimer <= 0) {
+            const tipIndex = stage % SCIENCE_TIPS.length;
+            liveScienceTip.textContent = SCIENCE_TIPS[tipIndex];
+          }
+          playTone(587.33, 0.07, "triangle", 0.04);
+        }
+
+        // 탐사 로봇(플레이어) 이동
+        let moveX = 0;
+        let moveY = 0;
+        if (keys.ArrowLeft || keys.a) moveX -= 1;
+        if (keys.ArrowRight || keys.d) moveX += 1;
+        if (keys.ArrowUp || keys.w) moveY -= 1;
+        if (keys.ArrowDown || keys.s) moveY += 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+          const len = Math.hypot(moveX, moveY);
+          moveX /= len;
+          moveY /= len;
+          player.x += moveX * player.speed * dt;
+          player.y += moveY * player.speed * dt;
+        }
+
+        player.x = Math.max(player.radius + 6, Math.min(canvas.width - player.radius - 6, player.x));
+        player.y = Math.max(player.radius + 6, Math.min(canvas.height - player.radius - 6, player.y));
+
+        const currentSpeed = BASE_SPEED * speedMult;
+        const liquidTopY = canvas.height - LOWER_WATER_LAYER_HEIGHT;
+
+        // 1. 기본 공기 기체(N2, O2) 이동 및 충돌 판정
+        const airBottomLimit = !hasBoiled ? liquidTopY - 2 : canvas.height - 4;
+        for (let i = 0; i < airMolecules.length; i++) {
+          const m = airMolecules[i];
+          const v = currentSpeed * m.factor;
+
+          m.x += m.vx * v * dt;
+          m.y += m.vy * v * dt;
+
+          if (m.x - m.radius < 4) {
+            m.x = m.radius + 4;
+            m.vx = Math.abs(m.vx);
+          } else if (m.x + m.radius > canvas.width - 4) {
+            m.x = canvas.width - m.radius - 4;
+            m.vx = -Math.abs(m.vx);
+          }
+
+          if (m.y - m.radius < 4) {
+            m.y = m.radius + 4;
+            m.vy = Math.abs(m.vy);
+          } else if (m.y + m.radius > airBottomLimit) {
+            m.y = airBottomLimit - m.radius;
+            m.vy = -Math.abs(m.vy);
+          }
+
+          if (Math.hypot(m.x - player.x, m.y - player.y) < m.radius + player.radius - 3) {
+            updateUI(speedMult);
+            endGame("공기 중 기체 분자(" + m.label + ")와 충돌했습니다.");
+            return;
+          }
+        }
+
+        // 2. 상단 이산화탄소(CO2) 분자 업데이트
+        for (let j = co2Molecules.length - 1; j >= 0; j--) {
+          const c = co2Molecules[j];
+
+          if (!hasBoiled) {
+            const progressToBoil = Math.max(0, (currentTempC - MIN_TEMP_C) / (BOILING_TEMP_C - MIN_TEMP_C));
+            const co2BottomBound = UPPER_CO2_ZONE_HEIGHT + progressToBoil * 115;
+            const v = currentSpeed * 1.15 * c.factor;
+
+            c.x += c.vx * v * dt;
+            c.y += c.vy * v * dt;
+
+            if (c.x - c.radius < 4) {
+              c.x = c.radius + 4;
+              c.vx = Math.abs(c.vx);
+            } else if (c.x + c.radius > canvas.width - 4) {
+              c.x = canvas.width - c.radius - 4;
+              c.vx = -Math.abs(c.vx);
+            }
+
+            if (c.y - c.radius < 4) {
+              c.y = c.radius + 4;
+              c.vy = Math.abs(c.vy);
+            } else if (c.y + c.radius > co2BottomBound) {
+              c.y = co2BottomBound - c.radius;
+              c.vy = -Math.abs(c.vy);
+            }
+
+            if (Math.hypot(c.x - player.x, c.y - player.y) < c.radius + player.radius - 3) {
+              updateUI(speedMult);
+              endGame("저온 구간 상단에서 움직이던 이산화탄소(CO₂) 기체 분자와 충돌했습니다.");
+              return;
+            }
+          } else {
+            c.y -= 140 * dt;
+            c.alpha = Math.max(0, c.alpha - 1.4 * dt);
+            if (c.alpha <= 0) {
+              co2Molecules.splice(j, 1);
+            }
+          }
+        }
+
+        // 3. 하단 물(H2O) 분자 업데이트
+        for (let k = 0; k < waterMolecules.length; k++) {
+          const w = waterMolecules[k];
+
+          if (!w.isGas) {
+            const liquidSpeed = 36 + Math.max(0, (currentTempC - MIN_TEMP_C) / (BOILING_TEMP_C - MIN_TEMP_C)) * 34;
+            w.x += w.vx * liquidSpeed * dt;
+            w.y += w.vy * (liquidSpeed * 0.45) * dt;
+
+            if (w.x - w.radius < 6) {
+              w.x = w.radius + 6;
+              w.vx = Math.abs(w.vx);
+            } else if (w.x + w.radius > canvas.width - 6) {
+              w.x = canvas.width - w.radius - 6;
+              w.vx = -Math.abs(w.vx);
+            }
+
+            if (w.y - w.radius < liquidTopY + 4) {
+              w.y = liquidTopY + w.radius + 4;
+              w.vy = Math.abs(w.vy);
+            } else if (w.y + w.radius > canvas.height - 6) {
+              w.y = canvas.height - w.radius - 6;
+              w.vy = -Math.abs(w.vy);
+            }
+
+            if (Math.hypot(w.x - player.x, w.y - player.y) < w.radius + player.radius - 2 || player.y + player.radius > liquidTopY + 8) {
+              updateUI(speedMult);
+              endGame("바닥의 액체 물(H₂O) 층에 닿았습니다.");
+              return;
+            }
+          } else {
+            const vaporSpeed = currentSpeed * 1.25 * w.factor;
+            w.x += w.vx * vaporSpeed * dt;
+            w.y += w.vy * vaporSpeed * dt;
+
+            if (w.x - w.radius < 4) {
+              w.x = w.radius + 4;
+              w.vx = Math.abs(w.vx);
+            } else if (w.x + w.radius > canvas.width - 4) {
+              w.x = canvas.width - w.radius - 4;
+              w.vx = -Math.abs(w.vx);
+            }
+
+            if (w.y - w.radius < 4) {
+              w.y = w.radius + 4;
+              w.vy = Math.abs(w.vy);
+            } else if (w.y + w.radius > canvas.height - 4) {
+              w.y = canvas.height - w.radius - 4;
+              w.vy = -Math.abs(w.vy);
+            }
+
+            if (Math.hypot(w.x - player.x, w.y - player.y) < w.radius + player.radius - 3) {
+              updateUI(speedMult);
+              endGame("100°C 이상에서 기화한 수증기 분자(H₂O)와 충돌했습니다.");
+              return;
+            }
+          }
+        }
+
+        updateUI(speedMult);
+      }
+
+      // 캔버스 렌더링
+      function draw() {
+        ctx.fillStyle = getBackgroundColorByTemp(currentTempC);
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.07)";
+        ctx.lineWidth = 1;
+        for (let x = 40; x < canvas.width; x += 40) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, canvas.height);
+          ctx.stroke();
+        }
+        for (let y = 40; y < canvas.height; y += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(canvas.width, y);
+          ctx.stroke();
+        }
+
+        const speedMult = getSpeedMultiplier(currentTempC);
+
+        // 저온 구간(100°C 미만) 상단 CO2 영역 표시 & 하단 액체 물 층 표시
+        if (!hasBoiled) {
+          const progressToBoil = Math.max(0, (currentTempC - MIN_TEMP_C) / (BOILING_TEMP_C - MIN_TEMP_C));
+          const co2BottomBound = UPPER_CO2_ZONE_HEIGHT + progressToBoil * 115;
+
+          ctx.fillStyle = "rgba(100, 116, 139, 0.11)";
+          ctx.fillRect(0, 0, canvas.width, co2BottomBound);
+
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = "rgba(71, 85, 105, 0.42)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, co2BottomBound);
+          ctx.lineTo(canvas.width, co2BottomBound);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "rgba(51, 65, 85, 0.85)";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText("☁️ 상단 기체 구역: 이산화탄소(CO₂) 활발히 운동 중", 12, 8);
+
+          const liquidTopY = canvas.height - LOWER_WATER_LAYER_HEIGHT;
+          ctx.fillStyle = "rgba(14, 165, 233, 0.28)";
+          ctx.fillRect(0, liquidTopY, canvas.width, LOWER_WATER_LAYER_HEIGHT);
+
+          ctx.beginPath();
+          ctx.moveTo(0, liquidTopY);
+          for (let wx = 0; wx <= canvas.width; wx += 16) {
+            const waveY = liquidTopY + Math.sin(wx * 0.04 + elapsedTime * 4) * 2.5;
+            ctx.lineTo(wx, waveY);
+          }
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(3, 105, 161, 0.88)";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "top";
+          ctx.fillText("💧 하단 액체 물(H₂O) 층 — 100°C 도달 시 수증기로 기화!", canvas.width - 12, liquidTopY + 6);
+        }
+
+        // 중앙 온도 워터마크
+        ctx.fillStyle = "rgba(15, 23, 42, 0.11)";
+        ctx.font = "bold 46px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(Math.round(currentTempC) + "°C", canvas.width / 2, canvas.height / 2 + 10);
+
+        // 기본 공기 기체(N2, O2) 그리기
+        for (let i = 0; i < airMolecules.length; i++) {
+          const m = airMolecules[i];
+          const tailLen = 8 + (speedMult - 1) * 30;
+
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x - m.vx * tailLen, m.y - m.vy * tailLen);
+          ctx.strokeStyle = "rgba(30, 41, 59, 0.24)";
+          ctx.lineWidth = m.radius * 0.7;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+          ctx.fillStyle = m.color;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(m.label, m.x, m.y);
+        }
+
+        // 상단 이산화탄소(CO2) 분자 그리기
+        for (let j = 0; j < co2Molecules.length; j++) {
+          const c = co2Molecules[j];
+          ctx.save();
+          ctx.globalAlpha = c.alpha;
+
+          const tailLen = 10 + (speedMult - 1) * 32;
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(c.x - c.vx * tailLen, c.y - c.vy * tailLen);
+          ctx.strokeStyle = "rgba(51, 65, 85, 0.3)";
+          ctx.lineWidth = c.radius * 0.75;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(c.x - 11, c.y, 5.5, 0, Math.PI * 2);
+          ctx.arc(c.x + 11, c.y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#ef4444";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+          ctx.fillStyle = "#334155";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#f8fafc";
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("CO₂", c.x, c.y);
+
+          ctx.restore();
+        }
+
+        // 하단 물(H2O) 분자 그리기
+        for (let k = 0; k < waterMolecules.length; k++) {
+          const w = waterMolecules[k];
+
+          if (w.isGas) {
+            const tailLen = 12 + (speedMult - 1) * 38;
+            ctx.beginPath();
+            ctx.moveTo(w.x, w.y);
+            ctx.lineTo(w.x - w.vx * tailLen, w.y - w.vy * tailLen);
+            ctx.strokeStyle = "rgba(2, 132, 199, 0.38)";
+            ctx.lineWidth = w.radius * 0.8;
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(w.x - 8, w.y - 7, 4.5, 0, Math.PI * 2);
+          ctx.arc(w.x + 8, w.y - 7, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = w.isGas ? "#bae6fd" : "#e0f2fe";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+          ctx.fillStyle = w.isGas ? "#0284c7" : "#0369a1";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = w.isGas ? "#fef08a" : "#bae6fd";
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("H₂O", w.x, w.y);
+
+          if (w.isGas) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+            ctx.fillRect(w.x - 16, w.y - w.radius - 14, 32, 11);
+            ctx.fillStyle = "#7dd3fc";
+            ctx.font = "bold 8px sans-serif";
+            ctx.fillText("수증기", w.x, w.y - w.radius - 8);
+          }
+        }
+
+        // 탐사 로봇(플레이어) 그리기
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius + 3, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+
+        ctx.font = "22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🤖", player.x, player.y + 1);
+
+        // 100°C 끓는점 돌파 순간 상단 알림 배너
+        if (boilBannerTimer > 0) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+          ctx.fillRect(24, 14, canvas.width - 48, 38);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(24, 14, canvas.width - 48, 38);
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🔥 100°C 돌파! 아래쪽 물(H₂O) 분자들이 수증기(기체)로 기화합니다!", canvas.width / 2, 33);
+        }
+      }
+
+      // 메인 게임 루프
+      function gameLoop(timestamp) {
+        if (!isRunning) return;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        if (isRunning) {
+          draw();
+          animationId = requestAnimationFrame(gameLoop);
+        }
+      }
+
+      // 초기 정지 화면 그리기
+      resetGame();
+      draw();
+
+      startBtn.addEventListener("click", startGame);
+      retryBtn.addEventListener("click", startGame);
+      restartTopBtn.addEventListener("click", function () {
+        ensureAudioContext();
+        startGame();
+      });
+    })();
+  </script>
+</body>
+</html>
