@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스피드 에너지! 롤러코스터 퀴즈</title>
+  <style>
+    :root {
+      --bg-dark: #090b16;
+      --bg-panel: #12172b;
+      --bg-card: #18203c;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff2a85;
+      --neon-yellow: #ffe600;
+      --neon-green: #00ff88;
+      --neon-purple: #b84dff;
+      --neon-orange: #ff7b00;
+      --text-main: #f4f7ff;
+      --text-dim: #9aa7cc;
+      --border-glow: rgba(0, 245, 255, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #171d3a 0%, #090b16 65%, #05060d 100%);
+      color: var(--text-main);
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", monospace, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px;
+    }
+
+    .arcade-machine {
+      width: 100%;
+      max-width: 840px;
+      background: var(--bg-panel);
+      border: 3px solid var(--neon-cyan);
+      border-radius: 18px;
+      box-shadow:
+        0 0 25px rgba(0, 245, 255, 0.35),
+        inset 0 0 20px rgba(0, 245, 255, 0.12);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 네온 오락실 스코어보드 */
+    .hud-header {
+      background: linear-gradient(90deg, #0d1226, #1a1538, #0d1226);
+      border-bottom: 2px solid var(--neon-cyan);
+      padding: 12px 18px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      text-align: center;
+    }
+
+    .hud-box {
+      background: rgba(9, 11, 22, 0.85);
+      border: 1.5px solid rgba(0, 245, 255, 0.4);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--neon-cyan);
+      margin-bottom: 2px;
+    }
+
+    .hud-value {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 20px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+    }
+
+    .hud-value.gold {
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px rgba(255, 230, 0, 0.7);
+    }
+
+    .hud-value.combo {
+      color: var(--neon-pink);
+      text-shadow: 0 0 10px rgba(255, 42, 133, 0.8);
+    }
+
+    /* 탭 전환 바 */
+    .mode-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: #0d1224;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: #18203c;
+      color: var(--text-dim);
+      border: 2px solid #2e3b6b;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: rgba(0, 245, 255, 0.15);
+      color: var(--neon-cyan);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 12px rgba(0, 245, 255, 0.4);
+    }
+
+    .sound-btn {
+      background: #1d2647;
+      color: var(--neon-yellow);
+      border: 1.5px solid var(--neon-yellow);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* 화면 공통 */
+    .screen {
+      display: none;
+      padding: 18px;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    /* 시작 화면 */
+    .start-hero {
+      text-align: center;
+      padding: 14px 10px 20px;
+    }
+
+    .arcade-badge {
+      display: inline-block;
+      background: rgba(255, 42, 133, 0.18);
+      border: 1.5px solid var(--neon-pink);
+      color: var(--neon-pink);
+      font-size: 12px;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      box-shadow: 0 0 12px rgba(255, 42, 133, 0.35);
+    }
+
+    .game-title {
+      font-size: 34px;
+      font-weight: 900;
+      line-height: 1.25;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, var(--neon-cyan), #ffffff, var(--neon-yellow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 12px rgba(0, 245, 255, 0.45));
+    }
+
+    .game-subtitle {
+      color: var(--text-dim);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 620px;
+      margin: 0 auto 18px;
+    }
+
+    .setup-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .setup-card {
+      background: var(--bg-card);
+      border: 1.5px solid rgba(0, 245, 255, 0.3);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .setup-card h3 {
+      font-size: 14px;
+      color: var(--neon-cyan);
+      margin-bottom: 10px;
+    }
+
+    .option-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: #10162b;
+      color: var(--text-main);
+      border: 1.5px solid #303d70;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: 0.15s;
+    }
+
+    .pill-btn.selected {
+      border-color: var(--neon-green);
+      background: rgba(0, 255, 136, 0.14);
+      color: var(--neon-green);
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.28);
+    }
+
+    .formula-banner {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1.5px dashed var(--neon-yellow);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #fff6b3;
+      line-height: 1.6;
+    }
+
+    .start-btn {
+      background: linear-gradient(180deg, #00ff88 0%, #00b862 100%);
+      color: #04180e;
+      border: none;
+      border-bottom: 5px solid #00753e;
+      border-radius: 14px;
+      padding: 15px 38px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 255, 136, 0.55);
+      transition: transform 0.1s;
+    }
+
+    .start-btn:active {
+      transform: translateY(3px);
+      border-bottom-width: 2px;
+    }
+
+    /* 타이머 바 */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .timer-badge {
+      font-family: "Courier New", monospace;
+      font-weight: 900;
+      font-size: 15px;
+      color: var(--neon-yellow);
+      min-width: 78px;
+      text-align: center;
+      background: #0b0f1f;
+      border: 1.5px solid var(--neon-yellow);
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+
+    .timer-badge.danger {
+      color: #fff;
+      background: var(--neon-pink);
+      border-color: #fff;
+      animation: pulseWarn 0.5s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .timer-track {
+      flex: 1;
+      height: 14px;
+      background: #0a0e1d;
+      border-radius: 999px;
+      border: 1.5px solid #2c3a6e;
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan));
+      transition: width 0.1s linear;
+    }
+
+    /* 중앙 트랙 Canvas + 실시간 게이지 */
+    .stage-wrapper {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .canvas-box {
+      background: #070a14;
+      border: 2px solid #2b3c75;
+      border-radius: 12px;
+      padding: 8px;
+      position: relative;
+    }
+
+    .stage-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(9, 11, 22, 0.88);
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 215px;
+      display: block;
+      border-radius: 8px;
+    }
+
+    .gauge-panel {
+      background: var(--bg-card);
+      border: 2px solid #2b3c75;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .gauge-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--neon-cyan);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gauge-item {
+      margin-bottom: 10px;
+    }
+
+    .gauge-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .bar-bg {
+      height: 16px;
+      background: #090c18;
+      border-radius: 6px;
+      border: 1px solid #2b3866;
+      overflow: hidden;
+    }
+
+    .bar-ep {
+      height: 100%;
+      background: linear-gradient(90deg, #ff7b00, #ffe600);
+      transition: width 0.35s ease;
+    }
+
+    .bar-ek {
+      height: 100%;
+      background: linear-gradient(90deg, #00b3ff, #00ff88);
+      transition: width 0.35s ease;
+    }
+
+    .bar-em {
+      height: 100%;
+      background: linear-gradient(90deg, #b84dff, #ff2a85);
+      transition: width 0.35s ease;
+    }
+
+    .point-info-box {
+      background: rgba(9, 11, 22, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      color: #dbe4ff;
+      line-height: 1.45;
+    }
+
+    /* 문제 영역 */
+    .question-box {
+      background: #10162c;
+      border: 2px solid var(--neon-purple);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 0 14px rgba(184, 77, 255, 0.22);
+    }
+
+    .q-type-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 5px;
+      margin-bottom: 6px;
+      background: rgba(184, 77, 255, 0.25);
+      color: #e4b8ff;
+      border: 1px solid var(--neon-purple);
+    }
+
+    .q-type-badge.essay {
+      background: rgba(255, 230, 0, 0.2);
+      color: var(--neon-yellow);
+      border-color: var(--neon-yellow);
+    }
+
+    .question-text {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.55;
+      color: #ffffff;
+    }
+
+    /* 하단 오락실 4지선다 버튼 */
+    .choices-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .arcade-choice {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 14px;
+      font-size: 15px;
+      font-weight: 900;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #080b14;
+      transition: transform 0.08s, filter 0.15s;
+    }
+
+    .arcade-choice:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+    }
+
+    .arcade-choice:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    .arcade-choice:disabled {
+      cursor: default;
+      opacity: 0.78;
+    }
+
+    .choice-0 {
+      background: linear-gradient(180deg, #00f5ff, #00b8cc);
+      border-bottom: 5px solid #007685;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.35);
+    }
+
+    .choice-1 {
+      background: linear-gradient(180deg, #ffe600, #e0b800);
+      border-bottom: 5px solid #8f7200;
+      box-shadow: 0 0 14px rgba(255, 230, 0, 0.35);
+    }
+
+    .choice-2 {
+      background: linear-gradient(180deg, #00ff88, #00c468);
+      border-bottom: 5px solid #00753e;
+      box-shadow: 0 0 14px rgba(0, 255, 136, 0.35);
+    }
+
+    .choice-3 {
+      background: linear-gradient(180deg, #ff5ca8, #e0247c);
+      border-bottom: 5px solid #8a0e48;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.35);
+    }
+
+    .choice-key {
+      background: rgba(0, 0, 0, 0.25);
+      color: inherit;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Courier New", monospace;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    /* 서술형 입력 영역 */
+    .essay-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .keyword-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .chip-hint {
+      font-size: 12px;
+      color: var(--neon-cyan);
+      font-weight: 800;
+      margin-right: 4px;
+    }
+
+    .word-chip {
+      background: #1a2447;
+      color: #d6e4ff;
+      border: 1px solid var(--neon-cyan);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .word-chip:hover {
+      background: rgba(0, 245, 255, 0.22);
+    }
+
+    .essay-textarea {
+      width: 100%;
+      min-height: 82px;
+      background: #080c1a;
+      border: 2px solid var(--neon-cyan);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+      user-select: text;
+    }
+
+    .essay-textarea:focus {
+      outline: none;
+      box-shadow: 0 0 12px rgba(0, 245, 255, 0.45);
+    }
+
+    .submit-essay-btn {
+      align-self: flex-end;
+      background: linear-gradient(180deg, var(--neon-yellow), #d9b800);
+      color: #141000;
+      border: none;
+      border-bottom: 4px solid #8a7300;
+      border-radius: 10px;
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* 즉시 피드백 창 */
+    .feedback-panel {
+      display: none;
+      margin-top: 14px;
+      border-radius: 12px;
+      padding: 14px 16px;
+      border: 2px solid var(--neon-green);
+      background: rgba(0, 255, 136, 0.1);
+    }
+
+    .feedback-panel.wrong {
+      border-color: var(--neon-pink);
+      background: rgba(255, 42, 133, 0.13);
+    }
+
+    .feedback-panel.partial {
+      border-color: var(--neon-yellow);
+      background: rgba(255, 230, 0, 0.12);
+    }
+
+    .fb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .fb-body {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #f0f5ff;
+      margin-bottom: 10px;
+    }
+
+    .kw-result-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .kw-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    .kw-badge.hit {
+      background: rgba(0, 255, 136, 0.22);
+      border: 1px solid var(--neon-green);
+      color: var(--neon-green);
+    }
+
+    .kw-badge.miss {
+      background: rgba(255, 42, 133, 0.22);
+      border: 1px solid var(--neon-pink);
+      color: #ff9ec7;
+    }
+
+    .next-btn {
+      background: var(--neon-cyan);
+      color: #04151a;
+      border: none;
+      border-bottom: 4px solid #00828c;
+      border-radius: 10px;
+      padding: 10px 22px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* 미니 시뮬레이션 탭 */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+    }
+
+    .sim-controls {
+      background: var(--bg-card);
+      border: 2px solid #2b3c75;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--neon-cyan);
+    }
+
+    .slider-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--neon-pink);
+      cursor: pointer;
+    }
+
+    .sim-readout {
+      background: #090c18;
+      border: 1.5px solid var(--neon-yellow);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .sim-chart-card {
+      background: var(--bg-card);
+      border: 2px solid #2b3c75;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .vertical-bars {
+      height: 190px;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-end;
+      background: #080b16;
+      border: 1px solid #293666;
+      border-radius: 10px;
+      padding: 14px 10px 8px;
+      margin: 10px 0;
+    }
+
+    .v-bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 22%;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .v-bar-val {
+      font-size: 11px;
+      font-weight: 900;
+      margin-bottom: 4px;
+      font-family: "Courier New", monospace;
+    }
+
+    .v-bar-fill {
+      width: 100%;
+      border-radius: 6px 6px 0 0;
+      transition: height 0.2s ease;
+      min-height: 4px;
+    }
+
+    .v-bar-name {
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 6px;
+      text-align: center;
+      color: var(--text-dim);
+    }
+
+    /* 결과 화면 */
+    .result-box {
+      text-align: center;
+      padding: 18px 10px;
+    }
+
+    .rank-title {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--neon-yellow);
+      text-shadow: 0 0 14px rgba(255, 230, 0, 0.7);
+      margin: 10px 0;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--neon-cyan);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .stat-card .num {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--neon-green);
+      font-family: "Courier New", monospace;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 720px) {
+      .stage-wrapper,
+      .setup-grid,
+      .choices-grid,
+      .sim-grid {
+        grid-template-columns: 1fr;
+      }
+      .hud-header {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="arcade-machine">
+    <!-- 상단 HUD 스코어보드 -->
+    <header class="hud-header">
+      <div class="hud-box">
+        <div class="hud-label">STAGE PROGRESS</div>
+        <div class="hud-value" id="hudProgress">1 / 10</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">SCORE</div>
+        <div class="hud-value gold" id="hudScore">0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">HIGH SCORE</div>
+        <div class="hud-value" id="hudHigh">0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">COMBO</div>
+        <div class="hud-value combo" id="hudCombo">0 COMBO</div>
+      </div>
+    </header>
+
+    <!-- 모드 전환 네비게이션 -->
+    <nav class="mode-nav">
+      <div class="nav-tabs">
+        <button class="tab-btn active" id="tabQuiz" type="button">🎢 스피드 퀴즈</button>
+        <button class="tab-btn" id="tabSim" type="button">📊 에너지 시뮬레이션</button>
+      </div>
+      <button class="sound-btn" id="btnSound" type="button">🔊 효과음 ON</button>
+    </nav>
+
+    <!-- 1. 시작 화면 -->
+    <section class="screen active" id="screenStart">
+      <div class="start-hero">
+        <div class="arcade-badge">SCIENCE ARCADE · MECHANICAL ENERGY</div>
+        <h1 class="game-title">🎢 스피드 에너지!<br />롤러코스터 퀴즈</h1>
+        <p class="game-subtitle">
+          롤러코스터·진자·다이빙·하프파이프의 <strong>A·B·C·D 구간</strong>을 분석하고<br />
+          위치 에너지와 운동 에너지 전환 원리를 빠르게 맞혀 콤보를 쌓으세요!
+        </p>
+
+        <div class="setup-grid">
+          <div class="setup-card">
+            <h3>1️⃣ 출제 유형 선택</h3>
+            <div class="option-pills" id="modeOptions">
+              <button type="button" class="pill-btn selected" data-mode="mixed">
+                <span>⚡ 혼합 모드 (객관식 8 + 서술형 2)</span>
+                <span>추천</span>
+              </button>
+              <button type="button" class="pill-btn" data-mode="mc">
+                <span>🎯 객관식 스피드 모드 (10문항)</span>
+                <span>4지선다</span>
+              </button>
+              <button type="button" class="pill-btn" data-mode="essay">
+                <span>✍️ 서술형 논술 챌린지 (5문항)</span>
+                <span>키워드 채점</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-card">
+            <h3>2️⃣ 제한 시간 설정</h3>
+            <div class="option-pills" id="timeOptions">
+              <button type="button" class="pill-btn selected" data-mc="25" data-essay="60">
+                <span>⏱️ 기본 모드 (객관식 25초 / 서술형 60초)</span>
+                <span>표준</span>
+              </button>
+              <button type="button" class="pill-btn" data-mc="35" data-essay="90">
+                <span>🌿 여유 모드 (객관식 35초 / 서술형 90초)</span>
+                <span>계산 집중</span>
+              </button>
+              <button type="button" class="pill-btn" data-mc="20" data-essay="50">
+                <span>🔥 스피드 모드 (객관식 20초 / 서술형 50초)</span>
+                <span>보너스 +50</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="formula-banner">
+          💡 <strong>핵심 과학 원리 (공기 저항·마찰 무시 시):</strong><br />
+          역학적 에너지(E) = 위치 에너지(E<sub>p</sub> = mgh) + 운동 에너지(E<sub>k</sub> = ½mv²) = <strong>항상 일정하게 보존!</strong>
+        </div>
+
+        <button type="button" class="start-btn" id="btnStartGame">▶ GAME START</button>
+      </div>
+    </section>
+
+    <!-- 2. 퀴즈 플레이 화면 -->
+    <section class="screen" id="screenQuiz">
+      <div class="timer-row">
+        <div class="timer-badge" id="timerText">25.0s</div>
+        <div class="timer-track">
+          <div class="timer-fill" id="timerFill"></div>
+        </div>
+      </div>
+
+      <div class="stage-wrapper">
+        <div class="canvas-box">
+          <div class="stage-tag" id="trackTitleTag">STAGE 1 · 롤러코스터 트랙</div>
+          <canvas id="trackCanvas" width="440" height="215"></canvas>
+        </div>
+
+        <div class="gauge-panel">
+          <div>
+            <div class="gauge-title">
+              <span>⚡ 실시간 에너지 비율</span>
+              <span id="gaugePointBadge" style="color: var(--neon-yellow);">지점 A</span>
+            </div>
+
+            <div class="gauge-item">
+              <div class="gauge-label-row">
+                <span style="color: #ffd04d;">위치 에너지 (Ep)</span>
+                <span id="epPctText">100%</span>
+              </div>
+              <div class="bar-bg"><div class="bar-ep" id="epBar" style="width: 100%;"></div></div>
+            </div>
+
+            <div class="gauge-item">
+              <div class="gauge-label-row">
+                <span style="color: #4dffb8;">운동 에너지 (Ek)</span>
+                <span id="ekPctText">0%</span>
+              </div>
+              <div class="bar-bg"><div class="bar-ek" id="ekBar" style="width: 0%;"></div></div>
+            </div>
+
+            <div class="gauge-item">
+              <div class="gauge-label-row">
+                <span style="color: #ff77c8;">역학적 에너지 (E)</span>
+                <span id="emPctText">100% 보존</span>
+              </div>
+              <div class="bar-bg"><div class="bar-em" id="emBar" style="width: 100%;"></div></div>
+            </div>
+          </div>
+
+          <div class="point-info-box" id="pointConditionBox">
+            조건: 질량 2kg, g = 10m/s², 공기 저항 무시
+          </div>
+        </div>
+      </div>
+
+      <div class="question-box">
+        <div class="q-type-badge" id="qTypeBadge">객관식 · 개념 및 계산</div>
+        <div class="question-text" id="questionText">문제가 여기에 표시됩니다.</div>
+      </div>
+
+      <!-- 객관식 4버튼 -->
+      <div class="choices-grid" id="choicesGrid"></div>
+
+      <!-- 서술형 입력창 -->
+      <div class="essay-box" id="essayBox">
+        <div class="keyword-chips" id="keywordChips"></div>
+        <textarea class="essay-textarea" id="essayInput" placeholder="과학 핵심 개념어를 포함하여 이유나 풀이 과정을 서술하세요..."></textarea>
+        <button type="button" class="submit-essay-btn" id="btnSubmitEssay">✍️ 서술형 답안 채점하기</button>
+      </div>
+
+      <!-- 즉시 피드백 -->
+      <div class="feedback-panel" id="feedbackPanel">
+        <div class="fb-header">
+          <span id="fbTitle">정답입니다!</span>
+          <span id="fbPoints" style="color: var(--neon-yellow);">+150 PTS</span>
+        </div>
+        <div class="kw-result-row" id="kwResultRow"></div>
+        <div class="fb-body" id="fbBody">해설 내용</div>
+        <button type="button" class="next-btn" id="btnNextQuestion">다음 문제 ▶</button>
+      </div>
+    </section>
+
+    <!-- 3. 미니 시뮬레이션 화면 -->
+    <section class="screen" id="screenSim">
+      <div class="sim-grid">
+        <div class="sim-controls">
+          <h3 style="color: var(--neon-cyan); font-size: 16px;">🎛️ 역학적 에너지 실시간 시뮬레이터</h3>
+          <p style="font-size: 12px; color: var(--text-dim); line-height: 1.5;">
+            출발 높이(20m)에서 정지 상태로 출발한 롤러코스터의 <strong>질량·현재 높이·마찰 손실</strong>을 조절해 에너지 전환을 확인하세요. (중력가속도 g = 10m/s²)
+          </p>
+
+          <div class="slider-group">
+            <label><span>📦 물체의 질량 (m)</span><span id="simMassVal">2 kg</span></label>
+            <input type="range" id="simMass" min="1" max="10" step="1" value="2" />
+          </div>
+
+          <div class="slider-group">
+            <label><span>📏 현재 위치 높이 (h)</span><span id="simHeightVal">15 m / 최대 20 m</span></label>
+            <input type="range" id="simHeight" min="0" max="20" step="1" value="15" />
+          </div>
+
+          <div class="slider-group">
+            <label><span>🔥 마찰·공기저항 손실률</span><span id="simLossVal">0 %</span></label>
+            <input type="range" id="simLoss" min="0" max="40" step="5" value="0" />
+          </div>
+
+          <div class="sim-readout" id="simReadout"></div>
+        </div>
+
+        <div class="sim-chart-card">
+          <div>
+            <h3 style="color: var(--neon-yellow); font-size: 15px; margin-bottom: 4px;">📊 에너지 비율 막대그래프</h3>
+            <p style="font-size: 12px; color: var(--text-dim);">총 초기 역학적 에너지(E₀) 대비 각 에너지 비율</p>
+          </div>
+
+          <div class="vertical-bars">
+            <div class="v-bar-col">
+              <div class="v-bar-val" id="vEpVal" style="color: #ffd04d;">300J</div>
+              <div class="v-bar-fill" id="vEpBar" style="height: 75%; background: linear-gradient(180deg, #ffe600, #ff7b00);"></div>
+              <div class="v-bar-name">위치 에너지<br />(Ep)</div>
+            </div>
+            <div class="v-bar-col">
+              <div class="v-bar-val" id="vEkVal" style="color: #4dffb8;">100J</div>
+              <div class="v-bar-fill" id="vEkBar" style="height: 25%; background: linear-gradient(180deg, #00ff88, #0099ff);"></div>
+              <div class="v-bar-name">운동 에너지<br />(Ek)</div>
+            </div>
+            <div class="v-bar-col">
+              <div class="v-bar-val" id="vLossVal" style="color: #ff7b7b;">0J</div>
+              <div class="v-bar-fill" id="vLossBar" style="height: 2%; background: linear-gradient(180deg, #ff5555, #990022);"></div>
+              <div class="v-bar-name">열에너지<br />(손실)</div>
+            </div>
+            <div class="v-bar-col">
+              <div class="v-bar-val" id="vEmVal" style="color: #e48cff;">400J</div>
+              <div class="v-bar-fill" id="vEmBar" style="height: 100%; background: linear-gradient(180deg, #d580ff, #ff2a85);"></div>
+              <div class="v-bar-name">역학적 에너지<br />(Ep+Ek)</div>
+            </div>
+          </div>
+
+          <button type="button" class="next-btn" id="btnBackToQuiz" style="width: 100%;">🎢 퀴즈 화면으로 돌아가기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 최종 결과 화면 -->
+    <section class="screen" id="screenResult">
+      <div class="result-box">
+        <div class="arcade-badge">STAGE CLEAR!</div>
+        <h2 style="font-size: 22px;">미션 완료! 최종 역학적 에너지 분석 결과</h2>
+        <div class="rank-title" id="resultRank">🏆 S-RANK · 물리 마스터</div>
+        <p id="resultComment" style="color: var(--text-dim); font-size: 14px;"></p>
+
+        <div class="result-stats">
+          <div class="stat-card">
+            <div style="font-size: 12px; color: var(--neon-cyan);">최종 점수</div>
+            <div class="num" id="resFinalScore">0</div>
+          </div>
+          <div class="stat-card">
+            <div style="font-size: 12px; color: var(--neon-cyan);">정답 / 부분정답</div>
+            <div class="num" id="resCorrectCount">0 / 10</div>
+          </div>
+          <div class="stat-card">
+            <div style="font-size: 12px; color: var(--neon-cyan);">최대 콤보</div>
+            <div class="num" id="resMaxCombo">0</div>
+          </div>
+        </div>
+
+        <button type="button" class="start-btn" id="btnRestart">🔄 다시 도전하기</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API 효과음 (버튼 클릭 후에만 동작)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function playTone(freq, type, duration, delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) {
+        // 오디오 차단 환경 안전 무시
+      }
+    }
+
+    function sfxClick() { playTone(520, "square", 0.08); }
+    function sfxCorrect() {
+      playTone(523.25, "square", 0.1, 0);
+      playTone(659.25, "square", 0.1, 0.09);
+      playTone(783.99, "square", 0.18, 0.18);
+    }
+    function sfxWrong() {
+      playTone(220, "sawtooth", 0.16, 0);
+      playTone(165, "sawtooth", 0.24, 0.15);
+    }
+
+    // ==========================================
+    // 2. 과학 문제 데이터베이스 (객관식 + 서술형)
+    // ==========================================
+    const MC_QUESTIONS = [
+      {
+        type: "mc",
+        scene: "coaster",
+        sceneTitle: "STAGE 1 · 롤러코스터 트랙",
+        activePoint: "A",
+        epPct: 100,
+        ekPct: 0,
+        blindGauge: false,
+        condition: "질량 2kg · 최고점 A(높이 20m) 정지 출발 · 마찰 무시",
+        question: "롤러코스터가 가장 높은 A 지점에서 정지 상태로 출발하려 합니다. A 지점에서 가장 큰 에너지는 무엇일까요?",
+        choices: [
+          "중력에 의한 위치 에너지 (Ep)",
+          "빠르기에 의한 운동 에너지 (Ek)",
+          "바퀴 마찰에 의한 열에너지",
+          "위치 에너지와 운동 에너지가 50:50으로 같다"
+        ],
+        answer: 0,
+        explanation: "A 지점은 기준면으로부터 높이가 가장 높고 속력이 0이므로 위치 에너지(Ep)가 최대(100%)이고 운동 에너지(Ek)는 0입니다."
+      },
+      {
+        type: "mc",
+        scene: "coaster",
+        sceneTitle: "STAGE 2 · 롤러코스터 최저점",
+        activePoint: "B",
+        epPct: 0,
+        ekPct: 100,
+        blindGauge: false,
+        condition: "A(20m) 출발 → B(바닥 0m) 통과 · 공기 저항 무시",
+        question: "열차가 가장 낮은 바닥 B 지점을 통과하는 순간, 속력과 에너지 상태에 대한 설명으로 옳은 것은?",
+        choices: [
+          "높이가 0이므로 역학적 에너지도 0이 된다",
+          "위치 에너지가 모두 운동 에너지로 전환되어 속력이 최대다",
+          "위치 에너지가 최대이고 운동 에너지가 0이다",
+          "올라갈 때보다 역학적 에너지가 2배 커진다"
+        ],
+        answer: 1,
+        explanation: "최저점 B에서는 높이가 0이 되어 위치 에너지가 모두 운동 에너지로 전환되므로 속력이 가장 빠릅니다."
+      },
+      {
+        type: "mc",
+        scene: "coaster",
+        sceneTitle: "STAGE 3 · 롤러코스터 중간 언덕",
+        activePoint: "C",
+        epPct: 50,
+        ekPct: 50,
+        blindGauge: true,
+        condition: "최고점 A(20m, 정지) → 중간 언덕 C(높이 10m) · g = 10m/s²",
+        question: "[심화 계산] 질량 2kg인 열차가 20m 높이 A에서 정지 출발해 10m 높이 C 지점을 지날 때, C 지점의 운동 에너지는 몇 J인가요?",
+        choices: [
+          "100 J",
+          "200 J",
+          "300 J",
+          "400 J"
+        ],
+        answer: 1,
+        explanation: "총 역학적 에너지는 A점의 위치 에너지 = 2kg × 10m/s² × 20m = 400J입니다. C점(10m)에서 위치 에너지가 200J이므로 나머지 200J이 운동 에너지입니다."
+      },
+      {
+        type: "mc",
+        scene: "pendulum",
+        sceneTitle: "STAGE 4 · 진자 운동 (추의 왕복)",
+        activePoint: "C",
+        epPct: 0,
+        ekPct: 100,
+        blindGauge: false,
+        condition: "양 끝점 A·D(최고점) ↔ 중앙 최저점 C · 공기 저항 무시",
+        question: "진자가 왼쪽 최고점 A에서 출발해 중앙 최저점 C를 지날 때, 가장 큰 값으로 나타나는 것은?",
+        choices: [
+          "추의 위치 에너지",
+          "추의 운동 에너지와 속력",
+          "추가 받는 중력의 크기",
+          "추의 역학적 에너지 증가량"
+        ],
+        answer: 1,
+        explanation: "진자가 중앙 최저점 C를 지날 때 높이가 가장 낮아 위치 에너지가 최소가 되고, 운동 에너지와 속력이 최대가 됩니다."
+      },
+      {
+        type: "mc",
+        scene: "pendulum",
+        sceneTitle: "STAGE 5 · 진자 운동 비율 추론",
+        activePoint: "B",
+        epPct: 75,
+        ekPct: 25,
+        blindGauge: true,
+        condition: "최고점 A 높이 12cm → 하강 중 B 지점(높이 9cm)",
+        question: "[심화 비율] 최고점 높이가 12cm인 진자가 높이 9cm인 B 지점을 지날 때, 위치 에너지(Ep) : 운동 에너지(Ek)의 비는?",
+        choices: [
+          "1 : 3",
+          "3 : 1",
+          "3 : 4",
+          "1 : 1"
+        ],
+        answer: 1,
+        explanation: "전체 역학적 에너지가 12cm 높이에 비례할 때, B 지점(9cm)의 Ep는 9/12(75%), 줄어든 높이 3cm만큼 전환된 Ek는 3/12(25%)이므로 3 : 1입니다."
+      },
+      {
+        type: "mc",
+        scene: "diving",
+        sceneTitle: "STAGE 6 · 다이빙대 자유 낙하",
+        activePoint: "B",
+        epPct: 60,
+        ekPct: 40,
+        blindGauge: false,
+        condition: "다이빙대 A(10m) → 낙하 중 B(6m) → 수면 C(0m)",
+        question: "높이 10m 다이빙대 A에서 뛰어내린 선수가 수면 위 6m 지점 B를 통과할 때의 에너지 전환 설명으로 옳은 것은?",
+        choices: [
+          "감소한 위치 에너지(4m분)만큼 운동 에너지가 증가했다",
+          "운동 에너지가 위치 에너지로 전환되고 있다",
+          "B 지점에서는 위치 에너지가 운동 에너지보다 작다",
+          "낙하할수록 역학적 에너지 합이 점점 줄어든다"
+        ],
+        answer: 0,
+        explanation: "낙하하는 동안 높이가 10m에서 6m로 4m 감소한 만큼 위치 에너지가 줄고, 그만큼 운동 에너지로 전환됩니다."
+      },
+      {
+        type: "mc",
+        scene: "diving",
+        sceneTitle: "STAGE 7 · 다이빙 정량 계산",
+        activePoint: "C",
+        epPct: 0,
+        ekPct: 100,
+        blindGauge: true,
+        condition: "질량 50kg · 높이 5m 다이빙대 정지 출발 · g = 10m/s²",
+        question: "[심화 계산] 질량 50kg인 다이버가 5m 높이에서 정지 상태로 뛰어내려 수면 C에 닿기 직전 속력은 몇 m/s인가요?",
+        choices: [
+          "5 m/s",
+          "10 m/s",
+          "25 m/s",
+          "50 m/s"
+        ],
+        answer: 1,
+        explanation: "mgh = ½mv² 에서 50 × 10 × 5 = 2500J = ½ × 50 × v² → v² = 100 이므로 수면 직전 속력 v = 10 m/s입니다."
+      },
+      {
+        type: "mc",
+        scene: "halfpipe",
+        sceneTitle: "STAGE 8 · 스케이트보드 하프파이프",
+        activePoint: "D",
+        epPct: 100,
+        ekPct: 0,
+        blindGauge: false,
+        condition: "왼쪽 끝 A(높이 4m) 정지 출발 → 바닥 B·C 통과 → 오른쪽 끝 D 도달",
+        question: "마찰이 전혀 없는 U자형 하프파이프 왼쪽 4m 높이 A에서 출발한 보드가 오른쪽에서 올라갈 수 있는 최고 높이 D는?",
+        choices: [
+          "출발 높이의 절반인 2m",
+          "출발 높이와 같은 4m",
+          "속력이 붙어 출발보다 높은 5m",
+          "바닥을 지나면서 멈춰 0m"
+        ],
+        answer: 1,
+        explanation: "마찰과 공기 저항이 없다면 역학적 에너지가 보존되므로 반대편에서도 출발 높이와 같은 4m까지 올라갑니다."
+      },
+      {
+        type: "mc",
+        scene: "halfpipe",
+        sceneTitle: "STAGE 9 · 속력 2배와 운동 에너지",
+        activePoint: "B",
+        epPct: 25,
+        ekPct: 75,
+        blindGauge: true,
+        condition: "동일한 스케이트보드 · C 지점 속력이 B 지점 속력의 2배",
+        question: "[심화 원리] 질량이 같은 보드가 C 지점을 지날 때의 속력이 B 지점 속력의 2배라면, C 지점의 운동 에너지는 B 지점의 몇 배인가요?",
+        choices: [
+          "1.5배",
+          "2배",
+          "4배",
+          "8배"
+        ],
+        answer: 2,
+        explanation: "운동 에너지 Ek = ½mv² 이므로 속력이 2배가 되면 운동 에너지는 제곱인 2² = 4배가 됩니다."
+      },
+      {
+        type: "mc",
+        scene: "coaster",
+        sceneTitle: "STAGE 10 · 현실 트랙과 마찰 손실",
+        activePoint: "D",
+        epPct: 70,
+        ekPct: 0,
+        blindGauge: false,
+        condition: "실제 놀이공원 롤러코스터 · 첫 언덕 A(30m) → 다음 언덕 D(21m)",
+        question: "실제 롤러코스터에서 두 번째 언덕 D의 높이를 첫 번째 언덕 A보다 낮게 설계하는 과학적 이유는?",
+        choices: [
+          "중력이 두 번째 언덕에서 더 강해지기 때문에",
+          "마찰과 공기 저항으로 역학적 에너지 일부가 열·소리 에너지로 전환되기 때문에",
+          "질량이 내려오면서 줄어들기 때문에",
+          "운동 에너지는 위치 에너지로 다시 바뀔 수 없기 때문에"
+        ],
+        answer: 1,
+        explanation: "실제 트랙에서는 마찰과 공기 저항에 의해 역학적 에너지의 일부가 열에너지와 소리 에너지로 빠져나가므로 원래 높이까지 올라갈 수 없습니다."
+      }
+    ];
+
+    const ESSAY_QUESTIONS = [
+      {
+        type: "essay",
+        scene: "coaster",
+        sceneTitle: "ESSAY 1 · 롤러코스터 에너지 전환 서술",
+        activePoint: "B",
+        epPct: 0,
+        ekPct: 100,
+        blindGauge: false,
+        condition: "마찰·공기 저항 무시 · 최고점 A에서 최저점 B로 하강",
+        question: "[서술형] 마찰과 공기 저항이 없을 때, 롤러코스터가 최고점 A에서 최저점 B로 내려오면서 속력이 빨라지는 이유를 '위치 에너지', '운동 에너지', '보존'을 포함해 서술하세요.",
+        chips: ["위치 에너지", "운동 에너지", "전환", "역학적 에너지", "보존"],
+        keywordGroups: [
+          { label: "위치 에너지", words: ["위치에너지", "위치 에너지", "퍼텐셜"] },
+          { label: "운동 에너지", words: ["운동에너지", "운동 에너지"] },
+          { label: "전환(변환)", words: ["전환", "바뀌", "변하", "변환"] },
+          { label: "역학적 에너지 보존", words: ["보존", "일정"] }
+        ],
+        sampleAnswer: "마찰과 공기 저항이 없으면 역학적 에너지가 일정하게 보존되므로, 높은 곳(A)에서 낮은 곳(B)으로 내려올 때 감소한 위치 에너지가 모두 운동 에너지로 전환되어 속력이 빨라집니다."
+      },
+      {
+        type: "essay",
+        scene: "coaster",
+        sceneTitle: "ESSAY 2 · 실제 트랙 높이 설계 원리",
+        activePoint: "D",
+        epPct: 75,
+        ekPct: 0,
+        blindGauge: false,
+        condition: "실제 놀이기구 · 마찰과 공기 저항 존재",
+        question: "[서술형] 실제 롤러코스터의 두 번째 언덕 높이를 첫 번째 언덕보다 낮게 만드는 이유를 '마찰', '열에너지', '역학적 에너지'를 포함해 설명하세요.",
+        chips: ["마찰", "공기 저항", "역학적 에너지", "열에너지", "감소"],
+        keywordGroups: [
+          { label: "마찰/공기저항", words: ["마찰", "공기저항", "공기 저항"] },
+          { label: "역학적 에너지 감소", words: ["역학적에너지", "역학적 에너지"] },
+          { label: "열에너지(소리) 전환", words: ["열에너지", "열 에너지", "소리"] }
+        ],
+        sampleAnswer: "실제 트랙에서는 바퀴의 마찰과 공기 저항 때문에 역학적 에너지의 일부가 열에너지와 소리 에너지로 전환되어 역학적 에너지가 감소하므로, 첫 번째 언덕보다 낮은 높이까지만 올라갈 수 있기 때문입니다."
+      },
+      {
+        type: "essay",
+        scene: "pendulum",
+        sceneTitle: "ESSAY 3 · 진자 운동의 에너지 변화",
+        activePoint: "A",
+        epPct: 100,
+        ekPct: 0,
+        blindGauge: false,
+        condition: "진자가 최저점 C를 지나 반대편 최고점 D로 올라갈 때",
+        question: "[서술형] 진자가 중앙 최저점 C를 지나 오른쪽 최고점 D로 올라갈 때 속력이 점점 느려지다 멈추는 이유를 에너지 전환 관점에서 서술하세요.",
+        chips: ["운동 에너지", "위치 에너지", "전환", "높이", "0"],
+        keywordGroups: [
+          { label: "운동 에너지 감소", words: ["운동에너지", "운동 에너지"] },
+          { label: "위치 에너지 증가", words: ["위치에너지", "위치 에너지"] },
+          { label: "전환", words: ["전환", "바뀌", "변하"] }
+        ],
+        sampleAnswer: "진자가 위로 올라가면서 높이가 높아져 운동 에너지가 점차 위치 에너지로 전환되므로 속력이 느려지고, 최고점 D에서는 운동 에너지가 모두 위치 에너지로 바뀌어 순간적으로 정지합니다."
+      },
+      {
+        type: "essay",
+        scene: "diving",
+        sceneTitle: "ESSAY 4 · 질량과 에너지 크기 비교",
+        activePoint: "C",
+        epPct: 0,
+        ekPct: 100,
+        blindGauge: false,
+        condition: "같은 높이 10m에서 질량 40kg 학생과 80kg 학생이 동시에 낙하",
+        question: "[서술형] 같은 높이에서 질량이 2배 큰 물체가 낙하할 때, 바닥에 닿기 직전 운동 에너지가 2배 큰 이유를 '위치 에너지'와 '질량'을 포함해 설명하세요.",
+        chips: ["질량", "위치 에너지", "2배", "운동 에너지", "전환"],
+        keywordGroups: [
+          { label: "질량", words: ["질량"] },
+          { label: "위치 에너지", words: ["위치에너지", "위치 에너지"] },
+          { label: "운동 에너지 전환", words: ["운동에너지", "운동 에너지"] }
+        ],
+        sampleAnswer: "중력에 의한 위치 에너지는 질량과 높이에 비례하므로 같은 높이에서 질량이 2배 크면 초기 위치 에너지가 2배 크고, 낙하하면서 이 위치 에너지가 모두 운동 에너지로 전환되므로 바닥 직전 운동 에너지도 2배 큽니다."
+      },
+      {
+        type: "essay",
+        scene: "halfpipe",
+        sceneTitle: "ESSAY 5 · 하프파이프 속력 제곱 법칙",
+        activePoint: "B",
+        epPct: 25,
+        ekPct: 75,
+        blindGauge: false,
+        condition: "운동 에너지 공식 Ek = ½mv² 적용",
+        question: "[서술형] 질량이 일정한 스케이트보드의 속력이 3배 빨라지면 운동 에너지는 몇 배가 되는지 쓰고, 그 이유를 수식 원리로 설명하세요.",
+        chips: ["9배", "운동 에너지", "속력", "제곱", "비례"],
+        keywordGroups: [
+          { label: "9배", words: ["9배", "아홉배", "아홉 배"] },
+          { label: "속력의 제곱", words: ["제곱"] },
+          { label: "운동 에너지", words: ["운동에너지", "운동 에너지"] }
+        ],
+        sampleAnswer: "9배가 됩니다. 운동 에너지는 질량에 비례하고 속력의 제곱에 비례(Ek = ½mv²)하므로, 속력이 3배가 되면 3² = 9배가 됩니다."
+      }
+    ];
+
+    // ==========================================
+    // 3. 게임 상태 변수 (저장소 미사용, 메모리 유지)
+    // ==========================================
+    let selectedMode = "mixed";
+    let mcTimeLimit = 25;
+    let essayTimeLimit = 60;
+
+    let quizList = [];
+    let currentIndex = 0;
+    let score = 0;
+    let highScore = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let solvedCount = 0;
+
+    let timerInterval = null;
+    let timeLeft = 25;
+    let currentMaxTime = 25;
+    let questionAnswered = false;
+    let animFrameId = null;
+    let animPhase = 0;
+
+    // ==========================================
+    // 4. DOM 요소 바인딩
+    // ==========================================
+    const hudProgress = document.getElementById("hudProgress");
+    const hudScore = document.getElementById("hudScore");
+    const hudHigh = document.getElementById("hudHigh");
+    const hudCombo = document.getElementById("hudCombo");
+
+    const screenStart = document.getElementById("screenStart");
+    const screenQuiz = document.getElementById("screenQuiz");
+    const screenSim = document.getElementById("screenSim");
+    const screenResult = document.getElementById("screenResult");
+
+    const tabQuiz = document.getElementById("tabQuiz");
+    const tabSim = document.getElementById("tabSim");
+    const btnSound = document.getElementById("btnSound");
+
+    // 모드 및 시간 옵션 선택 UI
+    document.querySelectorAll("#modeOptions .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfxClick();
+        document.querySelectorAll("#modeOptions .pill-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedMode = btn.dataset.mode;
+      });
+    });
+
+    document.querySelectorAll("#timeOptions .pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfxClick();
+        document.querySelectorAll("#timeOptions .pill-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        mcTimeLimit = Number(btn.dataset.mc);
+        essayTimeLimit = Number(btn.dataset.essay);
+      });
+    });
+
+    btnSound.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      btnSound.textContent = soundEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF";
+      if (soundEnabled) sfxClick();
+    });
+
+    function showScreen(targetScreen) {
+      [screenStart, screenQuiz, screenSim, screenResult].forEach((s) => s.classList.remove("active"));
+      targetScreen.classList.add("active");
+    }
+
+    tabQuiz.addEventListener("click", () => {
+      sfxClick();
+      tabQuiz.classList.add("active");
+      tabSim.classList.remove("active");
+      if (quizList.length > 0 && currentIndex < quizList.length && !screenResult.classList.contains("active")) {
+        showScreen(screenQuiz);
+      } else {
+        showScreen(screenStart);
+      }
+    });
+
+    tabSim.addEventListener("click", () => {
+      sfxClick();
+      tabSim.classList.add("active");
+      tabQuiz.classList.remove("active");
+      showScreen(screenSim);
+      updateSimulation();
+    });
+
+    document.getElementById("btnBackToQuiz").addEventListener("click", () => {
+      tabQuiz.click();
+    });
+
+    // ==========================================
+    // 5. 퀴즈 시작 & 문제 구성
+    // ==========================================
+    function buildQuizDeck() {
+      if (selectedMode === "mc") {
+        return [...MC_QUESTIONS];
+      }
+      if (selectedMode === "essay") {
+        return [...ESSAY_QUESTIONS];
+      }
+      // 혼합 모드: 객관식 8문항 + 서술형 2문항 (5번, 10번에 서술형 배치)
+      const deck = [
+        MC_QUESTIONS[0],
+        MC_QUESTIONS[1],
+        MC_QUESTIONS[2],
+        MC_QUESTIONS[3],
+        ESSAY_QUESTIONS[0],
+        MC_QUESTIONS[5],
+        MC_QUESTIONS[6],
+        MC_QUESTIONS[7],
+        MC_QUESTIONS[9],
+        ESSAY_QUESTIONS[1]
+      ];
+      return deck;
+    }
+
+    function updateHUD() {
+      const total = quizList.length || 10;
+      const shownIdx = Math.min(currentIndex + 1, total);
+      hudProgress.textContent = `${shownIdx} / ${total}`;
+      hudScore.textContent = score;
+      if (score > highScore) highScore = score;
+      hudHigh.textContent = highScore;
+      hudCombo.textContent = `${combo} COMBO`;
+    }
+
+    document.getElementById("btnStartGame").addEventListener("click", startGame);
+    document.getElementById("btnRestart").addEventListener("click", () => {
+      sfxClick();
+      showScreen(screenStart);
+    });
+
+    function startGame() {
+      sfxClick();
+      quizList = buildQuizDeck();
+      currentIndex = 0;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      solvedCount = 0;
+      tabQuiz.classList.add("active");
+      tabSim.classList.remove("active");
+      showScreen(screenQuiz);
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      clearInterval(timerInterval);
+      questionAnswered = false;
+      const q = quizList[currentIndex];
+      updateHUD();
+
+      document.getElementById("trackTitleTag").textContent = q.sceneTitle;
+      document.getElementById("gaugePointBadge").textContent = `지점 ${q.activePoint}`;
+      document.getElementById("pointConditionBox").textContent = `조건: ${q.condition}`;
+      document.getElementById("questionText").textContent = q.question;
+
+      // 에너지 게이지 업데이트 (블라인드 문항 처리)
+      updateEnergyGauges(q.epPct, q.ekPct, q.blindGauge);
+
+      // 피드백 패널 숨기기
+      const fbPanel = document.getElementById("feedbackPanel");
+      fbPanel.style.display = "none";
+      fbPanel.className = "feedback-panel";
+
+      const qBadge = document.getElementById("qTypeBadge");
+      const choicesGrid = document.getElementById("choicesGrid");
+      const essayBox = document.getElementById("essayBox");
+
+      if (q.type === "mc") {
+        qBadge.textContent = q.blindGauge ? "객관식 · 심화 계산 (게이지 블라인드)" : "객관식 · 스피드 개념";
+        qBadge.className = "q-type-badge";
+        choicesGrid.style.display = "grid";
+        essayBox.style.display = "none";
+        choicesGrid.innerHTML = "";
+
+        const keys = ["A", "B", "C", "D"];
+        q.choices.forEach((choiceText, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `arcade-choice choice-${idx}`;
+          btn.innerHTML = `<span class="choice-key">${keys[idx]}</span><span>${choiceText}</span>`;
+          btn.addEventListener("click", () => handleMcAnswer(idx));
+          choicesGrid.appendChild(btn);
+        });
+
+        startTimer(mcTimeLimit);
+      } else {
+        qBadge.textContent = "서술형 챌린지 · 핵심 과학 키워드 채점";
+        qBadge.className = "q-type-badge essay";
+        choicesGrid.style.display = "none";
+        essayBox.style.display = "flex";
+
+        const essayInput = document.getElementById("essayInput");
+        essayInput.value = "";
+        essayInput.disabled = false;
+        document.getElementById("btnSubmitEssay").disabled = false;
+
+        const chipsContainer = document.getElementById("keywordChips");
+        chipsContainer.innerHTML = `<span class="chip-hint">빠른 개념어 삽입:</span>`;
+        q.chips.forEach((word) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "word-chip";
+          chip.textContent = `+ ${word}`;
+          chip.addEventListener("click", () => {
+            sfxClick();
+            const cur = essayInput.value;
+            essayInput.value = cur + (cur && !cur.endsWith(" ") ? " " : "") + word;
+            essayInput.focus();
+          });
+          chipsContainer.appendChild(chip);
+        });
+
+        startTimer(essayTimeLimit);
+      }
+
+      startTrackAnimation(q);
+    }
+
+    function updateEnergyGauges(ep, ek, blind) {
+      const epText = document.getElementById("epPctText");
+      const ekText = document.getElementById("ekPctText");
+      const epBar = document.getElementById("epBar");
+      const ekBar = document.getElementById("ekBar");
+
+      if (blind) {
+        epText.textContent = "??? (직접 계산)";
+        ekText.textContent = "??? (직접 계산)";
+        epBar.style.width = "50%";
+        ekBar.style.width = "50%";
+      } else {
+        epText.textContent = `${ep}%`;
+        ekText.textContent = `${ek}%`;
+        epBar.style.width = `${ep}%`;
+        ekBar.style.width = `${ek}%`;
+      }
+    }
+
+    // ==========================================
+    // 6. 타이머 및 정답/오답 채점 로직
+    // ==========================================
+    function startTimer(seconds) {
+      currentMaxTime = seconds;
+      timeLeft = seconds;
+      const timerText = document.getElementById("timerText");
+      const timerFill = document.getElementById("timerFill");
+
+      timerText.classList.remove("danger");
+      timerText.textContent = `${timeLeft.toFixed(1)}s`;
+      timerFill.style.width = "100%";
+
+      timerInterval = setInterval(() => {
+        if (questionAnswered) {
+          clearInterval(timerInterval);
+          return;
+        }
+        timeLeft -= 0.1;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          clearInterval(timerInterval);
+          timerText.textContent = "0.0s";
+          timerFill.style.width = "0%";
+          handleTimeOut();
+          return;
+        }
+        timerText.textContent = `${timeLeft.toFixed(1)}s`;
+        timerFill.style.width = `${(timeLeft / currentMaxTime) * 100}%`;
+
+        if (timeLeft <= 5.0) {
+          timerText.classList.add("danger");
+        }
+      }, 100);
+    }
+
+    function handleTimeOut() {
+      if (questionAnswered) return;
+      questionAnswered = true;
+      sfxWrong();
+      combo = 0;
+      updateHUD();
+
+      const q = quizList[currentIndex];
+      updateEnergyGauges(q.epPct, q.ekPct, false);
+
+      if (q.type === "mc") {
+        document.querySelectorAll(".arcade-choice").forEach((b) => (b.disabled = true));
+        showFeedback("wrong", "⏰ 시간 초과!", "+0 PTS", `아쉽네요! 정답은 [${q.choices[q.answer]}]입니다.\n${q.explanation}`, []);
+      } else {
+        document.getElementById("essayInput").disabled = true;
+        document.getElementById("btnSubmitEssay").disabled = true;
+        showFeedback("wrong", "⏰ 서술형 시간 초과!", "+0 PTS", `모범 답안: ${q.sampleAnswer}`, []);
+      }
+    }
+
+    function handleMcAnswer(selectedIndex) {
+      if (questionAnswered) return;
+      questionAnswered = true;
+      clearInterval(timerInterval);
+
+      const q = quizList[currentIndex];
+      updateEnergyGauges(q.epPct, q.ekPct, false);
+      document.querySelectorAll(".arcade-choice").forEach((b) => (b.disabled = true));
+
+      const isCorrect = selectedIndex === q.answer;
+      if (isCorrect) {
+        sfxCorrect();
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        solvedCount += 1;
+
+        const basePts = 100;
+        const speedBonus = Math.round((timeLeft / currentMaxTime) * 50) + (mcTimeLimit <= 20 ? 50 : 0);
+        const comboBonus = combo * 20;
+        const earned = basePts + speedBonus + comboBonus;
+        score += earned;
+        updateHUD();
+
+        showFeedback(
+          "correct",
+          `🎉 정답입니다! (${combo} COMBO!)`,
+          `+${earned} PTS`,
+          q.explanation,
+          []
+        );
+      } else {
+        sfxWrong();
+        combo = 0;
+        updateHUD();
+        showFeedback(
+          "wrong",
+          "❌ 오답입니다!",
+          "+0 PTS",
+          `정답: ${q.choices[q.answer]}\n해설: ${q.explanation}`,
+          []
+        );
+      }
+    }
+
+    document.getElementById("btnSubmitEssay").addEventListener("click", () => {
+      if (questionAnswered) return;
+      const inputEl = document.getElementById("essayInput");
+      const userText = inputEl.value.trim();
+      if (!userText) {
+        inputEl.focus();
+        return;
+      }
+
+      questionAnswered = true;
+      clearInterval(timerInterval);
+      inputEl.disabled = true;
+      document.getElementById("btnSubmitEssay").disabled = true;
+
+      const q = quizList[currentIndex];
+      const normalized = userText.replace(/\s+/g, "").toLowerCase();
+
+      let hitCount = 0;
+      const badges = [];
+
+      q.keywordGroups.forEach((group) => {
+        const matched = group.words.some((w) => normalized.includes(w.replace(/\s+/g, "").toLowerCase()));
+        if (matched) {
+          hitCount += 1;
+          badges.push({ text: `✔ ${group.label}`, hit: true });
+        } else {
+          badges.push({ text: `✘ ${group.label}`, hit: false });
+        }
+      });
+
+      const totalGroups = q.keywordGroups.length;
+      const ratio = hitCount / totalGroups;
+
+      if (ratio >= 0.75) {
+        sfxCorrect();
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        solvedCount += 1;
+        const earned = Math.round(200 * ratio) + combo * 20;
+        score += earned;
+        updateHUD();
+        showFeedback(
+          "correct",
+          `🏆 훌륭한 과학 서술입니다! (핵심어 ${hitCount}/${totalGroups})`,
+          `+${earned} PTS`,
+          `모범 답안: ${q.sampleAnswer}`,
+          badges
+        );
+      } else if (hitCount > 0) {
+        sfxCorrect();
+        solvedCount += 0.5;
+        const earned = Math.round(160 * ratio);
+        score += earned;
+        updateHUD();
+        showFeedback(
+          "partial",
+          `👍 부분 정답! 핵심 개념어를 조금 더 보충해 보세요 (${hitCount}/${totalGroups})`,
+          `+${earned} PTS`,
+          `모범 답안: ${q.sampleAnswer}`,
+          badges
+        );
+      } else {
+        sfxWrong();
+        combo = 0;
+        updateHUD();
+        showFeedback(
+          "wrong",
+          "💡 핵심 개념어가 부족합니다!",
+          "+0 PTS",
+          `모범 답안: ${q.sampleAnswer}`,
+          badges
+        );
+      }
+    });
+
+    function showFeedback(status, title, ptsText, bodyText, kwBadges) {
+      const panel = document.getElementById("feedbackPanel");
+      panel.className = "feedback-panel";
+      if (status === "wrong") panel.classList.add("wrong");
+      if (status === "partial") panel.classList.add("partial");
+
+      document.getElementById("fbTitle").textContent = title;
+      document.getElementById("fbPoints").textContent = ptsText;
+      document.getElementById("fbBody").innerText = bodyText;
+
+      const kwRow = document.getElementById("kwResultRow");
+      kwRow.innerHTML = "";
+      kwBadges.forEach((b) => {
+        const span = document.createElement("span");
+        span.className = `kw-badge ${b.hit ? "hit" : "miss"}`;
+        span.textContent = b.text;
+        kwRow.appendChild(span);
+      });
+
+      const nextBtn = document.getElementById("btnNextQuestion");
+      nextBtn.textContent = currentIndex + 1 >= quizList.length ? "🏁 최종 결과 보기" : "다음 문제 ▶";
+      panel.style.display = "block";
+    }
+
+    document.getElementById("btnNextQuestion").addEventListener("click", () => {
+      sfxClick();
+      currentIndex += 1;
+      if (currentIndex >= quizList.length) {
+        showFinalResult();
+      } else {
+        loadQuestion();
+      }
+    });
+
+    function showFinalResult() {
+      clearInterval(timerInterval);
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      showScreen(screenResult);
+
+      document.getElementById("resFinalScore").textContent = `${score} PTS`;
+      document.getElementById("resCorrectCount").textContent = `${solvedCount} / ${quizList.length}`;
+      document.getElementById("resMaxCombo").textContent = `${maxCombo} COMBO`;
+
+      const accuracy = solvedCount / quizList.length;
+      const rankEl = document.getElementById("resultRank");
+      const commentEl = document.getElementById("resultComment");
+
+      if (accuracy >= 0.85) {
+        rankEl.textContent = "🏆 S-RANK · 역학적 에너지 마스터";
+        commentEl.textContent = "완벽합니다! 위치 에너지와 운동 에너지 전환 원리를 정확히 이해하고 있습니다.";
+      } else if (accuracy >= 0.6) {
+        rankEl.textContent = "🥇 A-RANK · 스피드 물리 탐험가";
+        commentEl.textContent = "아주 잘했습니다! 시뮬레이션 탭에서 높이와 질량을 조절하며 복습하면 S-RANK 달성!";
+      } else {
+        rankEl.textContent = "⚡ B-RANK · 에너지 루키";
+        commentEl.textContent = "좋은 도전이었습니다! 상단의 '에너지 시뮬레이션' 탭에서 그래프 변화를 먼저 체험해 보세요.";
+      }
+    }
+
+    // ==========================================
+    // 7. 중앙 Canvas 4단계 구간 트랙 애니메이션
+    // ==========================================
+    function startTrackAnimation(q) {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      const canvas = document.getElementById("trackCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function draw() {
+        animPhase += 0.05;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 배경 그리드
+        ctx.strokeStyle = "rgba(0, 245, 255, 0.08)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 28) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, canvas.height);
+          ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += 28) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(canvas.width, y);
+          ctx.stroke();
+        }
+
+        // 기준면 바닥선
+        ctx.strokeStyle = "#3c4f94";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(20, 190);
+        ctx.lineTo(420, 190);
+        ctx.stroke();
+
+        ctx.fillStyle = "#7b8ec7";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText("기준면 (높이 h = 0)", 315, 205);
+
+        let points = {};
+
+        if (q.scene === "coaster") {
+          points = {
+            A: { x: 60, y: 45 },
+            B: { x: 185, y: 184 },
+            C: { x: 295, y: 115 },
+            D: { x: 390, y: 75 }
+          };
+
+          // 트랙 곡선
+          ctx.strokeStyle = "#00f5ff";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(40, 45);
+          ctx.lineTo(60, 45);
+          ctx.bezierCurveTo(115, 45, 130, 184, 185, 184);
+          ctx.bezierCurveTo(235, 184, 255, 115, 295, 115);
+          ctx.bezierCurveTo(335, 115, 355, 75, 390, 75);
+          ctx.stroke();
+        } else if (q.scene === "pendulum") {
+          const pivot = { x: 220, y: 24 };
+          points = {
+            A: { x: 105, y: 95 },
+            B: { x: 145, y: 142 },
+            C: { x: 220, y: 170 },
+            D: { x: 335, y: 95 }
+          };
+
+          // 진자 궤적 점선 호
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "rgba(0, 245, 255, 0.45)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pivot.x, pivot.y, 146, 0.35 * Math.PI, 0.65 * Math.PI);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 실 연결선
+          const curPt = points[q.activePoint];
+          ctx.strokeStyle = "#ffe600";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(pivot.x, pivot.y);
+          ctx.lineTo(curPt.x, curPt.y);
+          ctx.stroke();
+
+          // 고정점
+          ctx.fillStyle = "#ff2a85";
+          ctx.beginPath();
+          ctx.arc(pivot.x, pivot.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (q.scene === "diving") {
+          points = {
+            A: { x: 135, y: 45 },
+            B: { x: 185, y: 105 },
+            C: { x: 220, y: 176 },
+            D: { x: 295, y: 182 }
+          };
+
+          // 다이빙대 구조물
+          ctx.fillStyle = "#ff7b00";
+          ctx.fillRect(55, 48, 85, 8);
+          ctx.fillStyle = "#4d5e99";
+          ctx.fillRect(62, 56, 12, 134);
+
+          // 수면 표시
+          ctx.fillStyle = "rgba(0, 180, 255, 0.25)";
+          ctx.fillRect(140, 178, 260, 14);
+
+          // 낙하 포물선 점선
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "#00f5ff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(135, 45);
+          ctx.quadraticCurveTo(195, 65, 220, 176);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (q.scene === "halfpipe") {
+          points = {
+            A: { x: 75, y: 55 },
+            B: { x: 145, y: 155 },
+            C: { x: 220, y: 182 },
+            D: { x: 365, y: 55 }
+          };
+
+          // U자형 하프파이프 곡선
+          ctx.strokeStyle = "#00ff88";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(75, 55);
+          ctx.bezierCurveTo(85, 182, 160, 182, 220, 182);
+          ctx.bezierCurveTo(280, 182, 355, 182, 365, 55);
+          ctx.stroke();
+        }
+
+        // A, B, C, D 4개 구간 마커 그리기
+        Object.entries(points).forEach(([label, pt]) => {
+          const isTarget = label === q.activePoint;
+          const pulse = isTarget ? Math.sin(animPhase * 2) * 3.5 : 0;
+
+          if (isTarget) {
+            // 네온 후광
+            ctx.fillStyle = "rgba(255, 230, 0, 0.28)";
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 17 + pulse, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = isTarget ? "#ffe600" : "#182347";
+          ctx.strokeStyle = isTarget ? "#ff2a85" : "#00f5ff";
+          ctx.lineWidth = isTarget ? 3 : 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isTarget ? 11 : 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isTarget ? "#090b16" : "#ffffff";
+          ctx.font = "bold 12px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, pt.x, pt.y);
+
+          if (isTarget) {
+            ctx.fillStyle = "#ffe600";
+            ctx.font = "bold 12px sans-serif";
+            ctx.fillText("▼ 현재 위치", pt.x, pt.y - 22 + Math.sin(animPhase * 2) * 2);
+          }
+        });
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        animFrameId = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    // ==========================================
+    // 8. 미니 시뮬레이션 실시간 계산 및 그래프
+    // ==========================================
+    const simMass = document.getElementById("simMass");
+    const simHeight = document.getElementById("simHeight");
+    const simLoss = document.getElementById("simLoss");
+
+    [simMass, simHeight, simLoss].forEach((slider) => {
+      slider.addEventListener("input", updateSimulation);
+    });
+
+    function updateSimulation() {
+      const m = Number(simMass.value);
+      const h = Number(simHeight.value);
+      const lossPct = Number(simLoss.value);
+      const maxH = 20;
+      const g = 10;
+
+      document.getElementById("simMassVal").textContent = `${m} kg`;
+      document.getElementById("simHeightVal").textContent = `${h} m / 최대 ${maxH} m`;
+      document.getElementById("simLossVal").textContent = `${lossPct} %`;
+
+      const totalE0 = m * g * maxH;
+      const lossE = Math.round(totalE0 * (lossPct / 100));
+      const remainingE = Math.max(0, totalE0 - lossE);
+
+      let ep = m * g * h;
+      if (ep > remainingE) ep = remainingE;
+      const ek = Math.max(0, remainingE - ep);
+      const em = ep + ek;
+
+      // 현재 속력 v = sqrt(2 * Ek / m)
+      const velocity = Math.sqrt((2 * ek) / m);
+
+      const epPct = totalE0 > 0 ? Math.round((ep / totalE0) * 100) : 0;
+      const ekPct = totalE0 > 0 ? Math.round((ek / totalE0) * 100) : 0;
+      const lossBarPct = totalE0 > 0 ? Math.round((lossE / totalE0) * 100) : 0;
+      const emPct = totalE0 > 0 ? Math.round((em / totalE0) * 100) : 0;
+
+      document.getElementById("vEpVal").textContent = `${ep}J (${epPct}%)`;
+      document.getElementById("vEkVal").textContent = `${ek}J (${ekPct}%)`;
+      document.getElementById("vLossVal").textContent = `${lossE}J (${lossBarPct}%)`;
+      document.getElementById("vEmVal").textContent = `${em}J (${emPct}%)`;
+
+      document.getElementById("vEpBar").style.height = `${Math.max(3, epPct)}%`;
+      document.getElementById("vEkBar").style.height = `${Math.max(3, ekPct)}%`;
+      document.getElementById("vLossBar").style.height = `${Math.max(3, lossBarPct)}%`;
+      document.getElementById("vEmBar").style.height = `${Math.max(3, emPct)}%`;
+
+      document.getElementById("simReadout").innerHTML = `
+        • 초기 총 역학적 에너지(E₀): <strong>${totalE0} J</strong><br />
+        • 현재 위치 에너지(E<sub>p</sub>): <strong style="color:#ffd04d;">${ep} J</strong> · 운동 에너지(E<sub>k</sub>): <strong style="color:#4dffb8;">${ek} J</strong><br />
+        • 현재 열차 속력(v): <strong style="color:#00f5ff;">약 ${velocity.toFixed(1)} m/s</strong>
+      `;
+    }
+
+    // 초기 시뮬레이터 수치 세팅
+    updateSimulation();
+  </script>
+</body>
+</html>
