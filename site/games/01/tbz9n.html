@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>계인이 키우기 - 환경적응 탐험 시뮬레이터</title>
+  <style>
+    :root {
+      --bg-deep: #0b1021;
+      --bg-card: rgba(20, 29, 56, 0.88);
+      --bg-panel: rgba(13, 20, 40, 0.9);
+      --border-soft: rgba(148, 184, 255, 0.24);
+      --text-main: #f1f5ff;
+      --text-sub: #b4c3e8;
+      --accent-cyan: #4dd0e1;
+      --accent-green: #69f0ae;
+      --accent-amber: #ffd54f;
+      --accent-coral: #ff8a65;
+      --accent-violet: #b39ddb;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(77, 208, 225, 0.14), transparent 40%),
+        radial-gradient(circle at 80% 10%, rgba(179, 157, 219, 0.14), transparent 45%),
+        linear-gradient(180deg, #070b16 0%, #0f1730 55%, #090e1c 100%);
+      color: var(--text-main);
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 820px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 시작 화면 */
+    .start-screen {
+      padding: 44px 28px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(105, 240, 174, 0.12), transparent 55%),
+        var(--bg-card);
+    }
+
+    .start-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(77, 208, 225, 0.16);
+      border: 1px solid rgba(77, 208, 225, 0.4);
+      color: var(--accent-cyan);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .start-title {
+      margin: 0 0 10px;
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .start-subtitle {
+      margin: 0 auto 28px;
+      max-width: 580px;
+      color: var(--text-sub);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .start-preview {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .preview-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 14px 18px;
+      min-width: 170px;
+      text-align: left;
+    }
+
+    .preview-card strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: var(--accent-green);
+    }
+
+    .preview-card span {
+      font-size: 12.5px;
+      color: var(--text-sub);
+      line-height: 1.45;
+      display: block;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4dd0e1 0%, #69f0ae 100%);
+      color: #071220;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 34px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(77, 208, 225, 0.3);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    /* 메인 게임 화면 */
+    .game-screen {
+      display: none;
+      padding: 16px 18px 22px;
+    }
+
+    .game-screen.active {
+      display: block;
+    }
+
+    /* 상단 상태바 */
+    .top-bar {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .status-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .planet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .planet-meta {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .energy-fill {
+      background: linear-gradient(90deg, #ffb74d, #69f0ae);
+    }
+
+    .temp-fill {
+      background: linear-gradient(90deg, #4fc3f7 0%, #69f0ae 50%, #ff8a65 100%);
+    }
+
+    .comfort-badge {
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+
+    /* 중앙 캐릭터 스테이지 */
+    .stage-wrapper {
+      position: relative;
+      height: 270px;
+      border-radius: 18px;
+      border: 1px solid var(--border-soft);
+      overflow: hidden;
+      margin-bottom: 14px;
+      transition: background 0.6s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+
+    /* 행성별 배경 테마 */
+    .env-temperate {
+      background:
+        radial-gradient(circle at 78% 22%, rgba(255, 241, 118, 0.28), transparent 28%),
+        linear-gradient(180deg, #1b3b6f 0%, #275d7c 58%, #2e5a44 100%);
+    }
+
+    .env-cold-dry {
+      background:
+        radial-gradient(circle at 22% 20%, rgba(179, 229, 252, 0.25), transparent 32%),
+        linear-gradient(180deg, #12243d 0%, #244566 60%, #78909c 100%);
+    }
+
+    .env-hot-arid {
+      background:
+        radial-gradient(circle at 80% 18%, rgba(255, 183, 77, 0.35), transparent 30%),
+        linear-gradient(180deg, #4a1e1b 0%, #8d3b24 58%, #b86b35 100%);
+    }
+
+    .env-stormy-bio {
+      background:
+        radial-gradient(circle at 50% 15%, rgba(179, 157, 219, 0.28), transparent 36%),
+        linear-gradient(180deg, #161336 0%, #2b2159 58%, #1d3b4e 100%);
+    }
+
+    /* 환경 입자/효과 레이어 */
+    .env-particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      font-size: 14px;
+      opacity: 0.65;
+      animation: drift 6s linear infinite;
+    }
+
+    @keyframes drift {
+      0% { transform: translateY(-20px) translateX(0px); opacity: 0; }
+      15% { opacity: 0.7; }
+      85% { opacity: 0.7; }
+      100% { transform: translateY(270px) translateX(18px); opacity: 0; }
+    }
+
+    .stage-top-info {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      background: rgba(8, 13, 26, 0.65);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .adaptation-progress-box {
+      background: rgba(8, 13, 26, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--accent-green);
+      font-weight: 700;
+    }
+
+    /* 계인이 캐릭터 */
+    .character-zone {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gyeini-anchor {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 132px;
+      height: 132px;
+      transition: transform 0.25s ease;
+    }
+
+    .gyeini-anchor.bobbing {
+      animation: floatBob 2.6s ease-in-out infinite;
+    }
+
+    .gyeini-anchor.sleeping {
+      animation: sleepBreath 3.2s ease-in-out infinite;
+    }
+
+    .gyeini-anchor.shivering {
+      animation: shiver 0.28s linear infinite;
+    }
+
+    .gyeini-anchor.happy-bounce {
+      animation: hop 0.55s ease;
+    }
+
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    @keyframes sleepBreath {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    @keyframes shiver {
+      0%, 100% { transform: translateX(-2px); }
+      50% { transform: translateX(2px); }
+    }
+
+    @keyframes hop {
+      0% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-16px) scale(1.06); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    /* 적응 외형 레이어(CSS로 구현) */
+    .thermal-shield {
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      border: 3px dashed rgba(129, 212, 250, 0.85);
+      background: radial-gradient(circle, rgba(79, 195, 247, 0.14), rgba(79, 195, 247, 0.03));
+      box-shadow: 0 0 18px rgba(79, 195, 247, 0.35);
+      display: none;
+      pointer-events: none;
+    }
+
+    .thermal-shield.active {
+      display: block;
+    }
+
+    .moisture-coat {
+      position: absolute;
+      inset: -4px;
+      border-radius: 44% 56% 48% 52%;
+      border: 2px solid rgba(255, 213, 79, 0.75);
+      background: rgba(255, 183, 77, 0.08);
+      display: none;
+      pointer-events: none;
+    }
+
+    .moisture-coat.active {
+      display: block;
+    }
+
+    .bio-crest {
+      position: absolute;
+      top: -16px;
+      font-size: 22px;
+      display: none;
+      filter: drop-shadow(0 0 8px rgba(179, 157, 219, 0.85));
+    }
+
+    .bio-crest.active {
+      display: block;
+    }
+
+    .gyeini-body {
+      width: 96px;
+      height: 92px;
+      background: linear-gradient(160deg, #7ef9c7 0%, #36c2b4 65%, #23899c 100%);
+      border-radius: 48% 48% 42% 42%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset -8px -10px 18px rgba(10, 45, 65, 0.35), 0 10px 20px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.35s ease, filter 0.35s ease;
+    }
+
+    .stage-2 .gyeini-body {
+      transform: scale(1.08);
+      filter: hue-rotate(-12deg) saturate(1.12);
+    }
+
+    .stage-3 .gyeini-body {
+      transform: scale(1.16);
+      filter: hue-rotate(18deg) saturate(1.2);
+      box-shadow: inset -8px -10px 18px rgba(10, 45, 65, 0.35), 0 0 24px rgba(105, 240, 174, 0.45);
+    }
+
+    .eyes-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 6px;
+    }
+
+    .eye {
+      width: 14px;
+      height: 16px;
+      background: #0b1628;
+      border-radius: 50%;
+      position: relative;
+    }
+
+    .eye::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 5px;
+      height: 5px;
+      background: #ffffff;
+      border-radius: 50%;
+    }
+
+    .sleeping .eye {
+      height: 3px;
+      margin-top: 6px;
+      border-radius: 999px;
+    }
+
+    .sleeping .eye::after {
+      display: none;
+    }
+
+    .mouth {
+      width: 18px;
+      height: 8px;
+      border-bottom: 3px solid #0b1628;
+      border-radius: 0 0 12px 12px;
+    }
+
+    .mouth.stressed {
+      border-bottom: none;
+      border-top: 3px solid #0b1628;
+      border-radius: 12px 12px 0 0;
+      margin-top: 4px;
+    }
+
+    .status-bubble {
+      margin-top: 8px;
+      background: rgba(8, 13, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      text-align: center;
+      max-width: 560px;
+    }
+
+    .stage-bottom-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #e8f1ff;
+      background: rgba(8, 13, 26, 0.55);
+      padding: 6px 12px;
+      border-radius: 10px;
+    }
+
+    /* 하단 조작 및 도감 구역 */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 13px 14px;
+    }
+
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      flex: 1 1 46%;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+      text-align: center;
+    }
+
+    .action-btn:hover {
+      background: rgba(77, 208, 225, 0.16);
+      border-color: var(--accent-cyan);
+      transform: translateY(-1px);
+    }
+
+    .action-btn.active-planet {
+      background: rgba(105, 240, 174, 0.2);
+      border-color: var(--accent-green);
+      color: #d8ffec;
+    }
+
+    .action-btn.active-rest {
+      background: rgba(179, 157, 219, 0.25);
+      border-color: var(--accent-violet);
+      color: #f3e8ff;
+    }
+
+    /* 적응 도감 */
+    .dex-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .dex-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .dex-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px dashed rgba(180, 195, 232, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .dex-card.unlocked {
+      border-style: solid;
+      border-color: rgba(105, 240, 174, 0.55);
+      background: rgba(105, 240, 174, 0.07);
+    }
+
+    .dex-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .dex-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-sub);
+    }
+
+    .dex-card.unlocked .dex-tag {
+      background: rgba(105, 240, 174, 0.22);
+      color: var(--accent-green);
+    }
+
+    .dex-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .science-note {
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 10px;
+      padding: 8px 12px;
+      line-height: 1.5;
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 11.5px;
+      color: #8ea1cf;
+    }
+
+    @media (max-width: 680px) {
+      .top-bar {
+        grid-template-columns: 1fr;
+      }
+      .controls-grid,
+      .dex-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 첫 화면: 제목과 시작 버튼만 깔끔히 배치 -->
+    <section id="startScreen" class="start-screen">
+      <div class="start-badge">과학 탐구 시뮬레이터 · 환경적응</div>
+      <h1 class="start-title">🛸 계인이 키우기</h1>
+      <p class="start-subtitle">
+        다양한 행성 환경에서 외계 친구 <strong>계인이</strong>의 에너지와 체온 균형을 돌보며
+        어떻게 환경에 적응하고 진화하는지 관찰해 보세요!
+      </p>
+
+      <div class="start-preview">
+        <div class="preview-card">
+          <strong>🌍 행성 환경 전환</strong>
+          <span>춥고 건조한 행성, 온화한 행성 등 환경 변화 관찰</span>
+        </div>
+        <div class="preview-card">
+          <strong>💊 먹이 · 휴식 주기</strong>
+          <span>영양 캡슐 급여와 휴식으로 에너지·체온 균형 유지</span>
+        </div>
+        <div class="preview-card">
+          <strong>📖 적응 도감 기록</strong>
+          <span>생존 시 외형 변화와 적응 원리 자동 기록</span>
+        </div>
+      </div>
+
+      <button id="startBtn" class="btn-primary" type="button">탐험 시작하기</button>
+    </section>
+
+    <!-- 메인 게임 화면 -->
+    <main id="gameScreen" class="game-screen" aria-live="polite">
+      <!-- 상단: 현재 행성 환경 + 에너지·체온 게이지 -->
+      <header class="top-bar">
+        <div class="status-box">
+          <div class="status-header">
+            <span id="planetName" class="planet-pill">🌿 온화한 행성 루미아</span>
+            <span id="stageLabel" class="chip">1단계 · 어린 계인이</span>
+          </div>
+          <div id="planetInfo" class="planet-meta">기온 20°C · 습도 60% · 균형 잡기 좋은 환경</div>
+        </div>
+
+        <div class="status-box">
+          <div class="status-header">
+            <span>⚡ 에너지</span>
+            <span id="energyText">75 / 100</span>
+          </div>
+          <div class="meter-track">
+            <div id="energyBar" class="meter-fill energy-fill" style="width: 75%;"></div>
+          </div>
+          <div id="energyHint" class="comfort-badge">영양 캡슐로 보충 가능</div>
+        </div>
+
+        <div class="status-box">
+          <div class="status-header">
+            <span>🌡️ 체온</span>
+            <span id="tempText">20.0°C</span>
+          </div>
+          <div class="meter-track">
+            <div id="tempBar" class="meter-fill temp-fill" style="width: 50%;"></div>
+          </div>
+          <div id="tempHint" class="comfort-badge">적정 체온 범위: 15°C ~ 26°C</div>
+        </div>
+      </header>
+
+      <!-- 중앙: 캐릭터 상태 화면 -->
+      <section id="stageWrapper" class="stage-wrapper env-temperate">
+        <div id="envParticles" class="env-particles"></div>
+
+        <div class="stage-top-info">
+          <span id="actionStateChip" class="chip">상태: 활발히 탐험 중</span>
+          <span id="adaptProgressChip" class="adaptation-progress-box">환경 적응 진행: 0%</span>
+        </div>
+
+        <div class="character-zone">
+          <div id="gyeiniAnchor" class="gyeini-anchor bobbing">
+            <div id="thermalShield" class="thermal-shield" title="열 손실 감소 보호막"></div>
+            <div id="moistureCoat" class="moisture-coat" title="수분 증발 억제 외피"></div>
+            <div id="gyeiniBody" class="gyeini-body">
+              <div id="bioCrest" class="bio-crest">✨</div>
+              <div class="eyes-row">
+                <div class="eye"></div>
+                <div class="eye"></div>
+              </div>
+              <div id="gyeiniMouth" class="mouth"></div>
+            </div>
+          </div>
+          <div id="statusBubble" class="status-bubble">
+            계인이가 행성의 바람을 느끼며 주변을 살피고 있어요!
+          </div>
+        </div>
+
+        <div class="stage-bottom-bar">
+          <span id="scoreText">탐구 점수: 0점</span>
+          <span id="adaptTraitText">현재 발현 특성: 기본 체형</span>
+        </div>
+      </section>
+
+      <!-- 하단: 먹이·휴식 및 환경 전환 버튼 -->
+      <section class="controls-grid">
+        <div class="panel">
+          <h2 class="panel-title">
+            <span>💊 먹이 · 휴식 주기 관리</span>
+            <span id="restStatusLabel" style="font-size: 11.5px; color: var(--text-sub);">활동 중</span>
+          </h2>
+          <div class="btn-row">
+            <button id="feedCapsuleBtn" class="action-btn" type="button">
+              🥗 영양 캡슐 급여<br /><small style="color: var(--text-sub);">에너지 +22 · 체온 약간 상승</small>
+            </button>
+            <button id="warmCapsuleBtn" class="action-btn" type="button">
+              🔥 열량 캡슐 급여<br /><small style="color: var(--text-sub);">에너지 +12 · 체온 +4.5°C</small>
+            </button>
+            <button id="restToggleBtn" class="action-btn" type="button">
+              💤 휴식 시작 / 깨우기<br /><small style="color: var(--text-sub);">에너지 회복 · 체온 안정</small>
+            </button>
+            <button id="soundToggleBtn" class="action-btn" type="button">
+              🔊 효과음: 켜짐<br /><small style="color: var(--text-sub);">클릭 시 안내음 재생</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">
+            <span>🌍 행성 환경 바꾸기</span>
+            <span style="font-size: 11.5px; color: var(--text-sub);">환경 변화 관찰</span>
+          </h2>
+          <div class="btn-row">
+            <button class="action-btn planet-btn active-planet" data-planet="temperate" type="button">
+              🌿 온화한 행성<br /><small style="color: var(--text-sub);">20°C · 습도 60%</small>
+            </button>
+            <button class="action-btn planet-btn" data-planet="coldDry" type="button">
+              ❄️ 춥고 건조한 행성<br /><small style="color: var(--text-sub);">-8°C · 건조함</small>
+            </button>
+            <button class="action-btn planet-btn" data-planet="hotArid" type="button">
+              ☀️ 뜨겁고 건조한 행성<br /><small style="color: var(--text-sub);">38°C · 고온 건조</small>
+            </button>
+            <button class="action-btn planet-btn" data-planet="stormyBio" type="button">
+              ⚡ 고전압·대기변화 행성<br /><small style="color: var(--text-sub);">14°C · 정전기·돌풍</small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 하단: 적응 도감 -->
+      <section class="dex-panel">
+        <h2 class="panel-title">
+          <span>📖 환경 적응 도감</span>
+          <span id="dexCountText" style="font-size: 12px; color: var(--accent-green);">기록됨: 0 / 4</span>
+        </h2>
+        <div id="dexGrid" class="dex-grid"></div>
+        <div class="science-note">
+          <strong>과학 탐구 포인트:</strong> 생물은 환경이 바뀔 때 체온과 수분·에너지를 일정하게 유지하려 합니다(항상성).
+          특정 환경에서 살아남으며 나타나는 <strong>열 손실 감소 보호막</strong>이나 <strong>수분 증발 억제 외피</strong> 같은 특성은
+          생물이 환경에 맞춰 살아남는 <strong>환경적응</strong> 원리를 쉽게 이해하기 위한 시뮬레이션 표현입니다.
+          (실제 외계 생명체의 존재와 구체적 생리 구조는 아직 과학적으로 확인되지 않았습니다.)
+        </div>
+      </section>
+
+      <div class="footer-note">
+        ※ 본 시뮬레이터는 저장 기능을 사용하지 않으며, 새로고침하면 처음부터 다시 탐험할 수 있습니다.
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // Web Audio API를 이용한 간단한 효과음 (반드시 사용자 클릭 이후에만 호출)
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function playTone(freq, duration = 0.14, type = "sine", gainVal = 0.07) {
+        if (!soundEnabled || !gameStarted) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (err) {
+          // 오디오 미지원 환경에서도 게임 동작에 영향이 없도록 무시
+        }
+      }
+
+      const PLANETS = {
+        temperate: {
+          id: "temperate",
+          name: "🌿 온화한 행성 루미아",
+          info: "기온 20°C · 습도 60% · 균형 잡기 좋은 환경",
+          targetTemp: 20,
+          tempDriftRate: 0.12,
+          energyDrain: 0.65,
+          cssClass: "env-temperate",
+          particles: ["🍃", "✨", "☁️"]
+        },
+        coldDry: {
+          id: "coldDry",
+          name: "❄️ 춥고 건조한 행성 크리오스",
+          info: "기온 -8°C · 건조함 · 체온 하강과 수분 손실 주의",
+          targetTemp: -8,
+          tempDriftRate: 0.38,
+          energyDrain: 1.05,
+          cssClass: "env-cold-dry",
+          particles: ["❄️", "💨", "🧊"]
+        },
+        hotArid: {
+          id: "hotArid",
+          name: "☀️ 뜨겁고 건조한 행성 솔라리스",
+          info: "기온 38°C · 고온 건조 · 체온 상승과 에너지 소모 주의",
+          targetTemp: 38,
+          tempDriftRate: 0.36,
+          energyDrain: 1.1,
+          cssClass: "env-hot-arid",
+          particles: ["☀️", "🏜️", "✨"]
+        },
+        stormyBio: {
+          id: "stormyBio",
+          name: "⚡ 고전압·대기변화 행성 볼텍스",
+          info: "기온 14°C · 정전기·돌풍 · 안전거리 확보와 휴식 중요",
+          targetTemp: 14,
+          tempDriftRate: 0.25,
+          energyDrain: 0.95,
+          cssClass: "env-stormy-bio",
+          particles: ["⚡", "🌬️", "💜"]
+        }
+      };
+
+      const ADAPTATIONS = [
+        {
+          id: "thermal_shield",
+          planet: "coldDry",
+          title: "열 손실 감소 보호막",
+          badge: "한랭 건조 적응",
+          visualClass: "thermalShield",
+          principle: "추운 환경에서 몸 밖으로 빠져나가는 열을 줄여 체온을 지키도록 돕는 보호막이 생겼습니다."
+        },
+        {
+          id: "moisture_coat",
+          planet: "hotArid",
+          title: "수분 증발 억제 외피",
+          badge: "고온 건조 적응",
+          visualClass: "moistureCoat",
+          principle: "뜨겁고 건조한 환경에서 몸속 수분이 빠르게 날아가지 않도록 감싸는 외피가 형성되었습니다."
+        },
+        {
+          id: "bio_crest",
+          planet: "stormyBio",
+          title: "대기 변화 감지 안테나",
+          badge: "돌풍·정전기 적응",
+          visualClass: "bioCrest",
+          principle: "대기 흐름과 정전기 변화를 미리 감지해 균형을 잡고 안전하게 움직이도록 돕는 기관입니다."
+        },
+        {
+          id: "harmony_core",
+          planet: "temperate",
+          title: "항상성 균형 세포",
+          badge: "온화 환경 적응",
+          visualClass: null,
+          principle: "에너지와 체온을 고르게 유지하며 다음 진화 단계로 나아갈 힘을 축적하는 적응 상태입니다."
+        }
+      ];
+
+      let gameStarted = false;
+      let isResting = false;
+      let currentPlanetId = "temperate";
+      let energy = 75;
+      let temp = 20.0; // -15°C ~ 45°C 범위
+      let score = 0;
+      let adaptationProgress = 0; // 0 ~ 100
+      let unlockedIds = [];
+      let loopTimer = null;
+
+      // DOM 요소 참조
+      const startScreen = document.getElementById("startScreen");
+      const gameScreen = document.getElementById("gameScreen");
+      const startBtn = document.getElementById("startBtn");
+
+      const planetNameEl = document.getElementById("planetName");
+      const planetInfoEl = document.getElementById("planetInfo");
+      const stageLabelEl = document.getElementById("stageLabel");
+      const energyTextEl = document.getElementById("energyText");
+      const energyBarEl = document.getElementById("energyBar");
+      const energyHintEl = document.getElementById("energyHint");
+      const tempTextEl = document.getElementById("tempText");
+      const tempBarEl = document.getElementById("tempBar");
+      const tempHintEl = document.getElementById("tempHint");
+
+      const stageWrapperEl = document.getElementById("stageWrapper");
+      const envParticlesEl = document.getElementById("envParticles");
+      const actionStateChipEl = document.getElementById("actionStateChip");
+      const adaptProgressChipEl = document.getElementById("adaptProgressChip");
+      const gyeiniAnchorEl = document.getElementById("gyeiniAnchor");
+      const gyeiniBodyEl = document.getElementById("gyeiniBody");
+      const gyeiniMouthEl = document.getElementById("gyeiniMouth");
+      const statusBubbleEl = document.getElementById("statusBubble");
+      const scoreTextEl = document.getElementById("scoreText");
+      const adaptTraitTextEl = document.getElementById("adaptTraitText");
+
+      const feedCapsuleBtn = document.getElementById("feedCapsuleBtn");
+      const warmCapsuleBtn = document.getElementById("warmCapsuleBtn");
+      const restToggleBtn = document.getElementById("restToggleBtn");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const restStatusLabelEl = document.getElementById("restStatusLabel");
+      const planetButtons = document.querySelectorAll(".planet-btn");
+
+      const dexGridEl = document.getElementById("dexGrid");
+      const dexCountTextEl = document.getElementById("dexCountText");
+
+      const thermalShieldEl = document.getElementById("thermalShield");
+      const moistureCoatEl = document.getElementById("moistureCoat");
+      const bioCrestEl = document.getElementById("bioCrest");
+
+      function getEvolutionStage() {
+        const count = unlockedIds.length;
+        if (count >= 4 || score >= 180) {
+          return { stage: 3, label: "3단계 · 적응 마스터 계인이", cls: "stage-3" };
+        }
+        if (count >= 2 || score >= 70) {
+          return { stage: 2, label: "2단계 · 성장한 탐험가 계인이", cls: "stage-2" };
+        }
+        return { stage: 1, label: "1단계 · 어린 계인이", cls: "stage-1" };
+      }
+
+      function renderParticles(planetId) {
+        envParticlesEl.innerHTML = "";
+        const symbols = PLANETS[planetId].particles;
+        for (let i = 0; i < 10; i++) {
+          const span = document.createElement("span");
+          span.className = "particle";
+          span.textContent = symbols[i % symbols.length];
+          span.style.left = `${8 + i * 9}%`;
+          span.style.animationDelay = `${(i * 0.65).toFixed(2)}s`;
+          span.style.animationDuration = `${4.8 + (i % 3) * 1.4}s`;
+          envParticlesEl.appendChild(span);
+        }
+      }
+
+      function renderDex() {
+        dexGridEl.innerHTML = "";
+        ADAPTATIONS.forEach((item) => {
+          const isUnlocked = unlockedIds.includes(item.id);
+          const card = document.createElement("article");
+          card.className = `dex-card ${isUnlocked ? "unlocked" : ""}`;
+          card.innerHTML = `
+            <div class="dex-head">
+              <span>${isUnlocked ? "✨ " + item.title : "🔒 미기록 적응"}</span>
+              <span class="dex-tag">${item.badge}</span>
+            </div>
+            <p class="dex-desc">
+              ${isUnlocked
+                ? item.principle
+                : `${PLANETS[item.planet].name.replace(/^[^\s]+\s/, "")}에서 에너지와 체온을 안정적으로 유지하며 적응을 완성하면 기록됩니다.`}
+            </p>
+          `;
+          dexGridEl.appendChild(card);
+        });
+        dexCountTextEl.textContent = `기록됨: ${unlockedIds.length} / ${ADAPTATIONS.length}`;
+      }
+
+      function unlockAdaptationIfReady() {
+        const targetAdapt = ADAPTATIONS.find((a) => a.planet === currentPlanetId);
+        if (!targetAdapt) return;
+
+        const isTempSafe = temp >= 12 && temp <= 29;
+        const isEnergySafe = energy >= 35;
+
+        if (isTempSafe && isEnergySafe) {
+          adaptationProgress = Math.min(100, adaptationProgress + 12);
+          if (adaptationProgress >= 100 && !unlockedIds.includes(targetAdapt.id)) {
+            unlockedIds.push(targetAdapt.id);
+            score += 40;
+            adaptationProgress = 0;
+            playTone(660, 0.18, "triangle", 0.08);
+            setTimeout(() => playTone(880, 0.22, "triangle", 0.08), 140);
+            renderDex();
+            statusBubbleEl.textContent = `🎉 새로운 적응 기록! "${targetAdapt.title}" 특성이 도감에 등록되었어요!`;
+          }
+        } else {
+          adaptationProgress = Math.max(0, adaptationProgress - 5);
+        }
+      }
+
+      function updateVisuals() {
+        const planet = PLANETS[currentPlanetId];
+        const evo = getEvolutionStage();
+
+        // 상단 행성 및 단계
+        planetNameEl.textContent = planet.name;
+        planetInfoEl.textContent = planet.info;
+        stageLabelEl.textContent = evo.label;
+
+        // 에너지 게이지
+        const clampedEnergy = Math.max(0, Math.min(100, Math.round(energy)));
+        energyTextEl.textContent = `${clampedEnergy} / 100`;
+        energyBarEl.style.width = `${clampedEnergy}%`;
+        if (clampedEnergy < 25) {
+          energyHintEl.textContent = "⚠️ 에너지가 낮아요! 영양 캡슐이나 휴식이 필요해요.";
+        } else if (clampedEnergy > 85) {
+          energyHintEl.textContent = "⚡ 에너지가 가득 차서 탐험 활력이 넘쳐요!";
+        } else {
+          energyHintEl.textContent = "영양 캡슐로 보충 가능";
+        }
+
+        // 체온 게이지 (-15°C ~ 45°C를 0~100%로 변환)
+        const tempPercent = Math.max(0, Math.min(100, ((temp + 15) / 60) * 100));
+        tempTextEl.textContent = `${temp.toFixed(1)}°C`;
+        tempBarEl.style.width = `${tempPercent}%`;
+
+        const isCold = temp < 12;
+        const isHot = temp > 29;
+        if (isCold) {
+          tempHintEl.textContent = "❄️ 체온이 낮아요! 열량 캡슐이나 온화한 행성으로 옮겨 보세요.";
+        } else if (isHot) {
+          tempHintEl.textContent = "🔥 체온이 높아요! 시원한 행성으로 옮기거나 휴식해 보세요.";
+        } else {
+          tempHintEl.textContent = "적정 체온 범위: 12°C ~ 29°C (안정적)";
+        }
+
+        // 행성 배경 및 진화 클래스
+        stageWrapperEl.className = `stage-wrapper ${planet.cssClass}`;
+        gyeiniBodyEl.className = `gyeini-body ${evo.cls}`;
+
+        // 적응 외형 표시
+        thermalShieldEl.classList.toggle("active", unlockedIds.includes("thermal_shield"));
+        moistureCoatEl.classList.toggle("active", unlockedIds.includes("moisture_coat"));
+        bioCrestEl.classList.toggle("active", unlockedIds.includes("bio_crest"));
+
+        const activeTraits = [];
+        if (unlockedIds.includes("thermal_shield")) activeTraits.push("열 손실 감소 보호막");
+        if (unlockedIds.includes("moisture_coat")) activeTraits.push("수분 증발 억제 외피");
+        if (unlockedIds.includes("bio_crest")) activeTraits.push("대기 감지 안테나");
+        adaptTraitTextEl.textContent =
+          activeTraits.length > 0 ? `발현 특성: ${activeTraits.join(", ")}` : "현재 발현 특성: 기본 체형";
+
+        // 캐릭터 애니메이션 및 표정
+        gyeiniAnchorEl.classList.remove("bobbing", "sleeping", "shivering");
+        gyeiniMouthEl.classList.remove("stressed");
+
+        if (isResting) {
+          gyeiniAnchorEl.classList.add("sleeping");
+          actionStateChipEl.textContent = "상태: 휴식 중 (균형 회복)";
+          restStatusLabelEl.textContent = "휴식 중";
+          restToggleBtn.classList.add("active-rest");
+        } else {
+          gyeiniAnchorEl.classList.add("bobbing");
+          restStatusLabelEl.textContent = "활동 중";
+          restToggleBtn.classList.remove("active-rest");
+          if (isCold || isHot || clampedEnergy < 20) {
+            gyeiniAnchorEl.classList.add("shivering");
+            gyeiniMouthEl.classList.add("stressed");
+            actionStateChipEl.textContent = "상태: 환경 스트레스 주의";
+          } else {
+            actionStateChipEl.textContent = "상태: 활발히 탐험 중";
+          }
+        }
+
+        adaptProgressChipEl.textContent = `환경 적응 진행: ${adaptationProgress}%`;
+        scoreTextEl.textContent = `탐구 점수: ${score}점`;
+      }
+
+      function tickSimulation() {
+        if (!gameStarted) return;
+
+        const planet = PLANETS[currentPlanetId];
+        const hasShield = unlockedIds.includes("thermal_shield");
+        const hasCoat = unlockedIds.includes("moisture_coat");
+
+        // 환경에 따른 체온 변화 (적응 특성이 있으면 온도 변화 폭 완화)
+        let effectiveDrift = planet.tempDriftRate;
+        if (currentPlanetId === "coldDry" && hasShield) {
+          effectiveDrift *= 0.45;
+        }
+        if (currentPlanetId === "hotArid" && hasCoat) {
+          effectiveDrift *= 0.55;
+        }
+
+        const tempDiff = planet.targetTemp - temp;
+        temp += Math.sign(tempDiff) * Math.min(Math.abs(tempDiff), effectiveDrift);
+
+        // 휴식 중일 때는 체온이 쾌적권(20°C) 쪽으로 서서히 안정화되고 에너지 회복
+        if (isResting) {
+          energy = Math.min(100, energy + 2.2);
+          temp += (20 - temp) * 0.14;
+        } else {
+          // 활동 중 에너지 소모 (극단적 기온일수록 추가 소모)
+          let extraDrain = 0;
+          if (temp < 10 || temp > 32) {
+            extraDrain = 0.55;
+          }
+          energy = Math.max(0, energy - (planet.energyDrain + extraDrain));
+        }
+
+        // 균형 유지 시 탐구 점수 증가
+        if (energy >= 30 && temp >= 12 && temp <= 29) {
+          score += isResting ? 1 : 2;
+        }
+
+        unlockAdaptationIfReady();
+        updateVisuals();
+      }
+
+      function triggerHop() {
+        gyeiniAnchorEl.classList.remove("happy-bounce");
+        void gyeiniAnchorEl.offsetWidth;
+        gyeiniAnchorEl.classList.add("happy-bounce");
+      }
+
+      // 이벤트 연결
+      startBtn.addEventListener("click", () => {
+        gameStarted = true;
+        startScreen.style.display = "none";
+        gameScreen.classList.add("active");
+        playTone(523.25, 0.14, "sine", 0.08);
+        setTimeout(() => playTone(659.25, 0.16, "sine", 0.08), 110);
+        renderParticles(currentPlanetId);
+        renderDex();
+        updateVisuals();
+
+        if (loopTimer) clearInterval(loopTimer);
+        loopTimer = setInterval(tickSimulation, 1200);
+      });
+
+      feedCapsuleBtn.addEventListener("click", () => {
+        if (!gameStarted) return;
+        energy = Math.min(100, energy + 22);
+        temp = Math.min(45, temp + 1.2);
+        score += 5;
+        playTone(587.33, 0.12, "triangle", 0.07);
+        triggerHop();
+        statusBubbleEl.textContent = "🥗 영양 캡슐을 냠냠! 에너지가 채워졌어요.";
+        updateVisuals();
+      });
+
+      warmCapsuleBtn.addEventListener("click", () => {
+        if (!gameStarted) return;
+        energy = Math.min(100, energy + 12);
+        temp = Math.min(45, temp + 4.5);
+        score += 5;
+        playTone(440, 0.14, "sine", 0.07);
+        triggerHop();
+        statusBubbleEl.textContent = "🔥 열량 캡슐 섭취! 체온이 올라가며 몸이 따뜻해졌어요.";
+        updateVisuals();
+      });
+
+      restToggleBtn.addEventListener("click", () => {
+        if (!gameStarted) return;
+        isResting = !isResting;
+        playTone(isResting ? 392 : 523.25, 0.15, "sine", 0.07);
+        statusBubbleEl.textContent = isResting
+          ? "💤 계인이가 눈을 감고 에너지와 체온 균형을 맞추며 쉬고 있어요."
+          : "✨ 계인이가 기지개를 켜고 다시 탐험을 시작했어요!";
+        updateVisuals();
+      });
+
+      soundToggleBtn.addEventListener("click", () => {
+        if (!gameStarted) return;
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.innerHTML = soundEnabled
+          ? '🔊 효과음: 켜짐<br /><small style="color: var(--text-sub);">클릭 시 안내음 재생</small>'
+          : '🔇 효과음: 꺼짐<br /><small style="color: var(--text-sub);">무음 모드</small>';
+        if (soundEnabled) {
+          playTone(600, 0.1, "sine", 0.06);
+        }
+      });
+
+      planetButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!gameStarted) return;
+          const nextId = btn.getAttribute("data-planet");
+          if (!PLANETS[nextId]) return;
+
+          currentPlanetId = nextId;
+          adaptationProgress = 0;
+
+          planetButtons.forEach((b) => b.classList.remove("active-planet"));
+          btn.classList.add("active-planet");
+
+          renderParticles(currentPlanetId);
+          playTone(493.88, 0.13, "triangle", 0.07);
+          triggerHop();
+          statusBubbleEl.textContent = `🌍 ${PLANETS[currentPlanetId].name}으로 이동했어요! 계인이의 반응을 살펴보세요.`;
+          updateVisuals();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

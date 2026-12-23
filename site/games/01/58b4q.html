@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소화기관 짝 맞추기 과학 게임</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(180deg, #ffeef5 0%, #ffd6e7 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 12px;
+      color: #4a152b;
+      font-size: 20px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 800px;
+      background-color: #fff9fc;
+      border: 3px solid #f48fb1;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(216, 27, 96, 0.12);
+    }
+
+    /* 첫 화면 오버레이(팝업창 alert 대신 화면 내 안내) */
+    .start-screen {
+      text-align: center;
+      padding: 36px 20px;
+      background-color: #fff0f6;
+      border: 2px dashed #ec407a;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+
+    .start-screen h1 {
+      font-size: 36px;
+      color: #ad1457;
+      margin-bottom: 16px;
+      line-height: 1.3;
+    }
+
+    .start-screen p {
+      font-size: 21px;
+      color: #6a1b4d;
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 22px;
+      font-weight: bold;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 32px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background-color: #ec407a;
+      color: #ffffff;
+      box-shadow: 0 5px 0 #ad1457;
+    }
+
+    .btn-primary:hover {
+      background-color: #d81b60;
+    }
+
+    .btn-secondary {
+      background-color: #f8bbd0;
+      color: #6a1b4d;
+      box-shadow: 0 5px 0 #c2185b;
+    }
+
+    .btn-secondary:hover {
+      background-color: #f48fb1;
+    }
+
+    .btn-sound {
+      font-size: 18px;
+      padding: 10px 18px;
+      background-color: #ffe3ee;
+      color: #880e4f;
+      border: 2px solid #f48fb1;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    /* 상단 HUD(점수, 타이머) */
+    .game-area {
+      display: none;
+    }
+
+    .game-area.active {
+      display: block;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background-color: #ffe3ee;
+      border: 2px solid #f48fb1;
+      border-radius: 18px;
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      font-size: 24px;
+      font-weight: bold;
+      color: #880e4f;
+    }
+
+    .stat-box span {
+      color: #d81b60;
+      font-size: 28px;
+    }
+
+    .timer-box.warning span {
+      color: #b71c1c;
+    }
+
+    .status-banner {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 21px;
+      font-weight: bold;
+      color: #880e4f;
+      background-color: #fff0f6;
+      border-radius: 14px;
+      padding: 8px 14px;
+      margin-bottom: 18px;
+    }
+
+    /* 가운데 12장 카드 그리드 */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      aspect-ratio: 4 / 3;
+      perspective: 800px;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      font-family: inherit;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.35s ease;
+      border-radius: 16px;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .card-front {
+      background: linear-gradient(145deg, #f48fb1, #ec407a);
+      color: #ffffff;
+      border: 3px solid #ad1457;
+      box-shadow: 0 4px 0 #ad1457;
+    }
+
+    .card-front .mark {
+      font-size: 34px;
+      font-weight: bold;
+      line-height: 1.1;
+    }
+
+    .card-front .sub-label {
+      font-size: 16px;
+      margin-top: 4px;
+      opacity: 0.95;
+    }
+
+    .card-back {
+      background-color: #ffffff;
+      border: 3px solid #ec407a;
+      transform: rotateY(180deg);
+      box-shadow: 0 4px 0 #f48fb1;
+    }
+
+    .card.matched .card-back {
+      background-color: #fff0f6;
+      border-color: #c2185b;
+    }
+
+    .card-emoji {
+      font-size: 40px;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .card-text {
+      font-size: 22px;
+      font-weight: bold;
+      color: #560027;
+      word-break: keep-all;
+      line-height: 1.25;
+    }
+
+    .card-type-tag {
+      font-size: 14px;
+      color: #ad1457;
+      background-color: #ffe3ee;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+
+    /* 아래쪽 다시 시작 버튼 및 결과 요약 */
+    .bottom-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .result-box {
+      display: none;
+      text-align: center;
+      background-color: #ffe3ee;
+      border: 3px solid #ec407a;
+      border-radius: 20px;
+      padding: 24px 20px;
+      margin-bottom: 20px;
+    }
+
+    .result-box.active {
+      display: block;
+    }
+
+    .result-box h2 {
+      font-size: 30px;
+      color: #880e4f;
+      margin-bottom: 10px;
+    }
+
+    .result-score {
+      font-size: 34px;
+      font-weight: bold;
+      color: #d81b60;
+      margin-bottom: 10px;
+    }
+
+    .result-note {
+      font-size: 19px;
+      color: #560027;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 640px) {
+      .card-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .card-text {
+        font-size: 19px;
+      }
+
+      .card-emoji {
+        font-size: 32px;
+      }
+
+      .stat-box {
+        font-size: 20px;
+      }
+
+      .stat-box span {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <!-- 첫 화면: 게임 제목과 시작 버튼 -->
+    <section id="startScreen" class="start-screen">
+      <h1>소화기관 짝 맞추기</h1>
+      <p>
+        카드를 뒤집어 <strong>소화기관 그림</strong>과 <strong>이름</strong>을 찾아보세요!<br />
+        한 쌍을 맞힐 때마다 <strong>+10점</strong>, 제한 시간은 <strong>60초</strong>입니다.
+      </p>
+      <button id="startBtn" class="btn btn-primary" type="button">게임 시작</button>
+    </section>
+
+    <!-- 게임 진행 화면 -->
+    <section id="gameArea" class="game-area" aria-live="polite">
+      <div class="top-bar">
+        <div class="stat-box">점수: <span id="scoreDisplay">0</span>점</div>
+        <div id="timerBox" class="stat-box timer-box">남은 시간: <span id="timeDisplay">60</span>초</div>
+        <button id="soundToggleBtn" class="btn-sound" type="button">소리: 켜짐</button>
+      </div>
+
+      <div id="statusBanner" class="status-banner">
+        카드를 두 장 눌러 그림과 이름을 짝지어 보세요!
+      </div>
+
+      <div id="resultBox" class="result-box">
+        <h2 id="resultTitle">게임 종료!</h2>
+        <div class="result-score">최종 점수: <span id="finalScoreDisplay">0</span>점</div>
+        <p id="resultNote" class="result-note"></p>
+      </div>
+
+      <div id="cardGrid" class="card-grid" role="grid" aria-label="소화기관 카드 12장"></div>
+
+      <div class="bottom-bar">
+        <button id="restartBtn" class="btn btn-secondary" type="button">다시 시작</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 중학교 과학 교과 기준 주요 소화기관 6종(총 12장 카드: 그림 카드 6장 + 이름 카드 6장)
+    const DIGESTIVE_ORGANS = [
+      { id: "mouth", name: "입", emoji: "👄", detail: "치아와 침으로 음식물을 잘게 부수고 녹말을 분해해요." },
+      { id: "esophagus", name: "식도", emoji: "🥢", detail: "꿈틀운동으로 음식물을 입에서 위까지 내려보내요." },
+      { id: "stomach", name: "위", emoji: "🫙", detail: "위액과 염산으로 음식물을 죽처럼 섞고 단백질을 분해해요." },
+      { id: "small_intestine", name: "소장", emoji: "🌀", detail: "대부분의 영양소를 소화하고 융털에서 흡수해요." },
+      { id: "large_intestine", name: "대장", emoji: "🧱", detail: "소화되고 남은 물질에서 물을 주로 흡수해요." },
+      { id: "liver", name: "간", emoji: "🫀", detail: "쓸개즙을 만들어 지방 소화를 돕고 해독 작용을 해요." }
+    ];
+
+    const GAME_DURATION = 60;
+    const POINTS_PER_MATCH = 10;
+
+    let cards = [];
+    let flippedIndices = [];
+    let matchedCount = 0;
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let timerId = null;
+    let lockBoard = false;
+    let isGameOver = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    const startScreen = document.getElementById("startScreen");
+    const gameArea = document.getElementById("gameArea");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const timeDisplay = document.getElementById("timeDisplay");
+    const timerBox = document.getElementById("timerBox");
+    const statusBanner = document.getElementById("statusBanner");
+    const cardGrid = document.getElementById("cardGrid");
+    const resultBox = document.getElementById("resultBox");
+    const resultTitle = document.getElementById("resultTitle");
+    const finalScoreDisplay = document.getElementById("finalScoreDisplay");
+    const resultNote = document.getElementById("resultNote");
+
+    // 버튼을 누른 뒤에만 Web Audio API로 효과음 재생
+    function playTone(freq, duration, type = "sine") {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // 오디오 미지원 환경에서도 게임 진행에 영향 없도록 처리
+      }
+    }
+
+    function playFlipSound() {
+      playTone(520, 0.08, "sine");
+    }
+
+    function playMatchSound() {
+      playTone(660, 0.12, "triangle");
+      setTimeout(() => playTone(880, 0.16, "triangle"), 110);
+    }
+
+    function playMismatchSound() {
+      playTone(280, 0.18, "sawtooth");
+    }
+
+    function playEndSound() {
+      playTone(587.33, 0.14, "triangle");
+      setTimeout(() => playTone(783.99, 0.22, "triangle"), 140);
+    }
+
+    function shuffleArray(array) {
+      const copy = array.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildDeck() {
+      const deck = [];
+      DIGESTIVE_ORGANS.forEach((organ) => {
+        deck.push({
+          uid: `${organ.id}-pic`,
+          organId: organ.id,
+          kind: "pic",
+          emoji: organ.emoji,
+          label: organ.emoji,
+          name: organ.name,
+          detail: organ.detail
+        });
+        deck.push({
+          uid: `${organ.id}-name`,
+          organId: organ.id,
+          kind: "name",
+          emoji: organ.emoji,
+          label: organ.name,
+          name: organ.name,
+          detail: organ.detail
+        });
+      });
+      return shuffleArray(deck);
+    }
+
+    function renderCards() {
+      cardGrid.innerHTML = "";
+      cards.forEach((card, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "card";
+        btn.dataset.index = String(index);
+        btn.setAttribute("aria-label", `${index + 1}번 카드, 뒤집기`);
+
+        const backContent =
+          card.kind === "pic"
+            ? `<span class="card-type-tag">그림</span><span class="card-emoji" aria-hidden="true">${card.emoji}</span>`
+            : `<span class="card-type-tag">이름</span><span class="card-text">${card.label}</span>`;
+
+        btn.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="mark">?</span>
+              <span class="sub-label">소화카드</span>
+            </div>
+            <div class="card-face card-back">
+              ${backContent}
+            </div>
+          </div>
+        `;
+
+        btn.addEventListener("click", () => handleCardClick(index));
+        cardGrid.appendChild(btn);
+      });
+    }
+
+    function updateHud() {
+      scoreDisplay.textContent = String(score);
+      timeDisplay.textContent = String(timeLeft);
+      if (timeLeft <= 10) {
+        timerBox.classList.add("warning");
+      } else {
+        timerBox.classList.remove("warning");
+      }
+    }
+
+    function stopTimer() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerId = setInterval(() => {
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateHud();
+          finishGame(false);
+        }
+      }, 1000);
+    }
+
+    function startNewGame() {
+      stopTimer();
+      cards = buildDeck();
+      flippedIndices = [];
+      matchedCount = 0;
+      score = 0;
+      timeLeft = GAME_DURATION;
+      lockBoard = false;
+      isGameOver = false;
+
+      resultBox.classList.remove("active");
+      statusBanner.textContent = "카드를 두 장 눌러 그림과 이름을 짝지어 보세요!";
+      updateHud();
+      renderCards();
+
+      startScreen.style.display = "none";
+      gameArea.classList.add("active");
+      startTimer();
+    }
+
+    function handleCardClick(index) {
+      if (isGameOver || lockBoard) return;
+      if (flippedIndices.includes(index)) return;
+
+      const cardEl = cardGrid.children[index];
+      if (!cardEl || cardEl.classList.contains("matched")) return;
+
+      playFlipSound();
+      cardEl.classList.add("flipped");
+      flippedIndices.push(index);
+
+      if (flippedIndices.length === 2) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const [firstIdx, secondIdx] = flippedIndices;
+      const firstCard = cards[firstIdx];
+      const secondCard = cards[secondIdx];
+      const firstEl = cardGrid.children[firstIdx];
+      const secondEl = cardGrid.children[secondIdx];
+
+      // 같은 소화기관이고, 하나는 그림(pic)이고 다른 하나는 이름(name)일 때만 정답
+      const isPair =
+        firstCard.organId === secondCard.organId && firstCard.kind !== secondCard.kind;
+
+      if (isPair) {
+        playMatchSound();
+        firstEl.classList.add("matched");
+        secondEl.classList.add("matched");
+        score += POINTS_PER_MATCH;
+        matchedCount += 1;
+        flippedIndices = [];
+        updateHud();
+        statusBanner.textContent = `정답! +${POINTS_PER_MATCH}점 (${firstCard.name}: ${firstCard.detail})`;
+
+        if (matchedCount === DIGESTIVE_ORGANS.length) {
+          finishGame(true);
+        }
+      } else {
+        lockBoard = true;
+        playMismatchSound();
+        statusBanner.textContent = "아쉬워요, 서로 다른 짝이에요. 다시 뒤집어 보세요!";
+
+        setTimeout(() => {
+          firstEl.classList.remove("flipped");
+          secondEl.classList.remove("flipped");
+          flippedIndices = [];
+          lockBoard = false;
+          if (!isGameOver) {
+            statusBanner.textContent = "카드를 두 장 눌러 그림과 이름을 짝지어 보세요!";
+          }
+        }, 850);
+      }
+    }
+
+    function finishGame(allMatched) {
+      if (isGameOver) return;
+      isGameOver = true;
+      lockBoard = true;
+      stopTimer();
+      playEndSound();
+
+      finalScoreDisplay.textContent = String(score);
+      if (allMatched) {
+        resultTitle.textContent = "모든 소화기관 짝 맞추기 성공!";
+        resultNote.textContent = `남은 시간 ${timeLeft}초로 6쌍을 모두 맞혔어요. 시험 준비 훌륭합니다!`;
+        statusBanner.textContent = "축하합니다! 모든 카드를 맞혔어요.";
+      } else {
+        resultTitle.textContent = "시간 종료! 점수를 확인하세요.";
+        resultNote.textContent = `${matchedCount}쌍을 맞혔어요. 다시 시작 버튼을 눌러 도전해 보세요!`;
+        statusBanner.textContent = "60초가 끝났습니다. 아래에서 점수를 확인해 주세요.";
+      }
+
+      resultBox.classList.add("active");
+    }
+
+    startBtn.addEventListener("click", () => {
+      playFlipSound();
+      startNewGame();
+    });
+
+    restartBtn.addEventListener("click", () => {
+      playFlipSound();
+      startNewGame();
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? "소리: 켜짐" : "소리: 꺼짐";
+      if (soundEnabled) {
+        playTone(600, 0.1, "sine");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>행성 먹방 시뮬레이터</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #070312;
+      color: #f3e8ff;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    #game-wrapper {
+      width: 100%;
+      max-width: 800px;
+      background: radial-gradient(circle at 50% 30%, #240b4c 0%, #120629 60%, #090316 100%);
+      border: 2px solid #6d28d9;
+      border-radius: 16px;
+      box-shadow: 0 0 35px rgba(139, 92, 246, 0.35);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 점수 및 상태 바 */
+    #top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: rgba(17, 7, 38, 0.88);
+      border-bottom: 1px solid rgba(167, 139, 250, 0.3);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hud-box {
+      background: rgba(88, 28, 135, 0.35);
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      border-radius: 10px;
+      padding: 6px 12px;
+      text-align: center;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      color: #c4b5fd;
+      display: block;
+    }
+
+    .hud-value {
+      font-size: 17px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    #ability-badge {
+      background: linear-gradient(135deg, #4c1d95, #7e22ce);
+      border: 1px solid #e879f9;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: bold;
+      color: #fdf4ff;
+      min-width: 170px;
+      text-align: center;
+    }
+
+    .icon-btn {
+      background: rgba(109, 40, 217, 0.45);
+      border: 1px solid #a78bfa;
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .icon-btn:hover {
+      background: #7c3aed;
+    }
+
+    /* 과학 지식 알림 배너 */
+    #science-ticker {
+      background: rgba(30, 11, 64, 0.9);
+      color: #e9d5ff;
+      font-size: 13px;
+      padding: 7px 16px;
+      text-align: center;
+      border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+      min-height: 32px;
+    }
+
+    /* 캔버스 영역 */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 500px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* 오버레이 화면 (시작 / 결과) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 4, 28, 0.9);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .game-title {
+      font-size: 36px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #e879f9, #a855f7, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #d8b4fe;
+      margin-bottom: 18px;
+    }
+
+    /* 행성 커스터마이징 패널 */
+    .customizer-card {
+      background: rgba(38, 16, 77, 0.85);
+      border: 1px solid #8b5cf6;
+      border-radius: 14px;
+      padding: 16px 20px;
+      width: 100%;
+      max-width: 560px;
+      margin-bottom: 18px;
+    }
+
+    .customizer-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #f0abfc;
+      margin-bottom: 12px;
+    }
+
+    .customizer-grid {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    #preview-planet {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 36px;
+      position: relative;
+      box-shadow: inset -12px -12px 20px rgba(0, 0, 0, 0.55), 0 0 20px rgba(192, 132, 252, 0.6);
+      transition: 0.25s;
+    }
+
+    #preview-ring {
+      position: absolute;
+      width: 126px;
+      height: 30px;
+      border: 4px solid rgba(232, 121, 249, 0.75);
+      border-radius: 50%;
+      transform: rotate(-18deg);
+      pointer-events: none;
+    }
+
+    .option-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .option-row span {
+      width: 68px;
+      color: #ddd6fe;
+      font-weight: bold;
+    }
+
+    .color-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .color-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+    }
+
+    .chip-btn {
+      background: rgba(76, 29, 149, 0.6);
+      border: 1px solid #a78bfa;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: #9333ea;
+      border-color: #f5d0fe;
+      font-weight: bold;
+    }
+
+    /* 천체 능력 안내표 */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 18px;
+      font-size: 11px;
+    }
+
+    .guide-item {
+      background: rgba(30, 12, 62, 0.8);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      border-radius: 8px;
+      padding: 7px 5px;
+    }
+
+    .guide-item strong {
+      display: block;
+      color: #f0abfc;
+      margin: 2px 0;
+    }
+
+    .primary-btn {
+      background: linear-gradient(90deg, #9333ea, #6366f1);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 34px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(147, 51, 234, 0.55);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(168, 85, 247, 0.8);
+    }
+
+    .controls-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #a78bfa;
+    }
+
+    /* 결과 통계 */
+    .result-box {
+      background: rgba(38, 16, 77, 0.9);
+      border: 1px solid #a855f7;
+      border-radius: 14px;
+      padding: 18px 28px;
+      margin: 14px 0 20px;
+      min-width: 320px;
+    }
+
+    .result-box p {
+      font-size: 16px;
+      margin: 8px 0;
+    }
+
+    .result-highlight {
+      color: #38bdf8;
+      font-weight: bold;
+      font-size: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- 상단 HUD -->
+    <div id="top-hud">
+      <div class="hud-group">
+        <div class="hud-box">
+          <span class="hud-label">점수 (SCORE)</span>
+          <span class="hud-value" id="score-display">0</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">천체 진화 단계</span>
+          <span class="hud-value" id="stage-display">미행성체</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">질량 (지구=1.0)</span>
+          <span class="hud-value" id="mass-display">0.05 M⊕</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div id="ability-badge">특수 능력: 없음</div>
+        <div class="hud-box">
+          <span class="hud-label">남은 시간</span>
+          <span class="hud-value" id="timer-display">90초</span>
+        </div>
+        <button class="icon-btn" id="sound-toggle-btn" title="소리 켜기/끄기">🔊</button>
+      </div>
+    </div>
+
+    <!-- 과학 원리 해설 바 -->
+    <div id="science-ticker">
+      🔭 우주 과학 팁: 작은 천체들이 중력으로 뭉쳐 점점 큰 행성으로 자라는 현상을 '강착(Accretion)'이라고 합니다!
+    </div>
+
+    <!-- 게임 캔버스 및 오버레이 -->
+    <div id="canvas-container">
+      <canvas id="space-canvas" width="800" height="500"></canvas>
+
+      <!-- 시작 화면 -->
+      <div id="start-screen" class="overlay-screen">
+        <h1 class="game-title">🪐 행성 먹방 시뮬레이터</h1>
+        <p class="subtitle">자신보다 작은 천체를 흡수해 질량을 키우고 태양 같은 항성으로 진화하세요!</p>
+
+        <!-- 나만의 행성 커스터마이징 -->
+        <div class="customizer-card">
+          <div class="customizer-title">✨ 나만의 행성 외형 꾸미기</div>
+          <div class="customizer-grid">
+            <div id="preview-planet" style="background: radial-gradient(circle at 30% 30%, #c084fc, #581c87);">
+              <span id="preview-emoji">🪐</span>
+              <div id="preview-ring"></div>
+            </div>
+
+            <div class="option-rows">
+              <div class="option-row">
+                <span>행성 색상</span>
+                <button class="color-btn active" data-light="#c084fc" data-dark="#581c87" style="background:#9333ea;" title="보라 성운"></button>
+                <button class="color-btn" data-light="#38bdf8" data-dark="#1e3a8a" style="background:#0284c7;" title="푸른 해왕성"></button>
+                <button class="color-btn" data-light="#fb923c" data-dark="#7c2d12" style="background:#ea580c;" title="붉은 화성"></button>
+                <button class="color-btn" data-light="#4ade80" data-dark="#14532d" style="background:#16a34a;" title="생명 지구"></button>
+                <button class="color-btn" data-light="#facc15" data-dark="#854d0e" style="background:#ca8a04;" title="황금 토성"></button>
+              </div>
+
+              <div class="option-row">
+                <span>행성 문양</span>
+                <button class="chip-btn emoji-btn active" data-emoji="🪐">🪐</button>
+                <button class="chip-btn emoji-btn" data-emoji="🌍">🌍</button>
+                <button class="chip-btn emoji-btn" data-emoji="☄️">☄️</button>
+                <button class="chip-btn emoji-btn" data-emoji="🌙">🌙</button>
+                <button class="chip-btn emoji-btn" data-emoji="⭐">⭐</button>
+              </div>
+
+              <div class="option-row">
+                <span>행성 고리</span>
+                <button class="chip-btn ring-btn active" data-ring="true">고리 있음</button>
+                <button class="chip-btn ring-btn" data-ring="false">고리 없음</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 천체별 능력 요약 -->
+        <div class="guide-grid">
+          <div class="guide-item">
+            ☄️<strong>얼음 혜성</strong>
+            물·가스 흡수<br>이동 속도 증가
+          </div>
+          <div class="guide-item">
+            🪨<strong>철질 소행성</strong>
+            고밀도 철 흡수<br>점수 2배 부스트
+          </div>
+          <div class="guide-item">
+            🔴<strong>암석 행성</strong>
+            중력장 강화<br>주변 천체 끌어당김
+          </div>
+          <div class="guide-item">
+            🔵<strong>얼음 거대행성</strong>
+            강력한 자기권<br>충돌 방어 보호막
+          </div>
+          <div class="guide-item">
+            🟠<strong>가스 거대행성</strong>
+            막대한 수소 흡수<br>중력파 폭발 흡수
+          </div>
+        </div>
+
+        <button id="start-btn" class="primary-btn">🚀 우주 탐사 시작하기</button>
+        <div class="controls-hint">조작 방법: 마우스 이동 또는 키보드 방향키(↑↓←→) / WASD</div>
+      </div>
+
+      <!-- 종료 화면 -->
+      <div id="gameover-screen" class="overlay-screen hidden">
+        <h2 class="game-title">🌌 우주 진화 결과 보고서</h2>
+        <p class="subtitle" id="result-comment">훌륭한 강착 과정으로 거대한 천체가 되었습니다!</p>
+
+        <div class="result-box">
+          <p>최종 점수: <span id="final-score" class="result-highlight">0</span>점</p>
+          <p>최종 천체 단계: <span id="final-stage" class="result-highlight">암석 행성</span></p>
+          <p>도달 질량: <span id="final-mass" class="result-highlight">1.00 M⊕</span></p>
+          <p>흡수한 천체 수: <span id="final-eaten" class="result-highlight">0</span>개</p>
+        </div>
+
+        <button id="restart-btn" class="primary-btn">🔄 다시 탐사하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API 효과음 시스템 (버튼 클릭 후 활성화)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'eat') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'powerup') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.08);
+        osc.frequency.setValueAtTime(659, now + 0.16);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else if (type === 'bounce') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'levelup') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        osc.frequency.setValueAtTime(1046.5, now + 0.3);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+    }
+
+    // ==========================================
+    // 2. 커스터마이징 상태 및 UI 연동
+    // ==========================================
+    const playerCustom = {
+      lightColor: '#c084fc',
+      darkColor: '#581c87',
+      emoji: '🪐',
+      hasRing: true
+    };
+
+    const previewPlanet = document.getElementById('preview-planet');
+    const previewEmoji = document.getElementById('preview-emoji');
+    const previewRing = document.getElementById('preview-ring');
+
+    function updatePreview() {
+      previewPlanet.style.background = `radial-gradient(circle at 30% 30%, ${playerCustom.lightColor}, ${playerCustom.darkColor})`;
+      previewEmoji.textContent = playerCustom.emoji;
+      previewRing.style.display = playerCustom.hasRing ? 'block' : 'none';
+    }
+
+    document.querySelectorAll('.color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        playSound('eat');
+        document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        playerCustom.lightColor = btn.dataset.light;
+        playerCustom.darkColor = btn.dataset.dark;
+        updatePreview();
+      });
+    });
+
+    document.querySelectorAll('.emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        playSound('eat');
+        document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        playerCustom.emoji = btn.dataset.emoji;
+        updatePreview();
+      });
+    });
+
+    document.querySelectorAll('.ring-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        playSound('eat');
+        document.querySelectorAll('.ring-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        playerCustom.hasRing = btn.dataset.ring === 'true';
+        updatePreview();
+      });
+    });
+
+    document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+      initAudio();
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    // ==========================================
+    // 3. 우주 과학 데이터 및 천체 정의
+    // ==========================================
+    const CELESTIAL_TYPES = [
+      {
+        id: 'comet',
+        name: '얼음 혜성',
+        emoji: '☄️',
+        minRadius: 8,
+        maxRadius: 12,
+        light: '#bae6fd',
+        dark: '#0284c7',
+        points: 15,
+        growth: 0.7,
+        abilityName: '⚡ 추진력 가속 (속도 +55%)',
+        abilityType: 'speed',
+        duration: 6,
+        fact: '☄️ 혜성은 얼음과 먼지로 이루어져 있으며 태양에 가까워지면 가스를 분출해 꼬리가 생깁니다!'
+      },
+      {
+        id: 'asteroid',
+        name: '철질 소행성',
+        emoji: '🪨',
+        minRadius: 13,
+        maxRadius: 18,
+        light: '#cbd5e1',
+        dark: '#475569',
+        points: 25,
+        growth: 1.0,
+        abilityName: '💎 고밀도 핵 (점수 2배)',
+        abilityType: 'double',
+        duration: 7,
+        fact: '🪨 철과 니켈이 풍부한 소행성은 행성 중심핵을 이루는 핵심 재료가 됩니다!'
+      },
+      {
+        id: 'rocky',
+        name: '암석 행성',
+        emoji: '🔴',
+        minRadius: 20,
+        maxRadius: 27,
+        light: '#fca5a5',
+        dark: '#b91c1c',
+        points: 50,
+        growth: 1.5,
+        abilityName: '🧲 중력 인력 (주변 천체 끌어당김)',
+        abilityType: 'magnet',
+        duration: 7,
+        fact: '🔴 수성·금성·지구·화성처럼 단단한 암석 지각을 가진 행성을 지구형 행성이라고 합니다!'
+      },
+      {
+        id: 'ice_giant',
+        name: '얼음 거대행성',
+        emoji: '🔵',
+        minRadius: 30,
+        maxRadius: 38,
+        light: '#67e8f9',
+        dark: '#1d4ed8',
+        points: 90,
+        growth: 2.1,
+        abilityName: '🛡️ 자기권 보호막 (충돌 방어)',
+        abilityType: 'shield',
+        duration: 8,
+        fact: '🔵 천왕성과 해왕성은 물·암모니아·메테인 얼음이 풍부해 푸른빛을 띠는 거대 행성입니다!'
+      },
+      {
+        id: 'gas_giant',
+        name: '가스 거대행성',
+        emoji: '🟠',
+        minRadius: 42,
+        maxRadius: 52,
+        light: '#fdba74',
+        dark: '#c2410c',
+        points: 150,
+        growth: 2.8,
+        abilityName: '💥 중력파 방출 (주변 작은 천체 즉시 흡수)',
+        abilityType: 'nova',
+        duration: 4,
+        fact: '🟠 목성과 토성은 주로 수소와 헬륨으로 이루어진 태양계에서 가장 거대한 가스 행성입니다!'
+      }
+    ];
+
+    function getEvolutionStage(radius) {
+      if (radius < 18) return { name: '미행성체', mass: (radius * 0.01).toFixed(2) };
+      if (radius < 26) return { name: '왜소행성', mass: (radius * 0.04).toFixed(2) };
+      if (radius < 36) return { name: '지구형 암석행성', mass: ((radius - 20) * 0.25).toFixed(2) };
+      if (radius < 48) return { name: '얼음 거대행성', mass: ((radius - 25) * 1.4).toFixed(1) };
+      if (radius < 62) return { name: '목성형 가스행성', mass: ((radius - 30) * 12).toFixed(0) };
+      return { name: '주계열 항성(태양급)', mass: ((radius - 40) * 150).toFixed(0) };
+    }
+
+    // ==========================================
+    // 4. 게임 엔진 및 시뮬레이션 루프
+    // ==========================================
+    const canvas = document.getElementById('space-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreDisplay = document.getElementById('score-display');
+    const stageDisplay = document.getElementById('stage-display');
+    const massDisplay = document.getElementById('mass-display');
+    const timerDisplay = document.getElementById('timer-display');
+    const abilityBadge = document.getElementById('ability-badge');
+    const scienceTicker = document.getElementById('science-ticker');
+
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+
+    let isRunning = false;
+    let score = 0;
+    let eatenCount = 0;
+    let timeLeft = 90;
+    let lastTimestamp = 0;
+    let timerAccumulator = 0;
+    let currentStageName = '미행성체';
+
+    const player = {
+      x: 400,
+      y: 250,
+      radius: 15,
+      baseSpeed: 230,
+      vx: 0,
+      vy: 0,
+      invulnTimer: 0
+    };
+
+    let activeAbility = {
+      type: null,
+      name: '없음',
+      timer: 0
+    };
+
+    let planets = [];
+    let particles = [];
+    let stars = [];
+    let shockwaves = [];
+
+    // 배경 별 초기화
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 95; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: Math.random() * 2 + 0.5,
+          alpha: Math.random() * 0.7 + 0.3,
+          twinkle: Math.random() * 0.03 + 0.01
+        });
+      }
+    }
+
+    // 입력 상태 (마우스 + 키보드)
+    const keys = {};
+    let mouseTarget = null;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      mouseTarget = null;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!isRunning) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      mouseTarget = {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+      };
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      mouseTarget = null;
+    });
+
+    // 천체 스폰 함수 (항상 먹을 수 있는 작은 천체 비율을 유지하도록 설계)
+    function spawnCelestialBody() {
+      // 플레이어 크기 기준으로 먹을 수 있는 천체와 도전 천체를 균형 있게 배치
+      const roll = Math.random();
+      let candidateTypes;
+
+      if (roll < 0.72) {
+        // 72% 확률로 플레이어보다 작거나 비슷한 천체 생성
+        candidateTypes = CELESTIAL_TYPES.filter(t => t.minRadius <= player.radius + 2);
+        if (candidateTypes.length === 0) candidateTypes = [CELESTIAL_TYPES[0]];
+      } else {
+        // 28% 확률로 더 큰 천체 생성 (긴장감 및 성장 목표 제공)
+        candidateTypes = CELESTIAL_TYPES;
+      }
+
+      const type = candidateTypes[Math.floor(Math.random() * candidateTypes.length)];
+      let radius = type.minRadius + Math.random() * (type.maxRadius - type.minRadius);
+
+      // 먹을 수 있는 그룹일 경우 플레이어보다 확실히 작게 보정
+      if (roll < 0.65 && radius >= player.radius) {
+        radius = Math.max(7, player.radius * (0.55 + Math.random() * 0.32));
+      }
+
+      // 화면 가장자리 바깥에서 진입
+      const side = Math.floor(Math.random() * 4);
+      let x, y, vx, vy;
+      const speed = 35 + Math.random() * 55;
+
+      if (side === 0) { // 위
+        x = Math.random() * canvas.width;
+        y = -radius - 10;
+        vx = (Math.random() - 0.5) * speed;
+        vy = speed * 0.7;
+      } else if (side === 1) { // 아래
+        x = Math.random() * canvas.width;
+        y = canvas.height + radius + 10;
+        vx = (Math.random() - 0.5) * speed;
+        vy = -speed * 0.7;
+      } else if (side === 2) { // 왼쪽
+        x = -radius - 10;
+        y = Math.random() * canvas.height;
+        vx = speed * 0.7;
+        vy = (Math.random() - 0.5) * speed;
+      } else { // 오른쪽
+        x = canvas.width + radius + 10;
+        y = Math.random() * canvas.height;
+        vx = -speed * 0.7;
+        vy = (Math.random() - 0.5) * speed;
+      }
+
+      planets.push({
+        type,
+        x,
+        y,
+        vx,
+        vy,
+        radius
+      });
+    }
+
+    function createParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 40 + Math.random() * 110;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.8,
+          color,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function activateAbility(typeObj) {
+      activeAbility.type = typeObj.abilityType;
+      activeAbility.name = typeObj.abilityName;
+      activeAbility.timer = typeObj.duration;
+
+      if (typeObj.abilityType === 'nova') {
+        // 중력파 방출: 주변의 먹을 수 있는 천체를 즉시 흡수
+        shockwaves.push({ x: player.x, y: player.y, r: player.radius, maxR: 220, alpha: 0.9 });
+        for (let i = planets.length - 1; i >= 0; i--) {
+          const p = planets[i];
+          const dist = Math.hypot(p.x - player.x, p.y - player.y);
+          if (dist < 220 && p.radius < player.radius) {
+            consumePlanet(i, false);
+          }
+        }
+      }
+    }
+
+    function consumePlanet(index, triggerAbility = true) {
+      const p = planets[index];
+      planets.splice(index, 1);
+
+      const mult = activeAbility.type === 'double' ? 2 : 1;
+      score += Math.round(p.type.points * mult);
+      eatenCount += 1;
+
+      // 질량/반지름 성장 (커질수록 완만하게 성장)
+      const growthFactor = Math.max(0.25, 1 - player.radius / 130);
+      player.radius = Math.min(78, player.radius + p.type.growth * growthFactor);
+
+      createParticles(p.x, p.y, p.type.light, 16);
+      scienceTicker.textContent = p.type.fact;
+
+      if (triggerAbility) {
+        activateAbility(p.type);
+        playSound('powerup');
+      } else {
+        playSound('eat');
+      }
+
+      const stageInfo = getEvolutionStage(player.radius);
+      if (stageInfo.name !== currentStageName) {
+        currentStageName = stageInfo.name;
+        playSound('levelup');
+        shockwaves.push({ x: player.x, y: player.y, r: player.radius, maxR: 150, alpha: 0.8 });
+      }
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = score.toLocaleString();
+      const stageInfo = getEvolutionStage(player.radius);
+      stageDisplay.textContent = stageInfo.name;
+      massDisplay.textContent = `${stageInfo.mass} M⊕`;
+      timerDisplay.textContent = `${Math.ceil(timeLeft)}초`;
+
+      if (activeAbility.type && activeAbility.timer > 0) {
+        abilityBadge.textContent = `${activeAbility.name} (${activeAbility.timer.toFixed(1)}s)`;
+        abilityBadge.style.borderColor = '#38bdf8';
+      } else {
+        abilityBadge.textContent = '특수 능력: 대기 중';
+        abilityBadge.style.borderColor = '#e879f9';
+      }
+    }
+
+    function startGame() {
+      initAudio();
+      playSound('levelup');
+
+      score = 0;
+      eatenCount = 0;
+      timeLeft = 90;
+      timerAccumulator = 0;
+      currentStageName = '미행성체';
+
+      player.x = canvas.width / 2;
+      player.y = canvas.height / 2;
+      player.radius = 15;
+      player.invulnTimer = 1.5;
+
+      activeAbility = { type: null, name: '없음', timer: 0 };
+      planets = [];
+      particles = [];
+      shockwaves = [];
+      mouseTarget = null;
+
+      for (let i = 0; i < 16; i++) {
+        spawnCelestialBody();
+      }
+
+      startScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      isRunning = true;
+      lastTimestamp = performance.now();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      isRunning = false;
+      playSound('levelup');
+
+      const stageInfo = getEvolutionStage(player.radius);
+      document.getElementById('final-score').textContent = score.toLocaleString();
+      document.getElementById('final-stage').textContent = stageInfo.name;
+      document.getElementById('final-mass').textContent = `${stageInfo.mass} M⊕`;
+      document.getElementById('final-eaten').textContent = eatenCount;
+
+      let comment = '꾸준한 강착 과정으로 멋진 행성을 만들어냈습니다!';
+      if (player.radius >= 62) {
+        comment = '대단합니다! 막대한 질량을 모아 스스로 빛나는 항성(태양) 단계에 도달했습니다!';
+      } else if (player.radius >= 48) {
+        comment = '훌륭해요! 거대한 중력으로 수소를 끌어모아 목성형 가스 행성으로 진화했습니다!';
+      }
+      document.getElementById('result-comment').textContent = comment;
+
+      gameoverScreen.classList.remove('hidden');
+    }
+
+    function update(dt) {
+      // 타이머 감소
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        endGame();
+        return;
+      }
+
+      if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+      if (activeAbility.timer > 0) {
+        activeAbility.timer -= dt;
+        if (activeAbility.timer <= 0) {
+          activeAbility.type = null;
+          activeAbility.timer = 0;
+        }
+      }
+
+      // 플레이어 이동 처리
+      const speedMult = activeAbility.type === 'speed' ? 1.55 : 1.0;
+      const moveSpeed = player.baseSpeed * speedMult;
+
+      let dx = 0;
+      let dy = 0;
+      if (keys['arrowup'] || keys['w']) dy -= 1;
+      if (keys['arrowdown'] || keys['s']) dy += 1;
+      if (keys['arrowleft'] || keys['a']) dx -= 1;
+      if (keys['arrowright'] || keys['d']) dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        player.x += (dx / len) * moveSpeed * dt;
+        player.y += (dy / len) * moveSpeed * dt;
+      } else if (mouseTarget) {
+        const mdx = mouseTarget.x - player.x;
+        const mdy = mouseTarget.y - player.y;
+        const dist = Math.hypot(mdx, mdy);
+        if (dist > 4) {
+          player.x += (mdx / dist) * Math.min(dist, moveSpeed * dt);
+          player.y += (mdy / dist) * Math.min(dist, moveSpeed * dt);
+        }
+      }
+
+      // 화면 경계 제한
+      player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+      // 천체 유지 스폰
+      while (planets.length < 18) {
+        spawnCelestialBody();
+      }
+
+      // 천체 업데이트 및 충돌 판정
+      for (let i = planets.length - 1; i >= 0; i--) {
+        const p = planets[i];
+
+        // 자석(중력 인력) 능력 발동 시 작은 천체 끌어당김
+        if (activeAbility.type === 'magnet' && p.radius < player.radius) {
+          const pdx = player.x - p.x;
+          const pdy = player.y - p.y;
+          const pdist = Math.hypot(pdx, pdy);
+          if (pdist < 210 && pdist > 1) {
+            p.x += (pdx / pdist) * 165 * dt;
+            p.y += (pdy / pdist) * 165 * dt;
+          }
+        }
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // 화면 밖으로 너무 멀어지면 제거
+        if (
+          p.x < -120 || p.x > canvas.width + 120 ||
+          p.y < -120 || p.y > canvas.height + 120
+        ) {
+          planets.splice(i, 1);
+          continue;
+        }
+
+        // 플레이어와 충돌 검사
+        const dist = Math.hypot(p.x - player.x, p.y - player.y);
+        if (dist < player.radius + p.radius * 0.85) {
+          if (p.radius <= player.radius * 1.03) {
+            // 먹을 수 있는 천체 흡수!
+            consumePlanet(i, true);
+          } else {
+            // 더 큰 천체와 부딪힘 -> 탄성 반발 (질량 손실 및 안전 튕겨나감)
+            const angle = Math.atan2(player.y - p.y, player.x - p.x);
+            player.x += Math.cos(angle) * 28;
+            player.y += Math.sin(angle) * 28;
+
+            if (activeAbility.type !== 'shield' && player.invulnTimer <= 0) {
+              player.radius = Math.max(12, player.radius - 2.2);
+              player.invulnTimer = 1.0;
+              playSound('bounce');
+              createParticles(player.x, player.y, '#f43f5e', 10);
+              scienceTicker.textContent = '⚠️ 더 큰 천체의 강한 중력장에 부딪혀 일부 질량이 떨어져 나갔습니다!';
+            } else {
+              playSound('eat');
+              scienceTicker.textContent = '🛡️ 자기권 보호막이 거대 천체와의 충돌 충격을 막아냈습니다!';
+            }
+          }
+        }
+      }
+
+      // 파티클 및 충격파 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += 320 * dt;
+        sw.alpha -= 1.4 * dt;
+        if (sw.alpha <= 0) shockwaves.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawCelestial(x, y, radius, lightColor, darkColor, emoji, hasRing, isPlayer = false) {
+      ctx.save();
+
+      // 후광 효과
+      const glow = ctx.createRadialGradient(x, y, radius * 0.6, x, y, radius * 1.45);
+      glow.addColorStop(0, isPlayer ? 'rgba(216, 180, 254, 0.35)' : 'rgba(139, 92, 246, 0.15)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 행성 본체
+      const grad = ctx.createRadialGradient(
+        x - radius * 0.3,
+        y - radius * 0.3,
+        radius * 0.15,
+        x,
+        y,
+        radius
+      );
+      grad.addColorStop(0, lightColor);
+      grad.addColorStop(1, darkColor);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 행성 고리
+      if (hasRing) {
+        ctx.strokeStyle = isPlayer ? 'rgba(240, 171, 252, 0.85)' : 'rgba(253, 186, 116, 0.65)';
+        ctx.lineWidth = Math.max(2, radius * 0.12);
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius * 1.65, radius * 0.42, -0.32, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 이모지 문양
+      ctx.font = `${Math.max(12, Math.round(radius * 0.95))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, x, y + 1);
+
+      // 보호막 표시
+      if (isPlayer && activeAbility.type === 'shield') {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      // 어둡고 보라보라한 우주 배경
+      const bgGrad = ctx.createRadialGradient(400, 250, 40, 400, 250, 520);
+      bgGrad.addColorStop(0, '#220a4a');
+      bgGrad.addColorStop(0.55, '#12052b');
+      bgGrad.addColorStop(1, '#070214');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 반짝이는 별 그리기
+      stars.forEach(s => {
+        s.alpha += s.twinkle;
+        if (s.alpha > 1 || s.alpha < 0.25) s.twinkle *= -1;
+        ctx.fillStyle = `rgba(243, 232, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 중력파 충격파
+      shockwaves.forEach(sw => {
+        ctx.strokeStyle = `rgba(232, 121, 249, ${sw.alpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // 다른 천체 그리기
+      planets.forEach(p => {
+        const hasRing = p.type.id === 'gas_giant';
+        drawCelestial(p.x, p.y, p.radius, p.type.light, p.type.dark, p.type.emoji, hasRing, false);
+
+        // 먹을 수 있는지 직관적 테두리 표시
+        ctx.strokeStyle = p.radius <= player.radius * 1.03 ? 'rgba(74, 222, 128, 0.5)' : 'rgba(248, 113, 113, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // 플레이어 행성 그리기 (무적 깜빡임 반영)
+      if (!(player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0)) {
+        drawCelestial(
+          player.x,
+          player.y,
+          player.radius,
+          playerCustom.lightColor,
+          playerCustom.darkColor,
+          playerCustom.emoji,
+          playerCustom.hasRing,
+          true
+        );
+      }
+
+      // 파티클 효과
+      particles.forEach(pt => {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function gameLoop(timestamp) {
+      if (!isRunning) return;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+
+      if (isRunning) {
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // 초기 배경 렌더링
+    initStars();
+    draw();
+  </script>
+</body>
+</html>

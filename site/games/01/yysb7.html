@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>열차 개척자: 역학적 에너지 전환의 궤적</title>
+  <style>
+    :root {
+      --bg-dawn-top: #141b33;
+      --bg-dawn-mid: #3a3d6b;
+      --bg-dawn-bot: #d48c70;
+      --panel-bg: rgba(15, 20, 38, 0.85);
+      --panel-border: rgba(145, 195, 255, 0.35);
+      --accent-gold: #ffd166;
+      --accent-cyan: #4cc9f0;
+      --accent-pink: #f72585;
+      --accent-green: #06d6a0;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      background: #0b0f19;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #game-container {
+      width: 820px;
+      max-width: 100vw;
+      height: 680px;
+      background: linear-gradient(180deg, var(--bg-dawn-top) 0%, var(--bg-dawn-mid) 52%, var(--bg-dawn-bot) 100%);
+      border: 2px solid var(--panel-border);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dawn-stars {
+      position: absolute;
+      top: 15px;
+      left: 30px;
+      right: 30px;
+      height: 120px;
+      background-image: radial-gradient(2px 2px at 40px 30px, #fff, transparent),
+                        radial-gradient(1.5px 1.5px at 150px 70px, #bde0fe, transparent),
+                        radial-gradient(2px 2px at 320px 25px, #fff, transparent),
+                        radial-gradient(1.5px 1.5px at 510px 60px, #ffd166, transparent),
+                        radial-gradient(2px 2px at 690px 35px, #fff, transparent);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+
+    .dawn-sun {
+      position: absolute;
+      bottom: 195px;
+      right: 110px;
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff3b0 10%, #ff9f1c 60%, transparent 75%);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    /* 시작 화면 */
+    #start-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 16, 33, 0.93);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .game-badge {
+      background: rgba(76, 201, 240, 0.15);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    #start-screen h1 {
+      font-size: 30px;
+      color: var(--accent-gold);
+      text-shadow: 0 0 18px rgba(255, 209, 102, 0.45);
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .char-select-wrap {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    .char-card {
+      width: 225px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 2px solid #475569;
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .char-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-cyan);
+    }
+
+    .char-card.selected {
+      border-color: var(--accent-gold);
+      background: rgba(255, 209, 102, 0.14);
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.35);
+    }
+
+    .char-portrait-frame {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 35%, #2b3554 0%, #111626 100%);
+      border: 2px solid rgba(255, 209, 102, 0.65);
+      overflow: hidden;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .char-name {
+      font-size: 17px;
+      font-weight: bold;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .char-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .science-tip-box {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+      max-width: 650px;
+      margin-bottom: 18px;
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ffd166 0%, #f77f00 100%);
+      color: #111827;
+      border: none;
+      padding: 12px 36px;
+      font-size: 17px;
+      font-weight: bold;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(247, 127, 0, 0.45);
+      transition: transform 0.15s;
+    }
+
+    .btn-primary:hover {
+      transform: scale(1.04);
+    }
+
+    /* 상단 HUD */
+    #top-hud {
+      padding: 14px 20px 10px;
+      background: linear-gradient(180deg, rgba(10, 14, 28, 0.9) 0%, rgba(10, 14, 28, 0.45) 100%);
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .boss-info {
+      width: 63%;
+    }
+
+    .boss-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .boss-name {
+      font-size: 17px;
+      font-weight: bold;
+      color: #ffccd5;
+    }
+
+    .boss-stage-tag {
+      font-size: 12px;
+      background: rgba(247, 37, 133, 0.25);
+      border: 1px solid var(--accent-pink);
+      padding: 2px 8px;
+      border-radius: 8px;
+      color: #ff8fa3;
+    }
+
+    .bar-wrap {
+      margin-bottom: 6px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    .progress-bg {
+      width: 100%;
+      height: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .progress-fill-hp {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef233c, #ff758f);
+      transition: width 0.35s ease;
+    }
+
+    .progress-fill-shield {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #4cc9f0, #4361ee);
+      transition: width 0.35s ease;
+    }
+
+    .physics-monitor {
+      width: 34%;
+      background: var(--panel-bg);
+      border: 1px solid var(--accent-cyan);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .physics-monitor-title {
+      color: var(--accent-cyan);
+      font-weight: bold;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .formula-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 2px;
+      color: #e2e8f0;
+    }
+
+    .formula-highlight {
+      color: var(--accent-gold);
+      font-weight: bold;
+    }
+
+    /* 중앙 전투 무대 */
+    #battle-arena {
+      flex: 1;
+      position: relative;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #turn-tracker {
+      width: 162px;
+      background: rgba(11, 15, 29, 0.8);
+      border-right: 1px solid var(--panel-border);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .tracker-header {
+      font-size: 12px;
+      color: var(--accent-gold);
+      font-weight: bold;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: 5px;
+    }
+
+    .turn-slot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid transparent;
+      font-size: 12px;
+      transition: all 0.25s;
+    }
+
+    .turn-slot.active-player {
+      border-color: var(--accent-cyan);
+      background: rgba(76, 201, 240, 0.22);
+      box-shadow: 0 0 10px rgba(76, 201, 240, 0.25);
+    }
+
+    .turn-slot.active-boss {
+      border-color: var(--accent-pink);
+      background: rgba(247, 37, 133, 0.22);
+      box-shadow: 0 0 10px rgba(247, 37, 133, 0.25);
+    }
+
+    .mini-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid var(--accent-gold);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .debuff-box {
+      margin-top: auto;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 11px;
+    }
+
+    .debuff-title {
+      color: #fca5a5;
+      font-weight: bold;
+      margin-bottom: 3px;
+    }
+
+    #stage-canvas-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hill-slope {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 230px;
+      background: linear-gradient(180deg, #2b2d42 0%, #1a1c2c 100%);
+      clip-path: polygon(0 18%, 48% 82%, 100% 82%, 100% 100%, 0% 100%);
+      border-top: 3px solid #8d99ae;
+    }
+
+    .height-ruler {
+      position: absolute;
+      left: 24px;
+      bottom: 42px;
+      height: 155px;
+      border-left: 2px dashed rgba(255, 209, 102, 0.6);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-left: 6px;
+      font-size: 11px;
+      color: var(--accent-gold);
+    }
+
+    /* 개척자 아바타 고정 프레임 */
+    #player-actor {
+      position: absolute;
+      left: 70px;
+      bottom: 185px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: left 0.45s cubic-bezier(0.45, 0.05, 0.55, 0.95),
+                  bottom 0.45s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+      z-index: 6;
+    }
+
+    .actor-aura {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(76, 201, 240, 0.5) 0%, transparent 70%);
+      top: -4px;
+      z-index: -1;
+    }
+
+    .actor-aura.supercharged {
+      background: radial-gradient(circle, rgba(255, 209, 102, 0.9) 0%, rgba(247, 37, 133, 0.45) 60%, transparent 75%);
+      transform: scale(1.38);
+    }
+
+    .actor-sprite-box {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 30%, #2d3748 0%, #0f172a 100%);
+      border: 2.5px solid var(--accent-gold);
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .actor-tag {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--accent-cyan);
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      margin-top: 4px;
+      white-space: nowrap;
+    }
+
+    #boss-actor {
+      position: absolute;
+      right: 65px;
+      bottom: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 6;
+      transition: transform 0.15s;
+    }
+
+    .boss-shield-ring {
+      position: absolute;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 3px solid var(--accent-cyan);
+      box-shadow: 0 0 18px rgba(76, 201, 240, 0.65), inset 0 0 12px rgba(76, 201, 240, 0.35);
+      top: -6px;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .boss-shield-ring.broken {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+
+    .boss-sprite {
+      font-size: 62px;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.7));
+    }
+
+    #battle-log {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 92%;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      text-align: center;
+      color: #f8fafc;
+      z-index: 8;
+    }
+
+    /* 하단 패널 */
+    #bottom-deck {
+      height: 215px;
+      background: rgba(10, 14, 28, 0.94);
+      border-top: 2px solid var(--panel-border);
+      padding: 12px 18px;
+      display: flex;
+      gap: 16px;
+      align-items: stretch;
+      z-index: 12;
+    }
+
+    .energy-status-panel {
+      width: 225px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .energy-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .energy-gauge-outer {
+      width: 100%;
+      height: 16px;
+      background: #0f172a;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      overflow: hidden;
+      position: relative;
+      margin: 4px 0;
+    }
+
+    .energy-gauge-fill {
+      height: 100%;
+      width: 25%;
+      background: linear-gradient(90deg, #06d6a0, #4cc9f0, #ffd166);
+      transition: width 0.3s ease;
+    }
+
+    .marker-150 {
+      position: absolute;
+      left: 75%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ef4444;
+    }
+
+    .param-badges {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .param-pill {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+
+    .player-hp-row {
+      font-size: 12px;
+      color: #a7f3d0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .cards-container {
+      flex: 1;
+      display: flex;
+      gap: 12px;
+    }
+
+    .skill-card {
+      flex: 1;
+      background: linear-gradient(160deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+      border: 2px solid #475569;
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+      position: relative;
+    }
+
+    .skill-card:hover:not(.disabled) {
+      transform: translateY(-5px);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 8px 18px rgba(76, 201, 240, 0.25);
+    }
+
+    .skill-card.super-attack {
+      border-color: var(--accent-gold);
+      background: linear-gradient(160deg, rgba(120, 53, 15, 0.55) 0%, rgba(15, 23, 42, 0.98) 100%);
+      box-shadow: 0 0 18px rgba(255, 209, 102, 0.35);
+    }
+
+    .skill-card.disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-icon {
+      font-size: 24px;
+    }
+
+    .card-cost {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(76, 201, 240, 0.2);
+      color: var(--accent-cyan);
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: bold;
+      color: #fff;
+      margin: 4px 0 2px;
+    }
+
+    .card-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.38;
+    }
+
+    .card-prob {
+      font-size: 11px;
+      color: var(--accent-gold);
+      font-weight: bold;
+      margin-top: 4px;
+    }
+
+    #result-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 26, 0.92);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 30px;
+      text-align: center;
+    }
+
+    #result-modal h2 {
+      font-size: 30px;
+      margin-bottom: 10px;
+    }
+
+    .shake {
+      animation: shakeAnim 0.35s ease;
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-5px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div class="dawn-stars"></div>
+    <div class="dawn-sun"></div>
+
+    <!-- 1. 시작 화면 -->
+    <div id="start-screen">
+      <div class="game-badge">중학교 과학 · 역학적 에너지 전환 프로젝트</div>
+      <h1>열차 개척자: 역학적 에너지 전환의 궤적</h1>
+      <p class="subtitle">
+        새벽 여명 아래 나타난 보스의 방어막을 <strong>위치에너지(Ep = 9.8mh)</strong>와<br />
+        <strong>운동에너지(Ek)</strong> 전환 원리로 격파할 개척자를 선택하세요!
+      </p>
+
+      <div class="char-select-wrap">
+        <div class="char-card selected" id="select-caelus" onclick="selectTrailblazer('caelus')">
+          <div class="char-portrait-frame" id="portrait-caelus"></div>
+          <div class="char-name">카일루스 (남자 개척자)</div>
+          <div class="char-desc">은하 열차의 개척자 · 은회색 단발 & 금빛 눈동자</div>
+        </div>
+
+        <div class="char-card" id="select-stelle" onclick="selectTrailblazer('stelle')">
+          <div class="char-portrait-frame" id="portrait-stelle"></div>
+          <div class="char-name">스텔레 (여자 개척자)</div>
+          <div class="char-desc">은하 열차의 개척자 · 은회색 장발 & 금빛 눈동자</div>
+        </div>
+      </div>
+
+      <div class="science-tip-box">
+        <strong>📘 핵심 과학 규칙 요약</strong><br />
+        • <strong>위치에너지 전환:</strong> 높이(h)와 질량(m)을 조절하고 <b>고도 상승</b>으로 에너지를 모읍니다.<br />
+        • <strong>약점 격파:</strong> 방출 운동에너지(Ek)가 보스 방어막 수치(J) 이상이면 방어막이 파괴됩니다.<br />
+        • <strong>마찰과 공기 저항:</strong> 에너지 150p 이상 또는 무작위 턴에 <b>마찰 디버프(최대 3중첩, 3턴)</b>가 걸려 매 턴 에너지가 열에너지로 전환되어 5p씩 손실됩니다.
+      </div>
+
+      <button class="btn-primary" onclick="startGame()">개척 임무 시작하기</button>
+    </div>
+
+    <!-- 2. 상단 보스 HUD -->
+    <div id="top-hud">
+      <div class="boss-info">
+        <div class="boss-title-row">
+          <span class="boss-name" id="boss-name-text">👾 파멸의 선봉 · 종말의 괴수</span>
+          <span class="boss-stage-tag" id="boss-status-tag">방어막 활성 (약점 보호 중)</span>
+        </div>
+
+        <div class="bar-wrap">
+          <div class="bar-label">
+            <span>보스 체력 (HP)</span>
+            <span id="boss-hp-text">100% (1000 / 1000)</span>
+          </div>
+          <div class="progress-bg">
+            <div class="progress-fill-hp" id="boss-hp-bar"></div>
+          </div>
+        </div>
+
+        <div class="bar-wrap" style="margin-bottom: 0;">
+          <div class="bar-label">
+            <span style="color: #7dd3fc;">🎯 목표 운동에너지 방어막 (약점 격파 기준)</span>
+            <span id="boss-shield-text" style="color: #ffd166; font-weight: bold;">목표: 490 J</span>
+          </div>
+          <div class="progress-bg">
+            <div class="progress-fill-shield" id="boss-shield-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="physics-monitor">
+        <div class="physics-monitor-title">
+          <span>📐 실시간 역학 계산기</span>
+          <span>g = 9.8 m/s²</span>
+        </div>
+        <div class="formula-row">
+          <span>기준 위치에너지 (9.8mh):</span>
+          <span id="calc-ep">98.0 J</span>
+        </div>
+        <div class="formula-row">
+          <span>전환 예상 운동에너지:</span>
+          <span class="formula-highlight" id="calc-ek">245.0 J</span>
+        </div>
+        <div class="formula-row">
+          <span>방어막 격파 판정:</span>
+          <span id="calc-verdict" style="color: #fca5a5;">에너지 부족</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 중앙 전투 무대 -->
+    <div id="battle-arena">
+      <div id="turn-tracker">
+        <div class="tracker-header">⏳ 행동 서열 (Turn)</div>
+        <div class="turn-slot active-player" id="slot-player">
+          <div class="mini-avatar" id="tracker-player-avatar"></div>
+          <div>
+            <div style="font-weight: bold;" id="tracker-player-name">카일루스</div>
+            <div style="font-size: 10px; color: #7dd3fc;" id="tracker-player-state">현재 행동 턴</div>
+          </div>
+        </div>
+        <div class="turn-slot" id="slot-boss">
+          <div class="mini-avatar" style="border-color: #f72585; font-size: 17px; display:flex; align-items:center; justify-content:center;">👾</div>
+          <div>
+            <div style="font-weight: bold;">보스 몬스터</div>
+            <div style="font-size: 10px; color: #fda4af;" id="tracker-boss-state">대기 중</div>
+          </div>
+        </div>
+
+        <div class="debuff-box">
+          <div class="debuff-title">🔥 열에너지 손실 (마찰)</div>
+          <div id="debuff-status-text">상태 이상: 없음 (0스택)</div>
+          <div id="debuff-turn-text" style="color: #cbd5e1; margin-top: 2px;">남은 지속: 0턴</div>
+        </div>
+      </div>
+
+      <div id="stage-canvas-area">
+        <div id="battle-log">
+          새벽 여명이 밝아옵니다! 질량(m)과 높이(h)를 조합해 목표 운동에너지(490 J)를 돌파하세요.
+        </div>
+
+        <div class="height-ruler">
+          <span>▲ 최고 고도 (h)</span>
+          <span>중간 지점</span>
+          <span>▼ 기준면 (0m)</span>
+        </div>
+
+        <div class="hill-slope"></div>
+
+        <!-- 개척자 아바타 (프레임 안에 안전하게 고정) -->
+        <div id="player-actor">
+          <div class="actor-aura" id="player-aura"></div>
+          <div class="actor-sprite-box" id="player-sprite-box"></div>
+          <div class="actor-tag" id="player-height-tag">고도 h = 5m</div>
+        </div>
+
+        <!-- 보스 몬스터 -->
+        <div id="boss-actor">
+          <div class="boss-shield-ring" id="boss-shield-ring"></div>
+          <div class="boss-sprite">👾</div>
+          <div class="actor-tag" style="border-color: #f72585;" id="boss-shield-badge">방어막 490 J</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 하단 스킬 카드 3장 & 보유 에너지 표시창 -->
+    <div id="bottom-deck">
+      <div class="energy-status-panel">
+        <div>
+          <div class="energy-header">
+            <span>⚡ 보유 에너지</span>
+            <span id="energy-value-text" style="color: var(--accent-gold);">50 / 200 p</span>
+          </div>
+          <div class="energy-gauge-outer">
+            <div class="energy-gauge-fill" id="energy-gauge-fill"></div>
+            <div class="marker-150" title="150p 이상 시 마찰 디버프 자동 발동"></div>
+          </div>
+          <div style="font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between;">
+            <span>일반 소모: 50p</span>
+            <span style="color: #fca5a5;">150p↑ 마찰주의</span>
+          </div>
+        </div>
+
+        <div class="param-badges">
+          <div class="param-pill">
+            <div style="color: #94a3b8; font-size: 10px;">물체 질량 (m)</div>
+            <div style="font-weight: bold; color: #fff;" id="mass-display">2 kg</div>
+          </div>
+          <div class="param-pill">
+            <div style="color: #94a3b8; font-size: 10px;">현재 높이 (h)</div>
+            <div style="font-weight: bold; color: #7dd3fc;" id="height-display">5 m</div>
+          </div>
+        </div>
+
+        <div class="player-hp-row">
+          <span>🛡️ 개척자 내구도</span>
+          <span id="player-hp-text" style="font-weight: bold;">100 / 100</span>
+        </div>
+      </div>
+
+      <div class="cards-container">
+        <div class="skill-card" id="card-mass" onclick="useMassCard()">
+          <div>
+            <div class="card-top">
+              <span class="card-icon">🏋️</span>
+              <span class="card-cost">턴 소모 없음</span>
+            </div>
+            <div class="card-title">1. 질량 증가 (m 조절)</div>
+            <div class="card-desc">
+              개척자의 질량(m)을 조절하여 같은 높이에서 더 큰 중력 위치에너지를 확보합니다.
+            </div>
+          </div>
+          <div class="card-prob" id="card-mass-info">현재 2kg → 다음 5kg (최대 10kg)</div>
+        </div>
+
+        <div class="skill-card" id="card-height" onclick="useHeightCard()">
+          <div>
+            <div class="card-top">
+              <span class="card-icon">⛰️</span>
+              <span class="card-cost">위치에너지 충전</span>
+            </div>
+            <div class="card-title">2. 고도 상승 (높이 h ↑)</div>
+            <div class="card-desc">
+              언덕 위로 도약해 위치에너지를 충전합니다. 연속 시도할수록 성공 확률은 낮아지고 보상은 커집니다.
+            </div>
+          </div>
+          <div class="card-prob" id="card-height-prob">1단계 시도: 성공률 100% (+10p, h+5m)</div>
+        </div>
+
+        <div class="skill-card" id="card-attack" onclick="useDiveAttack()">
+          <div>
+            <div class="card-top">
+              <span class="card-icon">☄️</span>
+              <span class="card-cost" id="attack-cost-badge">소모 50p</span>
+            </div>
+            <div class="card-title" id="attack-card-title">3. 급강하 돌진 (Ek 방출)</div>
+            <div class="card-desc">
+              위치에너지를 운동에너지로 전환해 돌진! 에너지 200p 도달 시 <b>4배 강화 급강하 돌진</b> 발동!
+            </div>
+          </div>
+          <div class="card-prob" id="card-attack-info">예상 방출: 245 J (목표 490 J)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 결과 모달 -->
+    <div id="result-modal">
+      <h2 id="result-title">🎉 개척 임무 완수!</h2>
+      <p id="result-summary" style="max-width: 560px; line-height: 1.6; color: #e2e8f0; margin-bottom: 20px;"></p>
+      <div class="science-tip-box" id="result-science-review"></div>
+      <button class="btn-primary" onclick="resetGame()">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    function getTrailblazerSVG(type) {
+      if (type === 'caelus') {
+        return `
+          <svg viewBox="0 0 100 100" width="100%" height="100%" style="display:block;">
+            <defs>
+              <linearGradient id="cHair" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#475569"/>
+              </linearGradient>
+            </defs>
+            <path d="M22 96 Q26 70 50 70 Q74 70 78 96 Z" fill="#1e293b"/>
+            <path d="M38 71 L50 94 L62 71 Z" fill="#f8fafc"/>
+            <path d="M33 71 L40 95 M67 71 L60 95" stroke="#fbbf24" stroke-width="3" fill="none"/>
+            <rect x="44" y="58" width="12" height="13" rx="4" fill="#fed7aa"/>
+            <path d="M34 38 Q34 62 50 64 Q66 62 66 38 Z" fill="#ffedd5"/>
+            <ellipse cx="42" cy="48" rx="3.2" ry="2.4" fill="#d97706"/>
+            <ellipse cx="58" cy="48" rx="3.2" ry="2.4" fill="#d97706"/>
+            <circle cx="42.7" cy="47.2" r="1" fill="#fef08a"/>
+            <circle cx="58.7" cy="47.2" r="1" fill="#fef08a"/>
+            <path d="M28 44 Q27 18 50 17 Q73 18 72 44 L66 36 L60 45 L52 35 L45 46 L38 35 L32 44 Z" fill="url(#cHair)"/>
+          </svg>
+        `;
+      } else {
+        return `
+          <svg viewBox="0 0 100 100" width="100%" height="100%" style="display:block;">
+            <defs>
+              <linearGradient id="sHair" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e2e8f0"/>
+                <stop offset="100%" stop-color="#475569"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 38 Q18 74 23 96 L77 96 Q82 74 76 38 Z" fill="url(#sHair)"/>
+            <path d="M22 96 Q28 71 50 71 Q72 71 78 96 Z" fill="#0f172a"/>
+            <path d="M38 72 L50 94 L62 72 Z" fill="#ffffff"/>
+            <path d="M34 72 L41 96 M66 72 L59 96" stroke="#f59e0b" stroke-width="3" fill="none"/>
+            <rect x="45" y="59" width="10" height="13" rx="4" fill="#fed7aa"/>
+            <path d="M34 38 Q34 62 50 64 Q66 62 66 38 Z" fill="#ffedd5"/>
+            <ellipse cx="42" cy="48" rx="3.3" ry="2.6" fill="#d97706"/>
+            <ellipse cx="58" cy="48" rx="3.3" ry="2.6" fill="#d97706"/>
+            <circle cx="42.7" cy="47.2" r="1" fill="#fef08a"/>
+            <circle cx="58.7" cy="47.2" r="1" fill="#fef08a"/>
+            <path d="M27 42 Q28 16 50 16 Q72 16 73 42 L68 84 L62 46 L55 36 L48 47 L41 36 L35 46 L32 84 Z" fill="url(#sHair)"/>
+          </svg>
+        `;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('portrait-caelus').innerHTML = getTrailblazerSVG('caelus');
+      document.getElementById('portrait-stelle').innerHTML = getTrailblazerSVG('stelle');
+    });
+
+    let audioCtx = null;
+    function playTone(freq, type, duration, vol = 0.12) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const state = {
+      character: 'caelus',
+      isPlayerTurn: true,
+      isAnimating: false,
+      playerHp: 100,
+      maxPlayerHp: 100,
+      energy: 50,
+      maxEnergy: 200,
+      massLevels: [2, 5, 8, 10],
+      massIndex: 0,
+      height: 5,
+      climbStreak: 0,
+      debuffStacks: 0,
+      debuffTurns: 0,
+      bossStage: 1,
+      bossName: '파멸의 선봉 · 종말의 괴수',
+      bossHp: 1000,
+      bossMaxHp: 1000,
+      targetEnergyJ: 490,
+      shieldBroken: false
+    };
+
+    const CLIMB_STEPS = [
+      { prob: 100, gain: 10, hGain: 5, label: '1회 발동' },
+      { prob: 25,  gain: 25, hGain: 10, label: '2회 발동' },
+      { prob: 4,   gain: 30, hGain: 15, label: '3회 발동' },
+      { prob: 0.08, gain: 40, hGain: 25, label: '4회 발동' }
+    ];
+
+    const BOSS_LIST = [
+      { name: '👾 반물질 군단 · 중력 파수꾼', hp: 800, targetJ: 490 },
+      { name: '🐉 스텔라론 야수 · 궤도 포식자', hp: 1200, targetJ: 980 }
+    ];
+
+    function selectTrailblazer(charKey) {
+      playTone(520, 'sine', 0.12);
+      state.character = charKey;
+      document.getElementById('select-caelus').classList.toggle('selected', charKey === 'caelus');
+      document.getElementById('select-stelle').classList.toggle('selected', charKey === 'stelle');
+    }
+
+    function startGame() {
+      playTone(660, 'triangle', 0.25);
+      document.getElementById('start-screen').style.display = 'none';
+      const svgHTML = getTrailblazerSVG(state.character);
+      const name = state.character === 'caelus' ? '카일루스' : '스텔레';
+      document.getElementById('player-sprite-box').innerHTML = svgHTML;
+      document.getElementById('tracker-player-avatar').innerHTML = svgHTML;
+      document.getElementById('tracker-player-name').textContent = name;
+      setupBoss(0);
+      updateUI();
+    }
+
+    function setupBoss(index) {
+      const b = BOSS_LIST[index] || BOSS_LIST[0];
+      state.bossStage = index + 1;
+      state.bossName = b.name;
+      state.bossHp = b.hp;
+      state.bossMaxHp = b.hp;
+      state.targetEnergyJ = b.targetJ;
+      state.shieldBroken = false;
+    }
+
+    function calculatePredictedEk() {
+      const m = state.massLevels[state.massIndex];
+      const h = state.height;
+      const baseEp = 9.8 * m * h;
+      const energyMultiplier = state.energy >= 200 ? 4.0 : Math.max(1.0, state.energy / 50);
+      return Math.round(baseEp * energyMultiplier);
+    }
+
+    function updateUI() {
+      const m = state.massLevels[state.massIndex];
+      const nextM = state.massLevels[(state.massIndex + 1) % state.massLevels.length];
+      const h = state.height;
+      const baseEp = (9.8 * m * h).toFixed(1);
+      const predEk = calculatePredictedEk();
+
+      document.getElementById('boss-name-text').textContent = `${state.bossName} (Phase ${state.bossStage}/2)`;
+      const hpPct = Math.max(0, Math.round((state.bossHp / state.bossMaxHp) * 100));
+      document.getElementById('boss-hp-text').textContent = `${hpPct}% (${state.bossHp} / ${state.bossMaxHp})`;
+      document.getElementById('boss-hp-bar').style.width = `${hpPct}%`;
+
+      if (state.shieldBroken) {
+        document.getElementById('boss-status-tag').textContent = '💥 방어막 파괴됨! (직접 타격 가능)';
+        document.getElementById('boss-status-tag').style.borderColor = '#06d6a0';
+        document.getElementById('boss-status-tag').style.color = '#06d6a0';
+        document.getElementById('boss-shield-text').textContent = '방어막 격파 완료 (0 J)';
+        document.getElementById('boss-shield-bar').style.width = '0%';
+        document.getElementById('boss-shield-ring').classList.add('broken');
+        document.getElementById('boss-shield-badge').textContent = '방어막 파괴됨';
+      } else {
+        document.getElementById('boss-status-tag').textContent = '🛡️ 방어막 활성 (목표 Ek 필요)';
+        document.getElementById('boss-status-tag').style.borderColor = '#f72585';
+        document.getElementById('boss-status-tag').style.color = '#ff8fa3';
+        document.getElementById('boss-shield-text').textContent = `목표: ${state.targetEnergyJ} J`;
+        const shieldFill = Math.min(100, Math.round((predEk / state.targetEnergyJ) * 100));
+        document.getElementById('boss-shield-bar').style.width = `${shieldFill}%`;
+        document.getElementById('boss-shield-ring').classList.remove('broken');
+        document.getElementById('boss-shield-badge').textContent = `목표 ${state.targetEnergyJ} J`;
+      }
+
+      document.getElementById('calc-ep').textContent = `${baseEp} J`;
+      document.getElementById('calc-ek').textContent = `${predEk} J`;
+      const verdictEl = document.getElementById('calc-verdict');
+      if (state.shieldBroken) {
+        verdictEl.textContent = '약점 노출 (직접 피해)';
+        verdictEl.style.color = '#06d6a0';
+      } else if (predEk >= state.targetEnergyJ) {
+        verdictEl.textContent = '격파 가능! (목표 달성)';
+        verdictEl.style.color = '#06d6a0';
+      } else {
+        verdictEl.textContent = `${state.targetEnergyJ - predEk} J 부족`;
+        verdictEl.style.color = '#fca5a5';
+      }
+
+      document.getElementById('energy-value-text').textContent = `${state.energy} / ${state.maxEnergy} p`;
+      document.getElementById('energy-gauge-fill').style.width = `${(state.energy / state.maxEnergy) * 100}%`;
+      document.getElementById('mass-display').textContent = `${m} kg`;
+      document.getElementById('height-display').textContent = `${h} m`;
+      document.getElementById('player-height-tag').textContent = `고도 h = ${h}m (m=${m}kg)`;
+      document.getElementById('player-hp-text').textContent = `${state.playerHp} / ${state.maxPlayerHp}`;
+
+      if (!state.isAnimating) {
+        const visualBottom = Math.min(225, 130 + (h * 1.6));
+        const visualLeft = Math.max(45, 135 - (h * 1.2));
+        const actor = document.getElementById('player-actor');
+        actor.style.bottom = `${visualBottom}px`;
+        actor.style.left = `${visualLeft}px`;
+      }
+
+      const aura = document.getElementById('player-aura');
+      aura.classList.toggle('supercharged', state.energy >= 200);
+
+      const debuffText = document.getElementById('debuff-status-text');
+      const debuffTurn = document.getElementById('debuff-turn-text');
+      if (state.debuffStacks > 0 && state.debuffTurns > 0) {
+        debuffText.textContent = `바람/마찰 ${state.debuffStacks}스택 (-${state.debuffStacks * 5}p/턴)`;
+        debuffTurn.textContent = `남은 지속: ${state.debuffTurns}턴`;
+      } else {
+        debuffText.textContent = '상태 이상: 없음 (0스택)';
+        debuffTurn.textContent = '남은 지속: 0턴';
+      }
+
+      const slotP = document.getElementById('slot-player');
+      const slotB = document.getElementById('slot-boss');
+      if (state.isPlayerTurn) {
+        slotP.className = 'turn-slot active-player';
+        slotB.className = 'turn-slot';
+        document.getElementById('tracker-player-state').textContent = '현재 행동 턴';
+        document.getElementById('tracker-boss-state').textContent = '대기 중';
+      } else {
+        slotP.className = 'turn-slot';
+        slotB.className = 'turn-slot active-boss';
+        document.getElementById('tracker-player-state').textContent = '대기 중';
+        document.getElementById('tracker-boss-state').textContent = '반격 준비 중';
+      }
+
+      document.getElementById('card-mass-info').textContent = `현재 ${m}kg → 다음 ${nextM}kg (클릭 순환)`;
+
+      const stepIdx = Math.min(state.climbStreak, CLIMB_STEPS.length - 1);
+      const step = CLIMB_STEPS[stepIdx];
+      document.getElementById('card-height-prob').textContent =
+        `${step.label}: 성공률 ${step.prob}% (+${step.gain}p, h+${step.hGain}m)`;
+
+      const atkCard = document.getElementById('card-attack');
+      const atkTitle = document.getElementById('attack-card-title');
+      const atkBadge = document.getElementById('attack-cost-badge');
+      const atkInfo = document.getElementById('card-attack-info');
+
+      if (state.energy >= 200) {
+        atkCard.classList.add('super-attack');
+        atkTitle.textContent = '3. 🌟 강화 급강하 돌진 (4배!)';
+        atkBadge.textContent = '200p 전량 방출';
+        atkBadge.style.background = 'rgba(255, 209, 102, 0.3)';
+        atkBadge.style.color = '#ffd166';
+      } else {
+        atkCard.classList.remove('super-attack');
+        atkTitle.textContent = '3. 급강하 돌진 (Ek 방출)';
+        atkBadge.textContent = '소모 50p';
+        atkBadge.style.background = 'rgba(76, 201, 240, 0.2)';
+        atkBadge.style.color = '#4cc9f0';
+      }
+      atkInfo.textContent = `예상 운동에너지: ${predEk} J`;
+
+      const disableCards = !state.isPlayerTurn || state.isAnimating;
+      document.getElementById('card-mass').classList.toggle('disabled', disableCards);
+      document.getElementById('card-height').classList.toggle('disabled', disableCards || state.energy >= 200);
+      document.getElementById('card-attack').classList.toggle('disabled', disableCards || state.energy < 50);
+    }
+
+    function setLog(msg) {
+      document.getElementById('battle-log').innerHTML = msg;
+    }
+
+    function useMassCard() {
+      if (!state.isPlayerTurn || state.isAnimating) return;
+      playTone(440, 'triangle', 0.12);
+      state.massIndex = (state.massIndex + 1) % state.massLevels.length;
+      const newMass = state.massLevels[state.massIndex];
+      setLog(`🏋️ 개척자의 질량을 <b>${newMass} kg</b>으로 조정했습니다. (위치에너지 Ep = 9.8mh 재계산)`);
+      updateUI();
+    }
+
+    function useHeightCard() {
+      if (!state.isPlayerTurn || state.isAnimating || state.energy >= 200) return;
+
+      const stepIdx = Math.min(state.climbStreak, CLIMB_STEPS.length - 1);
+      const step = CLIMB_STEPS[stepIdx];
+      const roll = Math.random() * 100;
+
+      if (roll <= step.prob) {
+        playTone(587.33, 'sine', 0.2);
+        setTimeout(() => playTone(880, 'sine', 0.22), 90);
+        state.energy = Math.min(state.maxEnergy, state.energy + step.gain);
+        state.height = Math.min(60, state.height + step.hGain);
+        state.climbStreak++;
+
+        let extraMsg = '';
+        if (state.energy >= 200) {
+          extraMsg = ' <span style="color:#ffd166;">⚡ 최대 에너지 200p 달성! [강화 급강하 돌진] 활성화!</span>';
+        }
+        setLog(`⛰️ <b>고도 상승 성공!</b> (확률 ${step.prob}%) 높이 +${step.hGain}m, 에너지 <b>+${step.gain}p</b> 충전!${extraMsg}`);
+        updateUI();
+      } else {
+        playTone(220, 'sawtooth', 0.28);
+        state.climbStreak = 0;
+        setLog(`💨 <b>고도 상승 실패!</b> (성공률 ${step.prob}% 미달) 경사에서 미끄러져 연속 충전이 초기화되고 턴이 넘어갑니다.`);
+        updateUI();
+        endPlayerTurn();
+      }
+    }
+
+    function useDiveAttack() {
+      if (!state.isPlayerTurn || state.isAnimating || state.energy < 50) return;
+
+      state.isAnimating = true;
+      const isSuper = state.energy >= 200;
+      const releasedEk = calculatePredictedEk();
+
+      if (isSuper) {
+        state.energy = 0;
+      } else {
+        state.energy = Math.max(0, state.energy - 50);
+      }
+      state.climbStreak = 0;
+      updateUI();
+
+      playTone(320, 'sawtooth', 0.15);
+      setTimeout(() => playTone(160, 'square', 0.35, 0.18), 260);
+
+      const actor = document.getElementById('player-actor');
+      const bossActor = document.getElementById('boss-actor');
+
+      actor.style.bottom = '52px';
+      actor.style.left = '430px';
+
+      setTimeout(() => {
+        bossActor.classList.add('shake');
+        let logMsg = '';
+
+        if (!state.shieldBroken) {
+          if (releasedEk >= state.targetEnergyJ) {
+            state.shieldBroken = true;
+            const overflowDamage = Math.max(150, releasedEk - state.targetEnergyJ + 200);
+            state.bossHp = Math.max(0, state.bossHp - overflowDamage);
+            logMsg = `💥 <b>약점 격파 성공!</b> 방출 운동에너지 <b>${releasedEk} J</b> ≥ 목표 ${state.targetEnergyJ} J! 보스 방어막이 파괴되며 <b>${overflowDamage}</b> 피해를 입혔습니다!`;
+          } else {
+            const chipDamage = Math.round(releasedEk * 0.15);
+            state.bossHp = Math.max(0, state.bossHp - chipDamage);
+            logMsg = `🛡️ <b>방어막 격파 실패!</b> 방출 에너지(${releasedEk} J)가 목표(${state.targetEnergyJ} J)에 못 미쳐 <b>${chipDamage}</b>의 미미한 피해만 입혔습니다.`;
+          }
+        } else {
+          const directDamage = isSuper ? releasedEk : Math.round(releasedEk * 0.85);
+          state.bossHp = Math.max(0, state.bossHp - directDamage);
+          logMsg = isSuper
+            ? `🌟 <b>[4배 강화 급강하 돌진] 작렬!</b> 모든 위치에너지가 <b>${directDamage}</b>의 폭발적 운동에너지 피해로 전환되었습니다!`
+            : `☄️ <b>급강하 돌진 명중!</b> 전환된 운동에너지로 약점이 노출된 보스에게 <b>${directDamage}</b> 피해를 입혔습니다!`;
+        }
+
+        state.height = 5;
+        setLog(logMsg);
+
+        setTimeout(() => {
+          bossActor.classList.remove('shake');
+          state.isAnimating = false;
+          updateUI();
+
+          if (state.bossHp <= 0) {
+            handleBossDefeated();
+          } else {
+            endPlayerTurn();
+          }
+        }, 450);
+      }, 460);
+    }
+
+    function handleBossDefeated() {
+      playTone(523.25, 'sine', 0.18);
+      setTimeout(() => playTone(659.25, 'sine', 0.18), 150);
+      setTimeout(() => playTone(783.99, 'sine', 0.35), 300);
+
+      if (state.bossStage < BOSS_LIST.length) {
+        setupBoss(state.bossStage);
+        state.isPlayerTurn = true;
+        setLog(`🎊 1단계 보스 격파! 더 강력한 <b>${state.bossName}</b>(목표 ${state.targetEnergyJ} J)가 등장했습니다!`);
+        updateUI();
+      } else {
+        showResult(true);
+      }
+    }
+
+    function endPlayerTurn() {
+      state.isPlayerTurn = false;
+      updateUI();
+
+      setTimeout(() => {
+        if (state.bossHp <= 0) return;
+
+        const bossDmg = state.shieldBroken ? 12 : 18;
+        state.playerHp = Math.max(0, state.playerHp - bossDmg);
+        playTone(140, 'sawtooth', 0.25);
+
+        const actor = document.getElementById('player-actor');
+        actor.classList.add('shake');
+        setTimeout(() => actor.classList.remove('shake'), 350);
+
+        if (state.playerHp <= 0) {
+          updateUI();
+          showResult(false);
+          return;
+        }
+
+        startPlayerTurn(bossDmg);
+      }, 950);
+    }
+
+    function startPlayerTurn(prevBossDmg) {
+      state.isPlayerTurn = true;
+      let turnNotices = [`👾 보스의 반격으로 내구도가 <b>-${prevBossDmg}</b> 감소했습니다.`];
+
+      if (state.debuffTurns > 0) {
+        state.debuffTurns--;
+        if (state.debuffTurns === 0) {
+          state.debuffStacks = 0;
+          turnNotices.push('✨ 바람 저항 및 마찰 구간이 사라졌습니다.');
+        }
+      }
+
+      if (state.energy >= 150) {
+        applyFrictionDebuff();
+        turnNotices.push(`⚠️ 에너지 150p 이상 감지! 공기 저항 중첩(현재 ${state.debuffStacks}스택)`);
+      } else if (Math.random() < 0.35) {
+        applyFrictionDebuff();
+        turnNotices.push(`🌪️ 돌발 바람 저항 발생! (${state.debuffStacks}스택, ${state.debuffTurns}턴 지속)`);
+      }
+
+      if (state.debuffStacks > 0 && state.debuffTurns > 0) {
+        const loss = state.debuffStacks * 5;
+        state.energy = Math.max(0, state.energy - loss);
+        turnNotices.push(`🔥 마찰로 역학적 에너지 <b>-${loss}p</b>가 열에너지로 전환되어 손실되었습니다.`);
+      }
+
+      setLog(turnNotices.join(' '));
+      updateUI();
+    }
+
+    function applyFrictionDebuff() {
+      state.debuffStacks = Math.min(3, state.debuffStacks + 1);
+      const randomDuration = Math.floor(Math.random() * 3) + 1;
+      state.debuffTurns = Math.min(3, Math.max(state.debuffTurns, randomDuration));
+    }
+
+    function showResult(isVictory) {
+      const modal = document.getElementById('result-modal');
+      const title = document.getElementById('result-title');
+      const summary = document.getElementById('result-summary');
+      const review = document.getElementById('result-science-review');
+
+      modal.style.display = 'flex';
+      if (isVictory) {
+        title.textContent = '🎉 개척 승리! 역학적 에너지 마스터';
+        title.style.color = '#ffd166';
+        summary.textContent = '모든 보스의 방어막을 정확한 운동에너지 수치로 격파하고 임무를 완수했습니다!';
+      } else {
+        title.textContent = '💫 개척자 행동 불능';
+        title.style.color = '#ff758f';
+        summary.textContent = '보스의 반격에 내구도가 모두 소진되었습니다. 마찰 손실을 계산해 다시 도전해 보세요!';
+      }
+
+      review.innerHTML = `
+        <strong>🔬 오늘의 핵심 과학 정리</strong><br />
+        1. <strong>중력에 의한 위치에너지(Ep = 9.8mh):</strong> 물체의 질량(m)과 기준면으로부터의 높이(h)에 비례합니다.<br />
+        2. <strong>역학적 에너지 전환:</strong> 높은 언덕에서 아래로 내려올 때 위치에너지가 감소한 만큼 <strong>운동에너지(Ek = ½mv²)</strong>가 증가합니다.<br />
+        3. <strong>에너지 보존과 열에너지 전환:</strong> 공기 저항이나 마찰이 있으면 역학적 에너지의 일부가 <strong>열에너지</strong>로 전환되어 운동에너지가 줄어듭니다.
+      `;
+    }
+
+    function resetGame() {
+      playTone(520, 'sine', 0.15);
+      state.isPlayerTurn = true;
+      state.isAnimating = false;
+      state.playerHp = 100;
+      state.energy = 50;
+      state.massIndex = 0;
+      state.height = 5;
+      state.climbStreak = 0;
+      state.debuffStacks = 0;
+      state.debuffTurns = 0;
+      document.getElementById('result-modal').style.display = 'none';
+      setupBoss(0);
+      setLog('새로운 개척이 시작되었습니다! 질량(m)과 높이(h)를 조합해 보스의 방어막을 격파하세요.');
+      updateUI();
+    }
+  </script>
+</body>
+</html>

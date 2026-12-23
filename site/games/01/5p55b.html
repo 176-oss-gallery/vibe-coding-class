@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoltCraft (볼트크래프트) - 2D 회로 시뮬레이터</title>
+  <style>
+    :root {
+      --bg-app: #121318;
+      --bg-panel: #191b22;
+      --bg-card: #222530;
+      --bg-canvas: #1a1c24;
+      --grid-minor: rgba(255, 255, 255, 0.045);
+      --grid-major: rgba(56, 189, 248, 0.13);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a3e635;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --border: #2e3342;
+      --wire-pos: #ff6b4a;
+      --wire-gnd: #4ade80;
+      --wire-neg: #60a5fa;
+    }
+
+    body.theme-pcb {
+      --bg-app: #0f1d17;
+      --bg-panel: #15271f;
+      --bg-card: #1d352a;
+      --bg-canvas: #152e22;
+      --grid-minor: rgba(167, 243, 208, 0.055);
+      --grid-major: rgba(52, 211, 153, 0.16);
+      --text-main: #ecfdf5;
+      --text-muted: #a7f3d0;
+      --accent: #34d399;
+      --accent-2: #fbbf24;
+      --border: #284739;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      overflow: hidden;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 22px 4px rgba(56, 189, 248, 0.25); }
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* 시작 화면 */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background:
+        radial-gradient(circle at 22% 20%, rgba(56, 189, 248, 0.18), transparent 50%),
+        radial-gradient(circle at 78% 75%, rgba(163, 230, 53, 0.14), transparent 50%),
+        var(--bg-app);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      transition: opacity 0.25s ease;
+    }
+
+    #start-screen.hidden {
+      display: none;
+    }
+
+    .start-card {
+      max-width: 680px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      animation: fadeSlideIn 0.35s ease-out;
+    }
+
+    .start-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    .start-title {
+      margin: 0 0 8px 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .start-title span {
+      color: var(--accent);
+    }
+
+    .start-desc {
+      margin: 0 0 18px 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .concept-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 12px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .concept-box:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .concept-box strong {
+      display: block;
+      color: var(--accent-2);
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .safety-note {
+      background: rgba(251, 191, 36, 0.1);
+      border-left: 3px solid var(--warn);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-main);
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .start-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #06121c;
+      border: none;
+      padding: 11px 22px;
+      font-size: 14px;
+      font-weight: 800;
+      animation: pulseGlow 2.4s infinite;
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn.active-run {
+      background: #16a34a;
+      border-color: #4ade80;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+    }
+
+    .btn.danger {
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fca5a5;
+    }
+
+    /* 메인 앱 레이아웃 */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-width: 760px;
+    }
+
+    #top-bar {
+      height: 52px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .brand-mini {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--accent);
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .speed-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .speed-box input[type="range"] {
+      width: 68px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .mission-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .mission-pill .score { color: var(--accent-2); font-weight: 700; }
+    .mission-pill .budget { color: var(--warn); font-weight: 700; }
+
+    #workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 좌측 팔레트 */
+    #palette {
+      width: 196px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      padding: 6px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    .cat-tab {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 5px 2px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cat-tab.active {
+      background: var(--bg-card);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+
+    #palette-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .comp-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .comp-item:hover {
+      border-color: var(--accent);
+      transform: translateX(3px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .comp-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .comp-meta { min-width: 0; flex: 1; }
+    .comp-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .comp-sub { font-size: 10px; color: var(--text-muted); display: flex; justify-content: space-between; margin-top: 2px; }
+
+    .palette-hint {
+      padding: 8px;
+      font-size: 10px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      line-height: 1.4;
+    }
+
+    /* 중앙 캔버스 */
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+      background: var(--bg-canvas);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    #circuit-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .canvas-hud {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      background: rgba(18, 20, 26, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .canvas-hud span strong { color: var(--text-main); }
+
+    #alert-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(127, 29, 29, 0.94);
+      border: 1px solid #f87171;
+      color: #fef2f2;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+      z-index: 20;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+      animation: fadeSlideIn 0.2s ease-out;
+    }
+
+    #tooltip {
+      position: fixed;
+      z-index: 1500;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      max-width: 250px;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    #tooltip .tt-title { font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+    #tooltip .tt-kv { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+
+    /* 우측 속성 검사기 및 오실로스코프 */
+    #inspector {
+      width: 245px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .panel-header {
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--accent);
+    }
+
+    #inspector-body {
+      padding: 10px;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 12px;
+    }
+
+    .prop-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+      margin-bottom: 8px;
+      animation: fadeSlideIn 0.18s ease-out;
+    }
+
+    .prop-row { margin-bottom: 8px; }
+    .prop-row:last-child { margin-bottom: 0; }
+    .prop-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+    .prop-label strong { color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .prop-row input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .readout-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
+    .readout-cell { background: var(--bg-app); border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 11px; }
+    .readout-cell span { display: block; color: var(--text-muted); font-size: 10px; }
+    .readout-cell strong { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+
+    #scope-box {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px 10px 10px;
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    #scope-canvas {
+      width: 100%;
+      height: 112px;
+      background: #0c1017;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: block;
+      margin-top: 6px;
+    }
+
+    .scope-legend { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+    .leg-v { color: #fb7185; font-weight: 700; }
+    .leg-i { color: #38bdf8; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <!-- 시작 화면 -->
+  <div id="start-screen">
+    <div class="start-card">
+      <div class="start-badge">⚡ 2D 인터랙티브 과학 시뮬레이터 · VoltCraft</div>
+      <h1 class="start-title">Volt<span>Craft</span> (볼트크래프트)</h1>
+      <p class="start-desc">
+        전압·전류·저항, <strong>옴의 법칙(V = I·R)</strong>, 그리고 <strong>키르히호프의 법칙(KCL·KVL)</strong>을
+        2D 애니메이션과 실시간 파형 계측기로 탐구하는 회로 시뮬레이터입니다.
+      </p>
+      <div class="concept-grid">
+        <div class="concept-box">
+          <strong>1. 옴의 법칙 & 전력</strong>
+          전압(V), 전류(I), 저항(R)과 소비전력(P = V·I)을 실시간으로 계산합니다.
+        </div>
+        <div class="concept-box">
+          <strong>2. 키르히호프 법칙</strong>
+          노드 전류 합(KCL)과 폐회로 전위 변화(KVL)를 반영해 전류를 분배합니다.
+        </div>
+        <div class="concept-box">
+          <strong>3. 2D 애니메이션 & 안전</strong>
+          전류 입자 이동, LED 발광, 모터 회전, 합선 스파크 및 안전 수칙을 보여줍니다.
+        </div>
+      </div>
+      <div class="safety-note">
+        <strong>안전 안내:</strong> 전원(+V)과 접지(GND)를 저항 없이 직접 연결하면 합선(쇼트)이 발생해 부품이 과열·손상될 수 있습니다. 실제 전기 실험에서는 보호 저항과 정격 전압을 준수하고 안전하게 다루세요.
+      </div>
+      <div class="start-actions">
+        <button id="btn-start-free" class="btn primary" type="button">▶ 자유 설계 모드 시작</button>
+        <button id="btn-start-mission" class="btn" type="button">🎯 미션 모드(1단계) 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 -->
+  <div id="app">
+    <header id="top-bar">
+      <div class="top-group">
+        <div class="brand-mini">⚡ VoltCraft</div>
+        <button id="btn-play" class="btn" type="button" title="시작/일시정지 (Space)">▶ 시작</button>
+        <button id="btn-step" class="btn" type="button" title="한 단계(Step) 진행">⏭ 단계</button>
+        <button id="btn-reset" class="btn danger" type="button" title="회로 초기화">↺ 초기화</button>
+        <div class="speed-box" title="시뮬레이션 배속 (0.1x ~ 10x)">
+          <span>배속</span>
+          <input id="speed-slider" type="range" min="0.1" max="10" step="0.1" value="1.0" />
+          <strong id="speed-val">1.0x</strong>
+        </div>
+      </div>
+
+      <div class="top-group">
+        <div class="mission-pill" id="mission-status">
+          <span id="mission-label">자유 모드</span>
+          <span class="budget" id="budget-display">예산: ₩500</span>
+          <span class="score" id="score-display">점수: 0</span>
+        </div>
+        <button id="btn-next-mission" class="btn" type="button" title="미션 전환">🎯 미션</button>
+        <button id="btn-theme" class="btn" type="button" title="테마 전환">🎨 PCB 테마</button>
+        <button id="btn-sound" class="btn" type="button" title="효과음 켜기/끄기">🔇 소리 OFF</button>
+      </div>
+    </header>
+
+    <div id="workspace">
+      <aside id="palette">
+        <div class="cat-tabs" id="cat-tabs">
+          <button class="cat-tab active" data-cat="ALL" type="button">전체</button>
+          <button class="cat-tab" data-cat="PWR" type="button">전원</button>
+          <button class="cat-tab" data-cat="PAS" type="button">수동</button>
+          <button class="cat-tab" data-cat="ACT" type="button">능동</button>
+          <button class="cat-tab" data-cat="LOG" type="button">논리</button>
+          <button class="cat-tab" data-cat="IO" type="button">입출력</button>
+        </div>
+        <div id="palette-list"></div>
+        <div class="palette-hint">
+          • 팔레트에서 <strong>드래그</strong>하거나 <strong>클릭</strong>해 배치<br/>
+          • 핀(●) 클릭으로 전선 연결 (90° 직각 배선)<br/>
+          • <strong>R</strong>: 회전 · <strong>Del</strong>: 삭제 · <strong>Space</strong>: 시작/정지
+        </div>
+      </aside>
+
+      <main id="canvas-wrap">
+        <div id="alert-banner"></div>
+        <canvas id="circuit-canvas"></canvas>
+        <div class="canvas-hud">
+          <span>줌: <strong id="zoom-val">100%</strong></span>
+          <span>부품: <strong id="comp-count">0</strong></span>
+          <span>전선: <strong id="wire-count">0</strong></span>
+          <span>휠: 줌 · 우클릭/Alt+드래그: 이동</span>
+        </div>
+      </main>
+
+      <aside id="inspector">
+        <div class="panel-header">
+          <span>속성 검사기 (Inspector)</span>
+          <span id="sel-type-badge" style="font-size:10px;color:var(--text-muted);">선택 없음</span>
+        </div>
+        <div id="inspector-body"></div>
+        <div id="scope-box">
+          <div class="panel-header" style="padding:0 0 4px 0;border:none;">
+            <span>오실로스코프 (실시간 파형)</span>
+            <span style="font-size:10px;color:var(--text-muted);">V & mA</span>
+          </div>
+          <canvas id="scope-canvas" width="224" height="112"></canvas>
+          <div class="scope-legend">
+            <span class="leg-v">― 전압 (V)</span>
+            <span class="leg-i">― 전류 (mA)</span>
+            <span id="scope-rms">V: 0.0V | I: 0.0mA</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 1. 사운드 엔진 (버튼 클릭 후 활성화)
+      // =========================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.humOsc = null;
+          this.humGain = null;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+          this.enabled = !this.enabled;
+          if (!this.enabled) this.stopHum();
+          return this.enabled;
+        }
+
+        ensureReady() {
+          if (!this.enabled || !this.ctx) return false;
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          return true;
+        }
+
+        playTone(freq = 640, dur = 0.045, type = "triangle", vol = 0.07) {
+          if (!this.ensureReady()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+
+        playSwitch() {
+          this.playTone(900, 0.03, "square", 0.045);
+          setTimeout(() => this.playTone(540, 0.03, "triangle", 0.045), 25);
+        }
+
+        playSpark() {
+          if (!this.ensureReady()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.25);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        }
+
+        updateHum(currentMag) {
+          if (!this.enabled || !this.ctx || currentMag < 0.005) {
+            this.stopHum();
+            return;
+          }
+          if (!this.humOsc) {
+            this.humOsc = this.ctx.createOscillator();
+            this.humGain = this.ctx.createGain();
+            this.humOsc.type = "sine";
+            this.humOsc.frequency.value = 120;
+            this.humGain.gain.value = 0.0001;
+            this.humOsc.connect(this.humGain);
+            this.humGain.connect(this.ctx.destination);
+            this.humOsc.start();
+          }
+          const targetVol = Math.min(0.022, currentMag * 0.018);
+          this.humGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.08);
+        }
+
+        stopHum() {
+          if (this.humGain && this.ctx) {
+            this.humGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================
+      // 2. 부품 카탈로그 & 미션
+      // =========================================================
+      const CATALOG = {
+        BATTERY: {
+          type: "BATTERY", cat: "PWR", name: "직류 배터리", symbol: "🔋", cost: 50, w: 60, h: 40,
+          desc: "일정한 직류 전압(V)을 공급하는 전원입니다.",
+          pins: [{ id: "p0", x: -30, y: 0, label: "+V" }, { id: "p1", x: 30, y: 0, label: "GND" }],
+          defaults: { voltage: 9, internalR: 0.5 }
+        },
+        FUNC_GEN: {
+          type: "FUNC_GEN", cat: "PWR", name: "함수 발생기", symbol: "〰️", cost: 90, w: 64, h: 44,
+          desc: "주파수(Hz)와 진폭(V)에 따라 주기적으로 변하는 교류 파형을 출력합니다.",
+          pins: [{ id: "p0", x: -32, y: 0, label: "OUT" }, { id: "p1", x: 32, y: 0, label: "GND" }],
+          defaults: { voltage: 5, freq: 1.5 }
+        },
+        RESISTOR: {
+          type: "RESISTOR", cat: "PAS", name: "저항 (R)", symbol: "🧱", cost: 20, w: 64, h: 32,
+          desc: "옴의 법칙(V = I·R)에 따라 전류를 제한하고 열(P = I²R)을 발생시킵니다.",
+          pins: [{ id: "p0", x: -32, y: 0, label: "A" }, { id: "p1", x: 32, y: 0, label: "B" }],
+          defaults: { resistance: 330 }
+        },
+        CAPACITOR: {
+          type: "CAPACITOR", cat: "PAS", name: "커패시터 (C)", symbol: "🪫", cost: 35, w: 56, h: 36,
+          desc: "전기장에 전하를 저장(Q = C·V)하며 전압 변동을 완충합니다.",
+          pins: [{ id: "p0", x: -28, y: 0, label: "+" }, { id: "p1", x: 28, y: 0, label: "-" }],
+          defaults: { capacitance: 100 }
+        },
+        INDUCTOR: {
+          type: "INDUCTOR", cat: "PAS", name: "인덕터 (L)", symbol: "🧲", cost: 40, w: 64, h: 34,
+          desc: "코일 자기장에 에너지를 저장하며 전류 변화를 억제합니다.",
+          pins: [{ id: "p0", x: -32, y: 0, label: "1" }, { id: "p1", x: 32, y: 0, label: "2" }],
+          defaults: { inductance: 50 }
+        },
+        TRANSISTOR: {
+          type: "TRANSISTOR", cat: "ACT", name: "NPN 트랜지스터", symbol: "🔺", cost: 60, w: 60, h: 46,
+          desc: "베이스(B) 신호로 컬렉터(C)-이미터(E) 전류를 제어하는 능동 소자입니다.",
+          pins: [
+            { id: "p0", x: -30, y: 0, label: "B" },
+            { id: "p1", x: 30, y: -14, label: "C" },
+            { id: "p2", x: 30, y: 14, label: "E" }
+          ],
+          defaults: { gain: 20 }
+        },
+        OPAMP: {
+          type: "OPAMP", cat: "ACT", name: "OP-AMP", symbol: "📐", cost: 75, w: 64, h: 48,
+          desc: "두 입력단(+, -)의 전위차를 증폭하여 출력(OUT)을 내보냅니다.",
+          pins: [
+            { id: "p0", x: -32, y: -12, label: "+" },
+            { id: "p1", x: -32, y: 12, label: "-" },
+            { id: "p2", x: 32, y: 0, label: "OUT" }
+          ],
+          defaults: { gain: 5 }
+        },
+        GATE_AND: {
+          type: "GATE_AND", cat: "LOG", name: "AND 게이트", symbol: "＆", cost: 45, w: 60, h: 40,
+          desc: "두 입력(A, B)이 모두 HIGH(≥2.5V)일 때 출력 Y가 HIGH(5V)가 됩니다.",
+          pins: [
+            { id: "p0", x: -30, y: -10, label: "A" },
+            { id: "p1", x: -30, y: 10, label: "B" },
+            { id: "p2", x: 30, y: 0, label: "Y" }
+          ],
+          defaults: {}
+        },
+        GATE_OR: {
+          type: "GATE_OR", cat: "LOG", name: "OR 게이트", symbol: "≥1", cost: 45, w: 60, h: 40,
+          desc: "두 입력(A, B) 중 하나 이상이 HIGH(≥2.5V)면 출력 Y가 HIGH(5V)가 됩니다.",
+          pins: [
+            { id: "p0", x: -30, y: -10, label: "A" },
+            { id: "p1", x: -30, y: 10, label: "B" },
+            { id: "p2", x: 30, y: 0, label: "Y" }
+          ],
+          defaults: {}
+        },
+        GATE_NOT: {
+          type: "GATE_NOT", cat: "LOG", name: "NOT 게이트", symbol: "¬", cost: 40, w: 56, h: 36,
+          desc: "입력 A를 반전하여 출력 Y로 내보냅니다.",
+          pins: [{ id: "p0", x: -28, y: 0, label: "A" }, { id: "p1", x: 28, y: 0, label: "Y" }],
+          defaults: {}
+        },
+        LED: {
+          type: "LED", cat: "IO", name: "LED 다이오드", symbol: "💡", cost: 25, w: 56, h: 36,
+          desc: "전류가 흐르면 빛을 냅니다. 과전류(35mA 초과) 시 소손되니 저항과 함께 쓰세요.",
+          pins: [{ id: "p0", x: -28, y: 0, label: "A+" }, { id: "p1", x: 28, y: 0, label: "K-" }],
+          defaults: { color: "#4ade80", resistance: 120 }
+        },
+        SWITCH: {
+          type: "SWITCH", cat: "IO", name: "스위치", symbol: "🎛️", cost: 20, w: 56, h: 34,
+          desc: "회로를 열거나(OPEN) 닫는(CLOSED) 개폐기입니다.",
+          pins: [{ id: "p0", x: -28, y: 0, label: "1" }, { id: "p1", x: 28, y: 0, label: "2" }],
+          defaults: { closed: true }
+        },
+        MOTOR: {
+          type: "MOTOR", cat: "IO", name: "직류 모터", symbol: "⚙️", cost: 55, w: 58, h: 40,
+          desc: "전류가 흐르면 회전하며 전기 에너지를 회전 에너지로 변환합니다.",
+          pins: [{ id: "p0", x: -29, y: 0, label: "M+" }, { id: "p1", x: 29, y: 0, label: "M-" }],
+          defaults: { resistance: 60, angle: 0 }
+        }
+      };
+
+      const MISSIONS = [
+        {
+          id: 0,
+          title: "자유 설계 모드",
+          goalTag: "자유 탐구",
+          desc: "부품을 배치하고 전선으로 연결해 옴의 법칙(V=IR)과 키르히호프 법칙을 관찰해 보세요.",
+          budget: 500
+        },
+        {
+          id: 1,
+          title: "미션 1: 안전한 LED 점등",
+          goalTag: "목표: LED 안전 점등",
+          desc: "배터리와 저항, LED를 연결해 LED를 타지 않게(전류 ≤ 35mA) 점등하세요.",
+          budget: 220,
+          check: (st) => {
+            const leds = st.components.filter(c => c.type === "LED" && !c.burned);
+            const bats = st.components.filter(c => c.type === "BATTERY" && !c.burned);
+            return leds.some(l => Math.abs(l.current) > 0.002 && Math.abs(l.current) <= 0.035) && bats.length > 0;
+          }
+        },
+        {
+          id: 2,
+          title: "미션 2: 병렬 분배 회로",
+          goalTag: "목표: 2개 LED 동시 점등",
+          desc: "전원 1개로 2개의 LED를 동시에 안전하게 점등해 KCL 전류 분배를 확인하세요.",
+          budget: 320,
+          check: (st) => {
+            const lit = st.components.filter(
+              c => c.type === "LED" && !c.burned && Math.abs(c.current) > 0.002 && Math.abs(c.current) <= 0.035
+            );
+            return lit.length >= 2;
+          }
+        }
+      ];
+
+      // =========================================================
+      // 3. 상태 및 2D 이펙트 파티클/리플
+      // =========================================================
+      const GRID_SIZE = 20;
+      const state = {
+        running: false,
+        speed: 1.0,
+        simTime: 0,
+        score: 0,
+        budget: 500,
+        missionIdx: 0,
+        missionCleared: false,
+        camX: 0,
+        camY: 0,
+        zoom: 1.0,
+        shakeTime: 0,
+        components: [],
+        wires: [],
+        particles: [], // { x, y, vx, vy, life, maxLife, color }
+        ripples: [],   // { x, y, r, maxR, color }
+        selectedCompId: null,
+        selectedWireId: null,
+        hoveredTarget: null,
+        draggingCompId: null,
+        dragOffset: { x: 0, y: 0 },
+        wiringFrom: null,
+        panning: false,
+        panStart: { x: 0, y: 0 },
+        mouseScreen: { x: 0, y: 0 },
+        mouseWorld: { x: 0, y: 0 },
+        scopeHistory: [],
+        nextId: 1
+      };
+
+      function spawnRipple(wx, wy, color = "#38bdf8") {
+        state.ripples.push({ x: wx, y: wy, r: 4, maxR: 32, color });
+      }
+
+      function spawnSparks(wx, wy, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 45 + Math.random() * 110;
+          state.particles.push({
+            x: wx,
+            y: wy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7,
+            color: i % 2 === 0 ? "#facc15" : "#fb7185"
+          });
+        }
+      }
+
+      // =========================================================
+      // 4. 좌표 및 90도 자동 배선
+      // =========================================================
+      const canvas = document.getElementById("circuit-canvas");
+      const ctx = canvas.getContext("2d");
+      const scopeCanvas = document.getElementById("scope-canvas");
+      const scopeCtx = scopeCanvas.getContext("2d");
+
+      function snap(val) {
+        return Math.round(val / GRID_SIZE) * GRID_SIZE;
+      }
+
+      function screenToWorld(sx, sy) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        return {
+          x: (sx - rect.left - cx) / state.zoom + state.camX,
+          y: (sy - rect.top - cy) / state.zoom + state.camY
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        let sx = (wx - state.camX) * state.zoom + cx;
+        let sy = (wy - state.camY) * state.zoom + cy;
+        if (state.shakeTime > 0) {
+          sx += (Math.random() - 0.5) * 8 * state.shakeTime;
+          sy += (Math.random() - 0.5) * 8 * state.shakeTime;
+        }
+        return { x: sx, y: sy };
+      }
+
+      function getPinWorldPos(comp, pinIdx) {
+        const spec = CATALOG[comp.type];
+        const p = spec.pins[pinIdx];
+        const rad = (comp.rot * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        return {
+          x: comp.x + (p.x * cos - p.y * sin),
+          y: comp.y + (p.x * sin + p.y * cos)
+        };
+      }
+
+      function computeOrthoRoute(p1, p2, ignoreCompIds = []) {
+        const midX = snap((p1.x + p2.x) / 2);
+        const pts = [
+          { x: p1.x, y: p1.y },
+          { x: midX, y: p1.y },
+          { x: midX, y: p2.y },
+          { x: p2.x, y: p2.y }
+        ];
+
+        const hitsBox = (a, b) => {
+          const minX = Math.min(a.x, b.x) - 6;
+          const maxX = Math.max(a.x, b.x) + 6;
+          const minY = Math.min(a.y, b.y) - 6;
+          const maxY = Math.max(a.y, b.y) + 6;
+          return state.components.some(c => {
+            if (ignoreCompIds.includes(c.id)) return false;
+            const spec = CATALOG[c.type];
+            const hw = spec.w / 2 + 12;
+            const hh = spec.h / 2 + 12;
+            return maxX >= c.x - hw && minX <= c.x + hw && maxY >= c.y - hh && minY <= c.y + hh;
+          });
+        };
+
+        if (hitsBox(pts[1], pts[2])) {
+          const detourY = snap(Math.max(p1.y, p2.y) + 60);
+          return [
+            { x: p1.x, y: p1.y },
+            { x: p1.x, y: detourY },
+            { x: p2.x, y: detourY },
+            { x: p2.x, y: p2.y }
+          ];
+        }
+
+        return pts.filter((pt, idx, arr) => {
+          if (idx === 0) return true;
+          return Math.hypot(pt.x - arr[idx - 1].x, pt.y - arr[idx - 1].y) > 0.5;
+        });
+      }
+
+      // =========================================================
+      // 5. 물리 연산 엔진 (옴의 법칙 & 키르히호프 KCL/KVL)
+      // =========================================================
+      function solveCircuit(dt) {
+        state.components.forEach(c => {
+          c.current = 0;
+          c.voltageDrop = 0;
+          c.power = 0;
+          c.pinV = {};
+        });
+        state.wires.forEach(w => {
+          w.current = 0;
+          w.voltage = 0;
+        });
+
+        const pinKeys = [];
+        const parent = new Map();
+        const find = (k) => {
+          if (parent.get(k) === k) return k;
+          const r = find(parent.get(k));
+          parent.set(k, r);
+          return r;
+        };
+        const union = (a, b) => {
+          const ra = find(a), rb = find(b);
+          if (ra !== rb) parent.set(ra, rb);
+        };
+
+        state.components.forEach(c => {
+          CATALOG[c.type].pins.forEach((_, idx) => {
+            const key = `${c.id}:${idx}`;
+            pinKeys.push(key);
+            parent.set(key, key);
+          });
+        });
+
+        state.wires.forEach(w => {
+          const kA = `${w.fromCompId}:${w.fromPinIdx}`;
+          const kB = `${w.toCompId}:${w.toPinIdx}`;
+          if (parent.has(kA) && parent.has(kB)) union(kA, kB);
+        });
+
+        state.components.forEach(c => {
+          if (!c.burned && c.type === "SWITCH" && c.props.closed) {
+            union(`${c.id}:0`, `${c.id}:1`);
+          }
+        });
+
+        const nodes = Array.from(new Set(pinKeys.map(k => find(k))));
+        const nodeIndex = new Map(nodes.map((n, i) => [n, i]));
+        const nodeV = new Array(nodes.length).fill(0);
+
+        const firstBat = state.components.find(c => c.type === "BATTERY" && !c.burned);
+        if (firstBat) {
+          const gndIdx = nodeIndex.get(find(`${firstBat.id}:1`));
+          if (gndIdx !== undefined) nodeV[gndIdx] = 0;
+        }
+
+        const getSourceVoltage = (comp) => {
+          if (comp.burned) return 0;
+          if (comp.type === "BATTERY") return Number(comp.props.voltage) || 0;
+          if (comp.type === "FUNC_GEN") {
+            const amp = Number(comp.props.voltage) || 0;
+            const freq = Number(comp.props.freq) || 1;
+            return amp * Math.sin(2 * Math.PI * freq * state.simTime);
+          }
+          return null;
+        };
+
+        const getPinVolt = (compId, pinIdx) => {
+          const idx = nodeIndex.get(find(`${compId}:${pinIdx}`));
+          return idx !== undefined ? nodeV[idx] : 0;
+        };
+
+        for (let iter = 0; iter < 120; iter++) {
+          state.components.forEach(c => {
+            if (c.burned) return;
+            const sv = getSourceVoltage(c);
+            if (sv !== null) {
+              const i0 = nodeIndex.get(find(`${c.id}:0`));
+              const i1 = nodeIndex.get(find(`${c.id}:1`));
+              if (i1 !== undefined) nodeV[i1] = 0;
+              if (i0 !== undefined) nodeV[i0] = sv;
+            }
+          });
+
+          const gSum = new Array(nodes.length).fill(0);
+          const iSum = new Array(nodes.length).fill(0);
+
+          state.components.forEach(c => {
+            if (c.burned) return;
+            let rVal = null;
+            if (c.type === "RESISTOR") rVal = Math.max(1, Number(c.props.resistance) || 100);
+            else if (c.type === "LED") rVal = Math.max(10, Number(c.props.resistance) || 120);
+            else if (c.type === "MOTOR") rVal = Math.max(5, Number(c.props.resistance) || 60);
+            else if (c.type === "CAPACITOR") rVal = 250;
+            else if (c.type === "INDUCTOR") rVal = 25;
+
+            if (rVal !== null) {
+              const i0 = nodeIndex.get(find(`${c.id}:0`));
+              const i1 = nodeIndex.get(find(`${c.id}:1`));
+              if (i0 !== undefined && i1 !== undefined && i0 !== i1) {
+                const g = 1 / rVal;
+                gSum[i0] += g;
+                gSum[i1] += g;
+                iSum[i0] += g * nodeV[i1];
+                iSum[i1] += g * nodeV[i0];
+              }
+            }
+          });
+
+          for (let idx = 0; idx < nodes.length; idx++) {
+            const isFixed = state.components.some(c => {
+              if (c.burned) return false;
+              const sv = getSourceVoltage(c);
+              if (sv === null) return false;
+              return nodeIndex.get(find(`${c.id}:0`)) === idx || nodeIndex.get(find(`${c.id}:1`)) === idx;
+            });
+            if (!isFixed && gSum[idx] > 0) {
+              nodeV[idx] = iSum[idx] / gSum[idx];
+            }
+          }
+        }
+
+        state.components.forEach(c => {
+          if (c.burned) return;
+          if (c.type === "GATE_AND") {
+            const outIdx = nodeIndex.get(find(`${c.id}:2`));
+            if (outIdx !== undefined) nodeV[outIdx] = (getPinVolt(c.id, 0) >= 2.5 && getPinVolt(c.id, 1) >= 2.5) ? 5 : 0;
+          } else if (c.type === "GATE_OR") {
+            const outIdx = nodeIndex.get(find(`${c.id}:2`));
+            if (outIdx !== undefined) nodeV[outIdx] = (getPinVolt(c.id, 0) >= 2.5 || getPinVolt(c.id, 1) >= 2.5) ? 5 : 0;
+          } else if (c.type === "GATE_NOT") {
+            const outIdx = nodeIndex.get(find(`${c.id}:1`));
+            if (outIdx !== undefined) nodeV[outIdx] = (getPinVolt(c.id, 0) < 2.5) ? 5 : 0;
+          }
+        });
+
+        let maxCurrent = 0;
+        state.components.forEach(c => {
+          CATALOG[c.type].pins.forEach((_, idx) => {
+            c.pinV[idx] = getPinVolt(c.id, idx);
+          });
+          if (c.burned) return;
+
+          if (c.type === "RESISTOR" || c.type === "LED" || c.type === "MOTOR") {
+            const rVal = Math.max(1, Number(c.props.resistance) || 100);
+            const dv = (c.pinV[0] || 0) - (c.pinV[1] || 0);
+            const i = dv / rVal;
+            c.voltageDrop = dv;
+            c.current = i;
+            c.power = Math.abs(dv * i);
+            maxCurrent = Math.max(maxCurrent, Math.abs(i));
+
+            if (c.type === "MOTOR" && state.running && Math.abs(i) > 0.002) {
+              c.props.angle = (c.props.angle + i * 320 * dt) % 360;
+            }
+
+            if (c.type === "LED" && Math.abs(i) > 0.035) {
+              c.burned = true;
+              state.shakeTime = 0.35;
+              spawnSparks(c.x, c.y, 16);
+              sound.playSpark();
+              showAlert("⚠️ LED 과전류(35mA 초과)! 저항값을 높이거나 전류를 제한하세요.");
+            }
+          } else if (c.type === "BATTERY" || c.type === "FUNC_GEN") {
+            const v0 = c.pinV[0] || 0;
+            const v1 = c.pinV[1] || 0;
+            const sameNode = find(`${c.id}:0`) === find(`${c.id}:1`);
+            if (sameNode && Math.abs(v0) > 0.1) {
+              c.burned = true;
+              c.current = 9.99;
+              c.power = Math.abs(v0 * 9.99);
+              state.shakeTime = 0.45;
+              spawnSparks(c.x, c.y, 20);
+              sound.playSpark();
+              showAlert("⚡ 합선(Short Circuit) 발생! 전원 +단자와 -단자가 직접 연결되었습니다.");
+            } else {
+              c.voltageDrop = v0 - v1;
+              c.current = 0.02 * Math.sign(v0 - v1 || 1);
+              c.power = Math.abs(c.voltageDrop * c.current);
+            }
+          }
+        });
+
+        state.wires.forEach(w => {
+          w.voltage = getPinVolt(w.fromCompId, w.fromPinIdx);
+          const cA = state.components.find(c => c.id === w.fromCompId);
+          const cB = state.components.find(c => c.id === w.toCompId);
+          const iA = cA ? (cA.current || 0) : 0;
+          const iB = cB ? (cB.current || 0) : 0;
+          w.current = Math.abs(iA) >= Math.abs(iB) ? iA : iB;
+        });
+
+        sound.updateHum(maxCurrent);
+
+        if (state.running && state.components.length > 0) {
+          const vVal = state.components[0].pinV[0] || 0;
+          const iVal = (state.components[0].current || 0) * 1000;
+          state.scopeHistory.push({ v: vVal, i: iVal });
+          if (state.scopeHistory.length > 140) state.scopeHistory.shift();
+        }
+
+        const mission = MISSIONS[state.missionIdx];
+        if (mission && mission.check && !state.missionCleared && mission.check(state)) {
+          state.missionCleared = true;
+          state.score += 100;
+          updateHud();
+          sound.playTone(980, 0.14, "sine", 0.09);
+          showAlert(`🎉 ${mission.title} 달성! (+100점)`);
+        }
+      }
+
+      // =========================================================
+      // 6. 2D 애니메이션 렌더링
+      // =========================================================
+      function resizeCanvas() {
+        const wrap = document.getElementById("canvas-wrap");
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, wrap.clientWidth) * dpr;
+        canvas.height = Math.max(1, wrap.clientHeight) * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+
+      function voltageToColor(v) {
+        const css = getComputedStyle(document.body);
+        if (v > 0.25) return css.getPropertyValue("--wire-pos").trim() || "#ff6b4a";
+        if (v < -0.25) return css.getPropertyValue("--wire-neg").trim() || "#60a5fa";
+        return css.getPropertyValue("--wire-gnd").trim() || "#4ade80";
+      }
+
+      function drawGrid(width, height) {
+        const css = getComputedStyle(document.body);
+        const minor = css.getPropertyValue("--grid-minor").trim();
+        const major = css.getPropertyValue("--grid-major").trim();
+        const step = GRID_SIZE * state.zoom;
+        if (step < 5) return;
+
+        const cx = width / 2;
+        const cy = height / 2;
+        const startX = cx - state.camX * state.zoom;
+        const startY = cy - state.camY * state.zoom;
+        const firstX = startX % step;
+        const firstY = startY % step;
+
+        ctx.lineWidth = 1;
+        for (let x = firstX; x < width; x += step) {
+          const idx = Math.round((x - startX) / step);
+          ctx.strokeStyle = idx % 5 === 0 ? major : minor;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+        }
+        for (let y = firstY; y < height; y += step) {
+          const idx = Math.round((y - startY) / step);
+          ctx.strokeStyle = idx % 5 === 0 ? major : minor;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }
+      }
+
+      function interpolatePolyline(pts, t) {
+        if (pts.length < 2) return null;
+        let total = 0;
+        const lens = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          lens.push(l);
+          total += l;
+        }
+        if (total <= 0.001) return pts[0];
+        let dist = t * total;
+        for (let i = 0; i < lens.length; i++) {
+          if (dist <= lens[i] || i === lens.length - 1) {
+            const ratio = lens[i] > 0 ? Math.max(0, Math.min(1, dist / lens[i])) : 0;
+            return {
+              x: pts[i].x + (pts[i + 1].x - pts[i].x) * ratio,
+              y: pts[i].y + (pts[i + 1].y - pts[i].y) * ratio
+            };
+          }
+          dist -= lens[i];
+        }
+        return pts[pts.length - 1];
+      }
+
+      function drawWires() {
+        const isPcb = document.body.classList.contains("theme-pcb");
+        state.wires.forEach(w => {
+          const cA = state.components.find(c => c.id === w.fromCompId);
+          const cB = state.components.find(c => c.id === w.toCompId);
+          if (!cA || !cB) return;
+
+          const pts = computeOrthoRoute(getPinWorldPos(cA, w.fromPinIdx), getPinWorldPos(cB, w.toPinIdx), [cA.id, cB.id]);
+          const sPts = pts.map(pt => worldToScreen(pt.x, pt.y));
+          const color = voltageToColor(w.voltage || 0);
+          const isSelected = state.selectedWireId === w.id;
+          const isHovered = state.hoveredTarget && state.hoveredTarget.kind === "wire" && state.hoveredTarget.id === w.id;
+
+          ctx.save();
+          if (!isPcb && (Math.abs(w.current) > 0.001 || isSelected || isHovered)) {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = isSelected ? 14 : 8;
+          }
+          ctx.strokeStyle = isSelected ? "#facc15" : color;
+          ctx.lineWidth = (isSelected || isHovered ? 4.5 : 3) * Math.max(0.75, Math.min(1.4, state.zoom));
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          ctx.beginPath();
+          sPts.forEach((sp, i) => (i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y)));
+          ctx.stroke();
+          ctx.restore();
+
+          const iMag = Math.abs(w.current || 0);
+          if (state.running && iMag > 0.0015) {
+            const spd = Math.min(3.5, 0.45 + iMag * 12) * state.speed;
+            const dir = (w.current || 0) >= 0 ? 1 : -1;
+            for (let d = 0; d < 3; d++) {
+              let t = ((state.simTime * spd * 0.65 + d / 3) % 1 + 1) % 1;
+              if (dir < 0) t = 1 - t;
+              const pos = interpolatePolyline(sPts, t);
+              if (pos) {
+                ctx.fillStyle = "#fef08a";
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, Math.max(2.6, 3.6 * state.zoom), 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        });
+
+        if (state.wiringFrom) {
+          const fc = state.components.find(c => c.id === state.wiringFrom.compId);
+          if (fc) {
+            const sPts = computeOrthoRoute(
+              getPinWorldPos(fc, state.wiringFrom.pinIdx),
+              { x: snap(state.mouseWorld.x), y: snap(state.mouseWorld.y) },
+              [fc.id]
+            ).map(pt => worldToScreen(pt.x, pt.y));
+            ctx.save();
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            sPts.forEach((sp, i) => (i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y)));
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawComponents() {
+        const isPcb = document.body.classList.contains("theme-pcb");
+        const css = getComputedStyle(document.body);
+        const cardBg = css.getPropertyValue("--bg-card").trim();
+        const borderCol = css.getPropertyValue("--border").trim();
+
+        state.components.forEach(c => {
+          const spec = CATALOG[c.type];
+          const scr = worldToScreen(c.x, c.y);
+          const isSelected = state.selectedCompId === c.id;
+          const isHovered = state.hoveredTarget && state.hoveredTarget.kind === "comp" && state.hoveredTarget.id === c.id;
+
+          // 스폰 팝인 스케일 애니메이션
+          const popScale = c.spawnAnim !== undefined ? 0.6 + 0.4 * Math.min(1, c.spawnAnim) : 1;
+
+          ctx.save();
+          ctx.translate(scr.x, scr.y);
+          ctx.scale(state.zoom * popScale, state.zoom * popScale);
+
+          ctx.fillStyle = c.burned ? "#450a0a" : (isPcb ? "#1f4534" : cardBg);
+          ctx.strokeStyle = c.burned ? "#f87171" : isSelected ? "#facc15" : isHovered ? "#38bdf8" : borderCol;
+          ctx.lineWidth = isSelected || isHovered ? 2.5 : 1.6;
+
+          ctx.beginPath();
+          ctx.roundRect(-spec.w / 2, -spec.h / 2, spec.w, spec.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.save();
+          ctx.rotate((c.rot * Math.PI) / 180);
+
+          if (c.type === "LED" && !c.burned) {
+            const b = Math.min(1, Math.abs(c.current || 0) / 0.02);
+            if (b > 0.05) {
+              const pulse = 1 + 0.08 * Math.sin(state.simTime * 10);
+              ctx.shadowColor = c.props.color || "#4ade80";
+              ctx.shadowBlur = 20 * b;
+              ctx.fillStyle = c.props.color || "#4ade80";
+              ctx.globalAlpha = 0.25 + 0.75 * b;
+              ctx.beginPath();
+              ctx.arc(0, 0, 13 * pulse, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              ctx.shadowBlur = 0;
+            }
+          }
+
+          if (c.type === "MOTOR") {
+            ctx.save();
+            ctx.rotate(((c.props.angle || 0) * Math.PI) / 180);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-11, 0);
+            ctx.lineTo(11, 0);
+            ctx.moveTo(0, -11);
+            ctx.lineTo(0, 11);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.font = "16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(c.burned ? "🔥" : spec.symbol, 0, -1);
+          }
+
+          ctx.restore();
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          let label = spec.name;
+          if (c.burned) label = "과열/손상";
+          else if (c.type === "BATTERY") label = `${c.props.voltage}V`;
+          else if (c.type === "FUNC_GEN") label = `${c.props.voltage}V ${c.props.freq}Hz`;
+          else if (c.type === "RESISTOR") label = `${c.props.resistance}Ω`;
+          else if (c.type === "CAPACITOR") label = `${c.props.capacitance}µF`;
+          else if (c.type === "INDUCTOR") label = `${c.props.inductance}mH`;
+          else if (c.type === "SWITCH") label = c.props.closed ? "닫힘(ON)" : "열림(OFF)";
+          else if (c.type === "LED") label = `LED (${((c.current || 0) * 1000).toFixed(1)}mA)`;
+          ctx.fillText(label, 0, spec.h / 2 + 11);
+
+          spec.pins.forEach((pin, idx) => {
+            const rad = (c.rot * Math.PI) / 180;
+            const px = pin.x * Math.cos(rad) - pin.y * Math.sin(rad);
+            const py = pin.x * Math.sin(rad) + pin.y * Math.cos(rad);
+            const isPinHover =
+              state.hoveredTarget && state.hoveredTarget.kind === "pin" &&
+              state.hoveredTarget.id === c.id && state.hoveredTarget.pinIdx === idx;
+
+            ctx.fillStyle = isPinHover ? "#facc15" : "#38bdf8";
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(px, py, isPinHover ? 6.2 : 4.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "9px sans-serif";
+            ctx.fillText(pin.label, px, py - 8);
+          });
+
+          ctx.restore();
+        });
+      }
+
+      function drawEffects() {
+        state.ripples.forEach(r => {
+          const scr = worldToScreen(r.x, r.y);
+          const alpha = Math.max(0, 1 - r.r / r.maxR);
+          ctx.save();
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, r.r * state.zoom, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        state.particles.forEach(p => {
+          const scr = worldToScreen(p.x, p.y);
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, 3.5 * state.zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      function drawScope() {
+        const w = scopeCanvas.width;
+        const h = scopeCanvas.height;
+        scopeCtx.clearRect(0, 0, w, h);
+
+        scopeCtx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+        scopeCtx.lineWidth = 1;
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, h / 2);
+        scopeCtx.lineTo(w, h / 2);
+        scopeCtx.stroke();
+
+        const data = state.scopeHistory;
+        if (data.length < 2) {
+          document.getElementById("scope-rms").textContent = "V: 0.0V | I: 0.0mA";
+          return;
+        }
+
+        scopeCtx.strokeStyle = "#fb7185";
+        scopeCtx.lineWidth = 1.6;
+        scopeCtx.beginPath();
+        data.forEach((pt, i) => {
+          const x = (i / (data.length - 1)) * w;
+          const y = h / 2 - Math.max(-45, Math.min(45, pt.v * 4.5));
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        });
+        scopeCtx.stroke();
+
+        scopeCtx.strokeStyle = "#38bdf8";
+        scopeCtx.lineWidth = 1.4;
+        scopeCtx.beginPath();
+        data.forEach((pt, i) => {
+          const x = (i / (data.length - 1)) * w;
+          const y = h / 2 - Math.max(-45, Math.min(45, pt.i * 0.45));
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        });
+        scopeCtx.stroke();
+
+        const last = data[data.length - 1];
+        document.getElementById("scope-rms").textContent =
+          `V: ${last.v.toFixed(1)}V | I: ${last.i.toFixed(1)}mA`;
+      }
+
+      function renderScene() {
+        const wrap = document.getElementById("canvas-wrap");
+        const w = wrap.clientWidth;
+        const h = wrap.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        drawGrid(w, h);
+        drawWires();
+        drawComponents();
+        drawEffects();
+        drawScope();
+      }
+
+      // =========================================================
+      // 7. UI, 인스펙터, 이벤트 핸들링
+      // =========================================================
+      const tooltipEl = document.getElementById("tooltip");
+      const alertBanner = document.getElementById("alert-banner");
+
+      function showAlert(msg) {
+        alertBanner.textContent = msg;
+        alertBanner.style.display = "block";
+        clearTimeout(showAlert._t);
+        showAlert._t = setTimeout(() => {
+          alertBanner.style.display = "none";
+        }, 4000);
+      }
+
+      function renderPalette(cat = "ALL") {
+        const list = document.getElementById("palette-list");
+        list.innerHTML = "";
+        Object.values(CATALOG)
+          .filter(item => cat === "ALL" || item.cat === cat)
+          .forEach(item => {
+            const el = document.createElement("div");
+            el.className = "comp-item";
+            el.draggable = true;
+            el.innerHTML = `
+              <div class="comp-icon">${item.symbol}</div>
+              <div class="comp-meta">
+                <div class="comp-name">${item.name}</div>
+                <div class="comp-sub"><span>${item.cat}</span><span>₩${item.cost}</span></div>
+              </div>
+            `;
+
+            el.addEventListener("dragstart", (e) => {
+              e.dataTransfer.setData("text/plain", item.type);
+            });
+
+            el.addEventListener("click", () => {
+              sound.playTone(650, 0.04, "triangle", 0.06);
+              addComponentAt(item.type, snap(state.camX), snap(state.camY));
+            });
+
+            el.addEventListener("mouseenter", (e) => {
+              showTooltip(e.clientX, e.clientY, `
+                <div class="tt-title">${item.symbol} ${item.name} (₩${item.cost})</div>
+                <div>${item.desc}</div>
+              `);
+            });
+
+            el.addEventListener("mousemove", (e) => moveTooltip(e.clientX, e.clientY));
+            el.addEventListener("mouseleave", hideTooltip);
+
+            list.appendChild(el);
+          });
+      }
+
+      function addComponentAt(type, wx, wy) {
+        const spec = CATALOG[type];
+        if (!spec) return;
+        if (state.budget < spec.cost) {
+          showAlert("예산이 부족합니다! 부품을 삭제하거나 초기화를 눌러 예산을 확보하세요.");
+          return;
+        }
+        state.budget -= spec.cost;
+        const sx = snap(wx);
+        const sy = snap(wy);
+        const comp = {
+          id: "c" + (state.nextId++),
+          type,
+          x: sx,
+          y: sy,
+          rot: 0,
+          spawnAnim: 0,
+          burned: false,
+          current: 0,
+          voltageDrop: 0,
+          power: 0,
+          pinV: {},
+          props: { ...spec.defaults }
+        };
+        state.components.push(comp);
+        spawnRipple(sx, sy, "#38bdf8");
+        state.selectedCompId = comp.id;
+        state.selectedWireId = null;
+        solveCircuit(0.016);
+        updateInspector();
+        updateHud();
+      }
+
+      function deleteSelected() {
+        if (state.selectedCompId) {
+          const idx = state.components.findIndex(c => c.id === state.selectedCompId);
+          if (idx >= 0) {
+            const removed = state.components[idx];
+            state.budget += CATALOG[removed.type].cost;
+            state.components.splice(idx, 1);
+            state.wires = state.wires.filter(
+              w => w.fromCompId !== removed.id && w.toCompId !== removed.id
+            );
+            state.selectedCompId = null;
+            sound.playTone(340, 0.06, "sawtooth", 0.06);
+          }
+        } else if (state.selectedWireId) {
+          state.wires = state.wires.filter(w => w.id !== state.selectedWireId);
+          state.selectedWireId = null;
+          sound.playTone(340, 0.06, "sawtooth", 0.06);
+        }
+        solveCircuit(0.016);
+        updateInspector();
+        updateHud();
+      }
+
+      function rotateSelected() {
+        if (!state.selectedCompId) return;
+        const comp = state.components.find(c => c.id === state.selectedCompId);
+        if (!comp) return;
+        comp.rot = (comp.rot + 90) % 360;
+        spawnRipple(comp.x, comp.y, "#a3e635");
+        sound.playTone(740, 0.04, "sine", 0.06);
+        solveCircuit(0.016);
+        updateInspector();
+      }
+
+      function updateInspector() {
+        const body = document.getElementById("inspector-body");
+        const badge = document.getElementById("sel-type-badge");
+        const mission = MISSIONS[state.missionIdx];
+
+        const missionHtml = `
+          <div class="prop-card">
+            <div class="prop-label"><span>미션 정보</span><strong>${mission.goalTag}</strong></div>
+            <div style="font-size:11px;color:var(--text-muted);line-height:1.45;">${mission.desc}</div>
+          </div>
+        `;
+
+        if (state.selectedCompId) {
+          const c = state.components.find(item => item.id === state.selectedCompId);
+          if (c) {
+            const spec = CATALOG[c.type];
+            badge.textContent = spec.name;
+            let controls = "";
+
+            if (c.type === "BATTERY" || c.type === "FUNC_GEN") {
+              controls += `
+                <div class="prop-row">
+                  <div class="prop-label"><span>전압 (V)</span><strong>${c.props.voltage} V</strong></div>
+                  <input type="range" min="0" max="24" step="0.5" value="${c.props.voltage}" data-prop="voltage" />
+                </div>
+              `;
+            }
+            if (c.type === "FUNC_GEN") {
+              controls += `
+                <div class="prop-row">
+                  <div class="prop-label"><span>주파수 (Hz)</span><strong>${c.props.freq} Hz</strong></div>
+                  <input type="range" min="0.2" max="10" step="0.2" value="${c.props.freq}" data-prop="freq" />
+                </div>
+              `;
+            }
+            if (c.type === "RESISTOR" || c.type === "LED" || c.type === "MOTOR") {
+              controls += `
+                <div class="prop-row">
+                  <div class="prop-label"><span>저항 (Ω)</span><strong>${c.props.resistance} Ω</strong></div>
+                  <input type="range" min="10" max="1000" step="10" value="${c.props.resistance}" data-prop="resistance" />
+                </div>
+              `;
+            }
+            if (c.type === "CAPACITOR") {
+              controls += `
+                <div class="prop-row">
+                  <div class="prop-label"><span>정전용량 (µF)</span><strong>${c.props.capacitance} µF</strong></div>
+                  <input type="range" min="10" max="1000" step="10" value="${c.props.capacitance}" data-prop="capacitance" />
+                </div>
+              `;
+            }
+            if (c.type === "SWITCH") {
+              controls += `
+                <div class="prop-row">
+                  <button id="insp-toggle-sw" class="btn" type="button" style="width:100%;justify-content:center;">
+                    ${c.props.closed ? "스위치 닫힘 (ON) - 클릭해 열기" : "스위치 열림 (OFF) - 클릭해 닫기"}
+                  </button>
+                </div>
+              `;
+            }
+
+            body.innerHTML = `
+              <div class="prop-card">
+                <div class="prop-label"><span>부품 ID</span><strong>${c.id}</strong></div>
+                ${controls}
+                <div class="readout-grid">
+                  <div class="readout-cell"><span>전압차 (V)</span><strong>${(c.voltageDrop || 0).toFixed(2)} V</strong></div>
+                  <div class="readout-cell"><span>전류 (I)</span><strong>${((c.current || 0) * 1000).toFixed(1)} mA</strong></div>
+                  <div class="readout-cell"><span>소비전력 (P)</span><strong>${((c.power || 0) * 1000).toFixed(1)} mW</strong></div>
+                  <div class="readout-cell"><span>상태</span><strong>${c.burned ? "손상됨" : "정상"}</strong></div>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:8px;">
+                  <button id="insp-rot" class="btn" type="button" style="flex:1;justify-content:center;">↻ 회전 (R)</button>
+                  <button id="insp-del" class="btn danger" type="button" style="flex:1;justify-content:center;">🗑 삭제</button>
+                </div>
+              </div>
+              ${missionHtml}
+            `;
+
+            body.querySelectorAll('input[type="range"]').forEach(inp => {
+              inp.addEventListener("input", (e) => {
+                c.props[e.target.getAttribute("data-prop")] = parseFloat(e.target.value);
+                solveCircuit(0.016);
+                updateInspector();
+              });
+            });
+
+            const swBtn = document.getElementById("insp-toggle-sw");
+            if (swBtn) {
+              swBtn.addEventListener("click", () => {
+                c.props.closed = !c.props.closed;
+                sound.playSwitch();
+                solveCircuit(0.016);
+                updateInspector();
+              });
+            }
+
+            const rotBtn = document.getElementById("insp-rot");
+            if (rotBtn) rotBtn.addEventListener("click", rotateSelected);
+
+            const delBtn = document.getElementById("insp-del");
+            if (delBtn) delBtn.addEventListener("click", deleteSelected);
+            return;
+          }
+        }
+
+        badge.textContent = "선택 없음";
+        body.innerHTML = `
+          <div class="prop-card">
+            <div style="color:var(--text-muted);line-height:1.5;">
+              부품을 클릭해 저항(Ω), 전압(V), 주파수(Hz), 스위치를 조절하세요.
+              전선이나 부품 위에 마우스를 올리면 실시간 프로브가 나타납니다.
+            </div>
+          </div>
+          ${missionHtml}
+        `;
+      }
+
+      function updateHud() {
+        document.getElementById("zoom-val").textContent = `${Math.round(state.zoom * 100)}%`;
+        document.getElementById("comp-count").textContent = String(state.components.length);
+        document.getElementById("wire-count").textContent = String(state.wires.length);
+        document.getElementById("score-display").textContent = `점수: ${state.score}`;
+        document.getElementById("budget-display").textContent = `예산: ₩${state.budget}`;
+        document.getElementById("mission-label").textContent = MISSIONS[state.missionIdx].title;
+      }
+
+      function showTooltip(x, y, html) {
+        tooltipEl.innerHTML = html;
+        tooltipEl.style.display = "block";
+        moveTooltip(x, y);
+      }
+
+      function moveTooltip(x, y) {
+        const pad = 14;
+        const tw = tooltipEl.offsetWidth || 200;
+        const th = tooltipEl.offsetHeight || 80;
+        tooltipEl.style.left = `${Math.min(window.innerWidth - tw - 8, x + pad)}px`;
+        tooltipEl.style.top = `${Math.min(window.innerHeight - th - 8, y + pad)}px`;
+      }
+
+      function hideTooltip() {
+        tooltipEl.style.display = "none";
+      }
+
+      function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function hitTest(wx, wy) {
+        for (const c of state.components) {
+          const spec = CATALOG[c.type];
+          for (let idx = 0; idx < spec.pins.length; idx++) {
+            const pp = getPinWorldPos(c, idx);
+            if (Math.hypot(wx - pp.x, wy - pp.y) <= 9 / state.zoom) {
+              return { kind: "pin", id: c.id, pinIdx: idx };
+            }
+          }
+        }
+        for (let i = state.components.length - 1; i >= 0; i--) {
+          const c = state.components[i];
+          const spec = CATALOG[c.type];
+          if (Math.abs(wx - c.x) <= spec.w / 2 + 4 && Math.abs(wy - c.y) <= spec.h / 2 + 4) {
+            return { kind: "comp", id: c.id };
+          }
+        }
+        for (const w of state.wires) {
+          const cA = state.components.find(c => c.id === w.fromCompId);
+          const cB = state.components.find(c => c.id === w.toCompId);
+          if (!cA || !cB) continue;
+          const pts = computeOrthoRoute(getPinWorldPos(cA, w.fromPinIdx), getPinWorldPos(cB, w.toPinIdx), [cA.id, cB.id]);
+          for (let i = 0; i < pts.length - 1; i++) {
+            if (pointToSegmentDist(wx, wy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= 7 / state.zoom) {
+              return { kind: "wire", id: w.id };
+            }
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      canvas.addEventListener("mousedown", (e) => {
+        const wPos = screenToWorld(e.clientX, e.clientY);
+        state.mouseWorld = wPos;
+        state.mouseScreen = { x: e.clientX, y: e.clientY };
+
+        if (e.button === 2 || (e.button === 0 && e.altKey)) {
+          state.panning = true;
+          state.panStart = { x: e.clientX, y: e.clientY };
+          return;
+        }
+
+        const hit = hitTest(wPos.x, wPos.y);
+        if (hit && hit.kind === "pin") {
+          const pinPos = getPinWorldPos(state.components.find(c => c.id === hit.id), hit.pinIdx);
+          if (!state.wiringFrom) {
+            state.wiringFrom = { compId: hit.id, pinIdx: hit.pinIdx };
+            spawnRipple(pinPos.x, pinPos.y, "#38bdf8");
+            sound.playTone(700, 0.03, "sine", 0.05);
+          } else {
+            if (state.wiringFrom.compId !== hit.id || state.wiringFrom.pinIdx !== hit.pinIdx) {
+              state.wires.push({
+                id: "w" + (state.nextId++),
+                fromCompId: state.wiringFrom.compId,
+                fromPinIdx: state.wiringFrom.pinIdx,
+                toCompId: hit.id,
+                toPinIdx: hit.pinIdx,
+                voltage: 0,
+                current: 0
+              });
+              spawnRipple(pinPos.x, pinPos.y, "#a3e635");
+              sound.playTone(840, 0.05, "triangle", 0.06);
+              solveCircuit(0.016);
+              updateHud();
+            }
+            state.wiringFrom = null;
+          }
+          return;
+        }
+
+        state.wiringFrom = null;
+
+        if (hit && hit.kind === "comp") {
+          const comp = state.components.find(c => c.id === hit.id);
+          state.selectedCompId = comp.id;
+          state.selectedWireId = null;
+          if (comp.type === "SWITCH" && e.detail === 2) {
+            comp.props.closed = !comp.props.closed;
+            sound.playSwitch();
+            solveCircuit(0.016);
+          }
+          state.draggingCompId = comp.id;
+          state.dragOffset = { x: wPos.x - comp.x, y: wPos.y - comp.y };
+          sound.playTone(560, 0.03, "sine", 0.04);
+          updateInspector();
+          return;
+        }
+
+        if (hit && hit.kind === "wire") {
+          state.selectedWireId = hit.id;
+          state.selectedCompId = null;
+          updateInspector();
+          return;
+        }
+
+        state.selectedCompId = null;
+        state.selectedWireId = null;
+        updateInspector();
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        state.mouseScreen = { x: e.clientX, y: e.clientY };
+        const wPos = screenToWorld(e.clientX, e.clientY);
+        state.mouseWorld = wPos;
+
+        if (state.panning) {
+          state.camX -= (e.clientX - state.panStart.x) / state.zoom;
+          state.camY -= (e.clientY - state.panStart.y) / state.zoom;
+          state.panStart = { x: e.clientX, y: e.clientY };
+          return;
+        }
+
+        if (state.draggingCompId) {
+          const comp = state.components.find(c => c.id === state.draggingCompId);
+          if (comp) {
+            comp.x = snap(wPos.x - state.dragOffset.x);
+            comp.y = snap(wPos.y - state.dragOffset.y);
+            solveCircuit(0.016);
+          }
+          return;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+        if (!inside) {
+          state.hoveredTarget = null;
+          hideTooltip();
+          return;
+        }
+
+        const hit = hitTest(wPos.x, wPos.y);
+        state.hoveredTarget = hit;
+
+        if (hit && hit.kind === "comp") {
+          const c = state.components.find(item => item.id === hit.id);
+          const spec = CATALOG[c.type];
+          showTooltip(e.clientX, e.clientY, `
+            <div class="tt-title">${spec.symbol} ${spec.name}</div>
+            <div class="tt-kv"><span>전압차(V):</span><strong>${(c.voltageDrop || 0).toFixed(2)} V</strong></div>
+            <div class="tt-kv"><span>전류(I):</span><strong>${((c.current || 0) * 1000).toFixed(2)} mA</strong></div>
+            <div class="tt-kv"><span>전력(P):</span><strong>${((c.power || 0) * 1000).toFixed(2)} mW</strong></div>
+          `);
+        } else if (hit && hit.kind === "wire") {
+          const w = state.wires.find(item => item.id === hit.id);
+          showTooltip(e.clientX, e.clientY, `
+            <div class="tt-title">🔌 전선 프로브</div>
+            <div class="tt-kv"><span>전위(V):</span><strong>${(w.voltage || 0).toFixed(2)} V</strong></div>
+            <div class="tt-kv"><span>전류(I):</span><strong>${((w.current || 0) * 1000).toFixed(2)} mA</strong></div>
+          `);
+        } else if (hit && hit.kind === "pin") {
+          const c = state.components.find(item => item.id === hit.id);
+          const v = c ? (c.pinV[hit.pinIdx] || 0) : 0;
+          showTooltip(e.clientX, e.clientY, `
+            <div class="tt-title">● 핀 전위 프로브</div>
+            <div class="tt-kv"><span>노드 전압:</span><strong>${v.toFixed(2)} V</strong></div>
+          `);
+        } else {
+          hideTooltip();
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        state.panning = false;
+        state.draggingCompId = null;
+      });
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        state.zoom = Math.max(0.45, Math.min(2.4, state.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+        updateHud();
+      }, { passive: false });
+
+      canvas.addEventListener("dragover", (e) => e.preventDefault());
+      canvas.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const type = e.dataTransfer.getData("text/plain");
+        if (type && CATALOG[type]) {
+          const wPos = screenToWorld(e.clientX, e.clientY);
+          sound.playTone(650, 0.04, "triangle", 0.06);
+          addComponentAt(type, wPos.x, wPos.y);
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT") return;
+        if (e.key === "r" || e.key === "R") rotateSelected();
+        else if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
+        else if (e.code === "Space") {
+          e.preventDefault();
+          setRunning(!state.running);
+        }
+      });
+
+      // =========================================================
+      // 8. 재생 제어 & 시작 버튼 (오류 수정)
+      // =========================================================
+      function setRunning(nextRun) {
+        state.running = Boolean(nextRun);
+        const btn = document.getElementById("btn-play");
+        btn.textContent = state.running ? "⏸ 일시정지" : "▶ 시작";
+        btn.classList.toggle("active-run", state.running);
+        sound.playTone(state.running ? 760 : 480, 0.05, "sine", 0.07);
+      }
+
+      function stepOnce() {
+        setRunning(false);
+        state.simTime += 0.05 * state.speed;
+        solveCircuit(0.05 * state.speed);
+        updateInspector();
+      }
+
+      function loadStarterCircuit(missionIndex = 0) {
+        state.missionIdx = missionIndex;
+        state.missionCleared = false;
+        const mission = MISSIONS[missionIndex];
+        state.budget = mission.budget;
+        state.components = [];
+        state.wires = [];
+        state.scopeHistory = [];
+        state.particles = [];
+        state.ripples = [];
+        state.selectedCompId = null;
+        state.selectedWireId = null;
+        state.nextId = 1;
+
+        const bat = {
+          id: "c" + (state.nextId++), type: "BATTERY", x: -140, y: 0, rot: 0, spawnAnim: 1,
+          burned: false, current: 0, voltageDrop: 0, power: 0, pinV: {}, props: { voltage: 9, internalR: 0.5 }
+        };
+        const res = {
+          id: "c" + (state.nextId++), type: "RESISTOR", x: 0, y: -60, rot: 0, spawnAnim: 1,
+          burned: false, current: 0, voltageDrop: 0, power: 0, pinV: {}, props: { resistance: 330 }
+        };
+        const led = {
+          id: "c" + (state.nextId++), type: "LED", x: 140, y: 0, rot: 0, spawnAnim: 1,
+          burned: false, current: 0, voltageDrop: 0, power: 0, pinV: {}, props: { color: "#4ade80", resistance: 120 }
+        };
+
+        state.components.push(bat, res, led);
+        state.wires.push(
+          { id: "w1", fromCompId: bat.id, fromPinIdx: 0, toCompId: res.id, toPinIdx: 0, voltage: 0, current: 0 },
+          { id: "w2", fromCompId: res.id, fromPinIdx: 1, toCompId: led.id, toPinIdx: 0, voltage: 0, current: 0 },
+          { id: "w3", fromCompId: led.id, fromPinIdx: 1, toCompId: bat.id, toPinIdx: 1, voltage: 0, current: 0 }
+        );
+
+        state.budget = Math.max(0, mission.budget - (50 + 20 + 25));
+        solveCircuit(0.016);
+        updateInspector();
+        updateHud();
+      }
+
+      function enterGame(missionIndex) {
+        const screen = document.getElementById("start-screen");
+        screen.classList.add("hidden");
+        resizeCanvas();
+        loadStarterCircuit(missionIndex);
+        setRunning(true);
+      }
+
+      document.getElementById("btn-start-free").addEventListener("click", () => enterGame(0));
+      document.getElementById("btn-start-mission").addEventListener("click", () => enterGame(1));
+      document.getElementById("btn-play").addEventListener("click", () => setRunning(!state.running));
+      document.getElementById("btn-step").addEventListener("click", stepOnce);
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        sound.playTone(420, 0.07, "triangle", 0.07);
+        loadStarterCircuit(state.missionIdx);
+      });
+
+      document.getElementById("speed-slider").addEventListener("input", (e) => {
+        state.speed = parseFloat(e.target.value);
+        document.getElementById("speed-val").textContent = `${state.speed.toFixed(1)}x`;
+      });
+
+      document.getElementById("btn-next-mission").addEventListener("click", () => {
+        const nextIdx = (state.missionIdx + 1) % MISSIONS.length;
+        sound.playTone(680, 0.06, "sine", 0.07);
+        loadStarterCircuit(nextIdx);
+        showAlert(`🎯 ${MISSIONS[nextIdx].title}로 전환되었습니다.`);
+      });
+
+      document.getElementById("btn-theme").addEventListener("click", () => {
+        document.body.classList.toggle("theme-pcb");
+        const isPcb = document.body.classList.contains("theme-pcb");
+        document.getElementById("btn-theme").textContent = isPcb ? "🌌 네온 테마" : "🎨 PCB 테마";
+        sound.playTone(600, 0.05, "sine", 0.06);
+      });
+
+      document.getElementById("btn-sound").addEventListener("click", () => {
+        const on = sound.toggle();
+        document.getElementById("btn-sound").textContent = on ? "🔊 소리 ON" : "🔇 소리 OFF";
+        if (on) sound.playTone(880, 0.06, "sine", 0.08);
+      });
+
+      document.getElementById("cat-tabs").addEventListener("click", (e) => {
+        const tab = e.target.closest(".cat-tab");
+        if (!tab) return;
+        document.querySelectorAll(".cat-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        sound.playTone(580, 0.03, "sine", 0.05);
+        renderPalette(tab.getAttribute("data-cat"));
+      });
+
+      // =========================================================
+      // 9. 메인 루프
+      // =========================================================
+      let lastTime = performance.now();
+      function loop(now) {
+        const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        state.components.forEach(c => {
+          if (c.spawnAnim !== undefined && c.spawnAnim < 1) {
+            c.spawnAnim = Math.min(1, c.spawnAnim + rawDt * 4.5);
+          }
+        });
+
+        if (state.shakeTime > 0) {
+          state.shakeTime = Math.max(0, state.shakeTime - rawDt);
+        }
+
+        state.ripples.forEach(r => { r.r += rawDt * 85; });
+        state.ripples = state.ripples.filter(r => r.r < r.maxR);
+
+        state.particles.forEach(p => {
+          p.x += p.vx * rawDt;
+          p.y += p.vy * rawDt;
+          p.life -= rawDt;
+        });
+        state.particles = state.particles.filter(p => p.life > 0);
+
+        if (state.running) {
+          state.simTime += rawDt * state.speed;
+          solveCircuit(rawDt * state.speed);
+        }
+
+        renderScene();
+        requestAnimationFrame(loop);
+      }
+
+      renderPalette("ALL");
+      loadStarterCircuit(0);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

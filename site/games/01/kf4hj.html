@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACID BATTLE: 중화의 전설</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --panel-dark: #0b1120;
+  --line: #64748b;
+  --mint: #4ade80;
+  --cyan: #38bdf8;
+  --yellow: #facc15;
+  --pink: #f472b6;
+  --red: #f87171;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 0, #1e293b, #0f172a 70%);
+  color: var(--text);
+  font-family: ui-monospace, "Courier New", monospace;
+  min-height: 100vh;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 2px solid var(--line);
+  background: #334155;
+  color: var(--text);
+  padding: 8px 10px;
+  box-shadow: 0 3px 0 #020617;
+  transition: transform 0.08s, filter 0.1s;
+}
+button:hover:not(:disabled) { filter: brightness(1.18); transform: translateY(-1px); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #020617; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary { background: #15803d; border-color: #86efac; }
+.btn-blue { background: #0369a1; border-color: #7dd3fc; }
+.btn-pink { background: #be185d; border-color: #f9a8d4; }
+.btn-gold { background: #a16207; border-color: #fde047; }
+.btn-danger { background: #991b1b; border-color: #fca5a5; }
+
+.wrap { max-width: 860px; margin: 0 auto; }
+.screen { display: none; }
+.screen.active { display: block; }
+.panel {
+  background: var(--panel);
+  border: 3px solid var(--line);
+  box-shadow: 6px 6px 0 #020617;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+/* 홈 화면 */
+#home.active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 85vh;
+  text-align: center;
+}
+.hero-icon { font-size: 68px; margin-bottom: 8px; }
+.logo {
+  font-size: clamp(28px, 6vw, 48px);
+  font-weight: 900;
+  color: var(--mint);
+  text-shadow: 3px 3px #020617;
+  margin: 0;
+}
+.subtitle { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 12px 0 22px; }
+.badge {
+  display: inline-block;
+  border: 1px solid var(--line);
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--cyan);
+  margin: 2px;
+}
+
+/* 상단 바 */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stage-title { font-size: 18px; font-weight: bold; color: var(--yellow); }
+
+/* 전투 영역 */
+.arena {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background: linear-gradient(180deg, #0b1120 0%, #172554 100%);
+  border: 3px solid var(--line);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.fighter {
+  background: rgba(15, 23, 42, 0.75);
+  border: 2px solid var(--line);
+  padding: 12px;
+  text-align: center;
+}
+.sprite {
+  font-size: 56px;
+  line-height: 1.2;
+  margin: 6px 0;
+  transition: transform 0.15s;
+}
+.shake { animation: shake 0.3s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+.name { font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+.weakness { font-size: 12px; color: var(--yellow); margin-bottom: 6px; }
+.bar-bg {
+  height: 14px;
+  background: #020617;
+  border: 2px solid var(--line);
+  margin: 5px 0;
+  overflow: hidden;
+}
+.bar-fill { height: 100%; transition: width 0.25s; }
+.hp-boss { background: var(--red); }
+.hp-player { background: var(--mint); }
+.stat-text { font-size: 12px; color: var(--muted); }
+
+/* 제조 & 액션 영역 */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 12px;
+}
+.sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px dashed var(--line);
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--yellow);
+  font-weight: bold;
+}
+.group-label {
+  font-size: 12px;
+  font-weight: bold;
+  margin: 8px 0 5px;
+  padding: 2px 6px;
+  display: inline-block;
+}
+.group-acid { color: var(--pink); border-left: 3px solid var(--pink); }
+.group-base { color: var(--cyan); border-left: 3px solid var(--cyan); }
+.reagent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.reagent-btn {
+  text-align: left;
+  padding: 7px 8px;
+  background: #273449;
+}
+.reagent-btn.picked {
+  border-color: var(--yellow);
+  background: #3b3316;
+}
+.reagent-btn small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+.mix-box {
+  background: var(--panel-dark);
+  border: 2px solid var(--line);
+  padding: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.slot-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.slot {
+  flex: 1;
+  background: #1e293b;
+  border: 2px dashed var(--line);
+  padding: 6px;
+  text-align: center;
+  font-size: 12px;
+  min-height: 34px;
+}
+.ability-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  background: #172554;
+}
+.tag-atk { color: var(--red); border-color: var(--red); }
+.tag-heal { color: var(--mint); border-color: var(--mint); }
+.tag-shd { color: var(--cyan); border-color: var(--cyan); }
+.tag-debuff { color: var(--pink); border-color: var(--pink); }
+.tag-weak { color: var(--yellow); border-color: var(--yellow); }
+
+/* 물약 조합 능력 도감 */
+.recipe-list {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.recipe-item {
+  background: var(--panel-dark);
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  line-height: 1.45;
+}
+.recipe-item.active-recipe {
+  border-color: var(--mint);
+  background: #102a24;
+}
+.recipe-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: bold;
+  color: var(--yellow);
+}
+.recipe-combo { color: var(--cyan); font-size: 11px; }
+.recipe-eff { color: var(--text); margin-top: 2px; }
+
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.actions button { flex: 1; }
+
+/* 로그 */
+.log-box {
+  height: 120px;
+  overflow-y: auto;
+  background: var(--panel-dark);
+  border: 2px solid var(--line);
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.log-box p { margin: 2px 0; }
+.good { color: var(--mint); }
+.warn { color: var(--yellow); }
+.bad { color: var(--red); }
+.info { color: var(--cyan); }
+
+/* 모달 */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.86);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 10;
+}
+.overlay.show { display: flex; }
+.modal { width: min(500px, 100%); max-height: 88vh; overflow-y: auto; }
+.footer { text-align: center; color: var(--muted); font-size: 11px; margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .arena, .grid-2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 첫 화면 -->
+  <section id="home" class="screen active">
+    <div class="panel" style="max-width:600px; padding:28px;">
+      <div class="hero-icon">⚗️</div>
+      <h1 class="logo">ACID BATTLE</h1>
+      <div style="font-size:18px; color:var(--yellow); margin-top:6px;">중화의 전설 (턴제 RPG)</div>
+      <p class="subtitle">
+        산과 염기 용액을 조합해 물약을 만들고,<br>
+        4명의 화학 몬스터와 전략적으로 맞서 싸우세요!<br>
+        <span style="font-size:12px;">※ 가상 학습용 게임이며 실제 시약을 사용하지 않습니다.</span>
+      </p>
+      <div style="margin-bottom:20px;">
+        <span class="badge">TURN-BASED RPG</span>
+        <span class="badge">8 REAGENTS</span>
+        <span class="badge">4 BOSSES</span>
+      </div>
+      <button class="btn-primary" style="font-size:18px; padding:12px 32px;" onclick="startGame()">▶ 모험 시작</button>
+    </div>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section id="game" class="screen">
+    <div class="panel topbar">
+      <div class="stage-title" id="stageTitle">STAGE 1 / 4</div>
+      <div>
+        <span class="badge" id="turnBadge">TURN 1</span>
+        <span class="badge" id="scoreBadge">SCORE 0</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="soundBtn" onclick="toggleSound()">🔊 소리 켜짐</button>
+        <button onclick="openRecipeModal()">📖 전체 조합표</button>
+        <button onclick="openHelp()">도움말</button>
+      </div>
+    </div>
+
+    <!-- 전투 화면 -->
+    <div class="arena">
+      <div class="fighter">
+        <div class="name" id="bossName">산성 슬라임</div>
+        <div class="weakness" id="bossWeak">약점: 염기성 물약 (염기+염기)</div>
+        <div class="sprite" id="bossSprite">🟢</div>
+        <div class="bar-bg"><div class="bar-fill hp-boss" id="bossHpBar"></div></div>
+        <div class="stat-text" id="bossHpText">HP 110 / 110</div>
+        <div class="stat-text" id="bossDefText" style="color:var(--cyan);">방어력: 0</div>
+      </div>
+
+      <div class="fighter">
+        <div class="name">연금술사 (나)</div>
+        <div class="weakness" style="color:var(--mint);">보호막으로 피해를 줄이세요</div>
+        <div class="sprite" id="playerSprite">🧑‍🔬</div>
+        <div class="bar-bg"><div class="bar-fill hp-player" id="playerHpBar"></div></div>
+        <div class="stat-text" id="playerHpText">HP 100 / 100</div>
+        <div class="stat-text" id="playerShieldText" style="color:var(--cyan);">보호막: 0</div>
+      </div>
+    </div>
+
+    <!-- 하단 조작 영역 -->
+    <div class="grid-2">
+      <div class="panel">
+        <div class="sec-head">
+          <span>🧪 물약 제조대 (재료 2개 선택)</span>
+          <span id="phPreview" style="color:var(--cyan);">예상 pH: -</span>
+        </div>
+
+        <div class="group-label group-acid">산성 물질 (4종)</div>
+        <div class="reagent-grid" id="acidGrid"></div>
+
+        <div class="group-label group-base">염기성 물질 (4종)</div>
+        <div class="reagent-grid" id="baseGrid"></div>
+
+        <div class="mix-box">
+          <div class="slot-row">
+            <div class="slot" id="slot0">재료 1</div>
+            <span style="color:var(--yellow);">+</span>
+            <div class="slot" id="slot1">재료 2</div>
+          </div>
+          <div id="potionPreview" style="color:var(--muted);">
+            두 재료를 고르면 생성될 물약의 능력과 수치를 미리 볼 수 있습니다.
+          </div>
+          <div class="ability-tags" id="abilityTags"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" id="useBtn" disabled onclick="usePotion()">✨ 물약 사용 (턴 진행)</button>
+          <button class="btn-danger" onclick="clearSlots()">↺ 비우기</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <div class="sec-head">
+            <span>⚗️ 물약 능력 안내</span>
+            <span id="recipeHintLabel" style="color:var(--mint); font-size:11px;">전체 5종</span>
+          </div>
+          <div class="recipe-list" id="recipeList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-head">
+            <span>📟 전투 로그</span>
+            <span>SAFETY OK</span>
+          </div>
+          <div class="log-box" id="logBox"></div>
+          <div class="actions">
+            <button class="btn-blue" onclick="defendAction()">🛡️ 방어 & 회복 (+12 HP)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      ACID BATTLE · 게임 속 피해·보호막·pH는 학습을 위한 단순화 규칙입니다. 실제 실험은 선생님의 안내와 보호장비 아래 진행하세요.
+    </div>
+  </section>
+</div>
+
+<!-- 결과 / 도움말 / 조합표 모달 -->
+<div class="overlay" id="modal">
+  <div class="panel modal">
+    <div class="sec-head">
+      <span id="modalTitle">알림</span>
+      <span class="badge">PIXEL LAB</span>
+    </div>
+    <div id="modalBody" style="font-size:13px; line-height:1.65;"></div>
+    <div class="actions" id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const reagents = [
+  { id: "hcl", name: "묽은 염산 모형", kind: "acid", power: "strong", ph: 1.5, emoji: "🧪", desc: "강산 · pH 1.5" },
+  { id: "lemon", name: "레몬즙 모형", kind: "acid", power: "strong", ph: 2.3, emoji: "🍋", desc: "강한 편(산) · pH 2.3" },
+  { id: "vinegar", name: "식초 모형", kind: "acid", power: "weak", ph: 3.0, emoji: "🍶", desc: "약산 · pH 3.0" },
+  { id: "soda", name: "탄산수 모형", kind: "acid", power: "weak", ph: 4.8, emoji: "🥤", desc: "약산 · pH 4.8" },
+
+  { id: "naoh", name: "수산화 나트륨 모형", kind: "base", power: "strong", ph: 12.5, emoji: "🧴", desc: "강염기 · pH 12.5" },
+  { id: "lime", name: "석회수 모형", kind: "base", power: "strong", ph: 12.0, emoji: "🪨", desc: "강한 편(염기) · pH 12.0" },
+  { id: "baking", name: "베이킹소다수", kind: "base", power: "weak", ph: 8.5, emoji: "🥄", desc: "약염기 · pH 8.5" },
+  { id: "soap", name: "비눗물 모형", kind: "base", power: "weak", ph: 9.8, emoji: "🫧", desc: "약염기 · pH 9.8" }
+];
+
+const potionGuide = [
+  {
+    key: "neutral-strong",
+    name: "중화 물약 (강)",
+    combo: "강성 산 + 강성 염기",
+    effect: "기본 공격 52 + HP +8 회복 (약점 적중 시 +14)"
+  },
+  {
+    key: "neutral-weak",
+    name: "균형 물약",
+    combo: "약산 + 약염기",
+    effect: "기본 공격 30 + HP +16 회복 + 보호막 +8"
+  },
+  {
+    key: "neutral-weaken",
+    name: "약화 물약",
+    combo: "강·약 혼합 (산+염기)",
+    effect: "기본 공격 34 + 보스 방어력 -6 감소"
+  },
+  {
+    key: "acid",
+    name: "산성 물약",
+    combo: "산 + 산 (강 포함 시 38 / 약+약 26)",
+    effect: "산성 공격 (알칼리 보스 약점 적중 시 +14)"
+  },
+  {
+    key: "base",
+    name: "염기성 물약",
+    combo: "염기 + 염기",
+    effect: "기본 공격 20 + 보호막 +20 생성 (산성 보스 약점)"
+  }
+];
+
+const bosses = [
+  { name: "산성 슬라임", sprite: "🟢", maxHp: 110, atk: 12, def: 0, weak: "base", weakText: "약점: 염기성 물약 (염기+염기)" },
+  { name: "알칼리 고블린", sprite: "👹", maxHp: 140, atk: 15, def: 8, weak: "acid", weakText: "약점: 산성 물약 (산+산)" },
+  { name: "화학 골렘", sprite: "🗿", maxHp: 170, atk: 18, def: 12, weak: "neutral", weakText: "약점: 중화 계열 물약 (산+염기)" },
+  { name: "중화의 파괴자", sprite: "👾", maxHp: 210, atk: 21, def: 10, weak: "all", weakText: "약점: 중화 물약 (산+염기) / 상황별 조합" }
+];
+
+let stage = 0, turn = 1, score = 0;
+let bossHp = 110, bossDef = 0;
+let playerHp = 100, playerMaxHp = 100, shield = 0;
+let selected = [];
+let soundOn = true;
+let audioCtx = null;
+let locked = false;
+
+function initReagents() {
+  const renderCard = r => `
+    <button class="reagent-btn" id="btn-${r.id}" onclick="pickReagent('${r.id}')">
+      <b>${r.emoji} ${r.name}</b>
+      <small>${r.desc}</small>
+    </button>
+  `;
+  $("acidGrid").innerHTML = reagents.filter(r => r.kind === "acid").map(renderCard).join("");
+  $("baseGrid").innerHTML = reagents.filter(r => r.kind === "base").map(renderCard).join("");
+}
+
+function startGame() {
+  beep(520, 0.08);
+  $("home").classList.remove("active");
+  $("game").classList.add("active");
+  initReagents();
+  stage = 0;
+  score = 0;
+  loadStage(0);
+}
+
+function loadStage(idx) {
+  stage = idx;
+  const b = bosses[stage];
+  bossHp = b.maxHp;
+  bossDef = b.def;
+  playerHp = playerMaxHp;
+  shield = 0;
+  turn = 1;
+  selected = [];
+  locked = false;
+
+  $("bossName").textContent = b.name;
+  $("bossSprite").textContent = b.sprite;
+  $("bossWeak").textContent = b.weakText;
+  $("stageTitle").textContent = `STAGE ${stage + 1} / ${bosses.length}`;
+  $("logBox").innerHTML = "";
+  log(`${b.name}이(가) 나타났습니다! 재료 2개를 조합하세요.`, "warn");
+  updateUI();
+}
+
+function pickReagent(id) {
+  if (locked) return;
+  if (selected.length >= 2) {
+    selected = [id];
+  } else {
+    selected.push(id);
+  }
+  beep(640, 0.04);
+  updateUI();
+}
+
+function clearSlots() {
+  if (locked) return;
+  selected = [];
+  beep(300, 0.05);
+  updateUI();
+}
+
+function calcPotion() {
+  if (selected.length < 2) return null;
+  const a = reagents.find(r => r.id === selected[0]);
+  const b = reagents.find(r => r.id === selected[1]);
+  const mixPh = ((a.ph + b.ph) / 2).toFixed(1);
+
+  if (a.kind !== b.kind) {
+    if (a.power === "strong" && b.power === "strong") {
+      return {
+        key: "neutral-strong",
+        name: "중화 물약 (강)",
+        type: "neutral",
+        ph: mixPh,
+        dmg: 52,
+        heal: 8,
+        shield: 0,
+        defDown: 0,
+        desc: "강성 산+강성 염기 조합! 큰 공격과 체력 회복 능력을 가집니다."
+      };
+    }
+    if (a.power === "weak" && b.power === "weak") {
+      return {
+        key: "neutral-weak",
+        name: "균형 물약",
+        type: "neutral",
+        ph: mixPh,
+        dmg: 30,
+        heal: 16,
+        shield: 8,
+        defDown: 0,
+        desc: "약산+약염기 조합! 공격과 체력 회복, 보호막을 함께 얻습니다."
+      };
+    }
+    return {
+      key: "neutral-weaken",
+      name: "약화 물약",
+      type: "neutral",
+      ph: mixPh,
+      dmg: 34,
+      heal: 0,
+      shield: 0,
+      defDown: 6,
+      desc: "강·약 혼합 물약! 공격과 함께 보스 방어력을 6 깎습니다."
+    };
+  }
+  if (a.kind === "acid") {
+    const dmg = a.power === "strong" || b.power === "strong" ? 38 : 26;
+    return {
+      key: "acid",
+      name: "산성 물약",
+      type: "acid",
+      ph: mixPh,
+      dmg,
+      heal: 0,
+      shield: 0,
+      defDown: 0,
+      desc: `산성 공격 물약 (기본 피해 ${dmg}). 알칼리 보스에 유리합니다.`
+    };
+  }
+  return {
+    key: "base",
+    name: "염기성 물약",
+    type: "base",
+    ph: mixPh,
+    dmg: 20,
+    heal: 0,
+    shield: 20,
+    defDown: 0,
+    desc: "염기성 방어 물약! 공격(20)과 함께 단단한 보호막(+20)을 만듭니다."
+  };
+}
+
+function getAbilityTags(p, boss) {
+  const tags = [];
+  tags.push(`<span class="tag tag-atk">공격력 ${p.dmg}</span>`);
+  if (p.heal > 0) tags.push(`<span class="tag tag-heal">HP +${p.heal}</span>`);
+  if (p.shield > 0) tags.push(`<span class="tag tag-shd">보호막 +${p.shield}</span>`);
+  if (p.defDown > 0) tags.push(`<span class="tag tag-debuff">방어력 -${p.defDown}</span>`);
+  if (boss.weak === p.type || (boss.weak === "all" && p.type === "neutral")) {
+    tags.push(`<span class="tag tag-weak">약점 보너스 +14</span>`);
+  }
+  return tags.join("");
+}
+
+function renderRecipeList(activeKey) {
+  const s0 = reagents.find(r => r.id === selected[0]);
+  $("recipeHintLabel").textContent = activeKey
+    ? "선택된 물약 강조"
+    : s0
+      ? `${s0.name} 관련 조합`
+      : "전체 5종";
+
+  $("recipeList").innerHTML = potionGuide.map(item => {
+    const isMatch = activeKey === item.key || (!activeKey && s0 && (
+      (item.key === "acid" && s0.kind === "acid") ||
+      (item.key === "base" && s0.kind === "base") ||
+      (item.key.startsWith("neutral") && (
+        (item.key === "neutral-strong" && s0.power === "strong") ||
+        (item.key === "neutral-weak" && s0.power === "weak") ||
+        (item.key === "neutral-weaken")
+      ))
+    ));
+    return `
+      <div class="recipe-item ${isMatch ? "active-recipe" : ""}">
+        <div class="recipe-top">
+          <span>${item.name}</span>
+          <span class="recipe-combo">${item.combo}</span>
+        </div>
+        <div class="recipe-eff">${item.effect}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function usePotion() {
+  if (locked) return;
+  const p = calcPotion();
+  if (!p) return;
+
+  locked = true;
+  const b = bosses[stage];
+  let bonus = 0;
+
+  if (b.weak === p.type || (b.weak === "all" && p.type === "neutral")) {
+    bonus = 14;
+    log("약점 적중! 추가 피해 +14!", "info");
+  }
+
+  const rawDmg = Math.max(8, p.dmg + bonus - bossDef);
+  bossHp = Math.max(0, bossHp - rawDmg);
+  bossDef = Math.max(0, bossDef - p.defDown);
+  playerHp = Math.min(playerMaxHp, playerHp + p.heal);
+  shield += p.shield;
+  score += rawDmg * 10;
+
+  log(`[${p.name}] (pH ${p.ph}) 사용 → ${b.name}에게 ${rawDmg} 피해!`, "good");
+  if (p.heal > 0) log(`HP +${p.heal} 회복!`, "info");
+  if (p.shield > 0) log(`보호막 +${p.shield} 생성!`, "info");
+  if (p.defDown > 0) log(`${b.name} 방어력 -${p.defDown}!`, "warn");
+
+  shake("bossSprite");
+  beep(p.type === "neutral" ? 780 : 500, 0.1);
+  selected = [];
+  updateUI();
+
+  if (bossHp <= 0) {
+    setTimeout(winStage, 450);
+    return;
+  }
+  setTimeout(bossTurn, 550);
+}
+
+function defendAction() {
+  if (locked) return;
+  locked = true;
+  shield += 14;
+  playerHp = Math.min(playerMaxHp, playerHp + 12);
+  log("방어 태세! 보호막 +14, HP +12 회복.", "info");
+  beep(420, 0.08);
+  updateUI();
+  setTimeout(bossTurn, 500);
+}
+
+function bossTurn() {
+  const b = bosses[stage];
+  const atk = b.atk + Math.floor(Math.random() * 6);
+  const blocked = Math.min(shield, atk);
+  const dmg = atk - blocked;
+  shield -= blocked;
+  playerHp = Math.max(0, playerHp - dmg);
+
+  log(`${b.name}의 반격! (${blocked} 방어, ${dmg} 피해)`, dmg > 0 ? "bad" : "info");
+  shake("playerSprite");
+  beep(200, 0.14);
+  turn++;
+  updateUI();
+
+  if (playerHp <= 0) {
+    openModal("DEFEAT...", `아쉽게 쓰러졌습니다.<br>현재 점수: <b>${score}</b><br>다시 도전해 보세요!`, [
+      { text: "다시 도전", cls: "btn-primary", fn: () => { closeModal(); loadStage(stage); } },
+      { text: "처음 화면", cls: "", fn: goHome }
+    ]);
+    return;
+  }
+  locked = false;
+}
+
+function winStage() {
+  const bonus = Math.max(100, 400 - turn * 20);
+  score += bonus;
+  beep(880, 0.18);
+
+  if (stage + 1 < bosses.length) {
+    openModal("STAGE CLEAR!", `${bosses[stage].name} 처치 성공!<br>클리어 보너스: <b>+${bonus}</b><br>총점: <b>${score}</b>`, [
+      { text: "다음 보스 도전 ▶", cls: "btn-primary", fn: () => { closeModal(); loadStage(stage + 1); } }
+    ]);
+  } else {
+    openModal("🏆 LEGENDARY VICTORY!", `모든 보스를 물리쳤습니다!<br>최종 점수: <b>${score}</b><br><br>산(pH 7 미만)과 염기(pH 7 초과)가 만나 중화 반응을 일으키는 원리를 잘 활용했습니다.`, [
+      { text: "처음으로", cls: "btn-primary", fn: goHome }
+    ]);
+  }
+}
+
+function updateUI() {
+  const b = bosses[stage];
+  $("turnBadge").textContent = `TURN ${turn}`;
+  $("scoreBadge").textContent = `SCORE ${score}`;
+
+  $("bossHpBar").style.width = `${(bossHp / b.maxHp) * 100}%`;
+  $("bossHpText").textContent = `HP ${bossHp} / ${b.maxHp}`;
+  $("bossDefText").textContent = `방어력: ${bossDef}`;
+
+  $("playerHpBar").style.width = `${(playerHp / playerMaxHp) * 100}%`;
+  $("playerHpText").textContent = `HP ${playerHp} / ${playerMaxHp}`;
+  $("playerShieldText").textContent = `보호막: ${shield}`;
+
+  reagents.forEach(r => {
+    const btn = $(`btn-${r.id}`);
+    if (btn) btn.classList.toggle("picked", selected.includes(r.id));
+  });
+
+  const s0 = reagents.find(r => r.id === selected[0]);
+  const s1 = reagents.find(r => r.id === selected[1]);
+  $("slot0").textContent = s0 ? `${s0.emoji} ${s0.name}` : "재료 1";
+  $("slot1").textContent = s1 ? `${s1.emoji} ${s1.name}` : "재료 2";
+
+  const p = calcPotion();
+  if (p) {
+    $("phPreview").textContent = `예상 pH: ${p.ph}`;
+    $("potionPreview").innerHTML = `<b style="color:var(--mint);">${p.name}</b> — ${p.desc}`;
+    $("abilityTags").innerHTML = getAbilityTags(p, b);
+    $("useBtn").disabled = false;
+    renderRecipeList(p.key);
+  } else {
+    $("phPreview").textContent = "예상 pH: -";
+    $("potionPreview").textContent = s0
+      ? `${s0.name} 선택됨! 두 번째 재료를 고르면 물약 능력이 결정됩니다.`
+      : "두 재료를 고르면 생성될 물약의 능력과 수치를 미리 볼 수 있습니다.";
+    $("abilityTags").innerHTML = "";
+    $("useBtn").disabled = true;
+    renderRecipeList(null);
+  }
+}
+
+function log(msg, cls = "") {
+  const p = document.createElement("p");
+  p.className = cls;
+  p.textContent = `[T${turn}] ${msg}`;
+  $("logBox").appendChild(p);
+  $("logBox").scrollTop = $("logBox").scrollHeight;
+}
+
+function shake(id) {
+  const el = $(id);
+  el.classList.remove("shake");
+  void el.offsetWidth;
+  el.classList.add("shake");
+}
+
+function openModal(title, html, buttons) {
+  $("modalTitle").textContent = title;
+  $("modalBody").innerHTML = html;
+  $("modalBtns").innerHTML = "";
+  buttons.forEach(b => {
+    const btn = document.createElement("button");
+    btn.className = b.cls;
+    btn.textContent = b.text;
+    btn.onclick = b.fn;
+    $("modalBtns").appendChild(btn);
+  });
+  $("modal").classList.add("show");
+}
+
+function closeModal() {
+  $("modal").classList.remove("show");
+}
+
+function openRecipeModal() {
+  const rows = potionGuide.map(item => `
+    <div class="recipe-item" style="margin-bottom:6px;">
+      <div class="recipe-top">
+        <span>${item.name}</span>
+        <span class="recipe-combo">${item.combo}</span>
+      </div>
+      <div class="recipe-eff">${item.effect}</div>
+    </div>
+  `).join("");
+
+  openModal("📖 물약 조합 & 능력 도감", `
+    <div style="margin-bottom:8px; color:var(--muted);">
+      재료 2개를 고르면 아래 능력 중 하나가 만들어집니다. 보스 약점과 맞으면 공격력이 +14 추가됩니다.
+    </div>
+    ${rows}
+  `, [{ text: "닫기", cls: "btn-primary", fn: closeModal }]);
+}
+
+function openHelp() {
+  openModal("도움말 & 안전 수칙", `
+    <b>사용 물질 (총 8종)</b><br>
+    • 산성(4종): 묽은 염산 모형, 레몬즙 모형, 식초 모형, 탄산수 모형<br>
+    • 염기성(4종): 수산화 나트륨 모형, 석회수 모형, 베이킹소다수, 비눗물 모형<br><br>
+    <b>안전 안내</b><br>
+    실제 화학물질을 함부로 섞으면 열이 나거나 위험할 수 있습니다.
+    게임은 가상 학습용이며, 실제 실험은 반드시 선생님과 보호장비 아래에서 진행하세요.
+  `, [{ text: "확인", cls: "btn-primary", fn: closeModal }]);
+}
+
+function goHome() {
+  closeModal();
+  $("game").classList.remove("active");
+  $("home").classList.add("active");
+}
+
+function beep(freq, dur) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.value = freq;
+    gain.gain.value = 0.03;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+  if (soundOn) beep(660, 0.06);
+}
+</script>
+</body>
+</html>
+
