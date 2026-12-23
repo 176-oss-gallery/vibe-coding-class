@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>화학 반응식 홈런 더비</title>
+    <style>
+        /* 전체 기본 스타일 및 안전 폰트 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+        }
+
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 앱 컨테이너 */
+        #app-container {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-height: 850px;
+            background: #1e293b;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            position: relative;
+        }
+
+        /* 상단 야구장 전광판 UI */
+        #scoreboard {
+            background: linear-gradient(180deg, #090d16 0%, #172033 100%);
+            border-bottom: 4px solid #334155;
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .board-box {
+            background: #020617;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            padding: 6px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 75px;
+        }
+
+        .board-label {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .board-value {
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #facc15;
+            text-shadow: 0 0 8px rgba(250, 204, 21, 0.5);
+        }
+
+        /* 난이도 배지 색상 */
+        .level-easy { color: #4ade80; text-shadow: 0 0 8px rgba(74, 222, 128, 0.4); }
+        .level-mid { color: #38bdf8; text-shadow: 0 0 8px rgba(56, 189, 248, 0.4); }
+        .level-hard { color: #f87171; text-shadow: 0 0 8px rgba(248, 113, 113, 0.4); }
+
+        /* BSO 카운트 불빛 */
+        .count-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .dot-group {
+            display: flex;
+            gap: 4px;
+        }
+
+        .dot {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 1px solid #475569;
+            transition: all 0.2s;
+        }
+
+        .dot.strike.active {
+            background: #facc15;
+            box-shadow: 0 0 8px #facc15;
+            border-color: #fef08a;
+        }
+
+        .dot.out.active {
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+            border-color: #fecaca;
+        }
+
+        /* 상단 유틸 버튼 */
+        .top-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .icon-btn {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .icon-btn:hover { background: #475569; }
+        .icon-btn:active { transform: scale(0.96); }
+
+        /* 중앙 게임 캔버스 영역 */
+        #field-wrapper {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            background: #15803d;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* 화학 반응식 문제 카드 (캔버스 상단 오버레이) */
+        #equation-panel {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 88%;
+            max-width: 540px;
+            background: rgba(15, 23, 42, 0.90);
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            padding: 8px 12px;
+            text-align: center;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+            z-index: 5;
+        }
+
+        #reaction-name {
+            font-size: 0.78rem;
+            color: #7dd3fc;
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+
+        #equation-display {
+            font-size: 1.32rem;
+            font-weight: 900;
+            color: #ffffff;
+            letter-spacing: 0.5px;
+            line-height: 1.3;
+            word-break: keep-all;
+        }
+
+        #equation-display sub {
+            font-size: 0.7em;
+            vertical-align: sub;
+            color: #cbd5e1;
+        }
+
+        .blank-box {
+            display: inline-block;
+            min-width: 30px;
+            padding: 0 6px;
+            margin: 0 2px;
+            background: #facc15;
+            color: #0f172a;
+            border-radius: 6px;
+            font-weight: 900;
+            box-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+            animation: pulseBlank 1.2s infinite;
+        }
+
+        @keyframes pulseBlank {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        /* 제한시간 게이지 바 */
+        #timer-bar-bg {
+            width: 100%;
+            height: 6px;
+            background: #334155;
+            border-radius: 3px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        #timer-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ef4444, #facc15, #22c55e);
+            transition: width 0.05s linear;
+        }
+
+        /* 과학 힌트 카드 (오답 시 표시 - 공 궤적을 가리지 않게 우측/상단 모서리 배치) */
+        #hint-overlay {
+            position: absolute;
+            top: 94px;
+            right: 12px;
+            width: 280px;
+            max-width: 44%;
+            background: rgba(30, 41, 59, 0.94);
+            border: 2px solid #f87171;
+            border-radius: 12px;
+            padding: 8px 10px;
+            z-index: 8;
+            display: none;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            animation: slideInRight 0.25s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(18px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .hint-title {
+            color: #fca5a5;
+            font-weight: bold;
+            font-size: 0.82rem;
+            margin-bottom: 3px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hint-body {
+            font-size: 0.78rem;
+            color: #f1f5f9;
+            line-height: 1.38;
+        }
+
+        .hint-atoms {
+            margin-top: 5px;
+            padding: 5px 8px;
+            background: #0f172a;
+            border-radius: 7px;
+            font-size: 0.75rem;
+            color: #fde047;
+            font-weight: bold;
+        }
+
+        /* 모바일 화면에서는 힌트를 상단 문제 카드 바로 아래 슬림 배너로 표시 */
+        @media (max-width: 600px) {
+            #hint-overlay {
+                top: 90px;
+                left: 4%;
+                right: 4%;
+                width: 92%;
+                max-width: 92%;
+                padding: 7px 10px;
+            }
+        }
+
+        /* 하단 배팅 컨트롤 패널 */
+        #controls-panel {
+            background: #0f172a;
+            border-top: 3px solid #334155;
+            padding: 8px 12px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            z-index: 10;
+        }
+
+        #control-guide {
+            font-size: 0.78rem;
+            color: #cbd5e1;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        #control-guide span {
+            color: #4ade80;
+        }
+
+        .coeff-buttons {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .swing-btn {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            color: #ffffff;
+            border: 2px solid #93c5fd;
+            border-radius: 10px;
+            padding: 9px 0;
+            font-size: 1.25rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1e3a8a, 0 6px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+            position: relative;
+        }
+
+        .swing-btn:hover {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+        }
+
+        .swing-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #1e3a8a;
+        }
+
+        .swing-btn:disabled {
+            background: #334155;
+            border-color: #475569;
+            color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .key-hint {
+            position: absolute;
+            top: 4px;
+            right: 7px;
+            font-size: 0.65rem;
+            color: #bfdbfe;
+            font-weight: normal;
+        }
+
+        /* 모달 공통 스타일 (시작, 종료/순위, 도움말) */
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.88);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-card {
+            background: #1e293b;
+            border: 3px solid #38bdf8;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 22px;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        .modal-title {
+            font-size: 1.65rem;
+            font-weight: 900;
+            color: #facc15;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(250, 204, 21, 0.3);
+        }
+
+        .modal-subtitle {
+            font-size: 0.95rem;
+            color: #cbd5e1;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .rule-box {
+            background: #0f172a;
+            border-radius: 12px;
+            padding: 12px 14px;
+            text-align: left;
+            font-size: 0.88rem;
+            color: #e2e8f0;
+            line-height: 1.55;
+            margin-bottom: 16px;
+            border: 1px solid #334155;
+        }
+
+        .rule-box li {
+            margin-left: 18px;
+            margin-bottom: 5px;
+        }
+
+        .nickname-group {
+            margin-bottom: 16px;
+            text-align: left;
+        }
+
+        .nickname-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #7dd3fc;
+            margin-bottom: 6px;
+        }
+
+        .nickname-input {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 2px solid #475569;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: bold;
+            outline: none;
+        }
+
+        .nickname-input:focus {
+            border-color: #facc15;
+        }
+
+        .safety-note {
+            font-size: 0.76rem;
+            color: #94a3b8;
+            margin-top: 5px;
+        }
+
+        /* 난이도 선택 버튼 그룹 (기존 디자인 톤 유지) */
+        .diff-group {
+            margin-bottom: 16px;
+            text-align: left;
+        }
+
+        .diff-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #7dd3fc;
+            margin-bottom: 6px;
+        }
+
+        .diff-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .diff-btn {
+            background: #0f172a;
+            color: #cbd5e1;
+            border: 2px solid #334155;
+            border-radius: 10px;
+            padding: 10px 6px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .diff-btn span {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: normal;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .diff-btn.active[data-diff="easy"] {
+            border-color: #4ade80;
+            background: rgba(74, 222, 128, 0.15);
+            color: #4ade80;
+        }
+
+        .diff-btn.active[data-diff="mid"] {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+        }
+
+        .diff-btn.active[data-diff="hard"] {
+            border-color: #f87171;
+            background: rgba(248, 113, 113, 0.15);
+            color: #f87171;
+        }
+
+        .primary-btn {
+            width: 100%;
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            color: #ffffff;
+            border: 2px solid #86efac;
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 1.15rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #14532d;
+            transition: transform 0.1s;
+        }
+
+        .primary-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #14532d;
+        }
+
+        /* 순위표 테이블 */
+        .leaderboard-box {
+            background: #0f172a;
+            border-radius: 12px;
+            padding: 12px;
+            margin: 14px 0;
+            border: 1px solid #334155;
+        }
+
+        .leaderboard-title {
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: #facc15;
+            margin-bottom: 8px;
+        }
+
+        .rank-list {
+            list-style: none;
+            font-size: 0.88rem;
+        }
+
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 10px;
+            border-bottom: 1px solid #1e293b;
+            color: #e2e8f0;
+        }
+
+        .rank-item:last-child { border-bottom: none; }
+        .rank-item.top1 { color: #facc15; font-weight: bold; }
+        .rank-item.top2 { color: #e2e8f0; font-weight: bold; }
+        .rank-item.top3 { color: #fdba74; font-weight: bold; }
+
+        .hidden { display: none !important; }
+
+        /* 모바일 화면 대응 */
+        @media (max-width: 520px) {
+            #scoreboard { padding: 8px 10px; }
+            .board-box { padding: 4px 8px; min-width: 62px; }
+            .board-value { font-size: 1rem; }
+            #equation-display { font-size: 1.15rem; }
+            .swing-btn { padding: 8px 0; font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- 상단 야구장 전광판 -->
+    <header id="scoreboard">
+        <div class="board-box">
+            <span class="board-label">난이도</span>
+            <span id="ui-level" class="board-value level-easy">초급</span>
+        </div>
+
+        <div class="board-box">
+            <span class="board-label">홈런 / 콤보</span>
+            <span class="board-value"><span id="ui-homeruns">0</span>HR · <span id="ui-combo">0</span>연속</span>
+        </div>
+
+        <div class="board-box">
+            <div class="count-row" style="margin-bottom: 3px;">
+                <span style="color:#ef4444; width:14px;">O</span>
+                <div class="dot-group">
+                    <div id="o-dot-1" class="dot out"></div>
+                    <div id="o-dot-2" class="dot out"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="board-box">
+            <span class="board-label">점수</span>
+            <span id="ui-score" class="board-value">0</span>
+        </div>
+
+        <div class="top-actions">
+            <button id="btn-sound" class="icon-btn" title="효과음 켜기/끄기">🔊 소리</button>
+            <button id="btn-help" class="icon-btn" title="과학 도움말">📘 도움말</button>
+            <button id="btn-exit" class="icon-btn" style="background:#7f1d1d;border-color:#ef4444;" title="게임 나가기">🚪 나가기</button>
+        </div>
+    </header>
+
+    <!-- 중앙 야구장 애니메이션 및 문제 영역 -->
+    <main id="field-wrapper">
+        <!-- 화학 반응식 카드 -->
+        <section id="equation-panel" aria-live="polite">
+            <div id="reaction-name">화학 반응식 계수를 맞춰 스윙하세요!</div>
+            <div id="equation-display">2H<sub>2</sub> + O<sub>2</sub> → <span class="blank-box">?</span> H<sub>2</sub>O</div>
+            <div id="timer-bar-bg">
+                <div id="timer-bar-fill"></div>
+            </div>
+        </section>
+
+        <!-- 야구장 캔버스 -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 오답 시 나타나는 과학 힌트 카드 -->
+        <aside id="hint-overlay">
+            <div class="hint-title">🧪 과학 힌트: 질량 보존 법칙 (원자 개수 맞추기)</div>
+            <div id="hint-text" class="hint-body"></div>
+            <div id="hint-atoms" class="hint-atoms"></div>
+        </aside>
+    </main>
+
+    <!-- 하단 배팅 버튼 컨트롤 -->
+    <footer id="controls-panel">
+        <div id="control-guide">공이 <span>초록색 스트라이크 존</span>에 들어올 때 알맞은 계수 버튼을 누르세요!</div>
+        <div class="coeff-buttons">
+            <button class="swing-btn" data-val="1">1<span class="key-hint">[1]</span></button>
+            <button class="swing-btn" data-val="2">2<span class="key-hint">[2]</span></button>
+            <button class="swing-btn" data-val="3">3<span class="key-hint">[3]</span></button>
+            <button class="swing-btn" data-val="4">4<span class="key-hint">[4]</span></button>
+            <button class="swing-btn" data-val="5">5<span class="key-hint">[5]</span></button>
+        </div>
+    </footer>
+
+    <!-- 시작 모달 -->
+    <div id="start-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-title">⚾ 화학 반응식 홈런 더비</div>
+            <p class="modal-subtitle">반응 전과 후의 원자 개수를 맞춰 시원한 홈런을 날려보세요!</p>
+
+            <div class="rule-box">
+                <strong>🎮 게임 규칙</strong>
+                <ul>
+                    <li><strong>계수 맞추기:</strong> 화학 반응식의 <span style="color:#facc15;font-weight:bold;">[?]</span>에 들어갈 알맞은 숫자(1~5)를 찾으세요.</li>
+                    <li><strong>실제 야구 득점:</strong> 주자가 홈으로 들어올 때마다 <strong>1점</strong>! 안타는 1루씩 진루(3루 주자 홈인 시 +1점), 홈런은 주자 수에 따라 <strong>솔로(1점)~만루(4점)</strong>를 얻습니다.</li>
+                    <li><strong>난이도 선택:</strong> 시작 전 초급 · 중급 · 상급 중 원하는 난이도를 고를 수 있습니다.</li>
+                    <li><strong>아웃 규칙:</strong> 오답이거나 시간이 지나면 바로 <strong>1아웃</strong>! 3아웃이면 경기가 종료됩니다.</li>
+                </ul>
+            </div>
+
+            <div class="diff-group">
+                <label>난이도 선택</label>
+                <div class="diff-buttons">
+                    <button type="button" class="diff-btn active" data-diff="easy" onclick="selectDifficulty('easy')">초급<span>10초 · 기초 반응</span></button>
+                    <button type="button" class="diff-btn" data-diff="mid" onclick="selectDifficulty('mid')">중급<span>8초 · 심화 반응</span></button>
+                    <button type="button" class="diff-btn" data-diff="hard" onclick="selectDifficulty('hard')">상급<span>6초 · 연소/분해</span></button>
+                </div>
+            </div>
+
+            <div class="nickname-group">
+                <label for="player-nickname">선수 별명 (우리 반 순위표 기록용)</label>
+                <input type="text" id="player-nickname" class="nickname-input" maxlength="10" placeholder="예: 3반 홈런왕, 불꽃타자">
+                <div class="safety-note">※ 개인정보 보호를 위해 실명 대신 재미있는 별명만 입력해 주세요.</div>
+            </div>
+
+            <div class="leaderboard-box">
+                <div class="leaderboard-title">🏆 오늘의 우리 반 홈런왕 TOP 5</div>
+                <ul id="start-rank-list" class="rank-list"></ul>
+            </div>
+
+            <button id="btn-start-game" class="primary-btn">플레이볼! (게임 시작)</button>
+        </div>
+    </div>
+
+    <!-- 게임 종료 및 순위표 모달 -->
+    <div id="gameover-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-title">🏟️ 경기 종료! (3 OUT)</div>
+            <p id="final-summary" class="modal-subtitle"></p>
+
+            <div class="leaderboard-box">
+                <div class="leaderboard-title">🏆 오늘의 우리 반 홈런왕 TOP 5</div>
+                <ul id="end-rank-list" class="rank-list"></ul>
+            </div>
+
+            <button id="btn-restart-game" class="primary-btn">다시 타석에 서기</button>
+        </div>
+    </div>
+
+    <!-- 과학 도움말 모달 -->
+    <div id="help-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-title">📘 화학 반응식 계수 맞추기 비법</div>
+            <div class="rule-box">
+                <p style="margin-bottom:8px;"><strong>1. 질량 보존 법칙이란?</strong><br>
+                화학 반응이 일어날 때 원자가 새로 생기거나 사라지지 않으므로, <strong>반응 전(화살표 왼쪽)과 반응 후(화살표 오른쪽)의 원자 종류와 개수는 항상 같습니다.</strong></p>
+
+                <p style="margin-bottom:8px;"><strong>2. 계수 세는 방법 (예시)</strong><br>
+                <code style="color:#facc15;font-size:1rem;">2H₂ + O₂ → <strong>2</strong>H₂O</code><br>
+                • <strong>왼쪽(반응물):</strong> H 원자 2×2 = <strong>4개</strong>, O 원자 <strong>2개</strong><br>
+                • <strong>오른쪽(생성물):</strong> H₂O 앞에 <strong>2</strong>를 쓰면 H 원자 2×2 = <strong>4개</strong>, O 원자 2×1 = <strong>2개</strong>로 양쪽이 똑같아집니다!</p>
+
+                <p><strong>3. 주의할 점!</strong><br>
+                화학식 아래에 있는 작은 숫자(아래첨자)는 물질의 성질을 나타내므로 절대 바꾸면 안 되고, <strong>화학식 앞의 큰 숫자(계수)</strong>만 조절해야 합니다.</p>
+            </div>
+            <button id="btn-close-help" class="primary-btn">확인 (게임으로 돌아가기)</button>
+        </div>
+    </div>
+
+    <!-- 게임 나가기 확인 모달 -->
+    <div id="exit-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-title" style="color:#fca5a5;">🚪 게임을 나가시겠어요?</div>
+            <p class="modal-subtitle">지금 나가면 현재 진행 중인 경기 점수는 저장되지 않습니다.</p>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
+                <button id="btn-cancel-exit" class="primary-btn" style="background:linear-gradient(180deg, #475569 0%, #334155 100%); border-color:#64748b; box-shadow:0 4px 0 #1e293b;">계속 하기</button>
+                <button id="btn-confirm-exit" class="primary-btn" style="background:linear-gradient(180deg, #ef4444 0%, #b91c1c 100%); border-color:#fca5a5; box-shadow:0 4px 0 #7f1d1d;">나가기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 중학교 과학 교육용 웹 게임: 홈런 더비! 화학 반응식 배팅
+ * 외부 라이브러리/CDN 없이 순수 HTML5 Canvas + Web Audio API + Vanilla JS로 구현
+ */
+
+// 1. 중학교 과학 교육과정 기반 화학 반응식 문제 데이터베이스
+const QUESTIONS = {
+    // 초급 (1~3홈런): 기본 화합물 생성 및 분해, 금속 반응
+    easy: [
+        {
+            name: "물의 생성 반응",
+            html: "2H<sub>2</sub> + O<sub>2</sub> → <span class='blank-box'>?</span> H<sub>2</sub>O",
+            answer: 2,
+            hint: "반응 전 수소(H) 원자가 4개, 산소(O) 원자가 2개이므로 물(H₂O) 분자 2개가 만들어집니다.",
+            atoms: "반응 전: H 4개, O 2개  =  반응 후: H 4개, O 2개"
+        },
+        {
+            name: "암모니아의 생성 반응",
+            html: "N<sub>2</sub> + 3H<sub>2</sub> → <span class='blank-box'>?</span> NH<sub>3</sub>",
+            answer: 2,
+            hint: "질소(N) 원자 2개와 수소(H) 원자 6개가 만나 암모니아(NH₃) 분자 2개를 만듭니다.",
+            atoms: "반응 전: N 2개, H 6개  =  반응 후: N 2개, H 6개"
+        },
+        {
+            name: "구리의 산화 반응",
+            html: "2Cu + O<sub>2</sub> → <span class='blank-box'>?</span> CuO",
+            answer: 2,
+            hint: "구리(Cu) 원자 2개와 산소(O) 원자 2개가 결합하여 산화 구리(II)(CuO) 2개가 됩니다.",
+            atoms: "반응 전: Cu 2개, O 2개  =  반응 후: Cu 2개, O 2개"
+        },
+        {
+            name: "마그네슘과 묽은 염산의 반응",
+            html: "Mg + 2HCl → MgCl<sub>2</sub> + <span class='blank-box'>?</span> H<sub>2</sub>",
+            answer: 1,
+            hint: "반응 전 수소(H) 원자가 2개이므로 수소 기체(H₂) 분자는 1개 발생합니다. (계수 1은 보통 생략합니다)",
+            atoms: "반응 전: Mg 1, H 2, Cl 2  =  반응 후: Mg 1, H 2, Cl 2"
+        },
+        {
+            name: "염화 수소의 생성 반응",
+            html: "H<sub>2</sub> + Cl<sub>2</sub> → <span class='blank-box'>?</span> HCl",
+            answer: 2,
+            hint: "수소(H) 원자 2개와 염소(Cl) 원자 2개가 반응해 염화 수소(HCl) 분자 2개가 됩니다.",
+            atoms: "반응 전: H 2개, Cl 2개  =  반응 후: H 2개, Cl 2개"
+        },
+        {
+            name: "마그네슘의 연소 반응",
+            html: "2Mg + O<sub>2</sub> → <span class='blank-box'>?</span> MgO",
+            answer: 2,
+            hint: "마그네슘(Mg) 원자 2개와 산소(O) 원자 2개가 만나 산화 마그네슘(MgO) 2개를 만듭니다.",
+            atoms: "반응 전: Mg 2개, O 2개  =  반응 후: Mg 2개, O 2개"
+        },
+        {
+            name: "탄소의 완전 연소 반응",
+            html: "C + O<sub>2</sub> → <span class='blank-box'>?</span> CO<sub>2</sub>",
+            answer: 1,
+            hint: "탄소(C) 원자 1개와 산소(O₂) 분자 1개가 만나 이산화 탄소(CO₂) 분자 1개를 만듭니다.",
+            atoms: "반응 전: C 1개, O 2개  =  반응 후: C 1개, O 2개"
+        },
+        {
+            name: "산화 은의 열분해",
+            html: "2Ag<sub>2</sub>O → <span class='blank-box'>?</span> Ag + O<sub>2</sub>",
+            answer: 4,
+            hint: "2Ag₂O에는 은(Ag) 원자가 2×2 = 4개 있으므로 은(Ag) 4개가 생성됩니다.",
+            atoms: "반응 전: Ag 4개, O 2개  =  반응 후: Ag 4개, O 2개"
+        },
+        {
+            name: "물의 전기 분해",
+            html: "2H<sub>2</sub>O → <span class='blank-box'>?</span> H<sub>2</sub> + O<sub>2</sub>",
+            answer: 2,
+            hint: "물 분자 2개 속에는 수소(H) 원자가 4개 있으므로 수소 기체(H₂) 분자 2개가 발생합니다.",
+            atoms: "반응 전: H 4개, O 2개  =  반응 후: H 4개, O 2개"
+        },
+        {
+            name: "아연과 묽은 염산의 반응",
+            html: "Zn + <span class='blank-box'>?</span> HCl → ZnCl<sub>2</sub> + H<sub>2</sub>",
+            answer: 2,
+            hint: "반응 후 수소(H) 원자가 2개, 염소(Cl) 원자가 2개이므로 염산(HCl) 2분자가 필요합니다.",
+            atoms: "반응 전: Zn 1, H 2, Cl 2  =  반응 후: Zn 1, H 2, Cl 2"
+        },
+        {
+            name: "나트륨과 염소의 반응",
+            html: "2Na + Cl<sub>2</sub> → <span class='blank-box'>?</span> NaCl",
+            answer: 2,
+            hint: "나트륨(Na) 원자 2개와 염소(Cl) 원자 2개가 결합해 염화 나트륨(NaCl) 2개를 만듭니다.",
+            atoms: "반응 전: Na 2개, Cl 2개  =  반응 후: Na 2개, Cl 2개"
+        }
+    ],
+    // 중급 (4~6홈런): 과산화수소 분해, 탄산칼슘 반응, 산화철 환원 등
+    mid: [
+        {
+            name: "과산화 수소의 분해 반응",
+            html: "2H<sub>2</sub>O<sub>2</sub> → <span class='blank-box'>?</span> H<sub>2</sub>O + O<sub>2</sub>",
+            answer: 2,
+            hint: "반응 전 수소(H) 4개, 산소(O) 4개입니다. 오른쪽에 O₂가 산소 2개를 가지므로 물(H₂O) 2개가 필요합니다.",
+            atoms: "반응 전: H 4개, O 4개  =  반응 후: H 4개, O (2+2)개"
+        },
+        {
+            name: "탄산 칼슘과 묽은 염산의 반응",
+            html: "CaCO<sub>3</sub> + <span class='blank-box'>?</span> HCl → CaCl<sub>2</sub> + H<sub>2</sub>O + CO<sub>2</sub>",
+            answer: 2,
+            hint: "반응 후 염소(Cl) 원자가 2개, 수소(H) 원자가 2개이므로 염산(HCl) 2개가 필요합니다.",
+            atoms: "반응 전: H 2개, Cl 2개  =  반응 후: H 2개(H₂O), Cl 2개(CaCl₂)"
+        },
+        {
+            name: "산화 철(III)의 제련 반응",
+            html: "Fe<sub>2</sub>O<sub>3</sub> + <span class='blank-box'>?</span> CO → 2Fe + 3CO<sub>2</sub>",
+            answer: 3,
+            hint: "반응 후 탄소(C) 원자가 3개(3CO₂)이므로 일산화 탄소(CO)도 3개가 필요합니다.",
+            atoms: "반응 전: C 3개, O (3+3)개  =  반응 후: C 3개, O 6개"
+        },
+        {
+            name: "수소의 연소 (산소 계수 찾기)",
+            html: "2H<sub>2</sub> + <span class='blank-box'>?</span> O<sub>2</sub> → 2H<sub>2</sub>O",
+            answer: 1,
+            hint: "반응 후 물(2H₂O) 속에 산소(O) 원자가 2개 있으므로 산소 기체(O₂)는 1분자만 필요합니다.",
+            atoms: "반응 전: H 4개, O 2개  =  반응 후: H 4개, O 2개"
+        },
+        {
+            name: "질소와 수소의 반응 (수소 계수 찾기)",
+            html: "N<sub>2</sub> + <span class='blank-box'>?</span> H<sub>2</sub> → 2NH<sub>3</sub>",
+            answer: 3,
+            hint: "암모니아(2NH₃)에는 수소(H) 원자가 2×3 = 6개 있으므로 수소 기체(H₂)는 3분자가 필요합니다.",
+            atoms: "반응 전: N 2개, H 6개  =  반응 후: N 2개, H 6개"
+        },
+        {
+            name: "탄산 나트륨과 묽은 염산의 반응",
+            html: "Na<sub>2</sub>CO<sub>3</sub> + <span class='blank-box'>?</span> HCl → 2NaCl + H<sub>2</sub>O + CO<sub>2</sub>",
+            answer: 2,
+            hint: "반응 후 염소(Cl)가 2NaCl에 2개, 수소(H)가 H₂O에 2개 있으므로 염산(HCl) 2개가 필요합니다.",
+            atoms: "반응 전: H 2, Cl 2  =  반응 후: H 2(H₂O), Cl 2(2NaCl)"
+        },
+        {
+            name: "산화 구리(II)의 환원 반응",
+            html: "<span class='blank-box'>?</span> CuO + C → 2Cu + CO<sub>2</sub>",
+            answer: 2,
+            hint: "반응 후 구리(Cu)가 2개, 산소(O)가 2개(CO₂)이므로 산화 구리(CuO) 2개가 필요합니다.",
+            atoms: "반응 전: Cu 2, O 2, C 1  =  반응 후: Cu 2, O 2, C 1"
+        },
+        {
+            name: "아이오딘화 납 앙금 생성 반응",
+            html: "Pb(NO<sub>3</sub>)<sub>2</sub> + <span class='blank-box'>?</span> KI → PbI<sub>2</sub> + 2KNO<sub>3</sub>",
+            answer: 2,
+            hint: "반응 후 칼륨(K) 2개, 아이오딘(I) 2개이므로 아이오딘화 칼륨(KI) 2개가 필요합니다.",
+            atoms: "반응 전: K 2, I 2  =  반응 후: K 2(2KNO₃), I 2(PbI₂)"
+        },
+        {
+            name: "황산과 수산화 나트륨의 중화 반응",
+            html: "H<sub>2</sub>SO<sub>4</sub> + <span class='blank-box'>?</span> NaOH → Na<sub>2</sub>SO<sub>4</sub> + 2H<sub>2</sub>O",
+            answer: 2,
+            hint: "반응 후 나트륨(Na) 원자가 2개(Na₂SO₄)이므로 수산화 나트륨(NaOH) 2개가 필요합니다.",
+            atoms: "반응 전: Na 2, H 4, O 6  =  반응 후: Na 2, H 4, O 6"
+        },
+        {
+            name: "일산화 탄소의 연소 반응",
+            html: "2CO + O<sub>2</sub> → <span class='blank-box'>?</span> CO<sub>2</sub>",
+            answer: 2,
+            hint: "반응 전 탄소(C) 2개, 산소(O) 4개이므로 이산화 탄소(CO₂) 2분자가 생성됩니다.",
+            atoms: "반응 전: C 2개, O 4개  =  반응 후: C 2개, O 4개"
+        }
+    ],
+    // 상급 (7홈런 이상): 탄화수소의 완전 연소, 탄산수소나트륨 열분해 등
+    hard: [
+        {
+            name: "메테인의 완전 연소 반응",
+            html: "CH<sub>4</sub> + <span class='blank-box'>?</span> O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O",
+            answer: 2,
+            hint: "반응 후 산소(O) 원자는 CO₂에 2개, 2H₂O에 2개로 총 4개이므로 O₂ 분자 2개가 필요합니다.",
+            atoms: "반응 전: C 1, H 4, O 4  =  반응 후: C 1, H 4, O (2+2)"
+        },
+        {
+            name: "프로페인의 완전 연소 반응",
+            html: "C<sub>3</sub>H<sub>8</sub> + <span class='blank-box'>?</span> O<sub>2</sub> → 3CO<sub>2</sub> + 4H<sub>2</sub>O",
+            answer: 5,
+            hint: "반응 후 산소(O) 원자는 3CO₂에 6개, 4H₂O에 4개로 총 10개! 따라서 O₂ 분자 5개가 필요합니다.",
+            atoms: "반응 전: C 3, H 8, O 10  =  반응 후: C 3, H 8, O (6+4)"
+        },
+        {
+            name: "에테인의 완전 연소 반응",
+            html: "2C<sub>2</sub>H<sub>6</sub> + 7O<sub>2</sub> → <span class='blank-box'>?</span> CO<sub>2</sub> + 6H<sub>2</sub>O",
+            answer: 4,
+            hint: "반응 전 탄소(C) 원자가 2×2 = 4개이므로 이산화 탄소(CO₂) 분자 4개가 생성됩니다.",
+            atoms: "반응 전: C 4, H 12, O 14  =  반응 후: C 4, H 12, O (8+6)"
+        },
+        {
+            name: "탄산수소 나트륨의 열분해",
+            html: "2NaHCO<sub>3</sub> → Na<sub>2</sub>CO<sub>3</sub> + H<sub>2</sub>O + <span class='blank-box'>?</span> CO<sub>2</sub>",
+            answer: 1,
+            hint: "반응 전 탄소(C) 2개 중 1개는 Na₂CO₃에 쓰였으므로 나머지 1개가 CO₂ 1분자가 됩니다.",
+            atoms: "반응 전: Na 2, H 2, C 2, O 6  =  반응 후: Na 2, H 2, C (1+1), O (3+1+2)"
+        },
+        {
+            name: "알루미늄의 산화 반응",
+            html: "4Al + <span class='blank-box'>?</span> O<sub>2</sub> → 2Al<sub>2</sub>O<sub>3</sub>",
+            answer: 3,
+            hint: "반응 후 산화 알루미늄(2Al₂O₃)에는 산소(O) 원자가 2×3 = 6개 있으므로 O₂ 3분자가 필요합니다.",
+            atoms: "반응 전: Al 4개, O 6개  =  반응 후: Al 4개, O 6개"
+        },
+        {
+            name: "알루미늄과 묽은 염산의 반응",
+            html: "2Al + 6HCl → 2AlCl<sub>3</sub> + <span class='blank-box'>?</span> H<sub>2</sub>",
+            answer: 3,
+            hint: "반응 전 수소(H) 원자가 6개(6HCl)이므로 수소 기체(H₂) 분자 3개가 발생합니다.",
+            atoms: "반응 전: Al 2, H 6, Cl 6  =  반응 후: Al 2, H 6, Cl 6"
+        },
+        {
+            name: "에탄올의 완전 연소 반응",
+            html: "C<sub>2</sub>H<sub>5</sub>OH + <span class='blank-box'>?</span> O<sub>2</sub> → 2CO<sub>2</sub> + 3H<sub>2</sub>O",
+            answer: 3,
+            hint: "반응 후 산소(O)는 총 7개(4+3)입니다. 에탄올에 산소 1개가 이미 있으므로 O₂ 3분자(6개)가 필요합니다.",
+            atoms: "반응 전: C 2, H 6, O (1+6)  =  반응 후: C 2, H 6, O (4+3)"
+        },
+        {
+            name: "부테인의 완전 연소 반응",
+            html: "<span class='blank-box'>?</span> C<sub>4</sub>H<sub>10</sub> + 13O<sub>2</sub> → 8CO<sub>2</sub> + 10H<sub>2</sub>O",
+            answer: 2,
+            hint: "반응 후 탄소(C) 원자가 8개(8CO₂), 수소(H) 원자가 20개(10H₂O)이므로 부테인(C₄H₁₀)은 2분자가 필요합니다.",
+            atoms: "반응 전: C 8, H 20, O 26  =  반응 후: C 8, H 20, O (16+10)"
+        },
+        {
+            name: "철의 제련 반응 (일산화 탄소 환원)",
+            html: "Fe<sub>2</sub>O<sub>3</sub> + 3CO → <span class='blank-box'>?</span> Fe + 3CO<sub>2</sub>",
+            answer: 2,
+            hint: "반응 전 Fe₂O₃ 속에 철(Fe) 원자가 2개 있으므로 순수한 철(Fe) 2개가 생성됩니다.",
+            atoms: "반응 전: Fe 2, C 3, O 6  =  반응 후: Fe 2, C 3, O 6"
+        },
+        {
+            name: "산화 알루미늄의 생성 (알루미늄 계수)",
+            html: "<span class='blank-box'>?</span> Al + 3O<sub>2</sub> → 2Al<sub>2</sub>O<sub>3</sub>",
+            answer: 4,
+            hint: "반응 후 2Al₂O₃에는 알루미늄(Al) 원자가 2×2 = 4개 있으므로 알루미늄(Al) 4개가 필요합니다.",
+            atoms: "반응 전: Al 4개, O 6개  =  반응 후: Al 4개, O 6개"
+        }
+    ]
+};
+
+// 2. 간단한 Web Audio API 효과음 생성기 (외부 사운드 파일 불필요)
+class SoundFX {
+    constructor() {
+        this.enabled = true;
+        this.ctx = null;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playTone(freq, type, duration, vol = 0.2, slideTo = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    pitch() {
+        this.playTone(300, 'sine', 0.18, 0.15, 550);
+    }
+
+    hit() {
+        // 배트 타격음 + 경쾌한 화음
+        this.playTone(180, 'triangle', 0.12, 0.35, 90);
+        setTimeout(() => this.playTone(523.25, 'sine', 0.25, 0.2), 60);
+    }
+
+    homerun() {
+        // 시원한 홈런 타격음 + 팡파르
+        this.playTone(150, 'square', 0.15, 0.3, 60);
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.35, 0.22), 80 + idx * 90);
+        });
+    }
+
+    strike() {
+        // 헛스윙/스트라이크 효과음
+        this.playTone(260, 'sawtooth', 0.28, 0.18, 130);
+    }
+
+    out() {
+        this.playTone(220, 'sawtooth', 0.4, 0.22, 110);
+    }
+}
+
+const sfx = new SoundFX();
+
+// 3. 게임 상태 관리 변수
+const state = {
+    running: false,
+    paused: false,
+    difficulty: 'easy', // 'easy' | 'mid' | 'hard'
+    nickname: "화학타자",
+    score: 0,
+    homeruns: 0,
+    combo: 0,
+    strikes: 0,
+    outs: 0,
+    currentQ: null,
+    usedIndices: { easy: [], mid: [], hard: [] },
+
+    // 투구 및 타이밍 상태 (10초 제한시간)
+    pitchDuration: 10.0,
+    pitchElapsed: 0,
+    phase: 'IDLE', // 'IDLE', 'PITCHING', 'RESULT'
+    resultTimer: 0,
+
+    // 애니메이션 객체
+    ball: { x: 0, y: 0, r: 8, visible: false, trail: [] },
+    hitBall: { active: false, x: 0, y: 0, vx: 0, vy: 0, r: 9, isHomerun: false },
+    batterSwing: 0, // 0: 대기, >0: 스윙 진행
+    pitcherThrow: 0,
+    banner: { text: "", sub: "", color: "#facc15", alpha: 0, scale: 1 },
+    particles: [],
+    bases: [false, false, false] // 1루, 2루, 3루 주자 표시
+};
+
+// DOM 요소 참조
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const uiLevel = document.getElementById('ui-level');
+const uiHomeruns = document.getElementById('ui-homeruns');
+const uiCombo = document.getElementById('ui-combo');
+const uiScore = document.getElementById('ui-score');
+const oDots = [document.getElementById('o-dot-1'), document.getElementById('o-dot-2')];
+
+const reactionNameEl = document.getElementById('reaction-name');
+const equationDisplayEl = document.getElementById('equation-display');
+const timerBarFill = document.getElementById('timer-bar-fill');
+const hintOverlay = document.getElementById('hint-overlay');
+const hintTextEl = document.getElementById('hint-text');
+const hintAtomsEl = document.getElementById('hint-atoms');
+
+const swingBtns = document.querySelectorAll('.swing-btn');
+const startModal = document.getElementById('start-modal');
+const gameoverModal = document.getElementById('gameover-modal');
+const helpModal = document.getElementById('help-modal');
+const exitModal = document.getElementById('exit-modal');
+const nicknameInput = document.getElementById('player-nickname');
+
+// 4. 우리 반 순위표 (localStorage) 관리
+const RANK_STORAGE_KEY = 'chem_homerun_derby_ranks_v1';
+
+function loadRanks() {
+    try {
+        const raw = localStorage.getItem(RANK_STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    // 기본 예시 데이터
+    return [
+        { name: "멘델레예프", score: 12, hr: 5 },
+        { name: "라부아지에", score: 8, hr: 4 },
+        { name: "과학부장", score: 5, hr: 3 }
+    ];
+}
+
+function saveRank(name, score, hr) {
+    const ranks = loadRanks();
+    const cleanName = (name || "무명타자").trim().slice(0, 10) || "무명타자";
+    ranks.push({ name: cleanName, score, hr });
+    ranks.sort((a, b) => b.score - a.score || b.hr - a.hr);
+    const top5 = ranks.slice(0, 5);
+    try {
+        localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify(top5));
+    } catch (e) {}
+    return top5;
+}
+
+function renderRankList(ulElement, ranks) {
+    ulElement.innerHTML = '';
+    if (ranks.length === 0) {
+        ulElement.innerHTML = '<li class="rank-item">아직 기록이 없습니다. 첫 홈런왕에 도전하세요!</li>';
+        return;
+    }
+    const medals = ['🥇', '🥈', '🥉', '4위', '5위'];
+    ranks.forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.className = `rank-item ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}`;
+        li.innerHTML = `<span>${medals[idx]} ${escapeHTML(item.name)}</span><span>${item.score}점 (${item.hr}홈런)</span>`;
+        ulElement.appendChild(li);
+    });
+}
+
+function escapeHTML(str) {
+    return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+
+// 5. 캔버스 반응형 리사이즈 처리
+function resizeCanvas() {
+    const wrapper = document.getElementById('field-wrapper');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = wrapper.clientWidth * dpr;
+    canvas.height = wrapper.clientHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+
+// 6. 난이도 및 문제 출제 로직
+const DIFF_CONFIG = {
+    easy: { label: '초급', duration: 10.0 },
+    mid:  { label: '중급', duration: 8.0 },
+    hard: { label: '상급', duration: 6.0 }
+};
+
+function selectDifficulty(diff) {
+    if (!DIFF_CONFIG[diff]) return;
+    state.difficulty = diff;
+    state.pitchDuration = DIFF_CONFIG[diff].duration;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-diff') === diff);
+    });
+    updateScoreboard();
+}
+
+function getCurrentDifficulty() {
+    return state.difficulty;
+}
+
+function pickNextQuestion() {
+    const diff = getCurrentDifficulty();
+    const pool = QUESTIONS[diff];
+    let used = state.usedIndices[diff];
+
+    if (used.length >= pool.length) {
+        used = [];
+        state.usedIndices[diff] = used;
+    }
+
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * pool.length);
+    } while (used.includes(idx));
+
+    used.push(idx);
+    state.currentQ = pool[idx];
+
+    // 문제 UI 업데이트
+    const diffText = DIFF_CONFIG[diff].label;
+    reactionNameEl.textContent = `[${diffText} 문제] ${state.currentQ.name}`;
+    equationDisplayEl.innerHTML = state.currentQ.html;
+}
+
+// 7. 투구 시작 및 게임 진행 제어
+function startGame() {
+    sfx.init();
+    const inputName = nicknameInput.value.trim();
+    state.nickname = inputName ? inputName : "화학타자";
+
+    state.score = 0;
+    state.homeruns = 0;
+    state.combo = 0;
+    state.strikes = 0;
+    state.outs = 0;
+    state.bases = [false, false, false];
+    state.pitchDuration = DIFF_CONFIG[state.difficulty].duration;
+    state.usedIndices = { easy: [], mid: [], hard: [] };
+    state.particles = [];
+    state.hitBall.active = false;
+    state.banner.alpha = 0;
+    hintOverlay.style.display = 'none';
+
+    startModal.classList.add('hidden');
+    gameoverModal.classList.add('hidden');
+
+    state.running = true;
+    state.paused = false;
+    updateScoreboard();
+    startNextPitch();
+}
+
+function startNextPitch() {
+    if (!state.running) return;
+    pickNextQuestion();
+
+    state.phase = 'PITCHING';
+    state.pitchElapsed = 0;
+    state.pitcherThrow = 1.0;
+    state.batterSwing = 0;
+    state.ball.visible = true;
+    state.ball.trail = [];
+    state.hitBall.active = false;
+
+    setButtonsEnabled(true);
+    sfx.pitch();
+}
+
+function setButtonsEnabled(enabled) {
+    swingBtns.forEach(btn => btn.disabled = !enabled);
+}
+
+// 8. 플레이어 스윙(계수 선택) 처리
+function handleSwing(selectedCoeff) {
+    if (!state.running || state.paused || state.phase !== 'PITCHING') return;
+
+    setButtonsEnabled(false);
+    state.phase = 'RESULT';
+    state.batterSwing = 1.0;
+    state.ball.visible = false;
+
+    // 진행률 계산 (0.0 ~ 1.0). 스트라이크 존 sweet spot은 0.55 ~ 0.90 구간
+    const progress = state.pitchElapsed / state.pitchDuration;
+    const isCorrect = (selectedCoeff === state.currentQ.answer);
+
+    if (isCorrect) {
+        hintOverlay.style.display = 'none';
+        const isSweetSpot = (progress >= 0.50 && progress <= 0.92);
+
+        if (isSweetSpot) {
+            // 홈런! (주자 수 + 타자 = 실제 야구 득점)
+            state.homeruns++;
+            state.combo++;
+            let runners = state.bases.filter(Boolean).length;
+            state.bases = [false, false, false];
+            const gained = runners + 1;
+            const hrNames = ['솔로 홈런', '투런 홈런', '쓰리런 홈런', '만루 홈런!'];
+            state.score += gained;
+            state.strikes = 0;
+
+            sfx.homerun();
+            launchHitBall(true);
+            spawnFireworks();
+            showBanner("HOMERUN! 💥", `${hrNames[runners]} +${gained}점 (${state.combo}연속)`, "#facc15");
+        } else {
+            // 정답이지만 타이밍이 조금 빠르거나 늦음 -> 일정 확률로 1루타(65%), 2루타(25%), 3루타(10%)
+            state.combo = 0;
+            state.strikes = 0;
+
+            const roll = Math.random();
+            let basesToAdvance = 1;
+            let hitLabel = "1루 안타";
+            let bannerTitle = "SINGLE HIT! ⚾";
+
+            if (roll < 0.10) {
+                basesToAdvance = 3;
+                hitLabel = "3루타! (장타)";
+                bannerTitle = "TRIPLE! 🔥";
+            } else if (roll < 0.35) {
+                basesToAdvance = 2;
+                hitLabel = "2루타! (장타)";
+                bannerTitle = "DOUBLE! ⚡";
+            }
+
+            const scoredCount = advanceRunners(basesToAdvance);
+            state.score += scoredCount;
+
+            sfx.hit();
+            launchHitBall(false);
+            const timingMsg = progress < 0.50 ? `빠른 스윙! ${hitLabel}` : `늦은 스윙! ${hitLabel}`;
+            const scoreMsg = scoredCount > 0 ? ` (${scoredCount}명 홈인 +${scoredCount}점!)` : " (진루 성공)";
+            showBanner(bannerTitle, `${timingMsg}${scoreMsg}`, basesToAdvance === 3 ? "#fb923c" : basesToAdvance === 2 ? "#38bdf8" : "#4ade80");
+        }
+    } else {
+        // 오답 -> 스트라이크!
+        processStrike(`오답! 정답 계수는 [ ${state.currentQ.answer} ] 입니다.`);
+    }
+
+    updateScoreboard();
+    state.resultTimer = isCorrect ? 2.1 : 3.4; // 오답일 때는 힌트를 읽을 수 있도록 조금 더 길게 대기
+}
+
+function advanceRunners(numBases = 1) {
+    let scoredCount = 0;
+    for (let step = 0; step < numBases; step++) {
+        if (state.bases[2]) scoredCount++;
+        state.bases[2] = state.bases[1];
+        state.bases[1] = state.bases[0];
+        // 첫 스텝에만 타자가 1루에 출루하고, 이후 스텝에서는 타자도 함께 진루
+        state.bases[0] = (step === 0);
+    }
+    return scoredCount;
+}
+
+function processStrike(reasonText) {
+    state.combo = 0;
+    state.strikes = 0;
+    state.outs++;
+
+    // 과학 힌트 카드 표시
+    hintTextEl.textContent = state.currentQ.hint;
+    hintAtomsEl.textContent = state.currentQ.atoms;
+    hintOverlay.style.display = 'block';
+
+    sfx.out();
+    showBanner(`OUT ${state.outs}! ❌`, reasonText, "#ef4444");
+}
+
+function showBanner(text, sub, color) {
+    state.banner = {
+        text,
+        sub,
+        color,
+        alpha: 1.0,
+        scale: 1.25
+    };
+}
+
+function endGame() {
+    state.running = false;
+    setButtonsEnabled(false);
+    const updatedRanks = saveRank(state.nickname, state.score, state.homeruns);
+    renderRankList(document.getElementById('end-rank-list'), updatedRanks);
+
+    document.getElementById('final-summary').innerHTML =
+        `<strong>${escapeHTML(state.nickname)}</strong> 선수의 최종 기록은<br>` +
+        `<span style="color:#facc15;font-size:1.3rem;font-weight:900;">${state.score}점 (${state.homeruns} 홈런)</span> 입니다!`;
+
+    gameoverModal.classList.remove('hidden');
+}
+
+// 9. 전광판 UI 갱신
+function updateScoreboard() {
+    const diff = getCurrentDifficulty();
+    uiLevel.textContent = diff === 'easy' ? '초급' : diff === 'mid' ? '중급' : '상급';
+    uiLevel.className = `board-value level-${diff}`;
+
+    uiHomeruns.textContent = state.homeruns;
+    uiCombo.textContent = state.combo;
+    uiScore.textContent = state.score;
+
+    oDots[0].classList.toggle('active', state.outs >= 1);
+    oDots[1].classList.toggle('active', state.outs >= 2);
+}
+
+// 10. 타구 및 불꽃 파티클 애니메이션
+function launchHitBall(isHomerun) {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    state.hitBall = {
+        active: true,
+        x: w * 0.5,
+        y: h * 0.80,
+        vx: (Math.random() - 0.5) * (isHomerun ? 240 : 180),
+        vy: isHomerun ? -h * 0.68 : -h * 0.36,
+        r: 9,
+        isHomerun
+    };
+}
+
+function spawnFireworks() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const colors = ['#facc15', '#38bdf8', '#4ade80', '#f472b6', '#fb923c'];
+    for (let burst = 0; burst < 3; burst++) {
+        const cx = w * (0.25 + burst * 0.25);
+        const cy = h * (0.32 + (burst % 2) * 0.08);
+        for (let i = 0; i < 24; i++) {
+            const angle = (Math.PI * 2 * i) / 24;
+            const speed = 60 + Math.random() * 110;
+            state.particles.push({
+                x: cx,
+                y: cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 1.0
+            });
+        }
+    }
+}
+
+// 11. 메인 게임 루프 (업데이트 & 그리기)
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (!state.paused) {
+        update(dt);
+    }
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+    if (state.batterSwing > 0) {
+        state.batterSwing = Math.max(0, state.batterSwing - dt * 3.5);
+    }
+    if (state.banner.alpha > 0) {
+        state.banner.scale += (1 - state.banner.scale) * dt * 8;
+    }
+
+    if (state.running && state.phase === 'PITCHING') {
+        state.pitchElapsed += dt;
+        const remainRatio = Math.max(0, 1 - state.pitchElapsed / state.pitchDuration);
+        timerBarFill.style.width = `${remainRatio * 100}%`;
+
+        if (state.pitchElapsed >= state.pitchDuration) {
+            setButtonsEnabled(false);
+            state.phase = 'RESULT';
+            state.ball.visible = false;
+            processStrike(`시간 초과! 정답 계수는 [ ${state.currentQ.answer} ] 입니다.`);
+            updateScoreboard();
+            state.resultTimer = 3.2;
+        }
+    } else if (state.running && state.phase === 'RESULT') {
+        state.resultTimer -= dt;
+        if (state.resultTimer <= 0) {
+            state.banner.alpha = 0;
+            hintOverlay.style.display = 'none';
+            if (state.outs >= 3) {
+                endGame();
+            } else {
+                startNextPitch();
+            }
+        }
+    }
+
+    // 타구 이동
+    if (state.hitBall.active) {
+        state.hitBall.x += state.hitBall.vx * dt;
+        state.hitBall.y += state.hitBall.vy * dt;
+        if (state.hitBall.isHomerun) {
+            state.hitBall.r = Math.max(4, state.hitBall.r - dt * 3.5);
+        } else {
+            state.hitBall.vy += 180 * dt;
+        }
+    }
+
+    // 불꽃 파티클 업데이트
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 90 * dt;
+        p.life -= dt * 0.9;
+        if (p.life <= 0) state.particles.splice(i, 1);
+    }
+}
+
+function draw() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w === 0 || h === 0) return;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. 하늘 및 야구장 외야 잔디 그라데이션
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.38);
+    skyGrad.addColorStop(0, '#0284c7');
+    skyGrad.addColorStop(1, '#7dd3fc');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h * 0.38);
+
+    // 구름 장식
+    drawCloud(w * 0.16, h * 0.24, 34);
+    drawCloud(w * 0.84, h * 0.22, 40);
+
+    // 외야 펜스 & 관중석 실루엣
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(0, h * 0.33, w, h * 0.06);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, h * 0.33, w, 4); // 홈런 펜스 노란 상단선
+
+    // 펜스 문구
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ CHEMISTRY HOMERUN ZONE ★', w * 0.5, h * 0.368);
+
+    // 외야 잔디 (줄무늬 패턴)
+    const grassGrad = ctx.createLinearGradient(0, h * 0.39, 0, h);
+    grassGrad.addColorStop(0, '#16a34a');
+    grassGrad.addColorStop(1, '#15803d');
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, h * 0.39, w, h * 0.61);
+
+    // 잔디 줄무늬
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    for (let i = 0; i < 6; i++) {
+        if (i % 2 === 0) {
+            ctx.fillRect(0, h * (0.39 + i * 0.105), w, h * 0.105);
+        }
+    }
+
+    // 2. 내야 흙 다이아몬드
+    const homeX = w * 0.5;
+    const homeY = h * 0.86;
+    const moundX = w * 0.5;
+    const moundY = h * 0.54;
+    const secondY = h * 0.43;
+
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(homeX, homeY + 24);
+    ctx.lineTo(w * 0.82, h * 0.62);
+    ctx.lineTo(homeX, secondY);
+    ctx.lineTo(w * 0.18, h * 0.62);
+    ctx.closePath();
+    ctx.fill();
+
+    // 내야 안쪽 잔디
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.moveTo(homeX, homeY - 22);
+    ctx.lineTo(w * 0.72, h * 0.62);
+    ctx.lineTo(homeX, secondY + 28);
+    ctx.lineTo(w * 0.28, h * 0.62);
+    ctx.closePath();
+    ctx.fill();
+
+    // 파울 라인 (흰색)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(homeX, homeY);
+    ctx.lineTo(w * 0.05, h * 0.45);
+    ctx.moveTo(homeX, homeY);
+    ctx.lineTo(w * 0.95, h * 0.45);
+    ctx.stroke();
+
+    // 1루, 2루, 3루 베이스 및 주자 표시
+    drawBase(w * 0.77, h * 0.62, state.bases[0]); // 1루
+    drawBase(homeX, secondY + 12, state.bases[1]); // 2루
+    drawBase(w * 0.23, h * 0.62, state.bases[2]); // 3루
+
+    // 3. 투수 마운드 & 투수 캐릭터
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(moundX, moundY + 14, 34, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawPitcher(moundX, moundY);
+
+    // 4. 홈플레이트 & 스트라이크 존(타이밍 게이지)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(homeX - 16, homeY - 6);
+    ctx.lineTo(homeX + 16, homeY - 6);
+    ctx.lineTo(homeX + 16, homeY + 4);
+    ctx.lineTo(homeX, homeY + 14);
+    ctx.lineTo(homeX - 16, homeY + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // 타이밍 존 시각화 (홈플레이트 앞쪽)
+    const zoneY = homeY - 26;
+    const isSweetNow = state.phase === 'PITCHING' &&
+        (state.pitchElapsed / state.pitchDuration >= 0.50) &&
+        (state.pitchElapsed / state.pitchDuration <= 0.92);
+
+    ctx.strokeStyle = isSweetNow ? '#4ade80' : 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = isSweetNow ? 4 : 2;
+    ctx.fillStyle = isSweetNow ? 'rgba(74, 222, 128, 0.28)' : 'rgba(15, 23, 42, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(homeX - 32, zoneY - 18, 64, 36, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isSweetNow ? '#bbf7d0' : '#e2e8f0';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(isSweetNow ? 'HOMERUN!' : 'SWING ZONE', homeX, zoneY + 29);
+
+    // 5. 날아오는 투구 야구공
+    if (state.ball.visible && state.phase === 'PITCHING') {
+        const t = Math.min(1, state.pitchElapsed / state.pitchDuration);
+        // 투수 손(moundY - 15)에서 홈플레이트(homeY - 12)까지 이동
+        const startY = moundY - 12;
+        const endY = homeY - 8;
+        const curY = startY + (endY - startY) * t;
+        // 원근감에 따른 공 크기 증가
+        const curR = 5 + t * 8;
+
+        // 그림자
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(homeX, curY + 12, curR * 0.9, curR * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 야구공 본체
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(homeX, curY, curR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 빨간 실밥
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(homeX - curR * 0.45, curY, curR * 0.65, -0.8, 0.8);
+        ctx.stroke();
+    }
+
+    // 6. 타자 캐릭터 및 배트 스윙
+    drawBatter(homeX - 42, homeY - 4);
+
+    // 7. 타격 후 날아가는 공
+    if (state.hitBall.active) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(state.hitBall.x, state.hitBall.y, state.hitBall.r, 0, Math.PI * 2);
+        ctx.fill();
+        if (state.hitBall.isHomerun) {
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+    }
+
+    // 8. 홈런 불꽃 파티클
+    state.particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1.0;
+
+    // 9. 결과 배너 (HOMERUN!, HIT!, STRIKE!)
+    if (state.banner.alpha > 0) {
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.47);
+        ctx.scale(state.banner.scale, state.banner.scale);
+        ctx.globalAlpha = state.banner.alpha;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(-165, -36, 330, 72, 16);
+        ctx.fill();
+        ctx.strokeStyle = state.banner.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = state.banner.color;
+        ctx.font = '900 26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.banner.text, 0, -3);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(state.banner.sub, 0, 21);
+        ctx.restore();
+    }
+}
+
+function drawCloud(x, y, size) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+    ctx.arc(x + size * 0.4, y - size * 0.1, size * 0.4, 0, Math.PI * 2);
+    ctx.arc(x - size * 0.4, y + size * 0.05, size * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawBase(x, y, hasRunner) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.restore();
+
+    if (hasRunner) {
+        // 귀여운 주자 아이콘
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(x, y - 14, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+function drawPitcher(x, y) {
+    // 몸통
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 18, 20, 22, 6);
+    ctx.fill();
+    // 머리 및 모자
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(x, y - 25, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e3a8a';
+    ctx.beginPath();
+    ctx.arc(x, y - 27, 8.5, Math.PI, 0);
+    ctx.fill();
+}
+
+function drawBatter(x, y) {
+    // 다리
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x - 9, y - 14, 7, 16);
+    ctx.fillRect(x + 2, y - 14, 7, 16);
+    // 상체 유니폼
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.roundRect(x - 12, y - 36, 24, 24, 6);
+    ctx.fill();
+    // 머리 및 헬멧
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(x, y - 44, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1d4ed8';
+    ctx.beginPath();
+    ctx.arc(x, y - 46, 10, Math.PI, 0.15);
+    ctx.fill();
+
+    // 야구 배트 (스윙 각도 애니메이션)
+    ctx.save();
+    ctx.translate(x + 8, y - 28);
+    // 대기 시 뒤로 기울어져 있다가 스윙 시 앞쪽으로 회전
+    const swingAngle = state.batterSwing > 0
+        ? -0.8 + (1 - state.batterSwing) * 2.5
+        : -0.95;
+    ctx.rotate(swingAngle);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(0, -3.5, 42, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+}
+
+// 12. 이벤트 리스너 연결
+swingBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        const val = parseInt(btn.getAttribute('data-val'), 10);
+        handleSwing(val);
+    });
+});
+
+// 키보드 단축키 (1~5번 키, Enter/Space로 시작)
+window.addEventListener('keydown', (e) => {
+    if (document.activeElement === nicknameInput) return;
+
+    if (['1', '2', '3', '4', '5'].includes(e.key)) {
+        const val = parseInt(e.key, 10);
+        handleSwing(val);
+    }
+});
+
+document.getElementById('btn-start-game').addEventListener('click', startGame);
+document.getElementById('btn-restart-game').addEventListener('click', () => {
+    gameoverModal.classList.add('hidden');
+    startModal.classList.remove('hidden');
+    renderRankList(document.getElementById('start-rank-list'), loadRanks());
+});
+
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+    sfx.enabled = !sfx.enabled;
+    e.currentTarget.textContent = sfx.enabled ? '🔊 소리' : '🔇 음소거';
+});
+
+document.getElementById('btn-help').addEventListener('click', () => {
+    state.paused = true;
+    helpModal.classList.remove('hidden');
+});
+
+document.getElementById('btn-close-help').addEventListener('click', () => {
+    helpModal.classList.add('hidden');
+    state.paused = false;
+    lastTime = performance.now();
+});
+
+// 중간 나가기 버튼 이벤트
+document.getElementById('btn-exit').addEventListener('click', () => {
+    if (!state.running) {
+        startModal.classList.remove('hidden');
+        return;
+    }
+    state.paused = true;
+    exitModal.classList.remove('hidden');
+});
+
+document.getElementById('btn-cancel-exit').addEventListener('click', () => {
+    exitModal.classList.add('hidden');
+    state.paused = false;
+    lastTime = performance.now();
+});
+
+document.getElementById('btn-confirm-exit').addEventListener('click', () => {
+    exitModal.classList.add('hidden');
+    state.running = false;
+    state.paused = false;
+    state.phase = 'IDLE';
+    state.ball.visible = false;
+    state.hitBall.active = false;
+    state.banner.alpha = 0;
+    hintOverlay.style.display = 'none';
+    setButtonsEnabled(false);
+    startModal.classList.remove('hidden');
+    renderRankList(document.getElementById('start-rank-list'), loadRanks());
+});
+
+// 초기 실행
+window.onload = function () {
+    resizeCanvas();
+    renderRankList(document.getElementById('start-rank-list'), loadRanks());
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
