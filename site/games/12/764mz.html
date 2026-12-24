@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>태양계 디펜스: 행성 수호 대작전</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 초기화 및 우주선 조종석 테마 변수
+       ========================================================================== */
+    :root {
+      --bg-deep: #040711;
+      --cockpit-panel: #0c142a;
+      --cockpit-border: #26417a;
+      --neon-cyan: #00f0ff;
+      --neon-blue: #2563eb;
+      --neon-red: #ff2a5f;
+      --neon-gold: #ffd700;
+      --neon-green: #10b981;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    }
+
+    body {
+      background-color: #020308;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 6px;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       2. 메인 조종석 컨테이너 (가로 800px 한눈에 들어오는 레이아웃)
+       ========================================================================== */
+    #game-cockpit {
+      width: 100%;
+      max-width: 800px;
+      min-height: 650px;
+      background: linear-gradient(180deg, #080f22 0%, #040812 72%, #0a142c 100%);
+      border: 3px solid var(--cockpit-border);
+      border-radius: 22px;
+      box-shadow: 0 0 38px rgba(0, 240, 255, 0.2), inset 0 0 28px rgba(0, 110, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    /* 피버 모드 활성화 시 황금빛 조종석 변신 */
+    #game-cockpit.fever-active {
+      border-color: var(--neon-gold);
+      box-shadow: 0 0 48px rgba(255, 215, 0, 0.6), inset 0 0 32px rgba(255, 180, 0, 0.38);
+    }
+
+    /* 피격 시 화면 흔들림 애니메이션 */
+    @keyframes cockpit-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-9px, 6px) rotate(-0.9deg); }
+      30% { transform: translate(9px, -6px) rotate(0.9deg); }
+      45% { transform: translate(-7px, -4px) rotate(-0.5deg); }
+      60% { transform: translate(7px, 5px) rotate(0.5deg); }
+      75% { transform: translate(-4px, 3px) rotate(-0.3deg); }
+    }
+
+    .shake-hit {
+      animation: cockpit-shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* ==========================================================================
+       3. 상단 상태바 (HUD)
+       ========================================================================== */
+    .hud-header {
+      background: rgba(11, 19, 40, 0.94);
+      border-bottom: 2px solid var(--cockpit-border);
+      padding: 9px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 방어막 하트 3개 */
+    .hearts-box {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.48);
+      padding: 4px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 42, 95, 0.45);
+    }
+
+    .heart-icon {
+      font-size: 1.18rem;
+      transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+    }
+
+    .heart-icon.lost {
+      opacity: 0.2;
+      filter: grayscale(100%);
+      transform: scale(0.78);
+    }
+
+    /* 스테이지 및 점수 배지 */
+    .hud-badge {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-badge.boss-stage {
+      border-color: #d946ef;
+      background: rgba(88, 28, 135, 0.55);
+      color: #f5d0fe;
+      box-shadow: 0 0 14px rgba(217, 70, 239, 0.5);
+    }
+
+    .score-val {
+      color: var(--neon-cyan);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+    }
+
+    /* 콤보 & 피버 게이지 */
+    .fever-container {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .fever-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+    }
+
+    .fever-active .fever-label {
+      color: var(--neon-gold);
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.85);
+    }
+
+    .fever-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #475569;
+    }
+
+    .fever-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00f0ff, #ffd700);
+      transition: width 0.3s ease;
+    }
+
+    /* LED 상태 표시등 (정답 초록불 / 오답 빨간불) */
+    .led-panel {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #060b19;
+      padding: 5px 9px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+    }
+
+    .led-light {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      transition: all 0.2s ease;
+    }
+
+    .led-light.green-on {
+      background: #10b981;
+      box-shadow: 0 0 12px #10b981, 0 0 22px #10b981;
+      border-color: #a7f3d0;
+    }
+
+    .led-light.red-on {
+      background: #ef4444;
+      box-shadow: 0 0 12px #ef4444, 0 0 22px #ef4444;
+      border-color: #fecaca;
+    }
+
+    /* 효과음 토글 버튼 */
+    .sound-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .sound-btn:hover {
+      background: #334155;
+      border-color: var(--neon-cyan);
+    }
+
+    /* ==========================================================================
+       4. 중앙 우주 전장 영역 (Canvas + DOM 오버레이)
+       ========================================================================== */
+    #battlefield {
+      position: relative;
+      flex: 1;
+      min-height: 445px;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* 별빛, 레이저 투사체, 폭발 파편, 쉴드 아크 렌더링 캔버스 */
+    #space-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 피격 시 붉은 섬광 오버레이 */
+    #damage-flash {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, transparent 35%, rgba(255, 25, 65, 0.72) 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 16;
+      transition: opacity 0.25s ease;
+    }
+
+    /* 레이더 스캔 빔 이펙트 */
+    #radar-scan-fx {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0) 0%, rgba(16, 185, 129, 0.38) 50%, rgba(52, 211, 153, 0.8) 100%);
+      height: 18px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 14;
+      box-shadow: 0 0 22px #10b981;
+    }
+
+    @keyframes radar-sweep {
+      0% { top: 90%; opacity: 0.95; }
+      100% { top: 5%; opacity: 0; }
+    }
+
+    .radar-animate {
+      animation: radar-sweep 0.65s ease-out forwards;
+    }
+
+    /* 중력파 파동 오버레이 */
+    #gravity-wave-fx {
+      position: absolute;
+      bottom: 75px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.2);
+      width: 540px;
+      height: 230px;
+      border: 5px solid #38bdf8;
+      border-radius: 50%;
+      box-shadow: 0 0 32px #38bdf8, inset 0 0 26px #38bdf8;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 14;
+    }
+
+    @keyframes gravity-pulse {
+      0% { transform: translateX(-50%) translateY(0) scale(0.25); opacity: 0.95; }
+      100% { transform: translateX(-50%) translateY(-270px) scale(1.55); opacity: 0; }
+    }
+
+    .gravity-animate {
+      animation: gravity-pulse 0.75s ease-out forwards;
+    }
+
+    /* 보스 등장 경고 배너 */
+    #boss-warning-banner {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(88, 28, 135, 0.92);
+      border: 2px solid #f0abfc;
+      color: #ffffff;
+      padding: 12px 26px;
+      border-radius: 16px;
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      box-shadow: 0 0 35px rgba(217, 70, 239, 0.85);
+      z-index: 22;
+      display: none;
+      text-align: center;
+      animation: bossPulse 0.45s infinite alternate;
+    }
+
+    @keyframes bossPulse {
+      from { transform: translate(-50%, -50%) scale(0.97); }
+      to { transform: translate(-50%, -50%) scale(1.04); }
+    }
+
+    /* 다가오는 문제 운석 / 보스 컨테이너 */
+    #meteor-entity {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 550px;
+      z-index: 8;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .meteor-rock {
+      width: 100%;
+      background: radial-gradient(circle at 28% 22%, #44312b 0%, #221819 65%, #120c0e 100%);
+      border: 3px solid #f97316;
+      border-radius: 28px 34px 24px 32px;
+      padding: 13px 18px;
+      box-shadow: 0 12px 30px rgba(249, 115, 22, 0.38), inset 0 0 20px rgba(251, 146, 60, 0.28);
+      position: relative;
+      text-align: center;
+    }
+
+    /* 보스(10단계 블랙홀 코어) 전용 스타일 */
+    .meteor-rock.is-boss {
+      background: radial-gradient(circle at 50% 38%, #1e1b4b 0%, #4c1d95 55%, #090314 100%);
+      border: 3px solid #e879f9;
+      box-shadow: 0 0 38px rgba(217, 70, 239, 0.72), inset 0 0 28px rgba(168, 85, 247, 0.55);
+    }
+
+    .meteor-top-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(251, 146, 60, 0.65);
+      color: #fdba74;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 99px;
+      margin-bottom: 7px;
+    }
+
+    .is-boss .meteor-top-tag {
+      border-color: #f5d0fe;
+      color: #fae8ff;
+      background: rgba(107, 33, 168, 0.8);
+    }
+
+    .question-text {
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1.46;
+      color: #ffffff;
+      word-break: keep-all;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    /* 제한 시간 게이지 바 (운석 하단) */
+    .meteor-timer-wrap {
+      width: 86%;
+      height: 7px;
+      background: rgba(15, 23, 42, 0.88);
+      border-radius: 99px;
+      margin: 9px auto 0;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .meteor-timer-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981);
+      transition: width 0.08s linear;
+    }
+
+    /* 레이더 스캔 힌트 홀로그램 */
+    #radar-hint-box {
+      margin-top: 7px;
+      background: rgba(6, 78, 59, 0.94);
+      border: 1.5px solid #34d399;
+      color: #a7f3d0;
+      padding: 6px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.5);
+      display: none;
+      animation: fadeInDown 0.25s ease;
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 전장 내 특수 무기 플로팅 바 (중앙 전장 하단 위) */
+    .battle-special-bar {
+      position: relative;
+      z-index: 12;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: auto;
+      padding: 0 12px 4px;
+    }
+
+    .weapon-btn {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid #38bdf8;
+      color: #e0f2fe;
+      border-radius: 12px;
+      padding: 6px 13px;
+      font-size: 0.83rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+      transition: all 0.2s;
+    }
+
+    .weapon-btn:hover:not(:disabled) {
+      background: rgba(14, 116, 144, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.55);
+    }
+
+    .weapon-btn:disabled {
+      opacity: 0.35;
+      border-color: #475569;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 하단 방어막 및 우리 우주선 구역 */
+    .defense-zone {
+      position: relative;
+      width: 100%;
+      height: 66px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 6px;
+      z-index: 9;
+    }
+
+    .player-ship {
+      font-size: 2.35rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.85));
+      transition: transform 0.2s ease, filter 0.3s ease;
+    }
+
+    .fever-active .player-ship {
+      filter: drop-shadow(0 0 20px rgba(255, 215, 0, 1));
+      transform: scale(1.14);
+    }
+
+    /* ==========================================================================
+       5. 홀로그램 해설 팝업창 (문제 직후 표시 + 자동/수동 전환 옵션)
+       ========================================================================== */
+    #hologram-modal {
+      position: absolute;
+      inset: 12px;
+      background: rgba(7, 17, 38, 0.95);
+      border: 2px solid var(--neon-cyan);
+      border-radius: 18px;
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.32), inset 0 0 22px rgba(0, 240, 255, 0.16);
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .holo-status {
+      font-size: 1.42rem;
+      font-weight: 900;
+      margin-bottom: 7px;
+      letter-spacing: -0.5px;
+    }
+
+    .holo-status.success { color: #34d399; text-shadow: 0 0 12px rgba(52, 211, 153, 0.65); }
+    .holo-status.fail { color: #fb7185; text-shadow: 0 0 12px rgba(251, 113, 133, 0.65); }
+
+    .holo-answer-pill {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      margin-bottom: 12px;
+    }
+
+    .holo-explanation {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 13px 16px;
+      max-width: 560px;
+      font-size: 0.98rem;
+      line-height: 1.54;
+      color: #e2e8f0;
+      word-break: keep-all;
+      margin-bottom: 14px;
+    }
+
+    .holo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .next-wave-btn {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 11px 24px;
+      font-size: 1.02rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.5);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .next-wave-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 22px rgba(56, 189, 248, 0.65);
+    }
+
+    .auto-advance-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.8);
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       6. 하단 조종간 (대형 O/X 플라즈마·이온 포탑 버튼)
+       ========================================================================== */
+    .control-deck {
+      background: linear-gradient(180deg, #0d162c 0%, #070d1b 100%);
+      border-top: 2px solid var(--cockpit-border);
+      padding: 12px 16px 14px;
+      z-index: 20;
+    }
+
+    .turret-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .turret-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 15px 12px;
+      font-size: 1.32rem;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.1s, filter 0.15s, box-shadow 0.15s;
+    }
+
+    .turret-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .turret-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-o {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 2px solid #93c5fd;
+      box-shadow: 0 5px 0 #1e3a8a, 0 8px 20px rgba(37, 99, 235, 0.45);
+    }
+
+    .btn-o:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-x {
+      background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+      border: 2px solid #fda4af;
+      box-shadow: 0 5px 0 #881337, 0 8px 20px rgba(225, 29, 72, 0.45);
+    }
+
+    .btn-x:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .key-hint {
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* ==========================================================================
+       7. 시작 화면 & 엔딩(명예의 전당) 오버레이 화면
+       ========================================================================== */
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, rgba(16, 30, 68, 0.97) 0%, rgba(5, 9, 20, 0.99) 100%);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 16px;
+      text-align: center;
+      overflow-y: auto;
+    }
+
+    .screen-overlay.hidden {
+      display: none;
+    }
+
+    .game-badge-sub {
+      background: rgba(0, 240, 255, 0.14);
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 4px 14px;
+      border-radius: 99px;
+      margin-bottom: 9px;
+      letter-spacing: 0.5px;
+    }
+
+    .main-title {
+      font-size: 2.02rem;
+      font-weight: 900;
+      line-height: 1.24;
+      background: linear-gradient(90deg, #ffffff 0%, #38bdf8 50%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .main-desc {
+      font-size: 0.93rem;
+      color: #cbd5e1;
+      max-width: 550px;
+      line-height: 1.48;
+      margin-bottom: 18px;
+      word-break: keep-all;
+    }
+
+    /* 난이도 선택 카드 */
+    .difficulty-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+      max-width: 580px;
+      margin-bottom: 18px;
+    }
+
+    .diff-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+    }
+
+    .diff-card:hover {
+      border-color: #64748b;
+      transform: translateY(-2px);
+    }
+
+    .diff-card.selected-rookie {
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.26);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.32);
+    }
+
+    .diff-card.selected-ace {
+      border-color: #f59e0b;
+      background: rgba(180, 83, 9, 0.26);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.32);
+    }
+
+    .diff-title {
+      font-size: 1.06rem;
+      font-weight: 800;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .diff-desc {
+      font-size: 0.81rem;
+      color: #94a3b8;
+      line-height: 1.4;
+      word-break: keep-all;
+    }
+
+    .start-mission-btn {
+      background: linear-gradient(90deg, #06b6d4, #2563eb);
+      color: #ffffff;
+      border: 2px solid #a5f3fc;
+      border-radius: 16px;
+      padding: 14px 36px;
+      font-size: 1.18rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(6, 182, 212, 0.55);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .start-mission-btn:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 35px rgba(56, 189, 248, 0.8);
+    }
+
+    /* ==========================================================================
+       8. 엔딩 결과 및 명예의 전당
+       ========================================================================== */
+    .result-box {
+      width: 100%;
+      max-width: 600px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #334155;
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .rank-title {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: var(--neon-gold);
+      margin-bottom: 5px;
+      text-shadow: 0 0 14px rgba(255, 215, 0, 0.45);
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      margin-top: 6px;
+    }
+
+    .stats-row span strong {
+      color: var(--neon-cyan);
+    }
+
+    .nickname-register {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .nick-input {
+      flex: 1;
+      min-width: 175px;
+      background: #091024;
+      border: 1.5px solid #38bdf8;
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #ffffff;
+      font-size: 0.94rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .nick-btn {
+      background: #1e293b;
+      border: 1.5px solid #64748b;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nick-btn:hover {
+      border-color: var(--neon-cyan);
+    }
+
+    .save-score-btn {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: none;
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .save-score-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .privacy-note {
+      width: 100%;
+      font-size: 0.74rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .leaderboard-box {
+      width: 100%;
+      max-width: 600px;
+      background: rgba(9, 16, 36, 0.92);
+      border: 1.5px solid #28427b;
+      border-radius: 14px;
+      padding: 11px;
+      margin-bottom: 12px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .lb-header {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--neon-cyan);
+      margin-bottom: 7px;
+      text-align: left;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+    }
+
+    .lb-row.highlight-me {
+      background: rgba(255, 215, 0, 0.16);
+      border: 1px solid rgba(255, 215, 0, 0.5);
+      font-weight: 800;
+    }
+
+    @media (max-width: 600px) {
+      .difficulty-grid {
+        grid-template-columns: 1fr;
+      }
+      .main-title {
+        font-size: 1.62rem;
+      }
+      .question-text {
+        font-size: 0.98rem;
+      }
+      .turret-btn {
+        font-size: 1.12rem;
+        padding: 12px 6px;
+      }
+      .key-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 메인 조종석 컨테이너 -->
+  <div id="game-cockpit">
+
+    <!-- 1. 상단 상태바 (HUD) -->
+    <header class="hud-header">
+      <div class="hud-group">
+        <!-- 방어막 하트 3개 -->
+        <div class="hearts-box" title="우주선 방어막 에너지">
+          <span class="heart-icon" id="heart-1">❤️</span>
+          <span class="heart-icon" id="heart-2">❤️</span>
+          <span class="heart-icon" id="heart-3">❤️</span>
+        </div>
+        <!-- 스테이지 표시 -->
+        <div class="hud-badge" id="stage-badge">
+          <span>WAVE</span>
+          <span id="stage-text">1 / 10</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <!-- 점수 -->
+        <div class="hud-badge">
+          <span>SCORE</span>
+          <span class="score-val" id="score-text">0</span>
+        </div>
+
+        <!-- 콤보 & 피버 게이지 -->
+        <div class="fever-container">
+          <div class="fever-label">
+            <span id="combo-text">0 COMBO</span>
+            <span id="fever-status-text">FEVER</span>
+          </div>
+          <div class="fever-bar-bg">
+            <div class="fever-bar-fill" id="fever-bar"></div>
+          </div>
+        </div>
+
+        <!-- 정답(초록)/오답(빨간) LED 표시등 -->
+        <div class="led-panel" title="판정 상태등">
+          <div class="led-light" id="led-green"></div>
+          <div class="led-light" id="led-red"></div>
+        </div>
+
+        <!-- 효과음 토글 버튼 -->
+        <button type="button" class="sound-btn" id="sound-toggle-btn" title="효과음 켜기/끄기">🔊 ON</button>
+      </div>
+    </header>
+
+    <!-- 2. 중앙 우주 전장 영역 -->
+    <main id="battlefield">
+      <canvas id="space-canvas"></canvas>
+      <div id="damage-flash"></div>
+      <div id="radar-scan-fx"></div>
+      <div id="gravity-wave-fx"></div>
+      <div id="boss-warning-banner">⚠️ WARNING! 태양계 최종 보스(블랙홀 코어) 출현!</div>
+
+      <!-- 하강하는 문제 운석 / 보스 엔티티 -->
+      <div id="meteor-entity">
+        <div class="meteor-rock" id="meteor-card">
+          <div class="meteor-top-tag" id="meteor-tag">☄️ 소행성 위협 경보 · 10.0초</div>
+          <div class="question-text" id="question-display">과학 명제가 여기에 표시됩니다.</div>
+          <div class="meteor-timer-wrap">
+            <div class="meteor-timer-bar" id="timer-bar"></div>
+          </div>
+        </div>
+        <!-- 레이더 스캔 단서 홀로그램 -->
+        <div id="radar-hint-box">📡 [레이더 스캔] 핵심 단서 표시 영역</div>
+      </div>
+
+      <!-- 전장 내 특수 무기 버튼 바 -->
+      <div class="battle-special-bar">
+        <button type="button" class="weapon-btn" id="btn-gravity">
+          🌊 중력파 발사 (+5초 후퇴) <span id="cnt-gravity">[1회]</span>
+        </button>
+        <button type="button" class="weapon-btn" id="btn-radar">
+          📡 레이더 스캔 (약점 단서) <span id="cnt-radar">[1회]</span>
+        </button>
+      </div>
+
+      <!-- 하단 방어막 & 플레이어 우주선 -->
+      <div class="defense-zone">
+        <div class="player-ship" id="player-ship">🚀</div>
+      </div>
+
+      <!-- 핵심 해설 홀로그램 팝업창 -->
+      <div id="hologram-modal">
+        <div class="holo-status success" id="holo-result-title">🎯 운석 격추 성공!</div>
+        <div class="holo-answer-pill" id="holo-correct-pill">정답: O</div>
+        <div class="holo-explanation" id="holo-exp-text">해설 내용이 출력됩니다.</div>
+        <div class="holo-actions">
+          <button type="button" class="next-wave-btn" id="next-wave-btn">다음 웨이브 출격 ▶ (Enter)</button>
+          <label class="auto-advance-label" title="해설 표시 후 2.8초 뒤 자동으로 다음 문제로 넘어갑니다">
+            <input type="checkbox" id="auto-advance-chk" />
+            <span>해설 자동 전환 (2.8초)</span>
+          </label>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3. 하단 조종간 (대형 O/X 포탑 버튼) -->
+    <footer class="control-deck">
+      <div class="turret-controls">
+        <button type="button" class="turret-btn btn-o" id="btn-answer-o" disabled>
+          <span>🔵 [ O ] 플라즈마 포</span>
+          <span class="key-hint">키보드 O / ←</span>
+        </button>
+        <button type="button" class="turret-btn btn-x" id="btn-answer-x" disabled>
+          <span>🔴 [ X ] 이온 포</span>
+          <span class="key-hint">키보드 X / →</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- 4. 시작 화면 오버레이 -->
+    <section class="screen-overlay" id="start-screen">
+      <div class="game-badge-sub">중학교 3학년 과학 · 태양계 단원 아케이드</div>
+      <h1 class="main-title">태양계 디펜스:<br />행성 수호 대작전</h1>
+      <p class="main-desc">
+        지구 방어막을 향해 돌진하는 소행성과 블랙홀 코어를 O/X 레이저 포탑으로 격추하세요!<br />
+        3연속 정답 시 <strong>황금빛 피버 모드(점수 2배)</strong>가 발동합니다.
+      </p>
+
+      <div class="difficulty-grid">
+        <div class="diff-card selected-rookie" id="card-rookie" role="button" tabindex="0">
+          <div class="diff-title" style="color: #38bdf8;">🧑‍🚀 루키 파일럿 (기본 개념)</div>
+          <div class="diff-desc">
+            지구형·목성형 행성, 내행성·외행성 관측, 태양의 표면과 대기, 달의 위상, 망원경 원리 등 핵심 기본 개념 15문항 중 무작위 출제
+          </div>
+        </div>
+
+        <div class="diff-card" id="card-ace" role="button" tabindex="0">
+          <div class="diff-title" style="color: #fbbf24;">🎖️ 에이스 사령관 (심화·함정)</div>
+          <div class="diff-desc">
+            금성의 위상과 관측 방향 함정, 흑점 이동과 태양 자전, 개기일식·개기월식 원리, 도립상 망원경 등 고난도 심화 15문항 중 무작위 출제
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="start-mission-btn" id="start-game-btn">🚀 출격 개시 (START)</button>
+    </section>
+
+    <!-- 5. 게임 종료 & 명예의 전당 오버레이 -->
+    <section class="screen-overlay hidden" id="end-screen">
+      <div class="game-badge-sub" id="end-mission-status">MISSION COMPLETE</div>
+      <div class="rank-title" id="end-rank-title">🏆 태양계 최고 사령관</div>
+
+      <div class="result-box">
+        <div style="font-size: 1.75rem; font-weight: 900; color: #38bdf8;" id="end-final-score">0 점</div>
+        <div class="stats-row">
+          <span>난이도: <strong id="end-diff-label">루키 파일럿</strong></span>
+          <span>정답률: <strong id="end-accuracy">0%</strong></span>
+          <span>최대 콤보: <strong id="end-max-combo">0 COMBO</strong></span>
+        </div>
+      </div>
+
+      <!-- 우주 별명 등록 (숫자/특수문자 차단) -->
+      <div class="nickname-register">
+        <input
+          type="text"
+          id="nickname-input"
+          class="nick-input"
+          maxlength="12"
+          placeholder="우주 별명 입력 (한글/영문만 가능)"
+          autocomplete="off"
+        />
+        <button type="button" class="nick-btn" id="random-nick-btn">🎲 랜덤 별명</button>
+        <button type="button" class="save-score-btn" id="register-score-btn">기록 등록</button>
+        <div class="privacy-note">※ 개인정보 보호를 위해 숫자(학번·전화번호) 및 특수문자는 자동 차단됩니다.</div>
+      </div>
+
+      <!-- 명예의 전당 순위표 -->
+      <div class="leaderboard-box">
+        <div class="lb-header">🏅 행성 수호대 명예의 전당 (TOP RANKING)</div>
+        <div id="leaderboard-list"></div>
+      </div>
+
+      <button type="button" class="start-mission-btn" id="restart-game-btn" style="padding: 12px 30px; font-size: 1.05rem;">
+        🔄 다시 출격하기
+      </button>
+    </section>
+
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. 중학교 3학년 과학 '태양계' 교육과정 문제 은행
+          - 루키 파일럿: 기본 개념 15문항
+          - 에이스 사령관: 심화·함정 개념 15문항
+          - 보스 전용 문제 풀: 태양계 최종 보스(블랙홀 코어) 고난도 심화 6문항
+       ========================================================================== */
+    const QUESTION_BANK = {
+      rookie: [
+        {
+          q: "지구형 행성은 목성형 행성보다 평균 밀도가 크고 단단한 암석 표면으로 이루어져 있다.",
+          a: true,
+          hint: "수성, 금성, 지구, 화성은 크기는 작지만 무거운 암석과 금속으로 이루어져 밀도가 큽니다.",
+          exp: "지구형 행성(수·금·지·화)은 반지름과 질량은 작지만 암석질 표면이 있어 평균 밀도가 큽니다."
+        },
+        {
+          q: "목성형 행성은 모두 고리를 가지고 있으며, 위성 수가 지구형 행성보다 많다.",
+          a: true,
+          hint: "토성뿐만 아니라 목성, 천왕성, 해왕성에도 희미한 고리가 존재합니다.",
+          exp: "목성형 행성(목·토·천·해)은 모두 고리를 가지고 있으며 중력이 커서 많은 위성을 거느립니다."
+        },
+        {
+          q: "내행성인 금성과 화성은 한밤중(자정)에 남쪽 하늘에서 가장 밝게 관측할 수 있다.",
+          a: false,
+          hint: "화성은 지구 바깥 궤도를 도는 외행성입니다!",
+          exp: "내행성은 수성과 금성뿐이며, 태양에서 크게 벗어나지 못해 새벽 동쪽 하늘이나 초저녁 서쪽 하늘에서만 보입니다. 화성은 외행성입니다."
+        },
+        {
+          q: "외행성은 지구보다 바깥 궤도를 공전하므로 초저녁부터 새벽까지 한밤중에도 관측할 수 있다.",
+          a: true,
+          hint: "외행성은 태양과 반대편(충)에 위치할 때 자정 무렵 남쪽 하늘에서 잘 보입니다.",
+          exp: "외행성(화·목·토·천·해)은 지구 공전 궤도 바깥에 있어 태양과의 각도 제한이 없으므로 한밤중에도 관측됩니다."
+        },
+        {
+          q: "태양의 표면(광구)에 나타나는 흑점은 주변보다 온도가 약 2,000℃ 낮아 어둡게 보인다.",
+          a: true,
+          hint: "광구 온도는 약 6,000℃, 흑점 온도는 약 4,000℃입니다.",
+          exp: "흑점도 실제로는 매우 뜨겁지만(약 4,000℃), 주변 광구(약 6,000℃)보다 온도가 낮아 상대적으로 어둡게 보입니다."
+        },
+        {
+          q: "태양 광구에 나타나는 쌀알무늬는 광구 아래 대류층에서 일어나는 열대류 현상 때문에 생긴다.",
+          a: true,
+          hint: "뜨거운 기체가 상승하는 곳은 밝게, 식은 기체가 하강하는 곳은 어둡게 보입니다.",
+          exp: "광구 바로 아래의 대류 현상으로 뜨거운 가스가 올라오는 중심부는 밝고, 식어서 내려가는 가장자리는 어두워 쌀알무늬가 나타납니다."
+        },
+        {
+          q: "태양의 대기 중 가장 바깥층으로 진주빛을 띠며 수백만 km까지 뻗어 있는 층은 채층이다.",
+          a: false,
+          hint: "채층은 광구 바로 위의 붉은 대기층이고, 그 바깥의 진주빛 대기층은 다른 이름입니다.",
+          exp: "광구 바로 위의 붉은색 얇은 대기층이 '채층'이며, 그 바깥으로 넓게 뻗은 진주빛 대기층이 '코로나'입니다."
+        },
+        {
+          q: "달의 위상 변화는 달이 지구의 둘레를 약 한 달 주기로 공전하기 때문에 나타난다.",
+          a: true,
+          hint: "달 스스로 빛을 내지 못하고 태양 빛을 반사하는 면을 지구에서 바라보는 각도가 달라집니다.",
+          exp: "달이 지구 주위를 공전하면서 태양·지구·달의 상대적 위치가 달라져 햇빛을 반사해 보이는 모양(위상)이 변합니다."
+        },
+        {
+          q: "초승달에서 상현달을 거쳐 보름달(망)로 변할 때는 달의 오른쪽 부분부터 점점 밝아진다.",
+          a: true,
+          hint: "음력 2~3일경 초저녁 서쪽 하늘의 초승달은 오른쪽 눈썹 모양입니다.",
+          exp: "삭 이후 초승달 → 상현달 → 보름달로 차오를 때는 오른쪽 반달(상현달)부터 밝아집니다."
+        },
+        {
+          q: "일식은 '태양 - 지구 - 달' 순서로 일직선에 놓일 때 달이 태양을 가리는 현상이다.",
+          a: false,
+          hint: "태양을 가리려면 달이 태양과 지구 사이에 있어야 합니다.",
+          exp: "일식은 '태양 - 달 - 지구' 순(삭)일 때 달의 그림자가 지구에 드리워져 태양이 가려지는 현상입니다."
+        },
+        {
+          q: "월식은 달이 지구의 본그림자 속으로 들어가 달의 전체 또는 일부가 가려지는 현상으로, 보름달(망)일 때 일어난다.",
+          a: true,
+          hint: "태양 - 지구 - 달 순서일 때 지구의 그림자가 달을 가립니다.",
+          exp: "월식은 '태양 - 지구 - 달' 순으로 배열되는 망(보름달)일 때 달이 지구 그림자에 들어가 발생합니다."
+        },
+        {
+          q: "천체 망원경에서 대물렌즈(또는 주경)는 빛을 모으는 역할을 하고, 접안렌즈는 상을 확대하는 역할을 한다.",
+          a: true,
+          hint: "구경이 큰 대물렌즈일수록 어두운 천체의 빛을 많이 모을 수 있습니다.",
+          exp: "대물렌즈(굴절)나 주경(반사)은 빛을 모아 상을 만들고, 눈을 대는 접안렌즈는 그 상을 크게 확대합니다."
+        },
+        {
+          q: "태양의 활동이 활발해져 흑점 수가 많아지면 지구에서는 델린저 현상(무선 통신 두절)이나 자기 폭풍이 발생할 수 있다.",
+          a: true,
+          hint: "태양풍과 플레어가 강해지면 지구 자기장과 전리층이 교란됩니다.",
+          exp: "태양 활동 극대기에는 플레어와 태양풍이 강해져 지구에서 오로라가 자주 나타나고 자기 폭풍, 무선 통신 장애가 발생합니다."
+        },
+        {
+          q: "금성은 두꺼운 이산화 탄소 대기에 의한 강한 온실 효과 때문에 수성보다 표면 온도가 훨씬 높다.",
+          a: true,
+          hint: "수성이 태양에 더 가깝지만 대기가 거의 없어 열을 가두지 못합니다.",
+          exp: "금성은 약 96%가 이산화 탄소로 이루어진 두꺼운 대기의 온실 효과로 표면 온도가 약 470℃에 달합니다."
+        },
+        {
+          q: "토성은 태양계 행성 중 반지름이 가장 크고, 물보다 평균 밀도가 작아 물에 뜬다.",
+          a: false,
+          hint: "밀도가 물(1g/cm³)보다 작은 것은 맞지만, 크기가 가장 큰 행성은 목성입니다.",
+          exp: "토성은 평균 밀도가 약 0.7g/cm³로 물보다 작지만, 태양계에서 가장 큰 행성은 '목성'입니다."
+        }
+      ],
+      ace: [
+        {
+          q: "금성이 초저녁 서쪽 하늘에서 관측될 때, 지구에서는 둥근 보름달 모양에 가까운 금성을 볼 수 있다.",
+          a: false,
+          hint: "금성이 보름달 모양(외합 부근)일 때는 태양과 같은 방향에 있어 관측하기 어렵고, 초저녁(동방 최대이각 부근)에는 반달~초승달 모양으로 보입니다.",
+          exp: "금성이 초저녁 서쪽 하늘(동방 최대이각 부근)에 있을 때는 태양-금성-지구가 직각을 이루어 '반달(하현 모양)'로 관측됩니다."
+        },
+        {
+          q: "지구에서 며칠 간격으로 태양 흑점을 관측하면 흑점이 동쪽에서 서쪽으로 이동하며, 이는 태양이 서에서 동으로 자전하기 때문이다.",
+          a: true,
+          hint: "지구에서 바라볼 때 천구의 동쪽(왼쪽)에서 서쪽(오른쪽)으로 이동합니다.",
+          exp: "흑점이 지구 기준 동쪽에서 서쪽으로 이동하는 것은 태양이 지구와 같은 방향(서 → 동)으로 자전한다는 증거입니다."
+        },
+        {
+          q: "태양은 기체 상태이므로 위도에 따라 자전 주기가 다르며, 극지방이 적도보다 자전 속도가 더 빠르다.",
+          a: false,
+          hint: "적도 부근은 약 25일, 고위도(극지방)는 약 30~35일로 적도가 더 빨리 돕니다.",
+          exp: "기체 상태인 태양은 차등 자전을 하며, 적도 부근(약 25일)이 극지방(약 35일)보다 자전 주기가 짧아 더 빠르게 회전합니다."
+        },
+        {
+          q: "태양의 채층과 코로나는 평소에도 붉고 진주빛으로 밝게 빛나므로 맨눈으로 쉽게 관측할 수 있다.",
+          a: false,
+          hint: "광구의 빛이 너무 강렬해 평소에는 대기가 보이지 않습니다.",
+          exp: "채층과 코로나는 광구에 비해 매우 어두워서 평소에는 볼 수 없고, 개기 일식이 일어날 때 관측할 수 있습니다."
+        },
+        {
+          q: "개기 월식이 일어날 때 달이 완전히 사라지지 않고 검붉은 색으로 보이는 이유는 지구 대기를 통과하며 굴절된 붉은빛이 달에 도달하기 때문이다.",
+          a: true,
+          hint: "파장이 짧은 푸른빛은 산란되고 파장이 긴 붉은빛은 지구 대기를 통과해 굴절됩니다.",
+          exp: "지구 대기를 지나며 푸른빛은 산란되고 굴절률이 작은 붉은빛이 휘어져 달 표면에 도달하므로 붉은 달(블러드문)이 보입니다."
+        },
+        {
+          q: "상현달은 정오 무렵 동쪽 하늘에서 떠서 초저녁(18시경) 남쪽 하늘에 위치하고 자정 무렵 서쪽 하늘로 진다.",
+          a: true,
+          hint: "상현달은 태양보다 동쪽으로 90° 뒤에 위치하므로 태양보다 6시간 늦게 뜨고 집니다.",
+          exp: "상현달은 태양보다 6시간 늦게 움직이므로 정오에 떠서 해 질 녘(18시) 남중하고 자정에 서쪽으로 집니다."
+        },
+        {
+          q: "하현달은 초저녁 서쪽 하늘에서 관측할 수 있으며, 왼쪽 반원이 밝게 빛난다.",
+          a: false,
+          hint: "하현달은 자정 무렵 동쪽 하늘에서 떠서 새벽(06시경) 남쪽 하늘에서 관측됩니다.",
+          exp: "하현달은 왼쪽 반원이 밝으며, 자정에 동쪽 하늘에서 떠서 새벽녘 남쪽 하늘에서 가장 잘 보입니다."
+        },
+        {
+          q: "굴절 망원경과 반사 망원경 모두 빛의 경로가 교차하여 초점을 맺기 때문에 접안렌즈로 보는 상은 실제와 상하좌우가 바뀌어 보인다.",
+          a: true,
+          hint: "천체 망원경으로 보는 상은 '도립상(거꾸로 된 상)'입니다.",
+          exp: "천체 망원경은 렌즈나 거울을 통과하며 빛이 교차하므로 상하좌우가 뒤집힌 도립상으로 보입니다."
+        },
+        {
+          q: "달의 공전 궤도면과 지구의 공전 궤도면이 완전히 일치하기 때문에 매달 삭일 때마다 일식이 일어난다.",
+          a: false,
+          hint: "두 공전 궤도면은 약 5° 기울어져 있습니다.",
+          exp: "백도(달의 공전 궤도면)와 황도(지구의 공전 궤도면)가 약 5° 기울어져 있어 매달 일식과 월식이 일어나지 않습니다."
+        },
+        {
+          q: "개기 일식이 진행될 때 달의 그림자가 서쪽에서 동쪽으로 이동하므로 태양은 오른쪽(서쪽)부터 가려지기 시작한다.",
+          a: true,
+          hint: "달은 지구 주위를 서에서 동(오른쪽에서 왼쪽)으로 공전합니다.",
+          exp: "달이 서쪽에서 동쪽으로 공전하면서 태양 앞을 지나가므로, 지구에서 볼 때 태양의 오른쪽(서쪽) 가장자리부터 가려집니다."
+        },
+        {
+          q: "천왕성은 자전축이 공전 궤도면과 거의 나란하게 누운 채 자전하며, 희미한 고리를 가지고 있다.",
+          a: true,
+          hint: "천왕성의 자전축 기울기는 약 98°로 거의 옆으로 누워 있습니다.",
+          exp: "천왕성은 자전축이 공전 궤도면과 거의 평행하게 누워 자전하며 청록색을 띠는 목성형 행성입니다."
+        },
+        {
+          q: "외행성이 지구와 가장 가까워지는 '충'의 위치에 있을 때, 그 행성은 자정 무렵 남쪽 하늘에서 가장 밝게 관측된다.",
+          a: true,
+          hint: "충은 '태양 - 지구 - 외행성' 순으로 일직선을 이루는 위치입니다.",
+          exp: "외행성이 충에 위치하면 지구와 거리가 가장 가깝고 밤새도록(자정 남중) 관측할 수 있어 가장 크고 밝게 보입니다."
+        },
+        {
+          q: "망원경의 배율을 지나치게 높이면 시야가 넓어지고 상이 훨씬 더 밝고 선명하게 보인다.",
+          a: false,
+          hint: "배율이 높아질수록 같은 빛을 넓게 퍼뜨리므로 상이 어두워지고 시야가 좁아집니다.",
+          exp: "배율을 높이면 상은 커지지만 시야가 좁아지고 어두워지며 흔들림이 커지므로 적정 배율로 관측해야 합니다."
+        },
+        {
+          q: "화성은 대기가 희박하고 주로 이산화 탄소로 이루어져 있으며, 양극 지방에는 계절에 따라 크기가 변하는 극관이 존재한다.",
+          a: true,
+          hint: "극관은 물(얼음)과 드라이아이스(고체 이산화 탄소)로 이루어져 있습니다.",
+          exp: "화성은 자전축이 기울어져 계절 변화가 나타나며, 여름에는 극관이 작아지고 겨울에는 커집니다."
+        },
+        {
+          q: "수성은 낮과 밤의 표면 온도 차(일교차)가 태양계 행성 중 가장 작은 편에 속한다.",
+          a: false,
+          hint: "수성은 대기와 물이 없어 낮에는 약 430℃까지 오르고 밤에는 약 -180℃까지 떨어집니다.",
+          exp: "수성은 대기가 거의 없어 온실 효과나 열 전달이 일어나지 않으므로 낮과 밤의 온도 차가 매우 큽니다."
+        }
+      ],
+      boss: [
+        {
+          q: "[보스 심화] 금성이 새벽 동쪽 하늘(서방 최대이각 부근)에서 관측될 때, 망원경으로 보면 왼쪽 반원이 밝은 하현달 모양으로 관측된다.",
+          a: false,
+          hint: "새벽 동쪽 하늘에 뜬 금성은 오른쪽에 태양이 있으므로 오른쪽 반원이 밝게 보입니다!",
+          exp: "새벽 동쪽 하늘에서는 태양이 금성의 오른쪽 아래에 위치하므로, 금성은 '오른쪽' 반원이 밝은 상현달 모양으로 보입니다."
+        },
+        {
+          q: "[보스 심화] 태양의 흑점 주변 채층에서 폭발이 일어나 다량의 에너지와 고에너지 입자가 방출되는 현상을 '플레어'라고 한다.",
+          a: true,
+          hint: "불꽃 기둥 모양으로 솟아오르는 것은 홍염, 갑작스러운 대규모 폭발은 플레어입니다.",
+          exp: "플레어는 흑점 부근에서 발생하는 격렬한 폭발 현상으로, 막대한 에너지를 방출하며 지구에 자기 폭풍을 일으킵니다."
+        },
+        {
+          q: "[보스 심화] 개기 월식이 일어날 때 달은 지구의 본그림자 속으로 서쪽 가장자리부터 진입하므로 달의 왼쪽(동쪽)부터 가려지기 시작한다.",
+          a: true,
+          hint: "달이 서에서 동으로 공전하면서 지구 본그림자의 서쪽 경계에 닿으면 달의 동쪽(왼쪽) 부분부터 어두워집니다.",
+          exp: "달이 서에서 동으로 공전하며 지구의 본그림자 속으로 들어가므로, 지구에서 볼 때 달의 왼쪽(동쪽) 가장자리부터 가려집니다."
+        },
+        {
+          q: "[보스 심화] 지구에서 수성과 금성을 관측할 때, 태양으로부터 최대로 떨어져 보이는 각도(최대 이각)는 금성이 수성보다 더 크다.",
+          a: true,
+          hint: "금성의 공전 궤도 반지름(약 0.72 AU)이 수성(약 0.39 AU)보다 커서 지구에서 볼 때 더 멀리 벌어집니다.",
+          exp: "금성은 수성보다 공전 궤도가 커서 최대 이각이 약 48°에 이르며, 수성의 최대 이각(약 28°)보다 훨씬 큽니다."
+        },
+        {
+          q: "[보스 심화] 반사 망원경은 오목 거울(주경)을 이용해 빛을 모으며, 굴절 망원경에 비해 색수차가 발생하지 않아 대형 망원경 제작에 유리하다.",
+          a: true,
+          hint: "빛이 렌즈를 투과할 때 파장별 굴절률 차이로 생기는 색수차가 거울 반사에서는 생기지 않습니다.",
+          exp: "반사 망원경은 거울의 반사를 이용하므로 색수차가 없고 거울 뒷면을 지지할 수 있어 초대형 천체 망원경에 주로 쓰입니다."
+        },
+        {
+          q: "[보스 심화] 보름달(망)일 때 달은 자정 무렵 서쪽 하늘에서 지고, 다음 날 정오 무렵 동쪽 하늘에서 떠오른다.",
+          a: false,
+          hint: "보름달은 태양의 정반대편(180°)에 있으므로 해가 질 때(18시경) 동쪽에서 뜨고 해가 뜰 때(06시경) 서쪽으로 집니다.",
+          exp: "보름달은 태양과 정반대에 위치해 초저녁(18시) 동쪽에서 떠서 자정(24시) 남중하고 새벽(06시) 서쪽으로 집니다."
+        }
+      ]
+    };
+
+    /* ==========================================================================
+       2. Web Audio API 효과음 합성기 (외부 음원 없이 순수 파형 생성)
+       ========================================================================== */
+    class SpaceSoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+      }
+
+      playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.18, delay = 0) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      // 플라즈마(O) / 이온(X) 레이저 발사음
+      laser(isBlue) {
+        this.unlock();
+        if (isBlue) {
+          this.playTone(1040, 240, 0.22, 'sawtooth', 0.16);
+          this.playTone(1480, 420, 0.18, 'sine', 0.12);
+        } else {
+          this.playTone(840, 175, 0.24, 'square', 0.14);
+          this.playTone(1180, 320, 0.18, 'triangle', 0.12);
+        }
+      }
+
+      // 운석 격추 폭발음
+      explosion() {
+        this.unlock();
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.38;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.75);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(820, now);
+        filter.frequency.exponentialRampToValueAtTime(85, now + 0.38);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.34, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+
+        this.playTone(135, 36, 0.32, 'sine', 0.24);
+      }
+
+      // 피버 모드 발동 팬파레
+      fever() {
+        this.unlock();
+        this.playTone(523.25, 523.25, 0.11, 'triangle', 0.18, 0.0);
+        this.playTone(659.25, 659.25, 0.11, 'triangle', 0.18, 0.09);
+        this.playTone(783.99, 783.99, 0.11, 'triangle', 0.18, 0.18);
+        this.playTone(1046.5, 1318.5, 0.36, 'sawtooth', 0.16, 0.27);
+      }
+
+      // 보스 출현 경고음
+      bossAlert() {
+        this.unlock();
+        this.playTone(220, 140, 0.25, 'sawtooth', 0.2, 0.0);
+        this.playTone(220, 140, 0.25, 'sawtooth', 0.2, 0.28);
+        this.playTone(185, 95, 0.45, 'square', 0.18, 0.56);
+      }
+
+      // 방어막 피격 / 오답 경고음
+      damage() {
+        this.unlock();
+        this.playTone(195, 62, 0.38, 'sawtooth', 0.25, 0.0);
+        this.playTone(145, 50, 0.38, 'square', 0.18, 0.06);
+      }
+
+      // 특수 무기 사운드 (중력파 / 레이더)
+      special(type) {
+        this.unlock();
+        if (type === 'gravity') {
+          this.playTone(150, 640, 0.52, 'sine', 0.22);
+          this.playTone(210, 890, 0.46, 'triangle', 0.15, 0.05);
+        } else {
+          this.playTone(920, 1480, 0.14, 'sine', 0.16, 0.0);
+          this.playTone(1480, 1920, 0.22, 'sine', 0.16, 0.14);
+        }
+      }
+
+      // 승리 / 패배 사운드
+      victory() {
+        this.unlock();
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n, idx === 5 ? 0.45 : 0.14, 'triangle', 0.2, idx * 0.13);
+        });
+      }
+
+      gameOver() {
+        this.unlock();
+        const notes = [392.0, 349.23, 329.63, 261.63];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 0.92, 0.28, 'sawtooth', 0.15, idx * 0.24);
+        });
+      }
+    }
+
+    const sfx = new SpaceSoundFX();
+
+    /* ==========================================================================
+       3. 아케이드 전장 캔버스 엔진
+          - 흐르는 별빛 우주 배경
+          - 에너지 쉴드 아크(방어막 곡선)
+          - 비행하는 레이저 볼트 투사체 & 충돌 스파크
+          - 산산조각 운석 암석 파편 & 폭발 파티클
+       ========================================================================== */
+    const canvas = document.getElementById('space-canvas');
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+    let particles = [];
+    let meteorDebris = [];
+    let laserBolts = [];
+    let shieldPulse = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 70; i++) {
+        stars.push({
+          x: Math.random() * (canvas.width || 800),
+          y: Math.random() * (canvas.height || 450),
+          size: Math.random() * 2.3 + 0.6,
+          speed: Math.random() * 1.4 + 0.45,
+          alpha: Math.random() * 0.7 + 0.3
+        });
+      }
+    }
+
+    // 빛나는 폭발 파티클 생성
+    function spawnParticles(x, y, colorList, count = 34) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6.5 + 1.8;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 4.8 + 2,
+          color: colorList[Math.floor(Math.random() * colorList.length)],
+          life: 1.0,
+          decay: Math.random() * 0.024 + 0.016
+        });
+      }
+    }
+
+    // 산산조각 운석 암석 파편 생성 (회전하며 흩어지는 다각형 조각)
+    function spawnMeteorShards(x, y, isBoss) {
+      const shardCount = isBoss ? 18 : 12;
+      for (let i = 0; i < shardCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5.2 + 2.2;
+        meteorDebris.push({
+          x: x + (Math.random() - 0.5) * 90,
+          y: y + (Math.random() - 0.5) * 35,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2,
+          gravity: 0.14,
+          size: Math.random() * 11 + 7,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          color: isBoss ? '#581c87' : '#3b2d2a',
+          border: isBoss ? '#e879f9' : '#f97316',
+          life: 1.0
+        });
+      }
+    }
+
+    // 우주선 포탑에서 운석으로 날아가는 실제 레이저 볼트 발사
+    function launchLaserProjectile(isBlue, targetX, targetY, onImpactCallback) {
+      const startX = canvas.width / 2;
+      const startY = canvas.height - 54;
+      laserBolts.push({
+        x: startX,
+        y: startY,
+        startX,
+        startY,
+        targetX,
+        targetY,
+        progress: 0,
+        speed: 0.085, // 약 12프레임(0.2초) 만에 명중
+        isBlue,
+        onImpact: onImpactCallback
+      });
+    }
+
+    function drawEnergyShieldArc() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height + 115;
+      const radius = Math.min(390, canvas.width * 0.54);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, Math.PI * 1.18, Math.PI * 1.82);
+
+      if (shieldPulse > 0) {
+        // 피격 시 붉은 경고 쉴드
+        ctx.strokeStyle = `rgba(255, 42, 95, ${0.4 + shieldPulse * 0.6})`;
+        ctx.lineWidth = 6 + shieldPulse * 4;
+        ctx.shadowColor = '#ff2a5f';
+        ctx.shadowBlur = 22;
+        shieldPulse = Math.max(0, shieldPulse - 0.035);
+      } else if (gameState.isFever) {
+        // 피버 모드 황금 쉴드
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.85)';
+        ctx.lineWidth = 5;
+        ctx.shadowColor = '#ffd700';
+        ctx.shadowBlur = 18;
+      } else {
+        // 기본 사이언 에너지 쉴드
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.65)';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 14;
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function animateSpaceCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. 흐르는 별빛 배경
+      const speedMult = gameState.isFever ? 2.8 : 1.0;
+      for (const s of stars) {
+        s.y += s.speed * speedMult;
+        if (s.y > canvas.height) {
+          s.y = 0;
+          s.x = Math.random() * canvas.width;
+        }
+        ctx.fillStyle = gameState.isFever
+          ? `rgba(255, 225, 110, ${s.alpha})`
+          : `rgba(210, 235, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. 하단 에너지 쉴드 아크
+      drawEnergyShieldArc();
+
+      // 3. 피버 모드 시 우주선 주변 황금 파티클
+      if (gameState.isFever && gameState.phase === 'playing' && Math.random() < 0.4) {
+        particles.push({
+          x: canvas.width / 2 + (Math.random() - 0.5) * 95,
+          y: canvas.height - 28,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: -(Math.random() * 2.8 + 1.1),
+          size: Math.random() * 3.8 + 1.5,
+          color: Math.random() > 0.4 ? '#ffd700' : '#fef08a',
+          life: 1.0,
+          decay: 0.028
+        });
+      }
+
+      // 4. 날아가는 레이저 빔 투사체 렌더링
+      for (let i = laserBolts.length - 1; i >= 0; i--) {
+        const b = laserBolts[i];
+        b.progress += b.speed;
+        const t = Math.min(1, b.progress);
+        const curX = b.startX + (b.targetX - b.startX) * t;
+        const curY = b.startY + (b.targetY - b.startY) * t;
+
+        ctx.save();
+        ctx.strokeStyle = b.isBlue ? '#38bdf8' : '#fb7185';
+        ctx.shadowColor = b.isBlue ? '#2563eb' : '#e11d48';
+        ctx.shadowBlur = 22;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.startX, b.startY);
+        ctx.lineTo(curX, curY);
+        ctx.stroke();
+
+        // 레이저 중심 코어(흰색 고에너지 빔)
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(b.startX, b.startY);
+        ctx.lineTo(curX, curY);
+        ctx.stroke();
+        ctx.restore();
+
+        if (b.progress >= 1) {
+          laserBolts.splice(i, 1);
+          if (typeof b.onImpact === 'function') {
+            b.onImpact();
+          }
+        }
+      }
+
+      // 5. 산산조각 운석 파편 업데이트
+      for (let i = meteorDebris.length - 1; i >= 0; i--) {
+        const d = meteorDebris[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += d.gravity;
+        d.rot += d.vRot;
+        d.life -= 0.022;
+        if (d.life <= 0) {
+          meteorDebris.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = d.life;
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.rot);
+        ctx.fillStyle = d.color;
+        ctx.strokeStyle = d.border;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-d.size, -d.size * 0.6);
+        ctx.lineTo(d.size * 0.5, -d.size);
+        ctx.lineTo(d.size, d.size * 0.4);
+        ctx.lineTo(-d.size * 0.3, d.size * 0.9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. 빛나는 폭발 파티클 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1.0;
+
+      requestAnimationFrame(animateSpaceCanvas);
+    }
+
+    /* ==========================================================================
+       4. 게임 상태 관리 및 세션 내 명예의 전당 데이터
+       ========================================================================== */
+    const RANDOM_ADJECTIVES = [
+      "안드로메다의", "토성고리", "오리온자리", "빛나는", "초신성",
+      "은하수", "혜성꼬리", "태양풍", "북극성", "케플러"
+    ];
+    const RANDOM_NOUNS = [
+      "탐험가", "수호자", "파일럿", "천문학자", "항해사",
+      "개척자", "관측대원", "방위대장", "별빛기사", "우주선장"
+    ];
+
+    let sessionLeaderboard = [
+      { name: "안드로메다의 수호자", score: 1450, diff: "에이스 사령관", isMe: false },
+      { name: "토성고리 탐험가", score: 1150, diff: "루키 파일럿", isMe: false },
+      { name: "오리온자리 파일럿", score: 900, diff: "루키 파일럿", isMe: false },
+      { name: "혜성꼬리 관측대원", score: 650, diff: "루키 파일럿", isMe: false }
+    ];
+
+    const gameState = {
+      difficulty: 'rookie', // 'rookie' | 'ace'
+      phase: 'start',       // 'start' | 'playing' | 'resolving' | 'holo' | 'end'
+      questions: [],
+      currentIndex: 0,
+      hearts: 3,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      correctCount: 0,
+      isFever: false,
+      gravityUsed: false,
+      radarUsed: false,
+      timeLimit: 10.0,
+      timeRemaining: 10.0,
+      lastFrameTime: 0,
+      animFrameId: null,
+      autoAdvanceTimer: null,
+      scoreRegistered: false
+    };
+
+    /* ==========================================================================
+       5. DOM 요소 캐싱
+       ========================================================================== */
+    const elCockpit = document.getElementById('game-cockpit');
+    const elStartScreen = document.getElementById('start-screen');
+    const elEndScreen = document.getElementById('end-screen');
+    const elCardRookie = document.getElementById('card-rookie');
+    const elCardAce = document.getElementById('card-ace');
+
+    const elStageBadge = document.getElementById('stage-badge');
+    const elStageText = document.getElementById('stage-text');
+    const elScoreText = document.getElementById('score-text');
+    const elComboText = document.getElementById('combo-text');
+    const elFeverBar = document.getElementById('fever-bar');
+    const elLedGreen = document.getElementById('led-green');
+    const elLedRed = document.getElementById('led-red');
+
+    const elMeteorEntity = document.getElementById('meteor-entity');
+    const elMeteorCard = document.getElementById('meteor-card');
+    const elMeteorTag = document.getElementById('meteor-tag');
+    const elQuestionDisplay = document.getElementById('question-display');
+    const elTimerBar = document.getElementById('timer-bar');
+    const elRadarHintBox = document.getElementById('radar-hint-box');
+    const elDamageFlash = document.getElementById('damage-flash');
+    const elRadarScanFx = document.getElementById('radar-scan-fx');
+    const elGravityFx = document.getElementById('gravity-wave-fx');
+    const elBossBanner = document.getElementById('boss-warning-banner');
+
+    const elHoloModal = document.getElementById('hologram-modal');
+    const elHoloTitle = document.getElementById('holo-result-title');
+    const elHoloPill = document.getElementById('holo-correct-pill');
+    const elHoloExp = document.getElementById('holo-exp-text');
+    const elNextWaveBtn = document.getElementById('next-wave-btn');
+    const elAutoAdvanceChk = document.getElementById('auto-advance-chk');
+
+    const elBtnGravity = document.getElementById('btn-gravity');
+    const elBtnRadar = document.getElementById('btn-radar');
+    const elBtnO = document.getElementById('btn-answer-o');
+    const elBtnX = document.getElementById('btn-answer-x');
+
+    /* ==========================================================================
+       6. 게임 로직 및 아케이드 전투 처리
+       ========================================================================== */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function selectDifficulty(diff) {
+      sfx.unlock();
+      gameState.difficulty = diff;
+      elCardRookie.classList.toggle('selected-rookie', diff === 'rookie');
+      elCardAce.classList.toggle('selected-ace', diff === 'ace');
+    }
+
+    function flashLed(type) {
+      elLedGreen.classList.remove('green-on');
+      elLedRed.classList.remove('red-on');
+      if (type === 'green') {
+        elLedGreen.classList.add('green-on');
+      } else if (type === 'red') {
+        elLedRed.classList.add('red-on');
+      }
+    }
+
+    function updateHud() {
+      for (let i = 1; i <= 3; i++) {
+        const hEl = document.getElementById(`heart-${i}`);
+        hEl.classList.toggle('lost', i > gameState.hearts);
+      }
+
+      const waveNum = gameState.currentIndex + 1;
+      if (waveNum >= 10) {
+        elStageText.textContent = "BOSS";
+        elStageBadge.classList.add('boss-stage');
+      } else {
+        elStageText.textContent = `${waveNum} / 10`;
+        elStageBadge.classList.remove('boss-stage');
+      }
+
+      elScoreText.textContent = gameState.score.toLocaleString();
+      elComboText.textContent = `${gameState.combo} COMBO`;
+
+      const gaugePct = Math.min(100, (gameState.combo / 3) * 100);
+      elFeverBar.style.width = `${gaugePct}%`;
+
+      if (gameState.isFever) {
+        elCockpit.classList.add('fever-active');
+        document.getElementById('fever-status-text').textContent = "🔥 FEVER x2";
+      } else {
+        elCockpit.classList.remove('fever-active');
+        document.getElementById('fever-status-text').textContent = "FEVER";
+      }
+    }
+
+    function startNewGame() {
+      sfx.unlock();
+      if (gameState.autoAdvanceTimer) {
+        clearTimeout(gameState.autoAdvanceTimer);
+      }
+
+      const pool = shuffleArray(QUESTION_BANK[gameState.difficulty]).slice(0, 9);
+      const bossQ = shuffleArray(QUESTION_BANK.boss)[0];
+
+      gameState.questions = [...pool, bossQ];
+      gameState.currentIndex = 0;
+      gameState.hearts = 3;
+      gameState.score = 0;
+      gameState.combo = 0;
+      gameState.maxCombo = 0;
+      gameState.correctCount = 0;
+      gameState.isFever = false;
+      gameState.gravityUsed = false;
+      gameState.radarUsed = false;
+      gameState.scoreRegistered = false;
+
+      elBtnGravity.disabled = false;
+      document.getElementById('cnt-gravity').textContent = "[1회]";
+      elBtnRadar.disabled = false;
+      document.getElementById('cnt-radar').textContent = "[1회]";
+
+      flashLed(null);
+      elStartScreen.classList.add('hidden');
+      elEndScreen.classList.add('hidden');
+      elHoloModal.style.display = 'none';
+
+      startWave();
+    }
+
+    function startWave() {
+      const isBoss = gameState.currentIndex === 9;
+      const currentQ = gameState.questions[gameState.currentIndex];
+
+      // 10번째 보스 스테이지 진입 시 경보 연출
+      if (isBoss) {
+        sfx.bossAlert();
+        elBossBanner.style.display = 'block';
+        setTimeout(() => {
+          elBossBanner.style.display = 'none';
+        }, 1450);
+      }
+
+      gameState.phase = 'playing';
+      gameState.timeLimit = 10.0;
+      gameState.timeRemaining = 10.0;
+
+      elMeteorCard.classList.toggle('is-boss', isBoss);
+      elQuestionDisplay.textContent = currentQ.q;
+      elRadarHintBox.style.display = 'none';
+      elRadarHintBox.textContent = `📡 [레이더 분석] ${currentQ.hint}`;
+
+      elMeteorEntity.style.display = 'flex';
+      elMeteorEntity.style.top = '10px';
+      elTimerBar.style.width = '100%';
+
+      elBtnO.disabled = false;
+      elBtnX.disabled = false;
+      elBtnGravity.disabled = gameState.gravityUsed;
+      elBtnRadar.disabled = gameState.radarUsed;
+
+      updateHud();
+
+      if (gameState.animFrameId) {
+        cancelAnimationFrame(gameState.animFrameId);
+      }
+      gameState.lastFrameTime = performance.now();
+      gameState.animFrameId = requestAnimationFrame(waveLoop);
+    }
+
+    function waveLoop(now) {
+      if (gameState.phase !== 'playing') return;
+
+      const dt = (now - gameState.lastFrameTime) / 1000;
+      gameState.lastFrameTime = now;
+      gameState.timeRemaining -= dt;
+
+      if (gameState.timeRemaining <= 0) {
+        gameState.timeRemaining = 0;
+        handleTimeoutOrCollision();
+        return;
+      }
+
+      const isBoss = gameState.currentIndex === 9;
+      const progress = 1 - (gameState.timeRemaining / gameState.timeLimit);
+
+      const bfHeight = document.getElementById('battlefield').clientHeight;
+      const meteorHeight = elMeteorEntity.offsetHeight || 135;
+      const maxDropY = Math.max(75, bfHeight - meteorHeight - 102);
+      const currentY = 10 + progress * maxDropY;
+
+      elMeteorEntity.style.top = `${currentY}px`;
+      elTimerBar.style.width = `${(gameState.timeRemaining / gameState.timeLimit) * 100}%`;
+
+      const prefix = isBoss ? "🕳️ 태양계 최종 보스(블랙홀 코어)" : "☄️ 소행성 위협 경보";
+      elMeteorTag.textContent = `${prefix} · ${gameState.timeRemaining.toFixed(1)}초`;
+
+      gameState.animFrameId = requestAnimationFrame(waveLoop);
+    }
+
+    // 플레이어 O / X 레이저 포탑 발사 처리
+    function submitAnswer(userAnswer) {
+      if (gameState.phase !== 'playing') return;
+      gameState.phase = 'resolving';
+
+      elBtnO.disabled = true;
+      elBtnX.disabled = true;
+      elBtnGravity.disabled = true;
+      elBtnRadar.disabled = true;
+
+      if (gameState.animFrameId) {
+        cancelAnimationFrame(gameState.animFrameId);
+      }
+
+      const currentQ = gameState.questions[gameState.currentIndex];
+      const isCorrect = (userAnswer === currentQ.a);
+
+      // 현재 운석의 중심 좌표 계산
+      const bfRect = document.getElementById('battlefield').getBoundingClientRect();
+      const mRect = elMeteorEntity.getBoundingClientRect();
+      const targetX = (mRect.left + mRect.right) / 2 - bfRect.left;
+      const targetY = (mRect.top + mRect.bottom) / 2 - bfRect.top;
+
+      // 레이저 발사 사운드 & 실제 투사체 비행 후 명중 콜백 실행
+      sfx.laser(userAnswer === true);
+      launchLaserProjectile(userAnswer === true, targetX, targetY, () => {
+        if (isCorrect) {
+          handleCorrectHit(currentQ, targetX, targetY);
+        } else {
+          // 오답 레이저는 방어막에 튕기며 붉은 스파크 발생
+          spawnParticles(targetX, targetY, ['#fb7185', '#ef4444', '#ffffff'], 16);
+          handleWrongOrCrash(currentQ, "⚠️ 오답! 레이저 반사 및 방어막 피격!");
+        }
+      });
+    }
+
+    function handleTimeoutOrCollision() {
+      if (gameState.phase !== 'playing') return;
+      gameState.phase = 'resolving';
+
+      elBtnO.disabled = true;
+      elBtnX.disabled = true;
+      elBtnGravity.disabled = true;
+      elBtnRadar.disabled = true;
+
+      const currentQ = gameState.questions[gameState.currentIndex];
+      handleWrongOrCrash(currentQ, "💥 시간 초과! 운석이 방어막에 충돌했습니다!");
+    }
+
+    // 정답 격추 성공: 운석 산산조각 파편 + 폭발 파티클 + 피버/점수 계산
+    function handleCorrectHit(qObj, hitX, hitY) {
+      sfx.explosion();
+      flashLed('green');
+
+      const isBoss = gameState.currentIndex === 9;
+      const colors = isBoss
+        ? ['#f0abfc', '#c084fc', '#ffd700', '#38bdf8', '#ffffff']
+        : ['#fb923c', '#facc15', '#38bdf8', '#ffffff'];
+
+      spawnParticles(hitX, hitY, colors, isBoss ? 60 : 36);
+      spawnMeteorShards(hitX, hitY, isBoss);
+
+      elMeteorEntity.style.display = 'none';
+
+      gameState.combo += 1;
+      gameState.correctCount += 1;
+      if (gameState.combo > gameState.maxCombo) {
+        gameState.maxCombo = gameState.combo;
+      }
+
+      const wasFever = gameState.isFever;
+      if (gameState.combo >= 3) {
+        gameState.isFever = true;
+        if (!wasFever) {
+          sfx.fever();
+        }
+      }
+
+      const basePts = isBoss ? 350 : 100;
+      const timeBonus = Math.round(gameState.timeRemaining * 5);
+      const multiplier = gameState.isFever ? 2 : 1;
+      const earned = (basePts + timeBonus) * multiplier;
+      gameState.score += earned;
+
+      updateHud();
+
+      const titleStr = isBoss
+        ? `🏆 최종 보스 격파! (+${earned}점 보너스!)`
+        : `🎯 운석 격추 성공! (+${earned}점${gameState.isFever ? ' · FEVER x2' : ''})`;
+
+      showExplanationModal(true, titleStr, qObj);
+    }
+
+    // 오답 또는 충돌 피격 처리
+    function handleWrongOrCrash(qObj, titleMsg) {
+      sfx.damage();
+      flashLed('red');
+      shieldPulse = 1.0;
+
+      elCockpit.classList.remove('shake-hit');
+      void elCockpit.offsetWidth;
+      elCockpit.classList.add('shake-hit');
+
+      elDamageFlash.style.opacity = '1';
+      setTimeout(() => {
+        elDamageFlash.style.opacity = '0';
+      }, 320);
+
+      elMeteorEntity.style.display = 'none';
+
+      gameState.combo = 0;
+      gameState.isFever = false;
+      gameState.hearts = Math.max(0, gameState.hearts - 1);
+
+      updateHud();
+      showExplanationModal(false, titleMsg, qObj);
+    }
+
+    // 홀로그램 해설 팝업 표시
+    function showExplanationModal(isSuccess, titleText, qObj) {
+      gameState.phase = 'holo';
+      elHoloTitle.textContent = titleText;
+      elHoloTitle.className = `holo-status ${isSuccess ? 'success' : 'fail'}`;
+      elHoloPill.textContent = `과학적 사실 판정: [ ${qObj.a ? 'O (옳음)' : 'X (틀림)'} ]`;
+      elHoloExp.textContent = qObj.exp;
+
+      const isGameOver = gameState.hearts <= 0 || gameState.currentIndex >= 9;
+      elNextWaveBtn.textContent = isGameOver ? "최종 결과 확인하기 ▶ (Enter)" : "다음 웨이브 출격 ▶ (Enter)";
+
+      elHoloModal.style.display = 'flex';
+
+      if (elAutoAdvanceChk.checked) {
+        gameState.autoAdvanceTimer = setTimeout(() => {
+          proceedNextStep();
+        }, 2800);
+      }
+    }
+
+    function proceedNextStep() {
+      if (gameState.phase !== 'holo') return;
+      if (gameState.autoAdvanceTimer) {
+        clearTimeout(gameState.autoAdvanceTimer);
+        gameState.autoAdvanceTimer = null;
+      }
+      sfx.unlock();
+      elHoloModal.style.display = 'none';
+
+      if (gameState.hearts <= 0 || gameState.currentIndex >= 9) {
+        finishGame();
+      } else {
+        gameState.currentIndex += 1;
+        startWave();
+      }
+    }
+
+    // 특수 무기 1: 중력파 발사 (+5초 후퇴)
+    function useGravityWave() {
+      if (gameState.phase !== 'playing' || gameState.gravityUsed) return;
+      gameState.gravityUsed = true;
+      elBtnGravity.disabled = true;
+      document.getElementById('cnt-gravity').textContent = "[사용됨]";
+
+      sfx.special('gravity');
+      gameState.timeRemaining = Math.min(gameState.timeLimit, gameState.timeRemaining + 5.0);
+
+      elGravityFx.classList.remove('gravity-animate');
+      void elGravityFx.offsetWidth;
+      elGravityFx.classList.add('gravity-animate');
+    }
+
+    // 특수 무기 2: 레이더 스캔 (핵심 단서 표시 + 레이더 빔 이펙트)
+    function useRadarScan() {
+      if (gameState.phase !== 'playing' || gameState.radarUsed) return;
+      gameState.radarUsed = true;
+      elBtnRadar.disabled = true;
+      document.getElementById('cnt-radar').textContent = "[사용됨]";
+
+      sfx.special('radar');
+      elRadarScanFx.classList.remove('radar-animate');
+      void elRadarScanFx.offsetWidth;
+      elRadarScanFx.classList.add('radar-animate');
+
+      elRadarHintBox.style.display = 'block';
+    }
+
+    /* ==========================================================================
+       7. 게임 종료, 등급 판정 및 세션 명예의 전당
+       ========================================================================== */
+    function finishGame() {
+      gameState.phase = 'end';
+      const isCleared = gameState.hearts > 0;
+
+      if (isCleared) {
+        sfx.victory();
+      } else {
+        sfx.gameOver();
+      }
+
+      document.getElementById('end-mission-status').textContent = isCleared
+        ? "🎉 SOLAR SYSTEM DEFENDED · 행성 수호 성공!"
+        : "💥 SHIELD DEPLETED · 방어막 에너지 소진";
+
+      let rankLabel = "🧑‍🚀 우주 훈련생";
+      if (isCleared && gameState.score >= 1650) {
+        rankLabel = "👑 태양계 최고 사령관 (전설 등급)";
+      } else if (isCleared && gameState.score >= 1150) {
+        rankLabel = "🎖️ 은하수 에이스 파일럿";
+      } else if (gameState.score >= 600) {
+        rankLabel = "🛡️ 행성 수호 정예 대원";
+      }
+
+      document.getElementById('end-rank-title').textContent = rankLabel;
+      document.getElementById('end-final-score').textContent = `${gameState.score.toLocaleString()} 점`;
+      document.getElementById('end-diff-label').textContent =
+        gameState.difficulty === 'ace' ? "에이스 사령관" : "루키 파일럿";
+
+      const attempted = gameState.currentIndex + 1;
+      const accPct = Math.round((gameState.correctCount / attempted) * 100);
+      document.getElementById('end-accuracy').textContent = `${accPct}% (${gameState.correctCount}/${attempted})`;
+      document.getElementById('end-max-combo').textContent = `${gameState.maxCombo} COMBO`;
+
+      const nickInput = document.getElementById('nickname-input');
+      nickInput.value = generateRandomNickname();
+      document.getElementById('register-score-btn').disabled = false;
+      document.getElementById('register-score-btn').textContent = "기록 등록";
+
+      renderLeaderboard();
+      elEndScreen.classList.remove('hidden');
+    }
+
+    function generateRandomNickname() {
+      const adj = RANDOM_ADJECTIVES[Math.floor(Math.random() * RANDOM_ADJECTIVES.length)];
+      const noun = RANDOM_NOUNS[Math.floor(Math.random() * RANDOM_NOUNS.length)];
+      return `${adj} ${noun}`;
+    }
+
+    function renderLeaderboard() {
+      const listEl = document.getElementById('leaderboard-list');
+      listEl.innerHTML = '';
+
+      const sorted = [...sessionLeaderboard].sort((a, b) => b.score - a.score).slice(0, 8);
+      sorted.forEach((item, idx) => {
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const row = document.createElement('div');
+        row.className = `lb-row ${item.isMe ? 'highlight-me' : ''}`;
+        row.innerHTML = `
+          <span><strong>${medal}</strong> ${item.name} <small style="color:#94a3b8;">(${item.diff})</small></span>
+          <span style="color:#38bdf8; font-weight:800;">${item.score.toLocaleString()}점</span>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function registerPlayerScore() {
+      if (gameState.scoreRegistered) return;
+      const nickInput = document.getElementById('nickname-input');
+      const sanitized = nickInput.value.replace(/[^가-힣a-zA-Z\s]/g, '').trim();
+      const finalName = sanitized.length >= 2 ? sanitized : generateRandomNickname();
+
+      nickInput.value = finalName;
+      gameState.scoreRegistered = true;
+
+      sessionLeaderboard.push({
+        name: finalName,
+        score: gameState.score,
+        diff: gameState.difficulty === 'ace' ? "에이스 사령관" : "루키 파일럿",
+        isMe: true
+      });
+
+      const regBtn = document.getElementById('register-score-btn');
+      regBtn.disabled = true;
+      regBtn.textContent = "등록 완료 ✓";
+      renderLeaderboard();
+    }
+
+    /* ==========================================================================
+       8. 이벤트 리스너 바인딩 (마우스, 터치, 키보드 단축키)
+       ========================================================================== */
+    elCardRookie.addEventListener('click', () => selectDifficulty('rookie'));
+    elCardAce.addEventListener('click', () => selectDifficulty('ace'));
+    document.getElementById('start-game-btn').addEventListener('click', startNewGame);
+    document.getElementById('restart-game-btn').addEventListener('click', () => {
+      elEndScreen.classList.add('hidden');
+      elStartScreen.classList.remove('hidden');
+    });
+
+    elBtnO.addEventListener('click', () => submitAnswer(true));
+    elBtnX.addEventListener('click', () => submitAnswer(false));
+    elNextWaveBtn.addEventListener('click', proceedNextStep);
+
+    elAutoAdvanceChk.addEventListener('change', (e) => {
+      if (e.target.checked && gameState.phase === 'holo') {
+        gameState.autoAdvanceTimer = setTimeout(proceedNextStep, 2200);
+      } else if (!e.target.checked && gameState.autoAdvanceTimer) {
+        clearTimeout(gameState.autoAdvanceTimer);
+        gameState.autoAdvanceTimer = null;
+      }
+    });
+
+    elBtnGravity.addEventListener('click', useGravityWave);
+    elBtnRadar.addEventListener('click', useRadarScan);
+
+    document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+      sfx.unlock();
+      const isOn = sfx.toggle();
+      e.target.textContent = isOn ? "🔊 ON" : "🔇 OFF";
+    });
+
+    document.getElementById('nickname-input').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/[^가-힣a-zA-Z\s]/g, '');
+    });
+
+    document.getElementById('random-nick-btn').addEventListener('click', () => {
+      document.getElementById('nickname-input').value = generateRandomNickname();
+    });
+
+    document.getElementById('register-score-btn').addEventListener('click', registerPlayerScore);
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === document.getElementById('nickname-input')) return;
+
+      const key = e.key.toLowerCase();
+      if (gameState.phase === 'playing') {
+        if (key === 'o' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          submitAnswer(true);
+        } else if (key === 'x' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          submitAnswer(false);
+        }
+      } else if (gameState.phase === 'holo') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          proceedNextStep();
+        }
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      initStars();
+      animateSpaceCanvas();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원소 점프 게임 - 재미있는 화학 공부</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%);
+            user-select: none;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #7dd3fc, #bae6fd);
+            display: block;
+            margin: 0 auto;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- 메인 컨테이너 -->
+    <div id="game-container" class="w-full max-w-[800px] bg-white rounded-2xl shadow-2xl p-6 flex flex-col items-center relative overflow-hidden">
+        
+        <!-- 헤더 및 타이틀 -->
+        <header class="text-center mb-4 w-full">
+            <h1 class="text-3xl font-extrabold text-blue-600 drop-shadow-sm">🥕 원소 점프! 과학 교실 🧪</h1>
+            <p class="text-gray-600 text-sm mt-1">당근 캐릭터를 움직여 발판을 오르고, 원소 기호 퀴즈를 맞춰보세요!</p>
+        </header>
+
+        <!-- 시작 화면 -->
+        <div id="start-screen" class="flex flex-col items-center justify-center py-10 w-full space-y-6">
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-6 text-center max-w-md">
+                <h3 class="text-lg font-bold text-blue-800 mb-2">선생님의 게임 안내 💡</h3>
+                <p class="text-sm text-gray-700 leading-relaxed">
+                    방향키(←, →) 또는 터치 버튼으로 당근을 좌우로 조종하세요.<br>
+                    발판 위로 올라갈 때마다 원소 기호 퀴즈가 출제됩니다.<br>
+                    3분 동안 최대한 높은 점수를 기록해 보세요!
+                </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 items-center">
+                <div class="flex flex-col items-center">
+                    <label class="text-sm font-semibold text-gray-700 mb-1">난이도 선택</label>
+                    <select id="difficulty-select" class="px-4 py-2 border-2 border-blue-300 rounded-xl focus:outline-none focus:border-blue-500 font-medium text-gray-700 bg-white shadow-sm">
+                        <option value="easy">쉬움 (원소번호 1~10번)</option>
+                        <option value="hard">어려움 (원소번호 1~20번)</option>
+                    </select>
+                </div>
+                <button id="start-btn" class="mt-5 sm:mt-0 px-8 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:from-blue-600 hover:to-indigo-700 transition transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
+                    게임 시작! 🚀
+                </button>
+            </div>
+        </div>
+
+        <!-- 게임 플레이 화면 (처음엔 숨김) -->
+        <div id="game-play-area" class="w-full flex flex-col items-center hidden relative">
+            
+            <!-- 상단 상태바 (점수 & 타이머) -->
+            <div class="w-full flex justify-between items-center mb-3 px-2">
+                <div class="bg-blue-100 border border-blue-300 text-blue-800 px-4 py-2 rounded-xl font-bold text-lg shadow-sm flex items-center gap-2">
+                    🏆 점수: <span id="score-display">0</span> 점
+                </div>
+                <div class="bg-amber-100 border border-amber-300 text-amber-800 px-4 py-2 rounded-xl font-bold text-lg shadow-sm flex items-center gap-2">
+                    ⏱️ 남은 시간: <span id="timer-display">03:00</span>
+                </div>
+            </div>
+
+            <!-- 게임 캔버스 -->
+            <div class="relative w-full flex justify-center">
+                <canvas id="gameCanvas" width="600" height="500"></canvas>
+            </div>
+
+            <!-- 모바일/터치용 조작 버튼 -->
+            <div class="flex gap-4 mt-4 w-full justify-center">
+                <button id="left-btn" class="flex-1 max-w-[150px] py-3 bg-blue-500 text-white font-bold rounded-xl shadow-md active:bg-blue-700 transition">◀ 왼쪽</button>
+                <button id="right-btn" class="flex-1 max-w-[150px] py-3 bg-blue-500 text-white font-bold rounded-xl shadow-md active:bg-blue-700 transition">오른쪽 ▶</button>
+            </div>
+        </div>
+
+        <!-- 퀴즈 모달창 (발판 도달 시 팝업) -->
+        <div id="quiz-modal" class="absolute inset-0 bg-black/50 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md text-center border-2 border-blue-200 animate-bounce-short">
+                <div class="text-3xl mb-2">🧪 과학 퀴즈 타임!</div>
+                <h3 id="quiz-question" class="text-xl font-bold text-gray-800 mb-4">원소 이름이 무엇일까요?</h3>
+                <div id="quiz-options" class="grid grid-cols-2 gap-3 mb-4">
+                    <!-- 보기 버튼들이 동적으로 생성됨 -->
+                </div>
+                <p id="quiz-feedback" class="text-sm font-semibold h-6"></p>
+            </div>
+        </div>
+
+        <!-- 게임 종료 (결과 화면) 모달 -->
+        <div id="game-over-modal" class="absolute inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md text-center border-4 border-indigo-300 space-y-4">
+                <div class="text-4xl">🎉 타임 아웃!</div>
+                <h3 class="text-2xl font-black text-indigo-600">수고했어요, 학생 여러분!</h3>
+                <div class="bg-indigo-50 p-4 rounded-xl space-y-2">
+                    <p class="text-lg text-gray-700 font-medium">최종 획득 점수</p>
+                    <p id="final-score" class="text-4xl font-extrabold text-blue-600">0 점</p>
+                </div>
+                <p id="teacher-comment" class="text-sm text-gray-600 font-medium italic"></p>
+                <button id="restart-btn" class="w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold rounded-xl shadow-lg hover:from-blue-600 hover:to-indigo-700 transition cursor-pointer">
+                    다시 도전하기 🔄
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript 게임 로직 -->
+    <script>
+        // 원소 데이터베이스 (정확한 과학 정보: 원소 기호 및 이름)
+        const elementsEasy = [
+            { symbol: 'H', name: '수소' },
+            { symbol: 'He', name: '헬륨' },
+            { symbol: 'Li', name: '리튬' },
+            { symbol: 'Be', name: '베릴륨' },
+            { symbol: 'B', name: '붕소' },
+            { symbol: 'C', name: '탄소' },
+            { symbol: 'N', name: '질소' },
+            { symbol: 'O', name: '산소' },
+            { symbol: 'F', name: '플루오린' },
+            { symbol: 'Ne', name: '네온' }
+        ];
+
+        const elementsHard = [
+            ...elementsEasy,
+            { symbol: 'Na', name: '나트륨' },
+            { symbol: 'Mg', name: '마그네슘' },
+            { symbol: 'Al', name: '알루미늄' },
+            { symbol: 'Si', name: '규소' },
+            { symbol: 'P', name: '인' },
+            { symbol: 'S', name: '황' },
+            { symbol: 'Cl', name: '염소' },
+            { symbol: 'Ar', name: '아르곤' },
+            { symbol: 'K', name: '칼륨' },
+            { symbol: 'Ca', name: '칼슘' }
+        ];
+
+        let currentElements = elementsEasy;
+
+        // 게임 상태 변수
+        let canvas, ctx;
+        let score = 0;
+        let timeLeft = 180; // 3분 (180초)
+        let timerInterval = null;
+        let gameRunning = false;
+        let isQuizActive = false;
+
+        // 당근 캐릭터 객체
+        let carrot = {
+            x: 275,
+            y: 350,
+            width: 40,
+            height: 50,
+            vx: 0,
+            vy: 0,
+            jumpPower: -10,
+            gravity: 0.3,
+            isFacingLeft: false
+        };
+
+        // 발판 배열
+        let platforms = [];
+        const platformCount = 5;
+
+        // 입력 상태
+        let keys = { left: false, right: false };
+
+        // Web Audio API 박수 소리 생성기 (사용자 인터랙션 이후 호출됨)
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playApplauseSound() {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                // 짧은 백색소음 버스트를 여러 번 발생시켜 박수 소리 모사
+                const duration = 0.6;
+                const bufferSize = audioCtx.sampleRate * duration;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    // 점차 줄어드는 화이트 노이즈
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+                }
+
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1000;
+                filter.Q.value = 1.5;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                noise.start();
+            } catch (e) {
+                console.log("Audio play error:", e);
+            }
+        }
+
+        // DOM 요소 로드 후 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            document.getElementById('restart-btn').addEventListener('click', startGame);
+
+            // 키보드 이벤트 리스너
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            });
+
+            // 터치/마우스 버튼 리스너
+            const leftBtn = document.getElementById('left-btn');
+            const rightBtn = document.getElementById('right-btn');
+
+            leftBtn.addEventListener('mousedown', () => keys.left = true);
+            leftBtn.addEventListener('mouseup', () => keys.left = false);
+            leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.left = true; });
+            leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.left = false; });
+
+            rightBtn.addEventListener('mousedown', () => keys.right = true);
+            rightBtn.addEventListener('mouseup', () => keys.right = false);
+            rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.right = true; });
+            rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.right = false; });
+        });
+
+        function startGame() {
+            initAudio();
+            // 난이도 설정 반영
+            const diffVal = document.getElementById('difficulty-select').value;
+            currentElements = (diffVal === 'hard') ? elementsHard : elementsEasy;
+
+            // UI 화면 전환
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.add('hidden');
+            document.getElementById('game-play-area').classList.remove('hidden');
+
+            // 변수 초기화
+            score = 0;
+            timeLeft = 180;
+            document.getElementById('score-display').innerText = score;
+            updateTimerDisplay();
+
+            // 당근 위치 초기화
+            carrot.x = 275;
+            carrot.y = 350;
+            carrot.vx = 0;
+            carrot.vy = -8;
+
+            // 발판 생성
+            platforms = [];
+            for (let i = 0; i < platformCount; i++) {
+                platforms.push({
+                    x: Math.random() * (canvas.width - 90),
+                    y: i * 100 + 50,
+                    width: 90,
+                    height: 15,
+                    element: currentElements[Math.floor(Math.random() * currentElements.length)],
+                    visited: false
+                });
+            }
+
+            gameRunning =- true;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isQuizActive) {
+                    timeLeft--;
+                    updateTimerDisplay();
+                    if (timeLeft <= 0) {
+                        endGame();
+                    }
+                }
+            }, 1000);
+
+            // 게임 루프 시작
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateTimerDisplay() {
+            const min = Math.floor(timeLeft / 60);
+            const sec = timeLeft % 60;
+            document.getElementById('timer-display').innerText = 
+                `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        }
+
+        function endGame() {
+            gameRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('final-score').innerText = `${score} 점`;
+            
+            let comment = "참 잘했어요! 원소 기호 박사가 다 되었네요! 🌟";
+            if (score >= 50) comment = "와우! 완벽한 화학 천재입니다! 🏆";
+            else if (score < 20) comment = "조금 더 연습해서 화학 원소를 완전히 정복해봐요! 💪";
+            document.getElementById('teacher-comment').innerText = comment;
+
+            document.getElementById('game-over-modal').classList.remove('hidden');
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            if (!isQuizActive) {
+                updateGame();
+            }
+            renderGame();
+
+            if (gameRunning) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function updateGame() {
+            // 좌우 이동
+            if (keys.left) {
+                carrot.vx = -5;
+                carrot.isFacingLeft = true;
+            } else if (keys.right) {
+                carrot.vx = 5;
+                carrot.isFacingLeft = false;
+            } else {
+                carrot.vx = 0;
+            }
+
+            carrot.x += carrot.vx;
+
+            // 화면 경계 처리
+            if (carrot.x < 0) carrot.x = 0;
+            if (carrot.x + carrot.width > canvas.width) carrot.x = canvas.width - carrot.width;
+
+            // 중력 적용
+            carrot.vy += carrot.gravity;
+            carrot.y += carrot.vy;
+
+            // 발판과의 충돌 체크 (아래에서 위로 올라갈 때는 통과, 위에서 떨어질 때 밟기)
+            platforms.forEach(p => {
+                if (
+                    carrot.vy > 0 &&
+                    carrot.x + carrot.width > p.x &&
+                    carrot.x < p.x + p.width &&
+                    carrot.y + carrot.height >= p.y &&
+                    carrot.y + carrot.height <= p.y + p.height + 8
+                ) {
+                    // 발판 밟기 성공! 위로 튕김
+                    carrot.vy = carrot.jumpPower;
+                    carrot.y = p.y - carrot.height;
+
+                    // 처음 밟는 발판이면 퀴즈 출제
+                    if (!p.visited) {
+                        p.visited = true;
+                        triggerQuiz(p.element);
+                    }
+                }
+            });
+
+            // 스크롤 로직 (당근이 화면 위쪽으로 올라가면 발판들이 아래로 내려옴)
+            if (carrot.y < canvas.height / 2) {
+                const diff = (canvas.height / 2) - carrot.y;
+                carrot.y = canvas.height / 2;
+                score += Math.floor(diff);
+                document.getElementById('score-display').innerText = score;
+
+                platforms.forEach(p => {
+                    p.y += diff;
+                    // 화면 아래로 벗어난 발판 재배치
+                    if (p.y > canvas.height) {
+                        p.y = 0;
+                        p.x = Math.random() * (canvas.width - p.width);
+                        p.element = currentElements[Math.floor(Math.random() * currentElements.length)];
+                        p.visited = false;
+                    }
+                });
+            }
+
+            // 당근이 바닥으로 떨어지면 게임 오버 또는 상단 재조정
+            if (carrot.y > canvas.height) {
+                // 바닥에 떨어지면 약간 위로 강제 점프시켜서 게임 끊김 방지
+                carrot.vy = -12;
+            }
+        }
+
+        function triggerQuiz(targetElement) {
+            isQuizActive = true;
+            const modal = document.getElementById('quiz-modal');
+            const qText = document.getElementById('quiz-question');
+            const optionsContainer = document.getElementById('quiz-options');
+            const feedback = document.getElementById('quiz-feedback');
+
+            qText.innerText = `원소 기호 [ ${targetElement.symbol} ]의 이름은 무엇일까요?`;
+            feedback.innerText = "";
+            optionsContainer.innerHTML = "";
+
+            // 보기 4개 생성 (정답 1개 + 오답 3개)
+            let choices = [targetElement.name];
+            while (choices.length < 4) {
+                const randomElem = currentElements[Math.floor(Math.random() * currentElements.length)];
+                if (!choices.includes(randomElem.name)) {
+                    choices.push(randomElem.name);
+                }
+            }
+            // 보기 무작위 섞기
+            choices.sort(() => Math.random() - 0.5);
+
+            choices.forEach(choiceName => {
+                const btn = document.createElement('button');
+                btn.className = "py-3 bg-blue-50 text-blue-800 font-bold border-2 border-blue-200 rounded-xl hover:bg-blue-500 hover:text-white transition shadow-sm text-lg cursor-pointer";
+                btn.innerText = choiceName;
+                btn.onclick = () => {
+                    if (choiceName === targetElement.name) {
+                        // 정답!
+                        feedback.className = "text-sm font-semibold h-6 text-green-600";
+                        feedback.innerText = "정답입니다! 짝짝짝! 👏 (+50점)";
+                        score += 50;
+                        document.getElementById('score-display').innerText = score;
+                        playApplauseSound(); // 박수 소리 재생
+
+                        setTimeout(() => {
+                            modal.classList.add('hidden');
+                            isQuizActive = false;
+                        }, 1000);
+                    } else {
+                        // 오답!
+                        feedback.className = "text-sm font-semibold h-6 text-red-600";
+                        feedback.innerText = `아쉽네요! 정답은 '${targetElement.name}' 입니다.`;
+
+                        setTimeout(() => {
+                            modal.classList.add('hidden');
+                            isQuizActive = false;
+                        }, 1300);
+                    }
+                };
+                optionsContainer.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function renderGame() {
+            // 캔버스 클리어
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 배경 격자 패턴 그리거나 꾸미기
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 40) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, canvas.height);
+                ctx.stroke();
+            }
+
+            // 발판 렌더링
+            platforms.forEach(p => {
+                ctx.fillStyle = p.visited ? '#94a3b8' : '#3b82f6';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+                ctx.shadowBlur = 4;
+                ctx.fillRect(p.x, p.y, p.width, p.height);
+                ctx.shadowBlur = 0; // 초기화
+
+                // 발판 위에 원소 기호 표시
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 14px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(p.element.symbol, p.x + p.width / 2, p.y + p.height / 2);
+            });
+
+            // 당근 캐릭터 렌더링 (이모지 및 간단한 도형 활용)
+            ctx.save();
+            ctx.translate(carrot.x + carrot.width / 2, carrot.y + carrot.height / 2);
+            if (carrot.isFacingLeft) {
+                ctx.scale(-1, 1);
+            }
+            
+            // 당근 본체 (이모지 대신 캔버스 드로잉으로 귀여운 당근 표현)
+            // 주황색 몸체
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.ellipse(0, 5, 16, 22, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 초록색 잎사귀
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.moveTo(0, -15);
+            ctx.lineTo(-8, -30);
+            ctx.lineTo(0, -22);
+            ctx.lineTo(8, -30);
+            ctx.closePath();
+            ctx.fill();
+
+            // 귀여운 눈
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-5, 0, 2.5, 0, Math.PI * 2);
+            ctx.arc(5, 0, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    </script>
+</body>
+</html>

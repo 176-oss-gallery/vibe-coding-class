@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1:1 영양소 분해 카드 배틀</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 카드 호버 및 애니메이션 효과 */
+        .game-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+        }
+        .hand-card:hover:not(:disabled) {
+            transform: translateY(-16px) scale(1.05);
+            z-index: 20;
+            box-shadow: 0 20px 25px -5px rgba(56, 189, 248, 0.4);
+        }
+        .hand-card:active:not(:disabled) {
+            transform: translateY(-8px) scale(0.98);
+        }
+
+        /* 타격 및 진동 애니메이션 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-2deg); }
+            40% { transform: translateX(8px) rotate(2deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(0.8); }
+            50% { opacity: 1; transform: translateY(-30px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-60px) scale(1); }
+        }
+        .damage-popup {
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+        }
+
+        /* 표면적 확대(분쇄) 시각 효과 */
+        .crushed-food {
+            background-image: radial-gradient(rgba(255,255,255,0.15) 2px, transparent 2px);
+            background-size: 12px 12px;
+        }
+
+        /* 튜토리얼 강조 펄스 효과 */
+        @keyframes tutorialPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+            50% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+        }
+        .tutorial-highlight {
+            position: relative;
+            z-index: 45 !important;
+            animation: tutorialPulse 1.5s infinite;
+            outline: 3px solid #38bdf8;
+            outline-offset: 4px;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- 상단 헤더 & 상태 바 -->
+    <header class="bg-slate-900/90 border-b border-slate-700/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30 backdrop-blur-md">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🧬</span>
+            <div>
+                <h1 class="text-base sm:text-lg font-black tracking-tight text-sky-400">1:1 영양소 분해 카드 배틀</h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">기계적 소화로 표면적을 넓히고, 소화 효소로 3대 영양소를 최종 산물까지 분해하세요!</p>
+            </div>
+        </div>
+
+        <!-- 현재 턴 & 모드 표시 -->
+        <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+            <span id="round-badge" class="text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">R1</span>
+            <span id="score-board" class="text-xs sm:text-sm font-black text-white tracking-wider px-1.5">
+                <span id="p2-score-top" class="text-rose-400">0</span>
+                <span class="text-slate-500 mx-0.5">:</span>
+                <span id="p1-score-top" class="text-sky-400">0</span>
+                <span class="text-[10px] font-semibold text-slate-400 ml-1">(3점 내기)</span>
+            </span>
+            <span class="text-slate-600">|</span>
+            <span id="turn-badge" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="turn-text" class="text-xs sm:text-sm font-bold text-slate-100">플레이어 1 턴</span>
+            <span id="difficulty-badge" class="text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">보통</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button onclick="startTutorial()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-lg border border-amber-500/50 transition flex items-center gap-1">
+                <span>🎓</span> <span class="hidden sm:inline">튜토리얼</span>
+            </button>
+            <button onclick="toggleModal('guide-modal', true)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded-lg border border-slate-600 transition flex items-center gap-1">
+                <span>📖</span> <span class="hidden sm:inline">소화 도감</span>
+            </button>
+            <button onclick="toggleModal('mode-modal', true)" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-xs font-bold rounded-lg transition shadow-md">
+                새 게임
+            </button>
+        </div>
+    </header>
+
+    <!-- 튜토리얼 안내 플로팅 배너 -->
+    <div id="tutorial-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-xl bg-slate-900/95 border-2 border-amber-400 rounded-2xl p-3.5 sm:p-4 shadow-[0_15px_35px_rgba(0,0,0,0.85)] backdrop-blur-md">
+        <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+                <span class="text-2xl sm:text-3xl shrink-0">🎓</span>
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="tut-step-badge" class="px-2 py-0.5 text-[10px] font-black rounded-full bg-amber-400 text-slate-950">STEP 1 / 4</span>
+                        <h3 id="tut-title" class="font-black text-xs sm:text-sm text-amber-300">화면 구성 & 음식 카드 확인</h3>
+                    </div>
+                    <p id="tut-desc" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                        중앙의 음식 카드는 현재 <strong>'큰 덩어리(표면적 좁음)'</strong> 상태입니다.
+                    </p>
+                </div>
+            </div>
+            <button onclick="endTutorial(false)" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 shrink-0">
+                종료 ✕
+            </button>
+        </div>
+        <div id="tut-action-row" class="mt-3 flex justify-end gap-2">
+            <button id="tut-next-btn" onclick="nextTutorialStep()" class="px-4 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow transition">
+                다음 단계로 →
+            </button>
+        </div>
+    </div>
+
+    <!-- 메인 배틀 아레나: [좌측] 상대 소화 완료 게이지 | [중앙] 대결 필드 | [우측] 내 소화 완료 게이지 -->
+    <main class="flex-1 grid grid-cols-12 gap-2 sm:gap-4 p-2 sm:p-4 max-w-[1440px] w-full mx-auto items-stretch overflow-hidden">
+        
+        <!-- [좌측] 상대방(P2 / AI) 소화 완료 게이지 -->
+        <section id="p2-panel" class="col-span-3 bg-slate-800/85 border border-slate-700 rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between shadow-lg transition-all">
+            <div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <span class="text-lg sm:text-xl" id="p2-avatar">🤖</span>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h2 id="p2-name" class="font-bold text-xs sm:text-base text-rose-400 leading-tight">AI 연구원</h2>
+                                <span id="p2-stars" class="text-[11px] sm:text-xs tracking-tighter" title="획득 라운드 점수">☆☆☆</span>
+                            </div>
+                            <p id="p2-mode-desc" class="text-[10px] sm:text-[11px] text-slate-400">상대 소화 완료 게이지</p>
+                        </div>
+                    </div>
+                    <span id="p2-total-pct" class="text-base sm:text-xl font-black text-rose-400">0%</span>
+                </div>
+
+                <!-- 상대 전체 소화 완료 게이지 바 -->
+                <div class="w-full bg-slate-900 rounded-full h-3 sm:h-3.5 mb-3 sm:mb-4 overflow-hidden border border-slate-700">
+                    <div id="p2-total-bar" class="bg-gradient-to-r from-rose-500 to-amber-500 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <!-- 3대 영양소 최종 산물 흡수 현황 -->
+                <div class="space-y-2 sm:space-y-2.5 text-[11px] sm:text-xs">
+                    <!-- 탄수화물 -> 포도당 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-amber-300 truncate">🍞 포도당</span>
+                            <span id="p2-carb-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p2-carb-bar" class="bg-amber-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 단백질 -> 아미노산 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-rose-300 truncate">🥩 아미노산</span>
+                            <span id="p2-prot-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p2-prot-bar" class="bg-rose-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 지방 -> 지방산 + 모노글리세리드 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-yellow-300 truncate">🧈 지방산+모노글리세리드</span>
+                            <span id="p2-fat-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p2-fat-bar" class="bg-yellow-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2 border-t border-slate-700/60 text-[10px] sm:text-[11px] text-slate-400 flex flex-col sm:flex-row justify-between gap-1">
+                <span>보유 패: <strong id="p2-hand-count" class="text-slate-200">5장</strong></span>
+                <span id="p2-trait-text" class="text-rose-300/80">목표: 3종 모두 100</span>
+            </div>
+        </section>
+
+        <!-- [중앙] 대결 필드 (상대 음식 카드 vs 내 소화 카드) -->
+        <section class="col-span-6 flex flex-col items-center justify-between bg-slate-900/40 border border-slate-800/80 rounded-3xl p-2.5 sm:p-4 relative">
+            
+            <!-- 배틀 로그 알림 배너 -->
+            <div id="battle-log" class="w-full bg-slate-800/95 border border-sky-500/40 text-center py-2 px-3 rounded-xl mb-2 shadow-md text-xs sm:text-sm font-medium text-sky-200 min-h-[40px] flex items-center justify-center">
+                게임 시작! 상대의 음식 카드를 보고 알맞은 소화 카드를 내세요.
+            </div>
+
+            <!-- 중앙 대결 스테이지: [상대 음식 카드] VS [내 소화 카드] -->
+            <div class="w-full flex-1 bg-slate-950/60 border-2 border-slate-700/80 rounded-2xl p-3 sm:p-5 relative flex flex-col md:flex-row items-center justify-around gap-3 sm:gap-4 shadow-2xl">
+                
+                <!-- 팝업 이펙트 컨테이너 -->
+                <div id="effect-layer" class="absolute inset-0 pointer-events-none flex items-center justify-center z-30"></div>
+
+                <!-- 1. 상대 음식 카드 -->
+                <div class="flex flex-col items-center">
+                    <span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[10px] sm:text-xs font-bold text-rose-300 mb-2">
+                        🍽️ 상대 음식 카드
+                    </span>
+                    <div id="active-food-card" class="w-44 sm:w-52 bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-500/70 rounded-2xl p-3 sm:p-3.5 shadow-xl relative transition-all">
+                        <!-- 표면적 상태 배지 -->
+                        <div class="flex justify-between items-center mb-1.5 gap-1">
+                            <span id="food-size-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-500/20 text-red-300 border border-red-500/40 truncate">
+                                🧱 큰 덩어리 (표면적 좁음)
+                            </span>
+                            <span id="food-multiplier-badge" class="hidden px-1.5 py-0.5 text-[10px] font-black rounded-full bg-emerald-500 text-slate-950 animate-bounce shrink-0">
+                                2배!
+                            </span>
+                        </div>
+
+                        <!-- 음식 아이콘 및 이름 -->
+                        <div class="text-center my-1.5">
+                            <div id="food-emoji" class="text-4xl sm:text-5xl mb-1 drop-shadow-md transition-transform">🍔</div>
+                            <h3 id="food-name" class="font-black text-sm sm:text-base text-white">수제 치즈버거</h3>
+                            <p id="food-desc" class="text-[10px] sm:text-[11px] text-slate-400 line-clamp-1">탄수화물·단백질·지방 복합 음식</p>
+                        </div>
+
+                        <!-- 남은 영양소 HP 바 -->
+                        <div class="space-y-1.5 mt-2 bg-slate-950/70 p-2 rounded-xl border border-slate-800 text-[10px] sm:text-[11px]">
+                            <div id="food-carb-row">
+                                <div class="flex justify-between text-amber-300 font-semibold">
+                                    <span>탄수화물</span>
+                                    <span id="food-carb-hp">40 / 40</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="food-carb-bar" class="bg-amber-400 h-full transition-all duration-300" style="width: 100%"></div>
+                                </div>
+                            </div>
+                            <div id="food-prot-row">
+                                <div class="flex justify-between text-rose-300 font-semibold">
+                                    <span>단백질</span>
+                                    <span id="food-prot-hp">40 / 40</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="food-prot-bar" class="bg-rose-400 h-full transition-all duration-300" style="width: 100%"></div>
+                                </div>
+                            </div>
+                            <div id="food-fat-row">
+                                <div class="flex justify-between text-yellow-300 font-semibold">
+                                    <span>지방</span>
+                                    <span id="food-fat-hp">30 / 30</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="food-fat-bar" class="bg-yellow-400 h-full transition-all duration-300" style="width: 100%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VS 중앙 구분자 -->
+                <div class="flex flex-col items-center justify-center my-1">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-800 border-2 border-slate-600 flex items-center justify-center font-black text-sm sm:text-base text-sky-400 shadow-lg">
+                        VS
+                    </div>
+                    <div id="combo-indicator" class="mt-2 px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-[10px] sm:text-[11px] font-bold text-emerald-300 text-center hidden">
+                        ⚡ 표면적 확대됨<br>(효소 2배 적용중)
+                    </div>
+                </div>
+
+                <!-- 2. 내 소화 카드 -->
+                <div class="flex flex-col items-center">
+                    <span class="px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-[10px] sm:text-xs font-bold text-sky-300 mb-2">
+                        🧪 내 소화 카드
+                    </span>
+                    <div id="played-card-slot" class="w-44 sm:w-52 h-60 sm:h-64 rounded-2xl border-2 border-dashed border-slate-700 bg-slate-800/30 flex flex-col items-center justify-center p-4 text-center transition-all">
+                        <span class="text-3xl opacity-40 mb-2">🃏</span>
+                        <p class="text-xs text-slate-400">하단 5장의 패에서<br>소화 카드를 내세요</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 턴 행동 컨트롤 -->
+            <div class="mt-2.5 flex items-center justify-center gap-3">
+                <button id="skip-btn" onclick="handlePassTurn()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-full border border-slate-600 transition shadow">
+                    🔄 카드 1장 교체 후 턴 넘기기
+                </button>
+            </div>
+        </section>
+
+        <!-- [우측] 내(P1) 소화 완료 게이지 -->
+        <section id="p1-panel" class="col-span-3 bg-slate-800/90 border-2 border-sky-500/50 rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between shadow-lg transition-all">
+            <div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <span class="text-lg sm:text-xl">🧑‍🔬</span>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h2 id="p1-name" class="font-bold text-xs sm:text-base text-sky-400 leading-tight">플레이어 1 (나)</h2>
+                                <span id="p1-stars" class="text-[11px] sm:text-xs tracking-tighter" title="획득 라운드 점수">☆☆☆</span>
+                            </div>
+                            <p class="text-[10px] sm:text-[11px] text-slate-400">내 소화 완료 게이지</p>
+                        </div>
+                    </div>
+                    <span id="p1-total-pct" class="text-base sm:text-xl font-black text-sky-400">0%</span>
+                </div>
+
+                <!-- 내 전체 소화 완료 게이지 바 -->
+                <div class="w-full bg-slate-900 rounded-full h-3 sm:h-3.5 mb-3 sm:mb-4 overflow-hidden border border-slate-700">
+                    <div id="p1-total-bar" class="bg-gradient-to-r from-sky-500 to-emerald-400 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <!-- 3대 영양소 최종 산물 흡수 현황 -->
+                <div class="space-y-2 sm:space-y-2.5 text-[11px] sm:text-xs">
+                    <!-- 탄수화물 -> 포도당 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-amber-300 truncate">🍞 포도당</span>
+                            <span id="p1-carb-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p1-carb-bar" class="bg-amber-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 단백질 -> 아미노산 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-rose-300 truncate">🥩 아미노산</span>
+                            <span id="p1-prot-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p1-prot-bar" class="bg-rose-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 지방 -> 지방산 + 모노글리세리드 -->
+                    <div class="bg-slate-900/75 p-2 rounded-xl border border-slate-700/60">
+                        <div class="flex justify-between mb-1 gap-1">
+                            <span class="font-semibold text-yellow-300 truncate">🧈 지방산+모노글리세리드</span>
+                            <span id="p1-fat-text" class="font-bold text-slate-300 shrink-0">0/100</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="p1-fat-bar" class="bg-yellow-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2 border-t border-slate-700/60 text-[10px] sm:text-[11px] text-slate-400 flex flex-col sm:flex-row justify-between gap-1">
+                <span>전략: <strong class="text-emerald-400">이(저작)</strong> 후 효소!</span>
+                <span class="text-sky-300/80">승리: 3종 모두 100</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- [하단] 내가 가진 5장의 핸드 카드 영역 -->
+    <footer class="bg-slate-950/95 border-t border-slate-800 pt-2.5 pb-3.5 px-3 sm:px-6 z-20 shadow-[0_-10px_25px_rgba(0,0,0,0.5)]">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex items-center justify-between mb-2">
+                <span id="hand-owner-label" class="text-xs sm:text-sm font-bold text-sky-400 flex items-center gap-1.5">
+                    <span>🃏</span> 내 핸드 카드 (5장) - 카드를 클릭해 대결 필드에 내세요
+                </span>
+                <span class="text-[11px] text-slate-400 hidden sm:inline">기계적 소화(표면적 2배) / 화학적 소화(최종 산물 분해)</span>
+            </div>
+            
+            <div id="hand-container" class="grid grid-cols-5 gap-2 sm:gap-4">
+                <!-- 자바스크립트로 5장의 핸드 카드 렌더링 -->
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================= 모달 영역 ================= -->
+
+    <!-- 1. 게임 모드 선택 모달 -->
+    <div id="mode-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
+            <div class="text-4xl mb-2">🧬</div>
+            <h2 class="text-xl font-black text-white mb-1">1:1 영양소 분해 카드 배틀</h2>
+            <p class="text-xs text-slate-400 mb-5">대전 모드와 난이도를 선택하세요!</p>
+
+            <div class="grid grid-cols-1 gap-3">
+                <button onclick="startTutorial()" class="py-2.5 px-4 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-400/60 text-amber-200 font-bold rounded-2xl shadow transition flex items-center justify-center gap-2">
+                    <span class="text-lg">🎓</span>
+                    <div class="text-left">
+                        <div class="text-xs sm:text-sm font-black text-amber-300">실전 튜토리얼 (추천)</div>
+                        <div class="text-[10px] text-amber-100/80">직접 카드를 내면서 2배 콤보와 분해 원리 익히기</div>
+                    </div>
+                </button>
+
+                <div class="bg-slate-800/60 p-3.5 rounded-2xl border border-sky-500/30">
+                    <div class="text-xs font-bold text-sky-300 mb-2 flex items-center justify-center gap-1.5">
+                        <span>🤖 1인 플레이 (AI 연구원 난이도 선택)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="startGame('AI', 'EASY')" class="py-2.5 px-2 bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition flex flex-col items-center border border-emerald-400/40">
+                            <span class="text-sm">🌱 쉬움</span>
+                            <span class="text-[10px] font-normal text-emerald-100 mt-0.5">기초 연습</span>
+                        </button>
+                        <button onclick="startGame('AI', 'NORMAL')" class="py-2.5 px-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl shadow-lg transition flex flex-col items-center border border-sky-300/60">
+                            <span class="text-sm">⚖️ 보통</span>
+                            <span class="text-[10px] font-normal text-sky-100 mt-0.5">표준 대결</span>
+                        </button>
+                        <button onclick="startGame('AI', 'HARD')" class="py-2.5 px-2 bg-rose-600/90 hover:bg-rose-500 text-white font-bold rounded-xl shadow transition flex flex-col items-center border border-rose-400/50">
+                            <span class="text-sm">🔥 어려움</span>
+                            <span class="text-[10px] font-normal text-rose-100 mt-0.5">완벽 콤보</span>
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="startGame('PVP')" class="py-3 px-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold rounded-xl shadow-lg transition flex flex-col items-center">
+                    <span class="text-base mb-0.5">👥 2인 친구 대결</span>
+                    <span class="text-[11px] font-normal text-indigo-100">한 기기에서 번갈아 플레이</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 과학 개념 소화 도감 모달 -->
+    <div id="guide-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                <h2 class="text-lg font-black text-sky-400 flex items-center gap-2">
+                    <span>📖</span> 소화의 원리 & 카드 전략 가이드
+                </h2>
+                <button onclick="toggleModal('guide-modal', false)" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+
+            <div class="space-y-4 text-xs sm:text-sm text-slate-300">
+                <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-teal-500/30">
+                    <h3 class="font-bold text-teal-300 mb-1">1. 기계적 소화 vs 화학적 소화</h3>
+                    <ul class="list-disc list-inside space-y-1 text-xs text-slate-300">
+                        <li><strong>기계적 소화:</strong> 소화 효소 없이 물리적인 힘으로 음식을 잘게 부수고(이의 저작 운동) 소화액과 섞어 이동(꿈틀 운동)시키는 과정입니다. 음식의 <strong>표면적</strong>을 넓혀 화학적 소화를 돕습니다.</li>
+                        <li><strong>화학적 소화:</strong> 소화액 속 <strong>소화 효소</strong>가 영양소를 크기가 작은 다른 물질(최종 분해 산물)로 분해하는 과정입니다.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-purple-500/30">
+                    <h3 class="font-bold text-purple-300 mb-2">2. 3대 영양소의 소화 효소와 최종 분해 산물</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div class="bg-slate-900 p-2.5 rounded-xl border border-amber-500/30">
+                            <div class="font-bold text-amber-400 mb-1">🍞 탄수화물 (녹말)</div>
+                            <p class="text-slate-400 mb-1">효소: 아밀레이스(침, 이자액)</p>
+                            <p class="text-white font-semibold">최종 산물: 포도당</p>
+                        </div>
+                        <div class="bg-slate-900 p-2.5 rounded-xl border border-rose-500/30">
+                            <div class="font-bold text-rose-400 mb-1">🥩 단백질</div>
+                            <p class="text-slate-400 mb-1">효소: 펩신(위액), 트립신(이자액)</p>
+                            <p class="text-white font-semibold">최종 산물: 아미노산</p>
+                        </div>
+                        <div class="bg-slate-900 p-2.5 rounded-xl border border-yellow-500/30">
+                            <div class="font-bold text-yellow-400 mb-1">🧈 지방</div>
+                            <p class="text-slate-400 mb-1">효소: 라이페이스(이자액) + 쓸개즙(보조)</p>
+                            <p class="text-white font-semibold">최종 산물: 지방산 + 모노글리세리드</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 text-right">
+                <button onclick="toggleModal('guide-modal', false)" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs">
+                    이해했어요! 배틀로 돌아가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 라운드 승리 & 3점 내기 최종 우승 결과 모달 -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400/70 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
+            <div id="winner-icon" class="text-5xl mb-3 animate-bounce">🏆</div>
+            <div id="modal-score-badge" class="inline-block px-3 py-1 mb-2 rounded-full bg-slate-800 border border-amber-400/40 text-xs font-black text-amber-300">
+                현재 스코어 0 : 1 (3점 선승제)
+            </div>
+            <h2 id="winner-title" class="text-2xl font-black text-amber-400 mb-1">플레이어 1 라운드 승리!</h2>
+            <p id="winner-desc" class="text-xs sm:text-sm text-slate-300 mb-5">3대 영양소를 모두 최종 분해 산물(포도당, 아미노산, 지방산+모노글리세리드)로 완벽하게 소화했습니다!</p>
+            
+            <div class="bg-slate-800/80 rounded-2xl p-4 mb-6 text-xs space-y-2 border border-slate-700">
+                <div class="font-bold text-sky-300 mb-1">✨ 과학 학습 요약</div>
+                <p class="text-slate-300">• <strong>기계적 소화</strong>로 음식의 표면적을 넓히면 소화 효소가 닿는 면적이 커져 분해 속도가 빨라집니다.</p>
+                <p class="text-slate-300">• 소화된 최종 산물은 소장의 융털로 흡수되어 우리 몸의 에너지원과 구성 성분이 됩니다.</p>
+            </div>
+
+            <button id="next-round-btn" onclick="startNextRound()" class="w-full py-3 bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-black rounded-xl shadow-lg transition mb-2">
+                다음 라운드 시작하기 →
+            </button>
+            <button id="restart-match-btn" onclick="toggleModal('win-modal', false); toggleModal('mode-modal', true);" class="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-xl shadow-lg transition">
+                새 3점 내기 시작하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. 게임 데이터 정의 (음식 카드 & 소화 카드)
+           ========================================================================== */
+        
+        // 상대(또는 필드)가 제시하는 음식 카드 풀
+        const FOOD_TEMPLATES = [
+            {
+                id: 'burger',
+                name: '수제 치즈버거',
+                emoji: '🍔',
+                desc: '빵(탄수화물)·패티(단백질)·치즈(지방)',
+                carb: 35, prot: 35, fat: 30
+            },
+            {
+                id: 'steak',
+                name: '버터 안심 스테이크',
+                emoji: '🥩',
+                desc: '풍부한 단백질과 버터 지방 덩어리',
+                carb: 0, prot: 60, fat: 40
+            },
+            {
+                id: 'pasta',
+                name: '크림 베이컨 파스타',
+                emoji: '🍝',
+                desc: '면(탄수화물)과 크림 소스(지방·단백질)',
+                carb: 50, prot: 20, fat: 30
+            },
+            {
+                id: 'fried_chicken',
+                name: '바삭한 후라이드 치킨',
+                emoji: '🍗',
+                desc: '튀김옷(탄수화물)·닭고기(단백질)·기름(지방)',
+                carb: 25, prot: 45, fat: 40
+            },
+            {
+                id: 'ramen',
+                name: '계란 듬뿍 라면',
+                emoji: '🍜',
+                desc: '면발(탄수화물)·계란(단백질)·국물(지방)',
+                carb: 55, prot: 25, fat: 25
+            },
+            {
+                id: 'salmon_sushi',
+                name: '연어 아보카도 덮밥',
+                emoji: '🍣',
+                desc: '밥(탄수화물)·연어(단백질)·아보카도(지방)',
+                carb: 45, prot: 35, fat: 30
+            }
+        ];
+
+        // 플레이어가 사용하는 소화 카드 풀
+        const DIGESTION_CARDS = [
+            // [기계적 소화 카드] - 표면적 확대 & 2배 부스트 부여
+            {
+                id: 'teeth',
+                type: 'mechanical',
+                name: '이 (저작 운동)',
+                organ: '입 (기계적 소화)',
+                emoji: '🦷',
+                target: 'surface',
+                power: 0,
+                desc: '음식을 잘게 씹어 표면적을 넓힘! 다음 효소 데미지 2배',
+                colorClass: 'from-teal-600 to-emerald-700 border-teal-400',
+                badgeColor: 'bg-teal-950 text-teal-300'
+            },
+            {
+                id: 'peristalsis',
+                type: 'mechanical',
+                name: '꿈틀 운동 & 쓸개즙',
+                organ: '소화관/간 (기계적·유화)',
+                emoji: '🌀',
+                target: 'surface_all',
+                power: 10,
+                desc: '음식을 섞어 표면적 확대(효소 2배) + 전체 영양소 10 물리 분해',
+                colorClass: 'from-cyan-600 to-teal-700 border-cyan-400',
+                badgeColor: 'bg-cyan-950 text-cyan-300'
+            },
+            // [화학적 소화 카드 - 탄수화물]
+            {
+                id: 'amylase',
+                type: 'chemical',
+                name: '아밀레이스',
+                organ: '침 / 이자액',
+                emoji: '💧',
+                target: 'carb',
+                power: 35,
+                product: '포도당',
+                desc: '녹말(탄수화물)을 분해해 최종 산물 [포도당] 생성',
+                colorClass: 'from-amber-600 to-orange-700 border-amber-400',
+                badgeColor: 'bg-amber-950 text-amber-300'
+            },
+            // [화학적 소화 카드 - 단백질]
+            {
+                id: 'pepsin',
+                type: 'chemical',
+                name: '펩신 (위액)',
+                organ: '위 (산성 환경)',
+                emoji: '🧪',
+                target: 'prot',
+                power: 35,
+                product: '아미노산',
+                desc: '단백질을 강하게 분해해 [아미노산]으로 전환',
+                colorClass: 'from-rose-600 to-pink-700 border-rose-400',
+                badgeColor: 'bg-rose-950 text-rose-300'
+            },
+            {
+                id: 'trypsin',
+                type: 'chemical',
+                name: '트립신 (이자액)',
+                organ: '소장 (이자액)',
+                emoji: '🧬',
+                target: 'prot',
+                power: 35,
+                product: '아미노산',
+                desc: '단백질을 최종 산물 [아미노산]으로 완벽 분해',
+                colorClass: 'from-fuchsia-600 to-purple-700 border-fuchsia-400',
+                badgeColor: 'bg-fuchsia-950 text-fuchsia-300'
+            },
+            // [화학적 소화 카드 - 지방]
+            {
+                id: 'lipase',
+                type: 'chemical',
+                name: '라이페이스',
+                organ: '소장 (이자액)',
+                emoji: '🫧',
+                target: 'fat',
+                power: 35,
+                product: '지방산+모노글리세리드',
+                desc: '지방을 [지방산과 모노글리세리드]로 분해',
+                colorClass: 'from-yellow-600 to-amber-700 border-yellow-300',
+                badgeColor: 'bg-yellow-950 text-yellow-200'
+            }
+        ];
+
+        /* ==========================================================================
+           2. 게임 상태 관리 (State)
+           ========================================================================== */
+        let gameState = {
+            mode: 'AI', // 'AI' 또는 'PVP'
+            difficulty: 'NORMAL', // 'EASY', 'NORMAL', 'HARD'
+            isTutorial: false,
+            tutorialStep: 0,
+            round: 1,
+            targetWins: 3, // 3점 선승제
+            turn: 1,    // 1: 플레이어1, 2: 플레이어2(또는 AI)
+            isProcessing: false,
+            food: null, // 현재 필드의 음식 객체
+            p1: {
+                name: '플레이어 1 (나)',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: []
+            },
+            p2: {
+                name: 'AI 연구원',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: []
+            }
+        };
+
+        const DIFFICULTY_META = {
+            EASY: {
+                label: '🌱 쉬움 모드',
+                aiName: '견습 AI (쉬움)',
+                desc: '기초 연습 • 기계적 소화 미사용',
+                trait: '특성: 저작 운동 안 씀 / 효소력 -10',
+                bonusPower: -10,
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                mechProb: 0.0,   // 쉬움 AI는 기계적 소화(2배 콤보)를 전혀 쓰지 않음
+                smartProb: 0.45, // 절반 이상 무작위 카드를 내어 실수함
+                comboChain: false
+            },
+            NORMAL: {
+                label: '⚖️ 보통 모드',
+                aiName: 'AI 연구원 (보통)',
+                desc: '표준 대결 • 1턴씩 정석 콤보',
+                trait: '특성: 정석 저작 운동 + 효소 활용',
+                bonusPower: 0,
+                badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+                mechProb: 0.75,  // 75% 확률로 저작 운동으로 표면적 확대
+                smartProb: 0.85, // 유효 효소를 잘 찾아냄
+                comboChain: false
+            },
+            HARD: {
+                label: '🔥 어려움 모드',
+                aiName: '박사 AI (어려움)',
+                desc: '심화 대결 • 저작 후 즉시 효소 연계!',
+                trait: '패시브: 저작 시 연속 행동 + 효소 +15!',
+                bonusPower: 15,
+                badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                mechProb: 1.0,   // 100% 확률로 표면적 확대 후 즉시 효소 연계
+                smartProb: 1.0,   // 100% 최적 효소 선택
+                comboChain: true // 기계적 소화 사용 직후 즉시 효소 카드 1장 추가 발동!
+            }
+        };
+
+        /* ==========================================================================
+           3. 핵심 게임 로직 함수
+           ========================================================================== */
+
+        // 모달 열기/닫기 제어
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // 배틀 로그 메시지 업데이트
+        function updateBattleLog(htmlMessage) {
+            const logEl = document.getElementById('battle-log');
+            if (logEl) {
+                logEl.innerHTML = htmlMessage;
+            }
+        }
+
+        // 중앙 발동 카드 슬롯 초기화
+        function resetPlayedCardSlot() {
+            const slot = document.getElementById('played-card-slot');
+            if (!slot) return;
+            slot.className = 'w-44 sm:w-52 h-60 sm:h-64 rounded-2xl border-2 border-dashed border-slate-700 bg-slate-800/30 flex flex-col items-center justify-center p-4 text-center transition-all';
+            slot.innerHTML = `
+                <span class="text-3xl opacity-40 mb-2">🃏</span>
+                <p class="text-xs text-slate-400">하단 5장의 패에서<br>소화 카드를 내세요</p>
+            `;
+        }
+
+        // 발동한 소화 카드를 중앙 우측 슬롯에 시각화
+        function renderPlayedCard(player, card, isBoosted, totalDamage) {
+            const slot = document.getElementById('played-card-slot');
+            if (!slot) return;
+
+            slot.className = `w-44 sm:w-52 h-60 sm:h-64 rounded-2xl border-2 bg-gradient-to-b ${card.colorClass} p-3 sm:p-3.5 flex flex-col justify-between shadow-2xl transition-all`;
+            slot.innerHTML = `
+                <div class="flex items-center justify-between gap-1">
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md ${card.badgeColor}">
+                        ${player.name}
+                    </span>
+                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-black/40 text-white">
+                        ${card.type === 'mechanical' ? '표면적 2배' : (isBoosted ? `2배 (${totalDamage})` : `+${totalDamage}`)}
+                    </span>
+                </div>
+                <div class="text-center my-1">
+                    <div class="text-4xl sm:text-5xl mb-1 drop-shadow">${card.emoji}</div>
+                    <div class="font-black text-sm sm:text-base text-white">${card.name}</div>
+                    <div class="text-[10px] text-white/80">${card.organ}</div>
+                </div>
+                <div class="bg-black/35 rounded-xl p-2 text-[10px] text-white/95 leading-snug">
+                    ${card.desc}
+                </div>
+            `;
+        }
+
+        // 데미지/콤보 팝업 이펙트 표시
+        function showFloatingEffect(text, colorClass = 'text-emerald-300') {
+            const layer = document.getElementById('effect-layer');
+            if (!layer) return;
+
+            const popup = document.createElement('div');
+            popup.className = `damage-popup font-black text-lg sm:text-2xl drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] ${colorClass}`;
+            popup.textContent = text;
+            layer.appendChild(popup);
+
+            setTimeout(() => {
+                popup.remove();
+            }, 1000);
+        }
+
+        // 음식 카드 피격 흔들림 효과
+        function triggerFoodShake() {
+            const foodCard = document.getElementById('active-food-card');
+            if (!foodCard) return;
+            foodCard.classList.remove('animate-shake');
+            void foodCard.offsetWidth;
+            foodCard.classList.add('animate-shake');
+        }
+
+        // 핸드에 추가할 랜덤 소화 카드 뽑기
+        function drawRandomCard(currentHand = []) {
+            const hasMechanical = currentHand.some(c => c.type === 'mechanical');
+            if (!hasMechanical && currentHand.length >= 4) {
+                const mechCards = DIGESTION_CARDS.filter(c => c.type === 'mechanical');
+                return { ...mechCards[Math.floor(Math.random() * mechCards.length)] };
+            }
+            const randomTemplate = DIGESTION_CARDS[Math.floor(Math.random() * DIGESTION_CARDS.length)];
+            return { ...randomTemplate };
+        }
+
+        // 새로운 음식 카드 생성 및 필드 배치
+        function spawnNextFood(announce = false) {
+            const prevId = gameState.food ? gameState.food.id : null;
+            const candidates = FOOD_TEMPLATES.filter(f => f.id !== prevId);
+            const template = candidates[Math.floor(Math.random() * candidates.length)];
+
+            gameState.food = {
+                id: template.id,
+                name: template.name,
+                emoji: template.emoji,
+                desc: template.desc,
+                carb: template.carb,
+                maxCarb: template.carb,
+                prot: template.prot,
+                maxProt: template.prot,
+                fat: template.fat,
+                maxFat: template.fat,
+                isCrushed: false
+            };
+
+            if (announce) {
+                showFloatingEffect('🍽️ 새로운 음식 등장!', 'text-amber-300');
+            }
+        }
+
+        // 새 게임 시작 초기화 (3점 내기 매치 리셋)
+        function startGame(selectedMode, selectedDifficulty = 'NORMAL') {
+            endTutorial(true);
+            gameState.mode = selectedMode;
+            gameState.difficulty = selectedDifficulty;
+            gameState.round = 1;
+            gameState.turn = 1;
+            gameState.isProcessing = false;
+
+            const diffInfo = DIFFICULTY_META[selectedDifficulty] || DIFFICULTY_META.NORMAL;
+
+            gameState.p1 = {
+                name: selectedMode === 'AI' ? '플레이어 1 (나)' : '플레이어 1',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: []
+            };
+            gameState.p2 = {
+                name: selectedMode === 'AI' ? diffInfo.aiName : '플레이어 2',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: []
+            };
+
+            // 양쪽 초기 핸드 5장 지급 (최소 1장은 기계적 소화 보장)
+            for (let i = 0; i < 5; i++) {
+                gameState.p1.hand.push(drawRandomCard(gameState.p1.hand));
+                gameState.p2.hand.push(drawRandomCard(gameState.p2.hand));
+            }
+
+            // UI 라벨 및 난이도 배지 설정
+            document.getElementById('p1-name').textContent = gameState.p1.name;
+            document.getElementById('p2-name').textContent = gameState.p2.name;
+            document.getElementById('p2-avatar').textContent = selectedMode === 'AI'
+                ? (selectedDifficulty === 'HARD' ? '🧠' : selectedDifficulty === 'EASY' ? '🐣' : '🤖')
+                : '🧑‍🎓';
+
+            const diffBadge = document.getElementById('difficulty-badge');
+            const p2ModeDesc = document.getElementById('p2-mode-desc');
+            const p2TraitText = document.getElementById('p2-trait-text');
+
+            if (selectedMode === 'AI') {
+                diffBadge.textContent = diffInfo.label;
+                diffBadge.className = `text-[10px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${diffInfo.badgeClass}`;
+                if (p2ModeDesc) p2ModeDesc.textContent = diffInfo.desc;
+                if (p2TraitText) p2TraitText.textContent = diffInfo.trait;
+            } else {
+                diffBadge.textContent = '👥 2인 친구 대결';
+                diffBadge.className = 'text-[10px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full border bg-purple-500/20 text-purple-300 border-purple-500/40';
+                if (p2ModeDesc) p2ModeDesc.textContent = '로컬 2인 교대 플레이';
+                if (p2TraitText) p2TraitText.textContent = '목표: 3종 모두 100 달성';
+            }
+
+            // 초기 발동 슬롯 비우기 및 첫 음식 카드 배치
+            resetPlayedCardSlot();
+            spawnNextFood(false);
+            const modeIntro = selectedMode === 'AI'
+                ? `<strong>[${diffInfo.label}]</strong> 3점 내기 배틀 시작!`
+                : `<strong>[👥 2인 친구 대결]</strong> 3점 내기 배틀 시작!`;
+            updateBattleLog(`${modeIntro} 먼저 3승을 거두면 최종 우승합니다. <strong>[${gameState.food.name}]</strong>을(를) 분해하세요!`);
+            toggleModal('mode-modal', false);
+            renderAll();
+        }
+
+        // 3점 내기 다음 라운드 시작 (점수는 유지, 게이지/패/음식 초기화)
+        function startNextRound() {
+            toggleModal('win-modal', false);
+            gameState.round += 1;
+            gameState.turn = (gameState.round % 2 === 1) ? 1 : 2; // 라운드마다 선공 교대
+            gameState.isProcessing = false;
+
+            gameState.p1.carb = 0;
+            gameState.p1.prot = 0;
+            gameState.p1.fat = 0;
+            gameState.p1.hand = [];
+
+            gameState.p2.carb = 0;
+            gameState.p2.prot = 0;
+            gameState.p2.fat = 0;
+            gameState.p2.hand = [];
+
+            for (let i = 0; i < 5; i++) {
+                gameState.p1.hand.push(drawRandomCard(gameState.p1.hand));
+                gameState.p2.hand.push(drawRandomCard(gameState.p2.hand));
+            }
+
+            resetPlayedCardSlot();
+            spawnNextFood(false);
+
+            const starterName = gameState.turn === 1 ? gameState.p1.name : gameState.p2.name;
+            updateBattleLog(`🔔 <strong>ROUND ${gameState.round}</strong> 시작! (현재 스코어 ${gameState.p2.score} : ${gameState.p1.score}) 선공은 <strong>${starterName}</strong>입니다!`);
+            renderAll();
+
+            // AI 선공 라운드일 경우 AI 턴 자동 시작
+            if (gameState.mode === 'AI' && gameState.turn === 2) {
+                gameState.isProcessing = true;
+                renderAll();
+                setTimeout(() => {
+                    runAITurn();
+                }, 1100);
+            }
+        }
+
+        // AI 연구원 사고 로직 (난이도별 전략 차별화)
+        function runAITurn(isChainStep = false) {
+            const ai = gameState.p2;
+            const food = gameState.food;
+            const diffInfo = DIFFICULTY_META[gameState.difficulty] || DIFFICULTY_META.NORMAL;
+
+            // [쉬움 난이도] 25% 확률로 턴을 낭비하며 패만 교체함
+            if (gameState.difficulty === 'EASY' && Math.random() < 0.25) {
+                ai.hand.shift();
+                ai.hand.push(drawRandomCard(ai.hand));
+                updateBattleLog(`🐣 <strong>${ai.name}</strong>이(가) 어떤 효소를 쓸지 고민하다가 패만 1장 교체했습니다.`);
+                gameState.turn = 1;
+                gameState.isProcessing = false;
+                renderAll();
+                return;
+            }
+
+            // 1순위: 음식이 아직 덩어리 상태(!isCrushed)일 때 난이도 확률에 따라 기계적 소화 사용
+            if (!isChainStep && !food.isCrushed && diffInfo.mechProb > 0 && Math.random() < diffInfo.mechProb) {
+                const mechIdx = ai.hand.findIndex(c => c.type === 'mechanical');
+                if (mechIdx !== -1) {
+                    executeCardAction(ai, ai.hand[mechIdx], mechIdx, false);
+                    return;
+                }
+            }
+
+            // 2순위: 현재 음식에 남아있고 AI 게이지가 100 미만인 영양소를 분해할 효소 찾기
+            let bestCardIdx = -1;
+            let bestScore = -1;
+
+            ai.hand.forEach((card, idx) => {
+                if (card.type === 'chemical') {
+                    const remainFood = food[card.target] || 0;
+                    const neededGauge = 100 - (ai[card.target] || 0);
+                    if (remainFood > 0) {
+                        const needWeight = gameState.difficulty === 'HARD'
+                            ? (neededGauge > 0 ? 150 : 1)
+                            : (neededGauge > 0 ? 50 : 5);
+                        const score = Math.min(remainFood, card.power) + needWeight;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestCardIdx = idx;
+                        }
+                    }
+                }
+            });
+
+            // 쉬움/보통 난이도에서는 확률적으로 엉뚱한 카드를 내는 실수 발생
+            if (!isChainStep && Math.random() > diffInfo.smartProb) {
+                const randomIdx = Math.floor(Math.random() * ai.hand.length);
+                executeCardAction(ai, ai.hand[randomIdx], randomIdx, false);
+                return;
+            }
+
+            if (bestCardIdx !== -1) {
+                executeCardAction(ai, ai.hand[bestCardIdx], bestCardIdx, isChainStep);
+                return;
+            }
+
+            // 3순위: 기계적 소화라도 있으면 사용 (어려움/보통)
+            const fallbackMechIdx = ai.hand.findIndex(c => c.type === 'mechanical');
+            if (!isChainStep && diffInfo.mechProb > 0 && fallbackMechIdx !== -1 && !food.isCrushed) {
+                executeCardAction(ai, ai.hand[fallbackMechIdx], fallbackMechIdx, false);
+                return;
+            }
+
+            // 4순위: 쓸 수 있는 카드가 없으면 패 교체
+            ai.hand.shift();
+            ai.hand.push(drawRandomCard(ai.hand));
+            updateBattleLog(`🤖 <strong>${ai.name}</strong>이(가) 적절한 소화 카드를 찾기 위해 패를 1장 교체했습니다.`);
+            gameState.turn = 1;
+            gameState.isProcessing = false;
+            renderAll();
+        }
+
+        // 플레이어가 핸드 카드를 클릭해 내는 함수
+        function playCard(cardIndex) {
+            if (gameState.isProcessing) return;
+            if (gameState.mode === 'AI' && gameState.turn !== 1) return;
+
+            // 튜토리얼 단계별 지정 카드 유도
+            if (gameState.isTutorial) {
+                if (gameState.tutorialStep === 1 || gameState.tutorialStep === 4) {
+                    updateBattleLog('🎓 상단 튜토리얼 배너의 <strong>[다음]</strong> 버튼을 먼저 눌러주세요!');
+                    return;
+                }
+                if (gameState.tutorialStep === 2 && cardIndex !== 0) {
+                    updateBattleLog('🎓 <strong>[STEP 2]</strong> 첫 번째 카드인 <strong>[🦷 이 (저작 운동)]</strong>을 먼저 클릭해 표면적을 넓혀보세요!');
+                    return;
+                }
+                if (gameState.tutorialStep === 3 && cardIndex !== 1) {
+                    updateBattleLog('🎓 <strong>[STEP 3]</strong> 두 번째 카드인 <strong>[💧 아밀레이스]</strong>를 클릭해 2배 콤보를 체험해 보세요!');
+                    return;
+                }
+            }
+
+            const currentPlayer = gameState.turn === 1 ? gameState.p1 : gameState.p2;
+            const card = currentPlayer.hand[cardIndex];
+            if (!card) return;
+
+            gameState.isProcessing = true;
+            executeCardAction(currentPlayer, card, cardIndex, false);
+        }
+
+        // 카드 효과 실제 발동 처리
+        function executeCardAction(player, card, cardIndex, isChainStep = false) {
+            const food = gameState.food;
+            const diffInfo = DIFFICULTY_META[gameState.difficulty] || DIFFICULTY_META.NORMAL;
+            const isAI = (gameState.mode === 'AI' && player === gameState.p2);
+
+            let isBoosted = false;
+            let totalDamage = 0;
+
+            if (card.type === 'mechanical') {
+                // 기계적 소화: 표면적 확대 + (꿈틀 운동일 경우 전체 10 물리 분해)
+                food.isCrushed = true;
+                triggerFoodShake();
+
+                if (card.target === 'surface_all' && card.power > 0) {
+                    const dCarb = Math.min(food.carb, card.power);
+                    const dProt = Math.min(food.prot, card.power);
+                    const dFat = Math.min(food.fat, card.power);
+
+                    food.carb -= dCarb;
+                    food.prot -= dProt;
+                    food.fat -= dFat;
+
+                    player.carb = Math.min(100, player.carb + dCarb);
+                    player.prot = Math.min(100, player.prot + dProt);
+                    player.fat = Math.min(100, player.fat + dFat);
+                    totalDamage = dCarb + dProt + dFat;
+                }
+
+                renderPlayedCard(player, card, false, totalDamage);
+                showFloatingEffect('✨ 표면적 확대! 다음 효소 2배!', 'text-emerald-300');
+                updateBattleLog(`🦷 <strong>${player.name}</strong>의 <strong>[${card.name}]</strong>! 음식의 표면적이 넓어져 다음 효소 분해 속도가 <strong>2배</strong>가 됩니다!`);
+            } else {
+                // 화학적 소화: 해당 영양소 분해 -> 최종 산물 게이지 상승
+                isBoosted = food.isCrushed;
+                const bonus = isAI ? diffInfo.bonusPower : 0;
+                const basePower = Math.max(10, card.power + bonus);
+                const rawDamage = isBoosted ? basePower * 2 : basePower;
+
+                const remain = food[card.target] || 0;
+                const actualDamage = Math.min(remain, rawDamage);
+
+                if (actualDamage > 0) {
+                    food[card.target] -= actualDamage;
+                    player[card.target] = Math.min(100, player[card.target] + actualDamage);
+                    totalDamage = actualDamage;
+                    triggerFoodShake();
+                    showFloatingEffect(
+                        isBoosted ? `🔥 2배 콤보! +${actualDamage}` : `🧪 +${actualDamage}`,
+                        isBoosted ? 'text-amber-300' : 'text-sky-300'
+                    );
+                    updateBattleLog(
+                        `🧪 <strong>${player.name}</strong>이(가) <strong>[${card.name}]</strong>로 <strong>[${card.product}]</strong> <strong>+${actualDamage}</strong> 생성!` +
+                        (isBoosted ? ` <span class="text-emerald-300 font-bold">(표면적 확대 2배 콤보!)</span>` : '')
+                    );
+                } else {
+                    showFloatingEffect('⚠️ 해당 영양소 없음!', 'text-slate-400');
+                    updateBattleLog(`⚠️ <strong>${player.name}</strong>이(가) <strong>[${card.name}]</strong>을(를) 냈지만, 현재 음식에 해당 영양소가 남아있지 않습니다!`);
+                }
+
+                // 효소 공격 후 표면적 부스트 소모
+                if (isBoosted) {
+                    food.isCrushed = false;
+                }
+
+                renderPlayedCard(player, card, isBoosted, totalDamage);
+            }
+
+            // 사용한 카드를 패에서 제거하고 새 카드 1장 보충
+            player.hand.splice(cardIndex, 1);
+            player.hand.push(drawRandomCard(player.hand));
+
+            // 음식의 모든 영양소가 소진되었으면 다음 음식 등장
+            if (food.carb <= 0 && food.prot <= 0 && food.fat <= 0) {
+                setTimeout(() => {
+                    spawnNextFood(true);
+                    renderAll();
+                }, 550);
+            }
+
+            renderAll();
+
+            // 승리 조건 달성 여부 체크
+            if (checkVictory(player)) {
+                gameState.isProcessing = false;
+                return;
+            }
+
+            // 튜토리얼 STEP 2 -> 3 -> 4 자동 진행 처리
+            if (gameState.isTutorial) {
+                if (gameState.tutorialStep === 2) {
+                    gameState.isProcessing = false;
+                    setTimeout(() => setTutorialStep(3), 650);
+                    return;
+                }
+                if (gameState.tutorialStep === 3) {
+                    gameState.isProcessing = false;
+                    setTimeout(() => setTutorialStep(4), 750);
+                    return;
+                }
+            }
+
+            // 어려움(HARD) AI의 경우 기계적 소화 직후 즉시 효소 연속 콤보 발동
+            if (isAI && diffInfo.comboChain && card.type === 'mechanical' && !isChainStep) {
+                setTimeout(() => {
+                    updateBattleLog(`🔥 <strong>${player.name}</strong>의 연속 콤보 발동! 넓어진 표면적에 즉시 효소를 투입합니다!`);
+                    runAITurn(true);
+                }, 950);
+                return;
+            }
+
+            // 다음 턴으로 전환
+            setTimeout(() => {
+                proceedNextTurn();
+            }, 850);
+        }
+
+        // 다음 턴 진행
+        function proceedNextTurn() {
+            gameState.turn = gameState.turn === 1 ? 2 : 1;
+
+            if (gameState.mode === 'AI' && gameState.turn === 2) {
+                gameState.isProcessing = true;
+                renderAll();
+                setTimeout(() => {
+                    runAITurn(false);
+                }, 900);
+            } else {
+                gameState.isProcessing = false;
+                renderAll();
+            }
+        }
+
+        // 카드 1장 교체 후 턴 넘기기 버튼 핸들러
+        function handlePassTurn() {
+            if (gameState.isProcessing) return;
+            if (gameState.mode === 'AI' && gameState.turn !== 1) return;
+
+            if (gameState.isTutorial && gameState.tutorialStep < 5) {
+                updateBattleLog('🎓 튜토리얼 안내에 따라 반짝이는 카드를 클릭해 주세요!');
+                return;
+            }
+
+            const currentPlayer = gameState.turn === 1 ? gameState.p1 : gameState.p2;
+            currentPlayer.hand.shift();
+            currentPlayer.hand.push(drawRandomCard(currentPlayer.hand));
+
+            updateBattleLog(`🔄 <strong>${currentPlayer.name}</strong>이(가) 손패 1장을 교체하고 턴을 넘겼습니다.`);
+            gameState.isProcessing = true;
+            renderAll();
+
+            setTimeout(() => {
+                proceedNextTurn();
+            }, 600);
+        }
+
+        // 승리 판정 (3대 영양소 모두 최종 산물 100 달성 -> 1점 획득, 3점 선승 시 최종 우승)
+        function checkVictory(player) {
+            if (player.carb >= 100 && player.prot >= 100 && player.fat >= 100) {
+                if (gameState.isTutorial) {
+                    endTutorial(true);
+                    document.getElementById('winner-icon').textContent = '🎓';
+                    document.getElementById('modal-score-badge').textContent = '실전 튜토리얼 수료 완료!';
+                    document.getElementById('winner-title').textContent = `🎉 ${player.name} 튜토리얼 클리어!`;
+                    document.getElementById('winner-desc').textContent = `기계적 소화와 화학적 소화의 2배 콤보를 완벽히 마스터했습니다! 이제 실전 3점 내기 대결에 도전해 보세요.`;
+                    document.getElementById('next-round-btn').classList.add('hidden');
+                    document.getElementById('restart-match-btn').textContent = '실전 3점 내기 대결 시작하기';
+                    toggleModal('win-modal', true);
+                    return true;
+                }
+
+                // 라운드 점수 +1
+                player.score += 1;
+                renderScoreboard();
+
+                const isMatchOver = player.score >= gameState.targetWins;
+                const nextBtn = document.getElementById('next-round-btn');
+                const restartBtn = document.getElementById('restart-match-btn');
+
+                document.getElementById('modal-score-badge').textContent =
+                    `현재 스코어  ${gameState.p2.name} ${gameState.p2.score} : ${gameState.p1.score} ${gameState.p1.name}  (3점 선승제)`;
+
+                if (isMatchOver) {
+                    document.getElementById('winner-icon').textContent = '👑';
+                    document.getElementById('winner-title').textContent = `🏆 ${player.name} 최종 우승! (3승 달성)`;
+                    document.getElementById('winner-desc').textContent = `3점 내기 대결에서 먼저 3라운드를 승리하며 최고의 소화 과학 마스터가 되었습니다!`;
+                    nextBtn.classList.add('hidden');
+                    restartBtn.textContent = '새 3점 내기 시작하기';
+                } else {
+                    document.getElementById('winner-icon').textContent = '⭐';
+                    document.getElementById('winner-title').textContent = `🎉 ${player.name} ROUND ${gameState.round} 승리! (+1점)`;
+                    document.getElementById('winner-desc').textContent = `3대 영양소를 모두 최종 분해 산물로 완벽하게 소화해 1점을 획득했습니다! (우승까지 ${gameState.targetWins - player.score}승 남음)`;
+                    nextBtn.classList.remove('hidden');
+                    nextBtn.textContent = `ROUND ${gameState.round + 1} 계속하기 →`;
+                    restartBtn.textContent = '처음부터 다시 시작';
+                }
+
+                toggleModal('win-modal', true);
+                return true;
+            }
+            return false;
+        }
+
+        /* ==========================================================================
+           3-2. 인터랙티브 튜토리얼 시스템 (실전 경기형)
+           ========================================================================== */
+        function clearTutorialHighlights() {
+            document.querySelectorAll('.tutorial-highlight').forEach(el => {
+                el.classList.remove('tutorial-highlight');
+            });
+        }
+
+        function startTutorial() {
+            toggleModal('mode-modal', false);
+            toggleModal('guide-modal', false);
+            toggleModal('win-modal', false);
+
+            gameState.mode = 'AI';
+            gameState.difficulty = 'EASY';
+            gameState.isTutorial = true;
+            gameState.tutorialStep = 1;
+            gameState.round = 1;
+            gameState.turn = 1;
+            gameState.isProcessing = false;
+
+            gameState.p1 = {
+                name: '수습 연구원 (나)',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: [
+                    { ...DIGESTION_CARDS[0] }, // 이 (저작 운동)
+                    { ...DIGESTION_CARDS[2] }, // 아밀레이스
+                    { ...DIGESTION_CARDS[3] }, // 펩신
+                    { ...DIGESTION_CARDS[5] }, // 라이페이스
+                    { ...DIGESTION_CARDS[1] }  // 꿈틀 운동
+                ]
+            };
+            gameState.p2 = {
+                name: '교관 AI (실전 연습)',
+                score: 0,
+                carb: 0, prot: 0, fat: 0,
+                hand: [
+                    { ...DIGESTION_CARDS[2] },
+                    { ...DIGESTION_CARDS[3] },
+                    { ...DIGESTION_CARDS[5] },
+                    { ...DIGESTION_CARDS[0] },
+                    { ...DIGESTION_CARDS[1] }
+                ]
+            };
+
+            gameState.food = {
+                id: 'burger',
+                name: '수제 치즈버거',
+                emoji: '🍔',
+                desc: '탄수화물·단백질·지방이 모두 들어있는 연습용 음식',
+                carb: 70, maxCarb: 70,
+                prot: 70, maxProt: 70,
+                fat: 70, maxFat: 70,
+                isCrushed: false
+            };
+
+            document.getElementById('p1-name').textContent = gameState.p1.name;
+            document.getElementById('p2-name').textContent = gameState.p2.name;
+            document.getElementById('p2-avatar').textContent = '🧑‍🏫';
+            const diffBadge = document.getElementById('difficulty-badge');
+            diffBadge.textContent = '🎓 실전 튜토리얼';
+            diffBadge.className = 'text-[10px] sm:text-xs font-extrabold px-2.5 py-0.5 rounded-full border bg-amber-500/20 text-amber-300 border-amber-500/40';
+
+            const p2ModeDesc = document.getElementById('p2-mode-desc');
+            const p2TraitText = document.getElementById('p2-trait-text');
+            if (p2ModeDesc) p2ModeDesc.textContent = '실전 1:1 턴제 연습 경기';
+            if (p2TraitText) p2TraitText.textContent = '승리 조건: 3대 산물 모두 100';
+
+            resetPlayedCardSlot();
+            document.getElementById('tutorial-banner').classList.remove('hidden');
+            renderAll();
+            setTutorialStep(1);
+        }
+
+        function updateTutorialCoachTip() {
+            if (!gameState.isTutorial || gameState.tutorialStep !== 5) return;
+            const food = gameState.food;
+            const p1 = gameState.p1;
+            const descEl = document.getElementById('tut-desc');
+            if (!descEl || !food) return;
+
+            // 현재 상황에 맞는 실시간 코치 조언 생성
+            const needed = [];
+            if (p1.carb < 100) needed.push(`포도당(${p1.carb}/100)`);
+            if (p1.prot < 100) needed.push(`아미노산(${p1.prot}/100)`);
+            if (p1.fat < 100) needed.push(`지방산+모노글리세리드(${p1.fat}/100)`);
+
+            let tip = '';
+            if (!food.isCrushed) {
+                tip = `💡 <strong>코치 팁:</strong> 음식이 아직 큰 덩어리입니다! <strong>[🦷 이]</strong> 또는 <strong>[🌀 꿈틀 운동]</strong>으로 표면적을 넓히면 다음 효소가 2배로 들어갑니다.`;
+            } else {
+                tip = `🔥 <strong>2배 콤보 찬스!</strong> 표면적이 넓어졌습니다! 음식에 남은 영양소(탄수:${food.carb}, 단백:${food.prot}, 지방:${food.fat})에 맞는 효소를 내세요!`;
+            }
+            descEl.innerHTML = `교관 AI와 끝까지 겨뤄 3대 산물을 모두 100으로 만드세요! (남은 목표: ${needed.join(', ')})<br>${tip}`;
+        }
+
+        function setTutorialStep(step) {
+            gameState.tutorialStep = step;
+            clearTutorialHighlights();
+
+            const stepBadge = document.getElementById('tut-step-badge');
+            const titleEl = document.getElementById('tut-title');
+            const descEl = document.getElementById('tut-desc');
+            const nextBtn = document.getElementById('tut-next-btn');
+
+            stepBadge.textContent = `STEP ${step} / 5`;
+
+            if (step === 1) {
+                titleEl.textContent = '1단계: 음식 카드와 표면적 확인하기';
+                descEl.innerHTML = '중앙의 <strong>[수제 치즈버거]</strong>를 보세요! 지금은 <strong>🧱 큰 덩어리(표면적 좁음)</strong> 상태라 소화 효소가 닿는 면적이 좁습니다.';
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = '다음: 기계적 소화 배우기 →';
+                document.getElementById('active-food-card')?.classList.add('tutorial-highlight');
+                updateBattleLog('🎓 <strong>[STEP 1]</strong> 중앙의 음식 카드 상태를 확인한 뒤 상단 배너의 <strong>[다음]</strong> 버튼을 눌러주세요.');
+            } else if (step === 2) {
+                titleEl.textContent = '2단계: 기계적 소화로 표면적 넓히기!';
+                descEl.innerHTML = '하단 첫 번째 카드인 <strong>[🦷 이 (저작 운동)]</strong>을 클릭해 보세요! 소화 효소 없이 물리적으로 음식을 잘게 부수어 <strong>표면적을 넓힙니다.</strong>';
+                nextBtn.classList.add('hidden');
+                renderTurnAndHand();
+                const firstCard = document.querySelector('#hand-container button:first-child');
+                if (firstCard) firstCard.classList.add('tutorial-highlight');
+                updateBattleLog('🎓 <strong>[STEP 2]</strong> 하단 패에서 반짝이는 <strong>[🦷 이 (저작 운동)]</strong> 카드를 직접 클릭하세요!');
+            } else if (step === 3) {
+                titleEl.textContent = '3단계: 화학적 소화(효소) 2배 콤보 발동!';
+                descEl.innerHTML = '음식의 표면적이 넓어져 <strong>[2배!]</strong> 표시가 떴습니다! 이제 하단의 <strong>[💧 아밀레이스]</strong> 카드를 클릭해 탄수화물을 <strong>2배 속도(70)</strong>로 분해해 보세요!';
+                nextBtn.classList.add('hidden');
+                renderTurnAndHand();
+                const secondCard = document.querySelector('#hand-container button:nth-child(2)');
+                if (secondCard) secondCard.classList.add('tutorial-highlight');
+                updateBattleLog('🎓 <strong>[STEP 3]</strong> 하단 패의 <strong>[💧 아밀레이스]</strong> 카드를 클릭해 포도당 +70을 한 번에 획득하세요!');
+            } else if (step === 4) {
+                titleEl.textContent = '4단계: 최종 분해 산물 & 실전 경기 예고!';
+                descEl.innerHTML = '우측 게이지의 <strong>포도당</strong>이 70/100 채워졌습니다! 이제부터 <strong>교관 AI와 번갈아 카드를 내는 실전 연습 경기</strong>를 끝까지 진행해 승리해 보세요!';
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = '⚔️ 교관 AI와 실전 연습 경기 이어하기!';
+                document.getElementById('p1-panel')?.classList.add('tutorial-highlight');
+                updateBattleLog('🎓 <strong>[STEP 4]</strong> 이제 배운 2배 콤보를 활용해 교관 AI와 실제 경기를 치러보세요!');
+            } else if (step === 5) {
+                titleEl.textContent = '5단계: 실전 연습 경기 (실시간 코치 모드)';
+                nextBtn.classList.add('hidden');
+                updateTutorialCoachTip();
+                // 교관 AI 턴으로 자연스럽게 넘겨서 실제 배틀 지속!
+                proceedNextTurn();
+            }
+        }
+
+        function nextTutorialStep() {
+            if (!gameState.isTutorial) return;
+            if (gameState.tutorialStep === 1) {
+                setTutorialStep(2);
+            } else if (gameState.tutorialStep === 4) {
+                setTutorialStep(5);
+            }
+        }
+
+        function endTutorial(silent = false) {
+            gameState.isTutorial = false;
+            gameState.tutorialStep = 0;
+            clearTutorialHighlights();
+            const banner = document.getElementById('tutorial-banner');
+            if (banner) banner.classList.add('hidden');
+            if (!silent) {
+                updateBattleLog('튜토리얼이 종료되었습니다. 새 게임에서 난이도를 선택해 배틀을 시작하세요!');
+            }
+        }
+
+        /* ==========================================================================
+           4. 화면 렌더링 함수 (UI 업데이트)
+           ========================================================================== */
+        function renderAll() {
+            renderScoreboard();
+            renderGauges();
+            renderFoodCard();
+            renderTurnAndHand();
+            updateTutorialCoachTip();
+        }
+
+        // 상단 및 패널 3점 내기 스코어보드 업데이트
+        function renderScoreboard() {
+            const roundBadge = document.getElementById('round-badge');
+            const p1Top = document.getElementById('p1-score-top');
+            const p2Top = document.getElementById('p2-score-top');
+            const p1Stars = document.getElementById('p1-stars');
+            const p2Stars = document.getElementById('p2-stars');
+
+            if (roundBadge) roundBadge.textContent = `R${gameState.round}`;
+            if (p1Top) p1Top.textContent = gameState.p1.score;
+            if (p2Top) p2Top.textContent = gameState.p2.score;
+
+            const makeStars = (score) => {
+                const filled = Math.min(3, Math.max(0, score));
+                return '⭐'.repeat(filled) + '☆'.repeat(3 - filled);
+            };
+            if (p1Stars) p1Stars.textContent = makeStars(gameState.p1.score);
+            if (p2Stars) p2Stars.textContent = makeStars(gameState.p2.score);
+        }
+
+        // 좌우 소화 완료 게이지 업데이트
+        function renderGauges() {
+            // P1 (우측)
+            const p1Total = Math.round((gameState.p1.carb + gameState.p1.prot + gameState.p1.fat) / 3);
+            document.getElementById('p1-total-pct').textContent = `${p1Total}%`;
+            document.getElementById('p1-total-bar').style.width = `${p1Total}%`;
+
+            document.getElementById('p1-carb-text').textContent = `${gameState.p1.carb} / 100`;
+            document.getElementById('p1-carb-bar').style.width = `${gameState.p1.carb}%`;
+
+            document.getElementById('p1-prot-text').textContent = `${gameState.p1.prot} / 100`;
+            document.getElementById('p1-prot-bar').style.width = `${gameState.p1.prot}%`;
+
+            document.getElementById('p1-fat-text').textContent = `${gameState.p1.fat} / 100`;
+            document.getElementById('p1-fat-bar').style.width = `${gameState.p1.fat}%`;
+
+            // P2 (좌측)
+            const p2Total = Math.round((gameState.p2.carb + gameState.p2.prot + gameState.p2.fat) / 3);
+            document.getElementById('p2-total-pct').textContent = `${p2Total}%`;
+            document.getElementById('p2-total-bar').style.width = `${p2Total}%`;
+
+            document.getElementById('p2-carb-text').textContent = `${gameState.p2.carb} / 100`;
+            document.getElementById('p2-carb-bar').style.width = `${gameState.p2.carb}%`;
+
+            document.getElementById('p2-prot-text').textContent = `${gameState.p2.prot} / 100`;
+            document.getElementById('p2-prot-bar').style.width = `${gameState.p2.prot}%`;
+
+            document.getElementById('p2-fat-text').textContent = `${gameState.p2.fat} / 100`;
+            document.getElementById('p2-fat-bar').style.width = `${gameState.p2.fat}%`;
+
+            document.getElementById('p2-hand-count').textContent = `${gameState.p2.hand.length}장`;
+        }
+
+        // 중앙 음식 카드 렌더링
+        function renderFoodCard() {
+            const food = gameState.food;
+            if (!food) return;
+
+            const cardEl = document.getElementById('active-food-card');
+            const sizeBadge = document.getElementById('food-size-badge');
+            const multBadge = document.getElementById('food-multiplier-badge');
+            const comboInd = document.getElementById('combo-indicator');
+
+            if (food.isCrushed) {
+                cardEl.classList.add('crushed-food', 'border-emerald-400');
+                cardEl.classList.remove('border-amber-500/70');
+                sizeBadge.textContent = '✨ 잘게 분쇄됨 (표면적 넓음)';
+                sizeBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                multBadge.classList.remove('hidden');
+                comboInd.classList.remove('hidden');
+            } else {
+                cardEl.classList.remove('crushed-food', 'border-emerald-400');
+                cardEl.classList.add('border-amber-500/70');
+                sizeBadge.textContent = '🧱 큰 덩어리 (표면적 좁음)';
+                sizeBadge.className = 'px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-500/20 text-red-300 border border-red-500/40';
+                multBadge.classList.add('hidden');
+                comboInd.classList.add('hidden');
+            }
+
+            document.getElementById('food-emoji').textContent = food.emoji;
+            document.getElementById('food-name').textContent = food.name;
+            document.getElementById('food-desc').textContent = food.desc;
+
+            // 탄수화물 HP
+            document.getElementById('food-carb-hp').textContent = `${food.carb} / ${food.maxCarb}`;
+            document.getElementById('food-carb-bar').style.width = food.maxCarb > 0 ? `${(food.carb / food.maxCarb) * 100}%` : '0%';
+
+            // 단백질 HP
+            document.getElementById('food-prot-hp').textContent = `${food.prot} / ${food.maxProt}`;
+            document.getElementById('food-prot-bar').style.width = food.maxProt > 0 ? `${(food.prot / food.maxProt) * 100}%` : '0%';
+
+            // 지방 HP
+            document.getElementById('food-fat-hp').textContent = `${food.fat} / ${food.maxFat}`;
+            document.getElementById('food-fat-bar').style.width = food.maxFat > 0 ? `${(food.fat / food.maxFat) * 100}%` : '0%';
+        }
+
+        // 턴 표시 및 하단 5장 핸드 카드 렌더링
+        function renderTurnAndHand() {
+            const turnText = document.getElementById('turn-text');
+            const turnBadge = document.getElementById('turn-badge');
+            const p1Panel = document.getElementById('p1-panel');
+            const p2Panel = document.getElementById('p2-panel');
+            const handLabel = document.getElementById('hand-owner-label');
+            const skipBtn = document.getElementById('skip-btn');
+
+            const isP1Turn = gameState.turn === 1;
+            const currentPlayer = isP1Turn ? gameState.p1 : gameState.p2;
+
+            turnText.textContent = `${currentPlayer.name} 턴`;
+            turnBadge.className = `w-2.5 h-2.5 rounded-full animate-pulse ${isP1Turn ? 'bg-sky-400' : 'bg-rose-400'}`;
+
+            // 활성 플레이어 패널 테두리 강조
+            if (isP1Turn) {
+                p1Panel.classList.add('border-sky-400', 'ring-2', 'ring-sky-400/30');
+                p2Panel.classList.remove('border-rose-400', 'ring-2', 'ring-rose-400/30');
+            } else {
+                p2Panel.classList.add('border-rose-400', 'ring-2', 'ring-rose-400/30');
+                p1Panel.classList.remove('border-sky-400', 'ring-2', 'ring-sky-400/30');
+            }
+
+            // AI 모드에서 AI 턴일 때는 P1 핸드를 비활성 상태로 보여줌
+            const displayPlayer = (gameState.mode === 'AI') ? gameState.p1 : currentPlayer;
+            const isInputDisabled = (gameState.mode === 'AI' && !isP1Turn) || gameState.isProcessing;
+
+            handLabel.innerHTML = isInputDisabled
+                ? `<span class="text-rose-400">⏳ ${gameState.p2.name}이(가) 소화 카드를 선택 중입니다...</span>`
+                : `<span>🃏</span> <span class="${isP1Turn ? 'text-sky-400' : 'text-rose-400'}">${displayPlayer.name}의 소화 카드 패 (5장)</span>`;
+
+            skipBtn.disabled = isInputDisabled;
+            skipBtn.classList.toggle('opacity-50', isInputDisabled);
+
+            const handContainer = document.getElementById('hand-container');
+            handContainer.innerHTML = '';
+
+            displayPlayer.hand.forEach((card, index) => {
+                // 현재 음식에 2배 효율이 적용되는 효소인지 체크
+                const isBoosted = card.type === 'chemical' && gameState.food && gameState.food.isCrushed;
+                const displayPower = isBoosted ? card.power * 2 : card.power;
+
+                const btn = document.createElement('button');
+                btn.disabled = isInputDisabled;
+                btn.onclick = () => playCard(index);
+                btn.className = `game-card hand-card text-left rounded-2xl border-2 bg-gradient-to-b ${card.colorClass} p-2.5 sm:p-3 flex flex-col justify-between h-40 sm:h-48 relative overflow-hidden ${isInputDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`;
+
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold rounded-md ${card.badgeColor} truncate">
+                            ${card.type === 'mechanical' ? '기계적' : '화학적'}
+                        </span>
+                        ${card.type === 'chemical' ? `
+                            <span class="text-[10px] sm:text-xs font-black px-1.5 py-0.5 rounded bg-black/40 ${isBoosted ? 'text-emerald-300 animate-pulse' : 'text-white'}">
+                                +${displayPower}${isBoosted ? ' (2x)' : ''}
+                            </span>
+                        ` : `
+                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950">
+                                효소 2배
+                            </span>
+                        `}
+                    </div>
+
+                    <div class="text-center my-1">
+                        <div class="text-2xl sm:text-4xl mb-0.5">${card.emoji}</div>
+                        <div class="font-black text-xs sm:text-sm text-white leading-tight truncate">${card.name}</div>
+                        <div class="text-[9px] sm:text-[10px] text-white/80 truncate">${card.organ}</div>
+                    </div>
+
+                    <div class="bg-black/35 rounded-lg p-1.5 text-[9px] sm:text-[10px] text-white/95 leading-tight line-clamp-2">
+                        ${card.desc}
+                    </div>
+                `;
+
+                handContainer.appendChild(btn);
+            });
+        }
+
+        // 초기 화면 로드 시 기본 상태 세팅
+        window.onload = () => {
+            startGame('AI', 'NORMAL');
+            toggleModal('mode-modal', true);
+        };
+    </script>
+</body>
+</html>

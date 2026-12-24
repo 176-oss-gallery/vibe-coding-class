@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>완두콩 교배하기: 멘델의 유리온실</title>
+<style>
+  /* 기본 초기화 및 레트로 픽셀/유리온실 스타일 */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    background-color: #141b17;
+    color: #e8f3ec;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    width: 100%;
+    padding: 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* 메인 게임 컨테이너 (창 확대 시에도 선명하게 중앙 정렬 및 확장) */
+  #game-wrapper {
+    width: 100%;
+    max-width: 960px;
+    min-height: 640px;
+    margin: auto;
+    background: linear-gradient(180deg, #1d2b24 0%, #15201b 100%);
+    border: 3px solid #48705a;
+    border-radius: 14px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75), inset 0 0 20px rgba(102, 187, 138, 0.12);
+    overflow: visible;
+    position: relative;
+  }
+
+  /* 시작 화면 오버레이 */
+  #start-screen {
+    position: absolute;
+    inset: 0;
+    border-radius: 11px;
+    background: radial-gradient(circle at center, #22382d 0%, #101914 100%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 24px;
+  }
+
+  .title-badge {
+    background: #2f5741;
+    border: 1px solid #69b88c;
+    color: #a9f0c7;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+
+  #start-screen h1 {
+    font-size: 32px;
+    color: #fff;
+    text-shadow: 0 3px 0 #264d37, 0 0 18px rgba(120, 235, 165, 0.5);
+    margin-bottom: 10px;
+  }
+
+  #start-screen p.subtitle {
+    color: #b5d4c2;
+    font-size: 14px;
+    max-width: 560px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+  }
+
+  .rule-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 680px;
+    width: 100%;
+    margin-bottom: 24px;
+  }
+
+  .rule-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(120, 200, 155, 0.25);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .rule-card strong {
+    display: block;
+    color: #7ee8a8;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #43b574 0%, #2a8551 100%);
+    color: #fff;
+    border: 2px solid #8cf5b8;
+    padding: 13px 34px;
+    font-size: 17px;
+    font-weight: bold;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #1b5735, 0 8px 20px rgba(0, 0, 0, 0.4);
+    transition: transform 0.1s, filter 0.15s;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.1);
+  }
+
+  .btn-primary:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #1b5735;
+  }
+
+  /* 상단 HUD */
+  #top-hud {
+    background: #111a15;
+    border-bottom: 2px solid #355443;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .day-badge {
+    background: #2b4738;
+    border: 1px solid #5ea37e;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    color: #a6f7c8;
+  }
+
+  .stat-pill {
+    background: #1c2b23;
+    border: 1px solid #3c5e4b;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .buff-active {
+    background: linear-gradient(90deg, #4f3b11, #7a5812);
+    border-color: #ffd54f;
+    color: #ffe57f;
+    font-weight: bold;
+    animation: pulseGlow 1.5s infinite;
+  }
+
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 4px rgba(255, 213, 79, 0.4); }
+    50% { box-shadow: 0 0 12px rgba(255, 213, 79, 0.9); }
+  }
+
+  /* 클리포트(교배) 시련 게이지 바 */
+  .ordeal-meter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #241919;
+    border: 1px solid #753838;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .ordeal-pips {
+    display: flex;
+    gap: 3px;
+  }
+
+  .pip {
+    width: 11px;
+    height: 12px;
+    background: #3d2222;
+    border: 1px solid #8a4444;
+    border-radius: 2px;
+  }
+
+  .pip.filled {
+    background: #ff5252;
+    box-shadow: 0 0 6px #ff5252;
+  }
+
+  /* 평상시 온실 환경 관리 바 */
+  #env-control-bar {
+    background: #131e18;
+    border-bottom: 1px solid #2e4a3b;
+    padding: 7px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .env-gauges {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .env-meter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #0d1511;
+    border: 1px solid #2c4738;
+    padding: 4px 9px;
+    border-radius: 7px;
+  }
+
+  .env-bar-bg {
+    width: 85px;
+    height: 9px;
+    background: #1f2937;
+    border-radius: 5px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .env-bar-fill {
+    height: 100%;
+    transition: width 0.25s, background-color 0.25s;
+  }
+
+  .env-danger {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+    animation: pulseGlow 0.9s infinite;
+  }
+
+  .env-btn {
+    background: #1e3529;
+    border: 1px solid #48785f;
+    color: #d1fae5;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.12s;
+  }
+
+  .env-btn:hover {
+    background: #2b4c3b;
+  }
+
+  .env-btn:active {
+    transform: translateY(1px);
+  }
+
+  .target-quest-pill {
+    background: #271f33;
+    border: 1px solid #8b5cf6;
+    color: #ddd6fe;
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: bold;
+  }
+
+  /* 상단 메뉴 버튼들 */
+  .hud-btn {
+    background: #273d31;
+    color: #dff5e8;
+    border: 1px solid #4e7a62;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .hud-btn:hover {
+    background: #355443;
+  }
+
+  .hud-btn.next-day {
+    background: linear-gradient(180deg, #f59e0b, #b45309);
+    border-color: #fcd34d;
+    color: #fff;
+    animation: pulseGlow 1.2s infinite;
+  }
+
+  .hud-btn.next-day:disabled {
+    background: #242e28;
+    border-color: #3a4a40;
+    color: #6b7d72;
+    animation: none;
+    cursor: not-allowed;
+  }
+
+  /* 교배 컨트롤 바 */
+  #breeding-bar {
+    background: #18261f;
+    border-bottom: 1px solid #2e4a3b;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .parents-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .parent-slot {
+    width: 175px;
+    height: 46px;
+    background: #101914;
+    border: 2px dashed #456e57;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .parent-slot.selected {
+    border-style: solid;
+    border-color: #6ee7b7;
+    background: #1b3025;
+  }
+
+  .parent-slot .slot-emoji {
+    font-size: 22px;
+  }
+
+  .parent-slot .slot-info {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .cross-symbol {
+    font-size: 18px;
+    font-weight: bold;
+    color: #86efac;
+  }
+
+  .breed-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn-breed {
+    background: linear-gradient(180deg, #ec4899, #be185d);
+    border: 1px solid #f9a8d4;
+    color: #fff;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #831843;
+  }
+
+  .btn-breed:disabled {
+    background: #33292e;
+    border-color: #524149;
+    color: #87757e;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .btn-breed:not(:disabled):hover {
+    filter: brightness(1.12);
+  }
+
+  /* 유리온실 메인 영역 (3단 선반 x 5칸 = 15칸) */
+  #greenhouse-area {
+    position: relative;
+    padding: 14px;
+    background:
+      linear-gradient(180deg, rgba(135, 215, 235, 0.08) 0%, rgba(45, 95, 70, 0.15) 100%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 86px);
+    min-height: 410px;
+  }
+
+  .glass-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: #93c4a9;
+    margin-bottom: 8px;
+    padding: 0 4px;
+  }
+
+  .shelf-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    padding: 8px 8px 12px 8px;
+    margin-bottom: 10px;
+    background: rgba(14, 24, 19, 0.55);
+    border-radius: 10px;
+    border-bottom: 6px solid #5c4033;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  .shelf-row:last-child {
+    margin-bottom: 0;
+  }
+
+  /* 개별 화분 슬롯 */
+  .pot-slot {
+    background: linear-gradient(180deg, #1b2c23 0%, #14211a 100%);
+    border: 2px solid #355443;
+    border-radius: 10px;
+    height: 112px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .pot-slot:hover {
+    border-color: #68b88c;
+    transform: translateY(-2px);
+  }
+
+  .pot-slot.empty {
+    border-style: dashed;
+    border-color: #2c4537;
+    background: rgba(16, 26, 20, 0.4);
+    cursor: default;
+  }
+
+  .pot-slot.empty:hover {
+    transform: none;
+    border-color: #2c4537;
+  }
+
+  .pot-slot.selected-p1 {
+    border-color: #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  }
+
+  .pot-slot.selected-p2 {
+    border-color: #f472b6;
+    box-shadow: 0 0 12px rgba(244, 114, 182, 0.55);
+  }
+
+  .pot-slot.mutant-glow {
+    background: linear-gradient(180deg, #2d2638 0%, #1b1826 100%);
+    border-color: #c084fc;
+  }
+
+  /* 화분 상단 배지 */
+  .pot-top-tags {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+  }
+
+  .tag-starter {
+    background: #1d4ed8;
+    color: #dbeafe;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: bold;
+  }
+
+  .tag-mutant {
+    background: #7e22ce;
+    color: #f3e8ff;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: bold;
+  }
+
+  .tag-parent {
+    background: #0284c7;
+    color: #fff;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: bold;
+  }
+
+  .tag-parent.p2 {
+    background: #db2777;
+  }
+
+  /* 식물 그래픽 영역 */
+  .plant-visual {
+    font-size: 32px;
+    line-height: 1;
+    margin: 2px 0;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5));
+    transition: transform 0.2s;
+  }
+
+  .pot-slot:hover .plant-visual {
+    transform: scale(1.08);
+  }
+
+  .plant-name {
+    font-size: 11px;
+    font-weight: bold;
+    color: #e2f5ea;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+
+  .plant-geno {
+    font-size: 10px;
+    font-family: monospace;
+    color: #86efac;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* 성장 바 & 체력 바 */
+  .progress-mini {
+    width: 100%;
+    height: 6px;
+    background: #0d1410;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: #4ade80;
+    transition: width 0.2s linear;
+  }
+
+  .hp-fill {
+    height: 100%;
+    background: #f87171;
+  }
+
+  /* 화분 빠른 액션 버튼 */
+  .pot-quick-actions {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    display: flex;
+    gap: 3px;
+    z-index: 5;
+  }
+
+  .mini-act-btn {
+    background: rgba(15, 23, 19, 0.92);
+    border: 1px solid #64748b;
+    color: #fff;
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  }
+
+  .mini-act-btn:hover {
+    background: #334155;
+  }
+
+  .mini-act-btn.del {
+    background: rgba(127, 29, 29, 0.92);
+    border-color: #f87171;
+    color: #fecaca;
+  }
+
+  .mini-act-btn.del:hover {
+    background: #dc2626;
+    border-color: #fca5a5;
+    color: #fff;
+  }
+
+  /* 평상시 온실 침입 해충 스타일 */
+  .pest-bug {
+    position: absolute;
+    font-size: 23px;
+    cursor: pointer;
+    z-index: 25;
+    user-select: none;
+    pointer-events: auto;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.85));
+    transition: left 0.25s linear, top 0.25s linear, transform 0.1s;
+    animation: bugWiggle 0.45s infinite alternate ease-in-out;
+  }
+
+  .pest-bug:hover {
+    transform: scale(1.22);
+  }
+
+  .pest-bug:active {
+    transform: scale(0.8);
+  }
+
+  @keyframes bugWiggle {
+    from { transform: rotate(-9deg); }
+    to { transform: rotate(9deg); }
+  }
+
+  /* 하단 종자 보관함 (5칸) + 과학 로그 바 */
+  #bottom-dock {
+    background: #101814;
+    border-top: 2px solid #355443;
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 12px;
+  }
+
+  .storage-section h3, .log-section h3 {
+    font-size: 12px;
+    color: #86efac;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .storage-slots {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+
+  .storage-slot {
+    height: 62px;
+    background: #18261f;
+    border: 1px solid #3c5e4b;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 10px;
+    padding: 3px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .storage-slot.empty {
+    border-style: dashed;
+    color: #567363;
+    cursor: default;
+  }
+
+  .storage-slot:not(.empty):hover {
+    border-color: #fde047;
+    background: #23382d;
+  }
+
+  .science-log-box {
+    height: 62px;
+    background: #0c120f;
+    border: 1px solid #2b4236;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-y: auto;
+    color: #cbe3d5;
+  }
+
+  /* 로보토미 스타일 시련(ORDEAL) 오버레이 */
+  #ordeal-overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: 11px;
+    background: radial-gradient(circle at center, rgba(45, 8, 12, 0.94) 0%, rgba(12, 3, 5, 0.97) 100%);
+    z-index: 60;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+    text-align: center;
+    border: 5px solid #ef4444;
+    box-shadow: inset 0 0 50px rgba(220, 38, 38, 0.6);
+    animation: sirenBorder 0.8s infinite alternate;
+  }
+
+  @keyframes sirenBorder {
+    from { border-color: #ef4444; box-shadow: inset 0 0 30px rgba(220, 38, 38, 0.45); }
+    to { border-color: #fca5a5; box-shadow: inset 0 0 65px rgba(239, 68, 68, 0.85); }
+  }
+
+  .ordeal-banner {
+    border-top: 2px solid #ef4444;
+    border-bottom: 2px solid #ef4444;
+    background: rgba(127, 29, 29, 0.55);
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ordeal-level {
+    color: #fca5a5;
+    font-size: 12px;
+    letter-spacing: 3px;
+    font-weight: bold;
+  }
+
+  .ordeal-title {
+    color: #fff;
+    font-size: 23px;
+    font-weight: bold;
+    margin: 4px 0;
+    text-shadow: 0 0 12px #ef4444;
+  }
+
+  .ordeal-desc {
+    color: #fecaca;
+    font-size: 13px;
+  }
+
+  #ordeal-arena {
+    width: 100%;
+    max-width: 620px;
+    height: 245px;
+    background: #16090c;
+    border: 2px solid #b91c1c;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 10px;
+  }
+
+  .ordeal-timer-bar {
+    width: 100%;
+    max-width: 620px;
+    height: 13px;
+    background: #3b1216;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #ef4444;
+  }
+
+  .ordeal-timer-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f87171, #dc2626);
+    width: 100%;
+  }
+
+  .ordeal-target {
+    position: absolute;
+    font-size: 30px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s;
+    filter: drop-shadow(0 0 8px rgba(255, 80, 80, 0.9));
+  }
+
+  .ordeal-target:active {
+    transform: scale(0.8);
+  }
+
+  .heat-btn {
+    background: linear-gradient(180deg, #f97316, #c2410c);
+    border: 2px solid #fed7aa;
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 11px 22px;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #7c2d12;
+  }
+
+  .heat-btn:active {
+    transform: translateY(3px);
+  }
+
+  /* 태양 플레어 멀티태스킹 전용 그리드 */
+  .flare-pot-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 92%;
+    margin-bottom: 10px;
+  }
+
+  .flare-pot-btn {
+    background: #1f2937;
+    border: 2px solid #4b5563;
+    border-radius: 8px;
+    padding: 8px 4px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .flare-pot-btn.burning {
+    background: #7f1d1d;
+    border-color: #f87171;
+    animation: pulseGlow 0.5s infinite;
+  }
+
+  /* 튜토리얼 가이드 모달 스타일 */
+  .tutorial-step-badge {
+    display: inline-block;
+    background: #065f46;
+    border: 1px solid #34d399;
+    color: #a7f3d0;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+  }
+
+  .tutorial-box-content {
+    background: #101914;
+    border: 1px solid #355443;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+    line-height: 1.65;
+    font-size: 13px;
+    color: #e2f5ea;
+  }
+
+  .tutorial-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 모달 (도감, 교배 분석표, 상세 정보) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 14, 11, 0.85);
+    z-index: 120;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .modal-box {
+    background: #18261f;
+    border: 2px solid #52856a;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 720px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+  }
+
+  .modal-header {
+    background: #111b16;
+    padding: 12px 16px;
+    border-bottom: 1px solid #355443;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h2 {
+    font-size: 16px;
+    color: #a7f3d0;
+  }
+
+  .close-btn {
+    background: #374151;
+    color: #fff;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  .modal-body {
+    padding: 14px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+
+  /* 도감 그리드 */
+  .dex-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .dex-card {
+    background: #111b16;
+    border: 1px solid #2f4a3c;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+    opacity: 0.45;
+  }
+
+  .dex-card.unlocked {
+    opacity: 1;
+    border-color: #4ade80;
+    background: #182b22;
+  }
+
+  .dex-card.unlocked.mutant {
+    border-color: #c084fc;
+    background: #241930;
+  }
+
+  .dex-emoji {
+    font-size: 28px;
+    margin-bottom: 4px;
+  }
+
+  .dex-name {
+    font-weight: bold;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+
+  .dex-desc {
+    font-size: 10px;
+    color: #a3c2b1;
+    line-height: 1.3;
+  }
+
+  /* 토스트 알림 메시지 (alert 대체) */
+  #toast-container {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    width: 90%;
+    max-width: 460px;
+  }
+
+  .toast-msg {
+    background: rgba(17, 28, 22, 0.95);
+    border: 1px solid #4ade80;
+    color: #ecfdf5;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    animation: fadeInOut 2.6s forwards;
+  }
+
+  .toast-msg.warn {
+    border-color: #f87171;
+    background: rgba(45, 14, 14, 0.95);
+    color: #fecaca;
+  }
+
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translateY(-8px); }
+    12% { opacity: 1; transform: translateY(0); }
+    85% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* 반응형 모바일/좁은 화면 대응 */
+  @media (max-width: 720px) {
+    .rule-cards { grid-template-columns: 1fr; }
+    .shelf-row { grid-template-columns: repeat(3, 1fr); }
+    #bottom-dock { grid-template-columns: 1fr; }
+    .dex-grid { grid-template-columns: repeat(2, 1fr); }
+    .parent-slot { width: 145px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- 시작 화면 -->
+  <div id="start-screen">
+    <div class="title-badge">HARDCORE MENDELIAN CONTAINMENT SIMULATOR</div>
+    <h1>🌱 완두콩 교배하기: 멘델의 유리온실</h1>
+    <p class="subtitle">
+      그레고어 멘델의 유전법칙(우열·분리·독립의 법칙)을 탐구하며 16종의 완두콩 품종과 희귀 돌연변이를 수집하세요!
+      극한의 환경 변화와 4단계 농사 재난 시련(여명·정오·어스름·자정)을 이겨내며 유리온실을 사수해야 합니다.
+    </p>
+    <div class="rule-cards">
+      <div class="rule-card">
+        <strong>🧬 1. 멘델의 유전법칙 &amp; 일일 과제</strong>
+        꽃/씨앗색(R/r), 모양(Y/y), 꼬투리색(G/g) 3쌍의 대립유전자를 조합해 매일 주어지는 목표 개체와 유전자형을 확보하세요.
+      </div>
+      <div class="rule-card">
+        <strong>🌡️ 2. 실시간 온습도 &amp; 생존 관리</strong>
+        온도(20~25°C)와 수분(45~75%)이 적정 범위를 벗어나면 시듭니다! 모든 완두콩이 전멸하면 DAY 1부터 재시작합니다.
+      </div>
+      <div class="rule-card">
+        <strong>🚨 3. 4대 재난 시련 (ORDEAL)</strong>
+        교배 3회마다 덩굴·역병 포자·산성 우박·태양 플레어가 덮칩니다! 돌파 시 돌연변이 확률 2배 버프를 얻습니다.
+      </div>
+    </div>
+    <button class="btn-primary" id="btn-start-game">🌿 유리온실 격리 관리 시작</button>
+  </div>
+
+  <!-- 토스트 메시지 영역 -->
+  <div id="toast-container"></div>
+
+  <!-- 상단 HUD -->
+  <div id="top-hud">
+    <div class="hud-group">
+      <div class="day-badge" id="hud-day">DAY 1</div>
+      <div class="stat-pill" title="오늘 목표 교배 수집량">
+        🎯 수확: <strong id="hud-goal">0 / 9</strong>
+      </div>
+      <div class="stat-pill" title="다음 날로 넘어가기 위해 돌파해야 하는 시련 횟수" style="border-color:#ef4444; background:#261618;">
+        ⚔️ 시련 돌파: <strong id="hud-ordeal-clear" style="color:#fca5a5;">0 / 3</strong>
+      </div>
+      <div class="stat-pill" title="수집한 품종 도감">
+        📖 도감: <strong id="hud-dex">2 / 16</strong>
+      </div>
+      <div class="stat-pill" id="hud-buff" style="display:none;">
+        ✨ 변종 2배 + 촉매 (<span id="hud-buff-count">0</span>회)
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="ordeal-meter-wrap" title="3회 교배할 때마다 치명적 재난 시련이 발동합니다">
+        <span>🚨 클리포트</span>
+        <div class="ordeal-pips" id="ordeal-pips">
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+        </div>
+      </div>
+      <button class="hud-btn" id="btn-open-dex">📖 도감</button>
+      <button class="hud-btn" id="btn-open-punnett">🧬 푸넷</button>
+      <button class="hud-btn" id="btn-open-tutorial" style="background:#14532d; border-color:#4ade80; color:#dcfce7;" title="게임 조작법과 유전 규칙 튜토리얼을 다시 봅니다">📘 튜토리얼</button>
+      <button class="hud-btn" id="btn-open-ordeal-guide" style="background:#3f1d24; border-color:#f87171; color:#fecaca;" title="4대 재난 시련의 발생 조건과 공략법을 확인합니다">🚨 시련 설명서</button>
+      <button class="hud-btn" id="btn-copy-code" style="background:#1e3a5f; border-color:#60a5fa; color:#dbeafe;" title="현재 게임의 전체 HTML 소스코드를 클립보드에 복사합니다">📋 코드 복사</button>
+      <button class="hud-btn next-day" id="btn-next-day" disabled>다음 날 ⏭️</button>
+    </div>
+  </div>
+
+  <!-- 평상시 온실 환경 관리 & 일일 유전자 퀘스트 바 -->
+  <div id="env-control-bar">
+    <div class="env-gauges">
+      <div class="env-meter" id="meter-temp" title="적정 온도: 20°C ~ 25°C">
+        <span>🌡️ 온도: <strong id="val-temp">22.5°C</strong></span>
+        <div class="env-bar-bg">
+          <div class="env-bar-fill" id="bar-temp" style="width:50%; background:#34d399;"></div>
+        </div>
+        <button class="env-btn" id="btn-heat" title="보일러 가동 (+3.5°C)">🔥가열</button>
+        <button class="env-btn" id="btn-cool" title="환기팬 가동 (-3.5°C)">❄️냉각</button>
+      </div>
+
+      <div class="env-meter" id="meter-humid" title="적정 수분: 45% ~ 75%">
+        <span>💧 수분: <strong id="val-humid">60%</strong></span>
+        <div class="env-bar-bg">
+          <div class="env-bar-fill" id="bar-humid" style="width:60%; background:#38bdf8;"></div>
+        </div>
+        <button class="env-btn" id="btn-water" title="미세 분무 급수 (+18%)">🚿급수</button>
+      </div>
+    </div>
+
+    <div class="target-quest-pill" id="daily-quest-text">
+      🧬 일일 필수 과제: 자유 교배 9회 달성 &amp; 시련 3회 돌파
+    </div>
+  </div>
+
+  <!-- 교배 컨트롤 바 -->
+  <div id="breeding-bar">
+    <div class="parents-box">
+      <div class="parent-slot" id="slot-p1" title="클릭하여 부모 1 선택 해제">
+        <span class="slot-emoji">❓</span>
+        <div class="slot-info">
+          <div style="font-weight:bold; color:#7dd3fc;">부모 1 (화분 클릭)</div>
+          <div style="font-size:10px; color:#94a3b8;">다 자란 개체 선택</div>
+        </div>
+      </div>
+      <span class="cross-symbol">×</span>
+      <div class="parent-slot" id="slot-p2" title="클릭하여 부모 2 선택 해제">
+        <span class="slot-emoji">❓</span>
+        <div class="slot-info">
+          <div style="font-weight:bold; color:#f9a8d4;">부모 2 (화분 클릭)</div>
+          <div style="font-size:10px; color:#94a3b8;">다 자란 개체 선택</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="breed-actions">
+      <div id="breed-preview-text" style="font-size:11px; color:#a7f3d0; text-align:right; max-width:210px;">
+        두 부모 완두콩을 선택하면<br>즉시 수분(교배)할 수 있습니다.
+      </div>
+      <button class="hud-btn" id="btn-delete-selected" style="background:#7f1d1d; border-color:#f87171; color:#fecaca; padding:9px 12px;" title="선택된 부모 개체(기초종자 제외)를 온실에서 즉시 삭제합니다">🗑️ 선택 개체 삭제</button>
+      <button class="btn-breed" id="btn-breed" disabled>🌸 즉시 교배하기</button>
+    </div>
+  </div>
+
+  <!-- 유리온실 메인 선반 (3단 x 5칸 = 15칸) -->
+  <div id="greenhouse-area">
+    <div class="glass-header">
+      <span>🪟 <strong>제1유리온실</strong> — 화분 클릭: 부모 지정 | 침입 해충(🐛🐌🪲) 클릭: 즉시 퇴치</span>
+      <span id="greenhouse-count">화분 사용: 2 / 15</span>
+    </div>
+    <div id="shelves-container"></div>
+    <div id="pests-layer" style="position:absolute; inset:0; pointer-events:none; overflow:hidden;"></div>
+  </div>
+
+  <!-- 하단 보관함(5칸) 및 유전 탐구 로그 -->
+  <div id="bottom-dock">
+    <div class="storage-section">
+      <h3>
+        <span>🏦 안전 종자 보관함 (해충·시련 면역)</span>
+        <span id="storage-count">0 / 5</span>
+      </h3>
+      <div class="storage-slots" id="storage-container"></div>
+    </div>
+    <div class="log-section">
+      <h3><span>🔬 멘델의 실험 일지</span></h3>
+      <div class="science-log-box" id="science-log">
+        [시스템] 유리온실 가동 시작. 순종 우성(RRYYGG)과 순종 열성(rryygg) 개체가 지급되었습니다.
+      </div>
+    </div>
+  </div>
+
+  <!-- 로보토미 스타일 시련(ORDEAL) 오버레이 -->
+  <div id="ordeal-overlay">
+    <div class="ordeal-banner">
+      <div class="ordeal-level" id="ordeal-level-text">DAWN ORDEAL // 농사 재해 경보</div>
+      <div class="ordeal-title" id="ordeal-title-text">여명의 시련: 폭주하는 덩굴</div>
+      <div class="ordeal-desc" id="ordeal-desc-text">제한 시간 내에 기생 덩굴을 모두 절단하세요!</div>
+    </div>
+    <div id="ordeal-arena"></div>
+    <div class="ordeal-timer-bar">
+      <div class="ordeal-timer-fill" id="ordeal-timer-fill"></div>
+    </div>
+    <div style="margin-top:8px; font-size:12px; color:#fca5a5;" id="ordeal-status-text">남은 목표: 0</div>
+  </div>
+
+  <!-- 품종 도감 모달 -->
+  <div class="modal-backdrop" id="modal-dex">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>📖 완두콩 유전 도감 (기본 8종 + 돌연변이 8종 = 총 16종)</h2>
+        <button class="close-btn" data-close="modal-dex">닫기 ✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:10px; color:#a7f3d0; font-size:12px;">
+          * <strong>기본 8종</strong>은 3가지 형질(R/r: 꽃·씨앗색, Y/y: 모양·키, G/g: 꼬투리색)의 우열·분리·독립 법칙 조합으로 탄생합니다.<br>
+          * <strong>돌연변이 8종</strong>은 교배 시 낮은 확률로 출현하며, 재난 시련 돌파 시 출현 확률이 2배로 상승합니다.
+        </p>
+        <div class="dex-grid" id="dex-grid-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 멘델의 유전법칙 & 푸넷 사각형 해설 모달 -->
+  <div class="modal-backdrop" id="modal-punnett">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>🧬 완두콩 유전 원리 &amp; 실시간 푸넷 사각형(Punnett Square) 분석</h2>
+        <button class="close-btn" data-close="modal-punnett">닫기 ✕</button>
+      </div>
+      <div class="modal-body" style="line-height:1.6;">
+        <div id="punnett-live-box" style="background:#0f1914; padding:10px; border-radius:8px; border:1px solid #3b6e54; margin-bottom:12px;">
+          <h3 style="color:#fcd34d; margin-bottom:6px;">📊 현재 선택된 부모의 유전자 분리 예측</h3>
+          <div id="punnett-live-content" style="font-size:12px; color:#d1fae5;">
+            온실에서 부모 1과 부모 2를 선택하면 각 형질별 대립유전자 분리 확률이 여기에 표시됩니다.
+          </div>
+        </div>
+
+        <h3 style="color:#6ee7b7; margin-bottom:6px;">1. 본 시뮬레이터의 3가지 형질 (이배체 유전자형)</h3>
+        <ul style="margin-left:18px; margin-bottom:12px; color:#d1fae5;">
+          <li><strong>형질 ① 꽃과 씨앗 색깔 (R / r):</strong> 우성 <code>R</code> = 보라꽃·황금노란콩 / 열성 <code>r</code> = 흰꽃·초록콩</li>
+          <li><strong>형질 ② 껍질 모양과 줄기 키 (Y / y):</strong> 우성 <code>Y</code> = 둥근콩·큰키 / 열성 <code>y</code> = 주름콩·작은키</li>
+          <li><strong>형질 ③ 꼬투리 색깔 (G / g):</strong> 우성 <code>G</code> = 초록꼬투리 / 열성 <code>g</code> = 노란꼬투리</li>
+        </ul>
+
+        <h3 style="color:#6ee7b7; margin-bottom:6px;">2. 적용되는 멘델의 3대 유전법칙</h3>
+        <div style="background:#111b16; padding:10px; border-radius:8px; border:1px solid #2e4a3b; margin-bottom:12px;">
+          <p><strong>① 우열의 원리:</strong> 순종 우성(<code>RRYYGG</code>)과 순종 열성(<code>rryygg</code>)을 교배하면 잡종 1세대(F1)는 모두 이형접합(<code>RrYyGg</code>)이 되며 우성 형질만 표현됩니다.</p>
+          <p style="margin-top:6px;"><strong>② 분리의 법칙:</strong> 생식세포(꽃가루·밑씨) 형성 시 각 대립유전자 쌍(예: <code>Rr</code>)이 분리되어 각각 50% 확률로 <code>R</code> 또는 <code>r</code> 하나씩만 자손에게 전달됩니다.</p>
+          <p style="margin-top:6px;"><strong>③ 독립의 법칙:</strong> 서로 다른 형질의 유전자(<code>R/r</code>, <code>Y/y</code>, <code>G/g</code>)는 서로 간섭하지 않고 독립적으로 조합되어 F2 세대에서 <code>27:9:9:9:3:3:3:1</code>의 표현형 비를 만듭니다.</p>
+        </div>
+
+        <h3 style="color:#c084fc; margin-bottom:6px;">3. 돌연변이(Mutation) &amp; 촉매 에너지</h3>
+        <p style="color:#e9d5ff;">
+          DNA 복제 과정이나 극한 환경 변화로 염기서열에 변이가 일어나 부모에게 없던 형질(알비노, 배수성 거대종 등)이 나타납니다. 재난 시련을 완벽히 방어하면 변종 출현 확률이 2배로 증폭됩니다.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 로보토미 스타일 시련 설명서 모달 -->
+  <div class="modal-backdrop" id="modal-ordeal-guide">
+    <div class="modal-box">
+      <div class="modal-header" style="background:#261215; border-bottom-color:#7f1d1d;">
+        <h2 style="color:#fca5a5;">🚨 격리 관리 매뉴얼: 4대 농사 재난 시련 (ORDEAL)</h2>
+        <button class="close-btn" data-close="modal-ordeal-guide">닫기 ✕</button>
+      </div>
+      <div class="modal-body" style="line-height:1.6;">
+        <div style="background:#1c1114; border:1px solid #7f1d1d; border-radius:8px; padding:10px; margin-bottom:12px;">
+          <h3 style="color:#fde047; margin-bottom:4px;">⚡ 시련 발동 규칙 &amp; 보상 / 페널티</h3>
+          <ul style="margin-left:18px; font-size:12px; color:#fecaca;">
+            <li><strong>발동 조건:</strong> 완두콩을 <strong>3회 교배</strong>할 때마다 클리포트 경보가 울리며 시련이 즉시 시작됩니다.</li>
+            <li><strong>돌파 보상:</strong> 제한 시간 내 방어 성공 시 <strong>돌연변이 출현 확률 2배(2회)</strong> 버프를 획득하며, 다음 날로 넘어가기 위한 <strong>시련 돌파 카운트</strong>가 1 증가합니다.</li>
+            <li><strong>방어 실패 페널티:</strong> 제한 시간 초과 또는 방어 실패 시 안전 보관함(5칸)을 제외한 온실 화분의 모든 완두콩(기초 종자 포함)이 고사합니다! 모든 완두콩이 전멸하면 DAY 1부터 초기화됩니다.</li>
+          </ul>
+        </div>
+
+        <h3 style="color:#fca5a5; margin-bottom:8px;">📋 4대 재난 시련 유형별 공략법 (단축된 제한 시간 내 돌파 필수!)</h3>
+        <div style="display:grid; grid-template-columns:1fr; gap:8px; font-size:12px;">
+          <div style="background:#111b16; border-left:4px solid #34d399; padding:9px 12px; border-radius:6px;">
+            <strong style="color:#6ee7b7; font-size:13px;">1. 여명: 폭주하는 덩굴 — 기생 덩굴 과성장 봉쇄 (🌿🪢)</strong>
+            <p style="color:#d1fae5; margin-top:3px;">
+              <strong>상황:</strong> 변이 기생 덩굴이 온실 배관을 휘감으며 질식 게이지를 급속도로 채웁니다.<br>
+              <strong>공략:</strong> 화면에 얽힌 <strong>기생 덩굴 매듭(🌿)</strong>들을 모두 클릭해 절단한 뒤, 하단의 <code>✂️ 고출력 전지가위 마무리!</code> 버튼을 목표 횟수만큼 연타해 덩굴 뿌리를 완전히 제거하세요.
+            </p>
+          </div>
+
+          <div style="background:#111b16; border-left:4px solid #a855f7; padding:9px 12px; border-radius:6px;">
+            <strong style="color:#d8b4fe; font-size:13px;">2. 정오: 잿빛 역병 — 치명적 역병 포자 폭풍 (🦠)</strong>
+            <p style="color:#d1fae5; margin-top:3px;">
+              <strong>상황:</strong> 화면을 떠다니는 곰팡이 포자(🦠)들이 출현하며, 방치할 경우 일정 주기마다 자가 분열로 개체 수가 늘어납니다.<br>
+              <strong>공략:</strong> 증식하기 전에 모든 포자 아이콘을 빠짐없이 클릭하여 살균 소독하세요.
+            </p>
+          </div>
+
+          <div style="background:#111b16; border-left:4px solid #facc15; padding:9px 12px; border-radius:6px;">
+            <strong style="color:#fef08a; font-size:13px;">3. 어스름: 하늘의 분노 — 산성비 및 강풍 우박 (☄️⚡)</strong>
+            <p style="color:#d1fae5; margin-top:3px;">
+              <strong>상황:</strong> 상단 유리 균열(☄️⚡)이 계속 생성되고, 강풍으로 인해 <strong>지지대 안정도</strong>가 빠르게 하락합니다.<br>
+              <strong>공략:</strong> 상단 균열 아이콘들을 목표 개수만큼 클릭해 보수하는 동시에, 우측 하단의 <code>🔩 흔들리는 화분 지지대 고정!</code> 버튼을 눌러 안정도가 0%가 되지 않도록 방어하세요.
+            </p>
+          </div>
+
+          <div style="background:#111b16; border-left:4px solid #f97316; padding:9px 12px; border-radius:6px;">
+            <strong style="color:#fdba74; font-size:13px;">4. 자정: 타오르는 태양 — 이상 고온 가뭄 &amp; 태양 플레어 (☀️🔥)</strong>
+            <p style="color:#d1fae5; margin-top:3px;">
+              <strong>상황:</strong> 태양 복사열이 치솟으며 8개 구역 화분에 무작위로 화재/과열 경보가 울립니다.<br>
+              <strong>공략:</strong> <code>⛱️ 차광막 전개</code> 버튼을 눌러 복사열을 <strong>20% 이하</strong>로 낮추면서, 붉게 점멸하는 <code>🔥 구역: 급수필요!</code> 버튼들을 클릭해 목표 횟수만큼 진화하세요.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4단계 인터랙티브 튜토리얼 모달 -->
+  <div class="modal-backdrop" id="modal-tutorial">
+    <div class="modal-box" style="max-width:600px;">
+      <div class="modal-header" style="background:#12291e; border-bottom-color:#34d399;">
+        <h2 style="color:#6ee7b7;">📘 멘델의 유리온실: 관리자 튜토리얼</h2>
+        <button class="close-btn" data-close="modal-tutorial">건너뛰기 ✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tutorial-step-badge" id="tut-step-badge">STEP 1 / 4 — 유리온실과 기초 종자</div>
+        <div class="tutorial-box-content" id="tut-content"></div>
+        <div class="tutorial-nav">
+          <button class="hud-btn" id="btn-tut-prev" disabled>◀ 이전</button>
+          <span id="tut-dots" style="font-size:12px; color:#86efac; font-weight:bold;">1 / 4</span>
+          <button class="hud-btn" id="btn-tut-next" style="background:#15803d; border-color:#4ade80; color:#fff;">다음 단계 ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 1. Web Audio API 효과음 생성기 (사용자 첫 버튼 클릭 후 활성화)
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+  }
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+  playTone(freq, type, duration, vol = 0.12) {
+    if (!this.ctx) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    } catch (e) {}
+  }
+  playClick() { this.playTone(520, 'sine', 0.08, 0.1); }
+  playBreed() {
+    this.playTone(440, 'triangle', 0.12, 0.12);
+    setTimeout(() => this.playTone(660, 'triangle', 0.18, 0.14), 90);
+  }
+  playMutant() {
+    this.playTone(587.33, 'sine', 0.15, 0.15);
+    setTimeout(() => this.playTone(880, 'sine', 0.2, 0.15), 100);
+    setTimeout(() => this.playTone(1174.66, 'triangle', 0.35, 0.16), 210);
+  }
+  playSquash() { this.playTone(220, 'square', 0.09, 0.12); }
+  playAlarm() {
+    this.playTone(310, 'sawtooth', 0.22, 0.16);
+    setTimeout(() => this.playTone(240, 'sawtooth', 0.28, 0.16), 240);
+  }
+  playSuccess() {
+    this.playTone(523.25, 'sine', 0.12, 0.14);
+    setTimeout(() => this.playTone(659.25, 'sine', 0.12, 0.14), 100);
+    setTimeout(() => this.playTone(783.99, 'sine', 0.25, 0.15), 200);
+  }
+}
+
+const sfx = new SoundEngine();
+
+// 2. 완두콩 도감 16종 데이터베이스 (기본 8종 + 돌연변이 8종)
+const SPECIES_DEX = [
+  { id: 'base_RYG', code: 'R-Y-G', name: '보라꽃 황금둥근완두', emoji: '🟣', mutant: false, desc: '우성 형질(보라꽃·노란둥근콩·초록꼬투리)이 모두 발현된 대표 완두.' },
+  { id: 'base_RYg', code: 'R-Y-g', name: '황금꼬투리 보라완두', emoji: '🟡', mutant: false, desc: '꼬투리가 열성(gg)으로 황금빛을 띠며 둥근 노란 콩이 열리는 품종.' },
+  { id: 'base_RyG', code: 'R-yyG', name: '보라꽃 주름진난쟁이콩', emoji: '🍇', mutant: false, desc: '키가 작고 껍질이 주름진 열성(yy) 형질과 보라꽃이 어우러진 품종.' },
+  { id: 'base_Ryg', code: 'R-yyg', name: '단풍꼬투리 주름보라콩', emoji: '🟠', mutant: false, desc: '보라꽃(R-)에 주름콩(yy)과 노란꼬투리(gg)가 결합한 희소 조합.' },
+  { id: 'base_rYG', code: 'rrY-G', name: '흰꽃 초록둥근완두', emoji: '🟢', mutant: false, desc: '순백의 흰꽃(rr)이 피며 매끄러운 초록 완두콩이 열리는 청량한 품종.' },
+  { id: 'base_rYg', code: 'rrY-g', name: '레몬꼬투리 흰꽃완두', emoji: '🍋', mutant: false, desc: '흰꽃(rr)과 노란 꼬투리(gg)가 조화를 이루는 산뜻한 둥근 완두.' },
+  { id: 'base_ryG', code: 'rryyG', name: '흰꽃 주름진초록완두', emoji: '🫛', mutant: false, desc: '꼬투리만 우성(G-)이고 꽃과 모양은 열성인 아담한 초록 완두.' },
+  { id: 'base_ryg', code: 'rryyg', name: '순종 열성 야생완두', emoji: '🤍', mutant: false, desc: '세 가지 형질이 모두 열성(rryygg)으로만 발현되는 순수 열성 완두.' },
+  { id: 'mut_albino', code: 'MUT-ALB', name: '설백 알비노 완두', emoji: '❄️', mutant: true, desc: '엽록소 합성 유전자 변이로 온몸이 눈처럼 하얗게 빛나는 신비한 변종.' },
+  { id: 'mut_giant', code: 'MUT-GNT', name: '배수체 거대 대왕콩', emoji: '🌳', mutant: true, desc: '염색체 배수성 변이(4n)로 일반 완두보다 수 배 거대하게 자라는 품종.' },
+  { id: 'mut_twin', code: 'MUT-TWN', name: '쌍둥이 쌍꼬투리완두', emoji: '👯', mutant: true, desc: '한 꽃대에서 두 개의 꼬투리가 동시에 결실하는 다산형 돌연변이.' },
+  { id: 'mut_crystal', code: 'MUT-CRY', name: '수정 투명 크리스탈콩', emoji: '💎', mutant: true, desc: '종피가 유리처럼 투명해 내부 배아가 보석처럼 비치는 희귀 변종.' },
+  { id: 'mut_rainbow', code: 'MUT-RNB', name: '무지개 키메라 완두', emoji: '🌈', mutant: true, desc: '체세포 접합 변이로 한 꼬투리에 여러 색깔의 콩알이 함께 맺히는 완두.' },
+  { id: 'mut_starlight', code: 'MUT-STR', name: '야광 별빛 발광완두', emoji: '🌟', mutant: true, desc: '생물발광 효소 유전자가 활성화되어 어두운 온실에서 은은히 빛나는 콩.' },
+  { id: 'mut_royal', code: 'MUT-RYL', name: '황제 왕관 금빛완두', emoji: '👑', mutant: true, desc: '꽃받침이 왕관 모양으로 변이된 고귀한 황금빛 돌연변이 품종.' },
+  { id: 'mut_ancient', code: 'MUT-ANC', name: '태고의 멘델 원시완두', emoji: '🧬', mutant: true, desc: '유전학의 기원을 품은 전설의 고대 유전자 발현체.' }
+];
+
+// 3. 유전법칙 시뮬레이션 엔진
+function randomGamete(pair) {
+  return pair[Math.random() < 0.5 ? 0 : 1];
+}
+
+function normalizePair(a, b) {
+  return a === a.toUpperCase() ? a + b : b + a;
+}
+
+function getPhenotypeFromGenotype(geno) {
+  const hasR = geno.R.includes('R');
+  const hasY = geno.Y.includes('Y');
+  const hasG = geno.G.includes('G');
+  const id = `base_${hasR ? 'R' : 'r'}${hasY ? 'Y' : 'y'}${hasG ? 'G' : 'g'}`;
+  return SPECIES_DEX.find(s => s.id === id);
+}
+
+function crossParents(p1, p2, mutantBoostActive) {
+  const childGeno = {
+    R: normalizePair(randomGamete(p1.geno.R), randomGamete(p2.geno.R)),
+    Y: normalizePair(randomGamete(p1.geno.Y), randomGamete(p2.geno.Y)),
+    G: normalizePair(randomGamete(p1.geno.G), randomGamete(p2.geno.G))
+  };
+
+  const mutChance = mutantBoostActive ? 0.24 : 0.12;
+  if (Math.random() < mutChance) {
+    const mutants = SPECIES_DEX.filter(s => s.mutant);
+    const chosenMut = mutants[Math.floor(Math.random() * mutants.length)];
+    return { geno: childGeno, species: chosenMut, isMutant: true };
+  }
+
+  const species = getPhenotypeFromGenotype(childGeno);
+  return { geno: childGeno, species, isMutant: false };
+}
+
+function genoToString(geno) {
+  return `${geno.R}${geno.Y}${geno.G}`;
+}
+
+// 4. 전역 게임 상태 (저장 기능 미사용, 메모리 내 상태만 유지)
+const GROW_DURATION = 15.0;
+
+const gameState = {
+  started: false,
+  loopRunning: false,
+  day: 1,
+  dailyBreeds: 0,
+  dailyGoal: 9,
+  dailyOrdealsCleared: 0,
+  dailyOrdealGoal: 3,
+  dailyQuest: { type: 'free', label: '자유 교배 9회 달성 & 시련 3회 돌파' },
+  breedsSinceOrdeal: 0,
+  ordealTriggerCount: 3,
+  ordealHistoryCount: 0,
+  mutantBuffCharges: 0,
+  unlockedSpecies: new Set(['base_RYG', 'base_ryg']),
+  pots: new Array(15).fill(null),
+  storage: new Array(5).fill(null),
+  selectedP1: null,
+  selectedP2: null,
+  pests: [],
+  pestSpawnCooldown: 4.0,
+  ordealActive: false,
+  ordealTimerId: null,
+  temp: 22.5,
+  humid: 60.0,
+  lastFrameTime: performance.now(),
+  nextPlantUid: 1
+};
+
+function createPlantObject(geno, species, isStarter = false, instantMature = false) {
+  return {
+    uid: gameState.nextPlantUid++,
+    geno,
+    species,
+    isStarter,
+    age: instantMature ? GROW_DURATION : 0,
+    hp: 100
+  };
+}
+
+function showToast(msg, isWarn = false) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast-msg' + (isWarn ? ' warn' : '');
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 2600);
+}
+
+function addScienceLog(text) {
+  const box = document.getElementById('science-log');
+  if (!box) return;
+  const line = document.createElement('div');
+  line.textContent = text;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function generateDailyQuest(day) {
+  const quests = [
+    {
+      type: 'hetero',
+      label: '이형접합(RrYyGg) 개체 1개 이상 보유',
+      check: () => [...gameState.pots, ...gameState.storage].some(p => p && genoToString(p.geno) === 'RrYyGg')
+    },
+    {
+      type: 'recessive',
+      label: '순종 열성(rryygg) 개체 2개 이상 보유',
+      check: () => [...gameState.pots, ...gameState.storage].filter(p => p && genoToString(p.geno) === 'rryygg').length >= 2
+    },
+    {
+      type: 'mutant',
+      label: '돌연변이 개체 1개 이상 온실/보관함 보유',
+      check: () => [...gameState.pots, ...gameState.storage].some(p => p && p.species.mutant)
+    },
+    {
+      type: 'white_round',
+      label: '흰꽃 둥근완두(rrY-G) 품종 1개 이상 보유',
+      check: () => [...gameState.pots, ...gameState.storage].some(p => p && p.species.id === 'base_rYG')
+    }
+  ];
+  return quests[(day - 2) % quests.length];
+}
+
+// 초기 지급 2종 배치
+function initGame() {
+  gameState.day = 1;
+  gameState.dailyBreeds = 0;
+  gameState.breedsSinceOrdeal = 0;
+  gameState.ordealHistoryCount = 0;
+  gameState.mutantBuffCharges = 0;
+  gameState.selectedP1 = null;
+  gameState.selectedP2 = null;
+  gameState.dailyQuest = { type: 'free', label: '자유 교배 9회 달성 & 시련 3회 돌파' };
+
+  const layer = document.getElementById('pests-layer');
+  if (layer) layer.innerHTML = '';
+
+  gameState.pots.fill(null);
+  gameState.storage.fill(null);
+  gameState.pests = [];
+  gameState.temp = 22.5;
+  gameState.humid = 60.0;
+  gameState.dailyOrdealsCleared = 0;
+  gameState.dailyOrdealGoal = 3;
+  gameState.dailyGoal = 9;
+  gameState.ordealTriggerCount = 3;
+
+  const pipsWrap = document.getElementById('ordeal-pips');
+  if (pipsWrap) {
+    pipsWrap.innerHTML = '';
+    for (let i = 0; i < gameState.ordealTriggerCount; i++) {
+      const pip = document.createElement('div');
+      pip.className = 'pip';
+      pipsWrap.appendChild(pip);
+    }
+  }
+
+  const domSpecies = SPECIES_DEX.find(s => s.id === 'base_RYG');
+  const recSpecies = SPECIES_DEX.find(s => s.id === 'base_ryg');
+
+  gameState.pots[0] = createPlantObject({ R: 'RR', Y: 'YY', G: 'GG' }, domSpecies, true, true);
+  gameState.pots[1] = createPlantObject({ R: 'rr', Y: 'yy', G: 'gg' }, recSpecies, true, true);
+
+  renderAll();
+}
+
+// 모든 완두콩(온실 15칸 + 보관함 5칸) 전멸 시 1일차부터 재시작
+function checkTotalExtinction() {
+  const hasPotPlant = gameState.pots.some(p => p !== null);
+  const hasStoredPlant = gameState.storage.some(s => s !== null);
+  if (!hasPotPlant && !hasStoredPlant) {
+    sfx.playAlarm();
+    addScienceLog('[전멸 경보] 모든 완두콩 개체가 고사하여 유리온실 관리가 DAY 1부터 초기화됩니다!');
+    showToast('💀 모든 완두콩이 전멸했습니다! DAY 1부터 격리 관리를 재시작합니다!', true);
+    initGame();
+    return true;
+  }
+  return false;
+}
+
+// 5. 평상시 침입 해충 시스템
+const PEST_TYPES = [
+  { name: '배추흰나비 애벌레', emoji: '🐛', speed: 24, damage: 11 },
+  { name: '온실 민달팽이', emoji: '🐌', speed: 17, damage: 16 },
+  { name: '콩바구미 딱정벌레', emoji: '🪲', speed: 32, damage: 9 }
+];
+
+function spawnPest() {
+  const occupiedIndices = [];
+  gameState.pots.forEach((p, idx) => {
+    if (p !== null) occupiedIndices.push(idx);
+  });
+  if (occupiedIndices.length === 0) return;
+
+  const area = document.getElementById('greenhouse-area');
+  const layer = document.getElementById('pests-layer');
+  if (!area || !layer) return;
+
+  const w = area.clientWidth || 800;
+  const h = area.clientHeight || 410;
+  const type = PEST_TYPES[Math.floor(Math.random() * PEST_TYPES.length)];
+  const targetPotIdx = occupiedIndices[Math.floor(Math.random() * occupiedIndices.length)];
+
+  const side = Math.floor(Math.random() * 4);
+  let x = 10, y = 40;
+  if (side === 0) { x = Math.random() * (w - 40); y = 30; }
+  else if (side === 1) { x = w - 34; y = 30 + Math.random() * (h - 60); }
+  else if (side === 2) { x = Math.random() * (w - 40); y = h - 34; }
+  else { x = 8; y = 30 + Math.random() * (h - 60); }
+
+  const el = document.createElement('div');
+  el.className = 'pest-bug';
+  el.textContent = type.emoji;
+  el.title = `${type.name} (클릭해서 즉시 퇴치!)`;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+
+  const pestObj = {
+    id: Date.now() + Math.random(),
+    type,
+    x,
+    y,
+    targetPotIdx,
+    biteCooldown: 0.7,
+    el
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    sfx.playSquash();
+    if (el.parentNode) el.parentNode.removeChild(el);
+    const idx = gameState.pests.indexOf(pestObj);
+    if (idx !== -1) gameState.pests.splice(idx, 1);
+    showToast(`💥 침입한 ${type.name}을(를) 퇴치했습니다!`);
+  });
+
+  layer.appendChild(el);
+  gameState.pests.push(pestObj);
+}
+
+function updatePests(dt) {
+  const area = document.getElementById('greenhouse-area');
+  if (!area) return;
+  const areaRect = area.getBoundingClientRect();
+  const potEls = area.querySelectorAll('.pot-slot');
+
+  for (let i = gameState.pests.length - 1; i >= 0; i--) {
+    const pest = gameState.pests[i];
+    const targetPlant = gameState.pots[pest.targetPotIdx];
+    const targetEl = potEls[pest.targetPotIdx];
+
+    if (!targetPlant || !targetEl) {
+      const nextIdx = gameState.pots.findIndex(p => p !== null);
+      if (nextIdx === -1) {
+        if (pest.el.parentNode) pest.el.parentNode.removeChild(pest.el);
+        gameState.pests.splice(i, 1);
+        continue;
+      }
+      pest.targetPotIdx = nextIdx;
+      continue;
+    }
+
+    const potRect = targetEl.getBoundingClientRect();
+    const tx = (potRect.left - areaRect.left) + potRect.width / 2 - 12;
+    const ty = (potRect.top - areaRect.top) + potRect.height / 2 - 12;
+
+    const dx = tx - pest.x;
+    const dy = ty - pest.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 14) {
+      const step = pest.type.speed * (1 + (gameState.day - 1) * 0.12) * dt;
+      pest.x += (dx / dist) * step;
+      pest.y += (dy / dist) * step;
+      pest.el.style.left = pest.x + 'px';
+      pest.el.style.top = pest.y + 'px';
+    } else {
+      pest.biteCooldown -= dt;
+      if (pest.biteCooldown <= 0) {
+        pest.biteCooldown = 1.0;
+        targetPlant.hp -= pest.type.damage;
+        if (targetPlant.hp <= 0) {
+          const eatenName = targetPlant.species.name;
+          gameState.pots[pest.targetPotIdx] = null;
+          if (gameState.selectedP1 === pest.targetPotIdx) gameState.selectedP1 = null;
+          if (gameState.selectedP2 === pest.targetPotIdx) gameState.selectedP2 = null;
+          addScienceLog(`[해충 피해] ${pest.type.name}에게 '${eatenName}' 개체가 먹혀 사라졌습니다!`);
+          showToast(`🐛 ${pest.type.name}이(가) '${eatenName}'을(를) 모두 갉아먹었습니다!`, true);
+          if (checkTotalExtinction()) return;
+        }
+        renderGreenhouse();
+        renderBreedingBar();
+      }
+    }
+  }
+}
+
+// 6. 로보토미 스타일 4대 재난 시련 (ORDEAL) 시스템
+function finishOrdeal(success) {
+  if (!gameState.ordealActive) return;
+  gameState.ordealActive = false;
+  if (gameState.ordealTimerId) {
+    clearInterval(gameState.ordealTimerId);
+    gameState.ordealTimerId = null;
+  }
+
+  const overlay = document.getElementById('ordeal-overlay');
+  if (overlay) overlay.style.display = 'none';
+  gameState.lastFrameTime = performance.now();
+
+  if (success) {
+    sfx.playSuccess();
+    gameState.dailyOrdealsCleared++;
+    gameState.mutantBuffCharges += 2;
+    addScienceLog(`[시련 돌파] 재난 시련 방어 성공! 돌연변이 확률 2배(2회) 버프 획득 (오늘 시련 돌파: ${gameState.dailyOrdealsCleared}/${gameState.dailyOrdealGoal})`);
+    showToast(`⚔️ 시련 돌파 성공! 돌연변이 확률 2배 버프(+2회) & 시련 클리어 +1!`);
+  } else {
+    sfx.playAlarm();
+    let lostCount = 0;
+    for (let i = 0; i < gameState.pots.length; i++) {
+      const p = gameState.pots[i];
+      if (p) {
+        gameState.pots[i] = null;
+        lostCount++;
+        if (gameState.selectedP1 === i) gameState.selectedP1 = null;
+        if (gameState.selectedP2 === i) gameState.selectedP2 = null;
+      }
+    }
+    addScienceLog(`[시련 실패] 재난 방어 실패로 온실 화분의 모든 완두콩 ${lostCount}개체가 고사했습니다!`);
+    showToast(`💀 시련 방어 실패! 보관함 외 모든 완두콩 ${lostCount}개체가 고사했습니다!`, true);
+    if (checkTotalExtinction()) return;
+  }
+  renderAll();
+}
+
+function triggerOrdeal() {
+  if (gameState.ordealActive) return;
+  gameState.ordealActive = true;
+  sfx.playAlarm();
+
+  const overlay = document.getElementById('ordeal-overlay');
+  const arena = document.getElementById('ordeal-arena');
+  const levelEl = document.getElementById('ordeal-level-text');
+  const titleEl = document.getElementById('ordeal-title-text');
+  const descEl = document.getElementById('ordeal-desc-text');
+  const timerFill = document.getElementById('ordeal-timer-fill');
+  const statusEl = document.getElementById('ordeal-status-text');
+
+  overlay.style.display = 'flex';
+  arena.innerHTML = '';
+
+  const typeIdx = gameState.ordealHistoryCount % 4;
+  gameState.ordealHistoryCount++;
+  const diff = gameState.day;
+
+  if (typeIdx === 0) {
+    // 1. 여명: 폭주하는 덩굴 (덩굴 매듭 절단 + 전지가위 연타)
+    const totalTime = Math.max(4.5, 6.2 - diff * 0.25);
+    let timeLeft = totalTime;
+    const knotCount = Math.min(11, 5 + diff);
+    const pruneTarget = Math.min(18, 9 + diff * 2);
+    let knotsCut = 0;
+    let prunesDone = 0;
+
+    levelEl.textContent = `DAWN ORDEAL // DAY ${diff} 기생 덩굴 경보`;
+    titleEl.textContent = '여명의 시련: 폭주하는 덩굴';
+    descEl.textContent = `기생 덩굴 매듭(${knotCount}개)을 모두 절단한 뒤 전지가위 버튼을 ${pruneTarget}회 연타하세요!`;
+
+    const arenaW = arena.clientWidth || 560;
+    const arenaH = arena.clientHeight || 245;
+
+    for (let i = 0; i < knotCount; i++) {
+      const knot = document.createElement('div');
+      knot.className = 'ordeal-target';
+      knot.textContent = i % 2 === 0 ? '🌿' : '🪢';
+      knot.style.left = (20 + Math.random() * Math.max(120, arenaW - 75)) + 'px';
+      knot.style.top = (14 + Math.random() * Math.max(80, arenaH - 110)) + 'px';
+      knot.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!gameState.ordealActive || knot.dataset.cut) return;
+        knot.dataset.cut = '1';
+        sfx.playSquash();
+        knot.remove();
+        knotsCut++;
+        updateStatus();
+        if (knotsCut >= knotCount && prunesDone >= pruneTarget) finishOrdeal(true);
+      });
+      arena.appendChild(knot);
+    }
+
+    const pruneBtn = document.createElement('button');
+    pruneBtn.className = 'heat-btn';
+    pruneBtn.style.marginTop = 'auto';
+    pruneBtn.style.background = 'linear-gradient(180deg, #16a34a, #15803d)';
+    pruneBtn.style.borderColor = '#86efac';
+    pruneBtn.textContent = '✂️ 고출력 전지가위 마무리!';
+    pruneBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (!gameState.ordealActive) return;
+      sfx.playClick();
+      prunesDone++;
+      updateStatus();
+      if (knotsCut >= knotCount && prunesDone >= pruneTarget) finishOrdeal(true);
+    });
+    arena.appendChild(pruneBtn);
+
+    function updateStatus() {
+      statusEl.textContent = `덩굴 절단: ${knotsCut}/${knotCount} | 전지가위 연타: ${prunesDone}/${pruneTarget}`;
+    }
+    updateStatus();
+
+    gameState.ordealTimerId = setInterval(() => {
+      timeLeft -= 0.1;
+      timerFill.style.width = Math.max(0, (timeLeft / totalTime) * 100) + '%';
+      if (timeLeft <= 0) finishOrdeal(false);
+    }, 100);
+
+  } else if (typeIdx === 1) {
+    // 2. 정오: 잿빛 역병 (자가 증식 포자 살균)
+    const totalTime = Math.max(4.8, 6.6 - diff * 0.25);
+    let timeLeft = totalTime;
+    const initialSpores = Math.min(10, 5 + diff);
+    let activeSpores = 0;
+    let splitTimer = 0;
+
+    levelEl.textContent = `NOON ORDEAL // DAY ${diff} 생물학적 역병 경보`;
+    titleEl.textContent = '정오의 시련: 잿빛 역병 포자 폭풍';
+    descEl.textContent = '포자들이 자가 분열로 증식하기 전에 모든 역병 포자(🦠)를 클릭해 살균하세요!';
+
+    function spawnSpore() {
+      if (!gameState.ordealActive) return;
+      const arenaW = arena.clientWidth || 560;
+      const arenaH = arena.clientHeight || 245;
+      const spore = document.createElement('div');
+      spore.className = 'ordeal-target';
+      spore.textContent = '🦠';
+      spore.style.left = (18 + Math.random() * Math.max(120, arenaW - 70)) + 'px';
+      spore.style.top = (14 + Math.random() * Math.max(80, arenaH - 65)) + 'px';
+      spore.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!gameState.ordealActive || spore.dataset.dead) return;
+        spore.dataset.dead = '1';
+        sfx.playSquash();
+        spore.remove();
+        activeSpores--;
+        statusEl.textContent = `남은 역병 포자: ${activeSpores}개`;
+        if (activeSpores <= 0) finishOrdeal(true);
+      });
+      arena.appendChild(spore);
+      activeSpores++;
+      statusEl.textContent = `남은 역병 포자: ${activeSpores}개`;
+    }
+
+    for (let i = 0; i < initialSpores; i++) spawnSpore();
+
+    gameState.ordealTimerId = setInterval(() => {
+      timeLeft -= 0.1;
+      splitTimer += 0.1;
+      timerFill.style.width = Math.max(0, (timeLeft / totalTime) * 100) + '%';
+      if (splitTimer >= 1.15 && activeSpores > 0 && activeSpores < 18) {
+        splitTimer = 0;
+        spawnSpore();
+      }
+      if (timeLeft <= 0) finishOrdeal(false);
+    }, 100);
+
+  } else if (typeIdx === 2) {
+    // 3. 어스름: 하늘의 분노 (유리 균열 보수 + 지지대 안정도 유지)
+    const totalTime = Math.max(5.0, 6.8 - diff * 0.25);
+    let timeLeft = totalTime;
+    const targetRepairs = Math.min(11, 5 + diff);
+    let repaired = 0;
+    let stability = 58;
+
+    levelEl.textContent = `DUSK ORDEAL // DAY ${diff} 기상 재난 경보`;
+    titleEl.textContent = '어스름의 시련: 하늘의 분노';
+    descEl.textContent = `천장 균열(${targetRepairs}곳)을 클릭해 보수하면서 지지대 안정도를 0% 이상 유지하세요!`;
+
+    const infoBox = document.createElement('div');
+    infoBox.style.cssText = 'margin-top:auto; display:flex; align-items:center; gap:12px; z-index:5;';
+    const stabLabel = document.createElement('div');
+    stabLabel.style.cssText = 'font-weight:bold; color:#fde047; font-size:14px;';
+    const braceBtn = document.createElement('button');
+    braceBtn.className = 'heat-btn';
+    braceBtn.style.background = 'linear-gradient(180deg, #2563eb, #1d4ed8)';
+    braceBtn.style.borderColor = '#93c5fd';
+    braceBtn.textContent = '🔩 흔들리는 화분 지지대 고정!';
+    braceBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (!gameState.ordealActive) return;
+      sfx.playClick();
+      stability = Math.min(100, stability + 22);
+      stabLabel.textContent = `지지대 안정도: ${Math.round(stability)}%`;
+    });
+    infoBox.appendChild(stabLabel);
+    infoBox.appendChild(braceBtn);
+    arena.appendChild(infoBox);
+
+    function spawnCrack() {
+      if (!gameState.ordealActive) return;
+      const arenaW = arena.clientWidth || 560;
+      const crack = document.createElement('div');
+      crack.className = 'ordeal-target';
+      crack.textContent = Math.random() < 0.5 ? '☄️' : '⚡';
+      crack.style.left = (20 + Math.random() * Math.max(120, arenaW - 75)) + 'px';
+      crack.style.top = (14 + Math.random() * 110) + 'px';
+      crack.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!gameState.ordealActive || crack.dataset.fixed) return;
+        crack.dataset.fixed = '1';
+        sfx.playClick();
+        crack.remove();
+        repaired++;
+        statusEl.textContent = `천장 보수: ${repaired}/${targetRepairs} | 지지대 안정도: ${Math.round(stability)}%`;
+        if (repaired >= targetRepairs) finishOrdeal(true);
+      });
+      arena.appendChild(crack);
+    }
+
+    for (let i = 0; i < 4; i++) spawnCrack();
+    let crackSpawnTick = 0;
+
+    gameState.ordealTimerId = setInterval(() => {
+      timeLeft -= 0.1;
+      crackSpawnTick += 0.1;
+      stability -= (12.5 + diff * 1.4) * 0.1;
+      stabLabel.textContent = `지지대 안정도: ${Math.max(0, Math.round(stability))}%`;
+      statusEl.textContent = `천장 보수: ${repaired}/${targetRepairs} | 지지대 안정도: ${Math.max(0, Math.round(stability))}%`;
+      timerFill.style.width = Math.max(0, (timeLeft / totalTime) * 100) + '%';
+
+      if (crackSpawnTick >= 0.85) {
+        crackSpawnTick = 0;
+        spawnCrack();
+      }
+      if (stability <= 0 || timeLeft <= 0) finishOrdeal(false);
+    }, 100);
+
+  } else {
+    // 4. 자정: 타오르는 태양 (차광막 전개 + 8개 구역 화재 진압)
+    const totalTime = Math.max(5.2, 6.8 - diff * 0.25);
+    let timeLeft = totalTime;
+    let heat = 92;
+    const quenchTarget = Math.min(10, 5 + diff);
+    let quenched = 0;
+
+    levelEl.textContent = `MIDNIGHT ORDEAL // DAY ${diff} 극한 폭염 경보`;
+    titleEl.textContent = '자정의 시련: 타오르는 태양 플레어';
+    descEl.textContent = `차광막으로 복사열을 20% 이하로 낮추면서 발화 구역(${quenchTarget}곳)에 급수하세요!`;
+
+    const heatText = document.createElement('div');
+    heatText.style.cssText = 'font-size:15px; font-weight:bold; color:#fca5a5; margin-bottom:8px;';
+    arena.appendChild(heatText);
+
+    const grid = document.createElement('div');
+    grid.className = 'flare-pot-grid';
+    const zoneBtns = [];
+
+    for (let i = 0; i < 8; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'flare-pot-btn';
+      btn.textContent = `구역 ${i + 1}: 정상`;
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!gameState.ordealActive) return;
+        if (btn.classList.contains('burning')) {
+          sfx.playClick();
+          btn.classList.remove('burning');
+          btn.textContent = `구역 ${i + 1}: 진화됨`;
+          quenched++;
+          checkFlareWin();
+        }
+      });
+      grid.appendChild(btn);
+      zoneBtns.push(btn);
+    }
+    arena.appendChild(grid);
+
+    const shadeBtn = document.createElement('button');
+    shadeBtn.className = 'heat-btn';
+    shadeBtn.style.background = 'linear-gradient(180deg, #0891b2, #0e7490)';
+    shadeBtn.style.borderColor = '#67e8f9';
+    shadeBtn.textContent = '⛱️ 차광막 전개 (복사열 -20%)';
+    shadeBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (!gameState.ordealActive) return;
+      sfx.playClick();
+      heat = Math.max(0, heat - 20);
+      checkFlareWin();
+    });
+    arena.appendChild(shadeBtn);
+
+    function igniteRandomZone() {
+      const candidates = zoneBtns.filter(b => !b.classList.contains('burning'));
+      if (candidates.length > 0) {
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        const idx = zoneBtns.indexOf(picked);
+        picked.classList.add('burning');
+        picked.textContent = `🔥 구역 ${idx + 1}: 급수필요!`;
+      }
+    }
+
+    function checkFlareWin() {
+      heatText.style.color = heat <= 20 ? '#6ee7b7' : '#fca5a5';
+      heatText.textContent = `태양 복사열: ${Math.round(heat)}% (목표: 20% 이하) | 진화 완료: ${quenched}/${quenchTarget}`;
+      statusEl.textContent = `복사열 ${Math.round(heat)}% | 급수 진화 ${quenched}/${quenchTarget}`;
+      if (heat <= 20 && quenched >= quenchTarget) finishOrdeal(true);
+    }
+
+    for (let i = 0; i < 3; i++) igniteRandomZone();
+    checkFlareWin();
+    let igniteTick = 0;
+
+    gameState.ordealTimerId = setInterval(() => {
+      timeLeft -= 0.1;
+      igniteTick += 0.1;
+      heat = Math.min(100, heat + (5.5 + diff * 0.7) * 0.1);
+      checkFlareWin();
+      timerFill.style.width = Math.max(0, (timeLeft / totalTime) * 100) + '%';
+
+      if (igniteTick >= 0.75) {
+        igniteTick = 0;
+        igniteRandomZone();
+      }
+      if (timeLeft <= 0) finishOrdeal(false);
+    }, 100);
+  }
+}
+
+// 7. 교배 실행, 보관함 이동 및 개체 삭제
+function executeBreeding() {
+  if (gameState.selectedP1 === null || gameState.selectedP2 === null) return;
+  const p1 = gameState.pots[gameState.selectedP1];
+  const p2 = gameState.pots[gameState.selectedP2];
+  if (!p1 || !p2) return;
+
+  if (p1.age < GROW_DURATION || p2.age < GROW_DURATION) {
+    showToast('아직 성체로 자라지 않은 완두콩은 교배할 수 없습니다!', true);
+    return;
+  }
+
+  const emptyIdx = gameState.pots.findIndex(p => p === null);
+  if (emptyIdx === -1) {
+    showToast('유리온실 화분(15칸)이 가득 찼습니다! 개체를 삭제하거나 보관함으로 옮기세요.', true);
+    return;
+  }
+
+  const boostUsed = gameState.mutantBuffCharges > 0;
+  if (boostUsed) gameState.mutantBuffCharges--;
+
+  const result = crossParents(p1, p2, boostUsed);
+  const newPlant = createPlantObject(result.geno, result.species, false, false);
+  gameState.pots[emptyIdx] = newPlant;
+
+  const isNewSpecies = !gameState.unlockedSpecies.has(result.species.id);
+  gameState.unlockedSpecies.add(result.species.id);
+
+  gameState.dailyBreeds++;
+  gameState.breedsSinceOrdeal++;
+
+  if (result.isMutant) {
+    sfx.playMutant();
+    showToast(`🌟 돌연변이 탄생! [${result.species.name}] (${genoToString(result.geno)})`);
+    addScienceLog(`[돌연변이] ${p1.species.name} × ${p2.species.name} → '${result.species.name}' (${genoToString(result.geno)}) 출현!`);
+  } else {
+    sfx.playBreed();
+    if (isNewSpecies) {
+      showToast(`🎉 신규 품종 도감 등록! [${result.species.name}]`);
+    }
+    addScienceLog(`[교배] ${genoToString(p1.geno)} × ${genoToString(p2.geno)} → 자손 ${genoToString(result.geno)} (${result.species.name})`);
+  }
+
+  renderAll();
+
+  if (gameState.breedsSinceOrdeal >= gameState.ordealTriggerCount) {
+    gameState.breedsSinceOrdeal = 0;
+    renderHUD();
+    setTimeout(() => triggerOrdeal(), 350);
+  }
+}
+
+function movePotToStorage(potIdx) {
+  const plant = gameState.pots[potIdx];
+  if (!plant) return;
+  if (plant.isStarter) {
+    showToast('최초 지급된 기초 종자는 온실에 보존해야 합니다.', true);
+    return;
+  }
+  const emptyStoreIdx = gameState.storage.findIndex(s => s === null);
+  if (emptyStoreIdx === -1) {
+    showToast('안전 종자 보관함(5칸)이 가득 찼습니다!', true);
+    return;
+  }
+  sfx.playClick();
+  gameState.storage[emptyStoreIdx] = plant;
+  gameState.pots[potIdx] = null;
+  if (gameState.selectedP1 === potIdx) gameState.selectedP1 = null;
+  if (gameState.selectedP2 === potIdx) gameState.selectedP2 = null;
+  showToast(`🏦 '${plant.species.name}' 개체를 안전 보관함으로 대피시켰습니다.`);
+  renderAll();
+}
+
+function moveStorageToPot(storeIdx) {
+  const plant = gameState.storage[storeIdx];
+  if (!plant) return;
+  const emptyPotIdx = gameState.pots.findIndex(p => p === null);
+  if (emptyPotIdx === -1) {
+    showToast('유리온실 화분에 빈자리가 없습니다!', true);
+    return;
+  }
+  sfx.playClick();
+  gameState.pots[emptyPotIdx] = plant;
+  gameState.storage[storeIdx] = null;
+  showToast(`🌱 '${plant.species.name}' 개체를 유리온실 화분으로 배치했습니다.`);
+  renderAll();
+}
+
+function deletePotPlant(potIdx) {
+  const plant = gameState.pots[potIdx];
+  if (!plant) return;
+  if (plant.isStarter) {
+    showToast('최초 지급된 기초 종자 2종은 수동 삭제할 수 없습니다.', true);
+    return;
+  }
+  sfx.playSquash();
+  gameState.pots[potIdx] = null;
+  if (gameState.selectedP1 === potIdx) gameState.selectedP1 = null;
+  if (gameState.selectedP2 === potIdx) gameState.selectedP2 = null;
+  showToast(`🗑️ '${plant.species.name}' 개체를 폐기했습니다.`);
+  renderAll();
+}
+
+function handlePotClick(idx) {
+  const plant = gameState.pots[idx];
+  if (!plant) return;
+  if (plant.age < GROW_DURATION) {
+    const remain = Math.ceil(GROW_DURATION - plant.age);
+    showToast(`🌱 아직 자라는 중입니다! 성체까지 약 ${remain}초 남았습니다.`, true);
+    return;
+  }
+
+  sfx.playClick();
+  if (gameState.selectedP1 === idx) {
+    gameState.selectedP1 = null;
+  } else if (gameState.selectedP2 === idx) {
+    gameState.selectedP2 = null;
+  } else if (gameState.selectedP1 === null) {
+    gameState.selectedP1 = idx;
+  } else if (gameState.selectedP2 === null) {
+    gameState.selectedP2 = idx;
+  } else {
+    gameState.selectedP2 = idx;
+  }
+  renderAll();
+}
+
+// 8. UI 렌더링 함수들
+function renderHUD() {
+  document.getElementById('hud-day').textContent = `DAY ${gameState.day}`;
+  document.getElementById('hud-goal').textContent = `${gameState.dailyBreeds} / ${gameState.dailyGoal}`;
+  document.getElementById('hud-ordeal-clear').textContent = `${gameState.dailyOrdealsCleared} / ${gameState.dailyOrdealGoal}`;
+  document.getElementById('hud-dex').textContent = `${gameState.unlockedSpecies.size} / ${SPECIES_DEX.length}`;
+
+  const buffEl = document.getElementById('hud-buff');
+  if (gameState.mutantBuffCharges > 0) {
+    buffEl.style.display = 'flex';
+    buffEl.classList.add('buff-active');
+    document.getElementById('hud-buff-count').textContent = gameState.mutantBuffCharges;
+  } else {
+    buffEl.style.display = 'none';
+    buffEl.classList.remove('buff-active');
+  }
+
+  const pips = document.querySelectorAll('#ordeal-pips .pip');
+  pips.forEach((pip, i) => {
+    if (i < gameState.breedsSinceOrdeal) pip.classList.add('filled');
+    else pip.classList.remove('filled');
+  });
+
+  const questOk = !gameState.dailyQuest.check || gameState.dailyQuest.check();
+  const questEl = document.getElementById('daily-quest-text');
+  questEl.textContent = `🧬 일일 과제: ${gameState.dailyQuest.label} ${questOk ? '✅' : '⏳'}`;
+
+  const canNextDay =
+    gameState.dailyBreeds >= gameState.dailyGoal &&
+    gameState.dailyOrdealsCleared >= gameState.dailyOrdealGoal &&
+    questOk;
+
+  const nextBtn = document.getElementById('btn-next-day');
+  nextBtn.disabled = !canNextDay;
+}
+
+function renderEnvBar() {
+  const tempVal = document.getElementById('val-temp');
+  const tempBar = document.getElementById('bar-temp');
+  const tempMeter = document.getElementById('meter-temp');
+
+  tempVal.textContent = `${gameState.temp.toFixed(1)}°C`;
+  const tempPct = Math.max(0, Math.min(100, ((gameState.temp - 10) / 25) * 100));
+  tempBar.style.width = `${tempPct}%`;
+  const tempOk = gameState.temp >= 20 && gameState.temp <= 25;
+  tempBar.style.background = tempOk ? '#34d399' : '#ef4444';
+  if (!tempOk) tempMeter.classList.add('env-danger');
+  else tempMeter.classList.remove('env-danger');
+
+  const humidVal = document.getElementById('val-humid');
+  const humidBar = document.getElementById('bar-humid');
+  const humidMeter = document.getElementById('meter-humid');
+
+  humidVal.textContent = `${Math.round(gameState.humid)}%`;
+  humidBar.style.width = `${Math.max(0, Math.min(100, gameState.humid))}%`;
+  const humidOk = gameState.humid >= 45 && gameState.humid <= 75;
+  humidBar.style.background = humidOk ? '#38bdf8' : '#ef4444';
+  if (!humidOk) humidMeter.classList.add('env-danger');
+  else humidMeter.classList.remove('env-danger');
+}
+
+function renderBreedingBar() {
+  const s1 = document.getElementById('slot-p1');
+  const s2 = document.getElementById('slot-p2');
+  const breedBtn = document.getElementById('btn-breed');
+  const previewText = document.getElementById('breed-preview-text');
+
+  const p1 = gameState.selectedP1 !== null ? gameState.pots[gameState.selectedP1] : null;
+  const p2 = gameState.selectedP2 !== null ? gameState.pots[gameState.selectedP2] : null;
+
+  if (p1) {
+    s1.classList.add('selected');
+    s1.innerHTML = `
+      <span class="slot-emoji">${p1.species.emoji}</span>
+      <div class="slot-info">
+        <div style="font-weight:bold; color:#7dd3fc;">${p1.species.name}</div>
+        <div style="font-size:10px; font-family:monospace; color:#86efac;">${genoToString(p1.geno)}</div>
+      </div>`;
+  } else {
+    s1.classList.remove('selected');
+    s1.innerHTML = `
+      <span class="slot-emoji">❓</span>
+      <div class="slot-info">
+        <div style="font-weight:bold; color:#7dd3fc;">부모 1 (화분 클릭)</div>
+        <div style="font-size:10px; color:#94a3b8;">다 자란 개체 선택</div>
+      </div>`;
+  }
+
+  if (p2) {
+    s2.classList.add('selected');
+    s2.innerHTML = `
+      <span class="slot-emoji">${p2.species.emoji}</span>
+      <div class="slot-info">
+        <div style="font-weight:bold; color:#f9a8d4;">${p2.species.name}</div>
+        <div style="font-size:10px; font-family:monospace; color:#86efac;">${genoToString(p2.geno)}</div>
+      </div>`;
+  } else {
+    s2.classList.remove('selected');
+    s2.innerHTML = `
+      <span class="slot-emoji">❓</span>
+      <div class="slot-info">
+        <div style="font-weight:bold; color:#f9a8d4;">부모 2 (화분 클릭)</div>
+        <div style="font-size:10px; color:#94a3b8;">다 자란 개체 선택</div>
+      </div>`;
+  }
+
+  if (p1 && p2) {
+    breedBtn.disabled = false;
+    const mutRate = gameState.mutantBuffCharges > 0 ? '24%' : '12%';
+    previewText.innerHTML = `유전자 조합 준비 완료!<br><span style="color:#fde047;">돌연변이 출현 확률: ${mutRate}</span>`;
+  } else {
+    breedBtn.disabled = true;
+    previewText.innerHTML = `두 부모 완두콩을 선택하면<br>즉시 수분(교배)할 수 있습니다.`;
+  }
+}
+
+function renderGreenhouse() {
+  const container = document.getElementById('shelves-container');
+  container.innerHTML = '';
+  let usedCount = 0;
+
+  for (let row = 0; row < 3; row++) {
+    const shelf = document.createElement('div');
+    shelf.className = 'shelf-row';
+
+    for (let col = 0; col < 5; col++) {
+      const idx = row * 5 + col;
+      const plant = gameState.pots[idx];
+      const slot = document.createElement('div');
+
+      if (!plant) {
+        slot.className = 'pot-slot empty';
+        slot.innerHTML = `<span style="font-size:11px; color:#456956; margin:auto;">빈 화분 #${idx + 1}</span>`;
+      } else {
+        usedCount++;
+        const isMature = plant.age >= GROW_DURATION;
+        const growPct = Math.min(100, (plant.age / GROW_DURATION) * 100);
+        const stageEmoji = !isMature
+          ? (growPct < 35 ? '🌰' : (growPct < 75 ? '🌱' : '🌿'))
+          : plant.species.emoji;
+
+        let classes = 'pot-slot';
+        if (plant.species.mutant) classes += ' mutant-glow';
+        if (gameState.selectedP1 === idx) classes += ' selected-p1';
+        if (gameState.selectedP2 === idx) classes += ' selected-p2';
+        slot.className = classes;
+
+        let leftTag = '';
+        if (plant.isStarter) leftTag = `<span class="tag-starter">기초</span>`;
+        else if (plant.species.mutant) leftTag = `<span class="tag-mutant">변종</span>`;
+        else leftTag = `<span style="color:#86efac;">#${idx + 1}</span>`;
+
+        let rightTag = '';
+        if (gameState.selectedP1 === idx) rightTag = `<span class="tag-parent">부모1</span>`;
+        else if (gameState.selectedP2 === idx) rightTag = `<span class="tag-parent p2">부모2</span>`;
+        else if (!isMature) rightTag = `<span style="color:#fde047;">${Math.ceil(GROW_DURATION - plant.age)}s</span>`;
+
+        slot.innerHTML = `
+          <div class="pot-top-tags">${leftTag}${rightTag}</div>
+          <div class="plant-visual">${stageEmoji}</div>
+          <div class="plant-name">${isMature ? plant.species.name : '성장 중인 모종'}</div>
+          <div class="plant-geno">${genoToString(plant.geno)}</div>
+          <div class="progress-mini" title="${isMature ? '생명력' : '성장도'}">
+            <div class="${isMature ? 'hp-fill' : 'progress-fill'}" style="width:${isMature ? Math.max(0, plant.hp) : growPct}%;"></div>
+          </div>
+        `;
+
+        if (!plant.isStarter) {
+          const actions = document.createElement('div');
+          actions.className = 'pot-quick-actions';
+
+          const storeBtn = document.createElement('button');
+          storeBtn.className = 'mini-act-btn';
+          storeBtn.textContent = '보관';
+          storeBtn.title = '안전 보관함으로 이동';
+          storeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            movePotToStorage(idx);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'mini-act-btn del';
+          delBtn.textContent = '🗑️삭제';
+          delBtn.title = '개체 폐기';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deletePotPlant(idx);
+          });
+
+          actions.appendChild(storeBtn);
+          actions.appendChild(delBtn);
+          slot.appendChild(actions);
+        }
+
+        slot.addEventListener('click', () => handlePotClick(idx));
+      }
+      shelf.appendChild(slot);
+    }
+    container.appendChild(shelf);
+  }
+
+  document.getElementById('greenhouse-count').textContent = `화분 사용: ${usedCount} / 15`;
+}
+
+function renderStorage() {
+  const container = document.getElementById('storage-container');
+  container.innerHTML = '';
+  let count = 0;
+
+  for (let i = 0; i < 5; i++) {
+    const plant = gameState.storage[i];
+    const slot = document.createElement('div');
+    if (!plant) {
+      slot.className = 'storage-slot empty';
+      slot.textContent = '빈 슬롯';
+    } else {
+      count++;
+      slot.className = 'storage-slot';
+      slot.title = `${plant.species.name} (${genoToString(plant.geno)}) - 클릭하여 온실로 꺼내기`;
+      slot.innerHTML = `
+        <div style="font-size:18px;">${plant.species.emoji}</div>
+        <div style="font-weight:bold; color:#e2f5ea; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${plant.species.name}</div>
+        <div style="font-family:monospace; font-size:9px; color:#86efac;">${genoToString(plant.geno)}</div>
+      `;
+      slot.addEventListener('click', () => moveStorageToPot(i));
+    }
+    container.appendChild(slot);
+  }
+
+  document.getElementById('storage-count').textContent = `${count} / 5`;
+}
+
+function renderAll() {
+  renderHUD();
+  renderEnvBar();
+  renderBreedingBar();
+  renderGreenhouse();
+  renderStorage();
+}
+
+// 9. 모달 렌더링 (도감, 푸넷 사각형, 튜토리얼, 코드 복사)
+function openDexModal() {
+  const grid = document.getElementById('dex-grid-container');
+  grid.innerHTML = '';
+  SPECIES_DEX.forEach(sp => {
+    const unlocked = gameState.unlockedSpecies.has(sp.id);
+    const card = document.createElement('div');
+    card.className = 'dex-card' + (unlocked ? ' unlocked' : '') + (sp.mutant ? ' mutant' : '');
+    card.innerHTML = `
+      <div class="dex-emoji">${unlocked ? sp.emoji : '❓'}</div>
+      <div class="dex-name">${unlocked ? sp.name : '미발견 품종'}</div>
+      <div style="font-size:10px; font-family:monospace; color:#86efac; margin-bottom:3px;">${sp.code}</div>
+      <div class="dex-desc">${unlocked ? sp.desc : '교배를 통해 새로운 유전자 조합을 찾아보세요.'}</div>
+    `;
+    grid.appendChild(card);
+  });
+  document.getElementById('modal-dex').style.display = 'flex';
+}
+
+function openPunnettModal() {
+  const liveBox = document.getElementById('punnett-live-content');
+  const p1 = gameState.selectedP1 !== null ? gameState.pots[gameState.selectedP1] : null;
+  const p2 = gameState.selectedP2 !== null ? gameState.pots[gameState.selectedP2] : null;
+
+  if (!p1 || !p2) {
+    liveBox.innerHTML = '온실에서 부모 1과 부모 2를 모두 선택하면 각 형질별 대립유전자 분리 확률이 여기에 표시됩니다.';
+  } else {
+    function calcTraitProb(pair1, pair2) {
+      const outcomes = {};
+      for (const a of pair1) {
+        for (const b of pair2) {
+          const norm = normalizePair(a, b);
+          outcomes[norm] = (outcomes[norm] || 0) + 25;
+        }
+      }
+      return Object.entries(outcomes).map(([k, v]) => `<code>${k}</code>(${v}%)`).join(', ');
+    }
+    liveBox.innerHTML = `
+      <div style="margin-bottom:4px;"><strong>선택된 부모:</strong> ${p1.species.name} (<code>${genoToString(p1.geno)}</code>) × ${p2.species.name} (<code>${genoToString(p2.geno)}</code>)</div>
+      <div>• <strong>꽃·씨앗 색 (R/r):</strong> ${calcTraitProb(p1.geno.R, p2.geno.R)}</div>
+      <div>• <strong>모양·키 (Y/y):</strong> ${calcTraitProb(p1.geno.Y, p2.geno.Y)}</div>
+      <div>• <strong>꼬투리 색 (G/g):</strong> ${calcTraitProb(p1.geno.G, p2.geno.G)}</div>
+    `;
+  }
+  document.getElementById('modal-punnett').style.display = 'flex';
+}
+
+const TUTORIAL_STEPS = [
+  {
+    badge: 'STEP 1 / 4 — 유리온실과 기초 종자',
+    html: `<strong>🌱 멘델의 유리온실에 오신 것을 환영합니다!</strong><br><br>
+    온실에는 처음 지급된 <strong>순종 우성(RRYYGG)</strong>과 <strong>순종 열성(rryygg)</strong> 완두콩 2그루가 배치되어 있습니다.<br>
+    • 자손 씨앗은 심어진 뒤 <strong>15초</strong> 동안 자라야 성체가 되어 교배에 참여할 수 있습니다.<br>
+    • <strong>주의:</strong> 기초 종자 역시 해충, 온습도 이탈, 시련 실패 시 죽을 수 있으며 모든 완두콩이 전멸하면 <strong>DAY 1부터 초기화</strong>됩니다!`
+  },
+  {
+    badge: 'STEP 2 / 4 — 멘델의 유전법칙 & 즉시 교배',
+    html: `<strong>🧬 우열·분리·독립의 법칙으로 16종을 수집하세요!</strong><br><br>
+    1. 다 자란 화분 2개를 클릭해 <strong>부모 1</strong>과 <strong>부모 2</strong>로 지정한 뒤 <code>🌸 즉시 교배하기</code>를 누르세요.<br>
+    2. 각 대립유전자 쌍(R/r, Y/y, G/g)은 감수분열 시 50% 확률로 분리되어 독립적으로 자손에게 전달됩니다.<br>
+    3. 낮은 확률로 <strong>희귀 돌연변이 8종</strong>이 출현하며, 귀중한 개체는 하단 <strong>안전 종자 보관함(5칸)</strong>에 대피시킬 수 있습니다.`
+  },
+  {
+    badge: 'STEP 3 / 4 — 온습도 유지 & 침입 해충 방어',
+    html: `<strong>🌡️ 실시간 환경 제어와 해충 퇴치가 생존의 핵심입니다!</strong><br><br>
+    • 상단 환경 바에서 <strong>온도(20~25°C)</strong>와 <strong>수분(45~75%)</strong>을 유지하세요. 적정 범위를 벗어나면 성장이 느려지고 작물이 시들어 고사합니다.<br>
+    • 온실 가장자리에서 <strong>해충(🐛🐌🪲)</strong>이 기어 들어와 완두콩을 갉아먹습니다. 발견 즉시 클릭해서 퇴치하세요!`
+  },
+  {
+    badge: 'STEP 4 / 4 — 클리포트 재난 시련 & 다음 날 진행',
+    html: `<strong>🚨 3회 교배마다 치명적 재난 시련(ORDEAL)이 찾아옵니다!</strong><br><br>
+    • <strong>여명(기생 덩굴), 정오(역병 포자), 어스름(하늘의 분노), 자정(태양 플레어)</strong> 4가지 시련이 순환하며 덮칩니다.<br>
+    • 시련을 돌파하면 <strong>돌연변이 확률 2배(2회)</strong> 버프를 얻으며, 상단의 <strong>일일 수확량 + 시련 돌파 횟수 + 일일 과제</strong>를 모두 달성해야 <code>다음 날 ⏭️</code>로 넘어갈 수 있습니다.`
+  }
+];
+
+let currentTutStep = 0;
+function openTutorialModal(step = 0) {
+  currentTutStep = step;
+  const data = TUTORIAL_STEPS[currentTutStep];
+  document.getElementById('tut-step-badge').textContent = data.badge;
+  document.getElementById('tut-content').innerHTML = data.html;
+  document.getElementById('tut-dots').textContent = `${currentTutStep + 1} / ${TUTORIAL_STEPS.length}`;
+  document.getElementById('btn-tut-prev').disabled = currentTutStep === 0;
+  document.getElementById('btn-tut-next').textContent = currentTutStep === TUTORIAL_STEPS.length - 1 ? '관리 시작 ✔' : '다음 단계 ▶';
+  document.getElementById('modal-tutorial').style.display = 'flex';
+}
+
+function copyFullHtmlCode() {
+  const fullCode = '<' + '!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const textarea = document.createElement('textarea');
+  textarea.value = fullCode;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    document.execCommand('copy');
+    sfx.playSuccess();
+    showToast('📋 전체 HTML 소스코드가 클립보드에 복사되었습니다!');
+  } catch (e) {
+    showToast('코드 복사에 실패했습니다.', true);
+  }
+  document.body.removeChild(textarea);
+}
+
+// 10. 메인 애니메이션 루프
+function mainLoop(now) {
+  const dt = Math.min(0.1, (now - gameState.lastFrameTime) / 1000);
+  gameState.lastFrameTime = now;
+
+  if (gameState.started && !gameState.ordealActive) {
+    let needsRender = false;
+
+    // 1. 온습도 변동
+    const driftScale = 1.45 + (gameState.day - 1) * 0.25;
+    gameState.temp += (Math.sin(now * 0.0011) * 0.55 - 0.22) * dt * driftScale;
+    gameState.humid -= 1.25 * dt * driftScale;
+    gameState.temp = Math.max(10, Math.min(35, gameState.temp));
+    gameState.humid = Math.max(5, Math.min(100, gameState.humid));
+
+    const envOptimal = (gameState.temp >= 20 && gameState.temp <= 25) && (gameState.humid >= 45 && gameState.humid <= 75);
+    const growthMultiplier = envOptimal ? 1.0 : 0.2;
+
+    if (!envOptimal) {
+      for (let i = 0; i < gameState.pots.length; i++) {
+        const p = gameState.pots[i];
+        if (p && p.age >= GROW_DURATION) {
+          p.hp -= 3.2 * dt;
+          if (p.hp <= 0) {
+            const deadName = p.species.name;
+            gameState.pots[i] = null;
+            if (gameState.selectedP1 === i) gameState.selectedP1 = null;
+            if (gameState.selectedP2 === i) gameState.selectedP2 = null;
+            addScienceLog(`[환경 고사] 온습도 관리 실패로 '${deadName}' 개체가 시들어 죽었습니다!`);
+            showToast(`🥀 온습도 이탈로 '${deadName}' 개체가 고사했습니다!`, true);
+            if (checkTotalExtinction()) {
+              requestAnimationFrame(mainLoop);
+              return;
+            }
+          }
+          needsRender = true;
+        }
+      }
+    }
+
+    // 2. 씨앗 성장 처리
+    for (let i = 0; i < gameState.pots.length; i++) {
+      const p = gameState.pots[i];
+      if (p && p.age < GROW_DURATION) {
+        p.age = Math.min(GROW_DURATION, p.age + dt * growthMultiplier);
+        needsRender = true;
+      }
+    }
+
+    // 3. 침입 해충 스폰 및 이동
+    gameState.pestSpawnCooldown -= dt;
+    if (gameState.pestSpawnCooldown <= 0) {
+      gameState.pestSpawnCooldown = Math.max(2.6, 6.2 - gameState.day * 0.45);
+      if (gameState.pests.length < 4 + Math.floor(gameState.day / 2)) {
+        spawnPest();
+      }
+    }
+    updatePests(dt);
+
+    renderEnvBar();
+    renderHUD();
+    if (needsRender) {
+      renderGreenhouse();
+      renderBreedingBar();
+    }
+  }
+
+  requestAnimationFrame(mainLoop);
+}
+
+// 11. 이벤트 바인딩
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    sfx.init();
+    sfx.playSuccess();
+    document.getElementById('start-screen').style.display = 'none';
+    gameState.started = true;
+    gameState.lastFrameTime = performance.now();
+    initGame();
+    if (!gameState.loopRunning) {
+      gameState.loopRunning = true;
+      requestAnimationFrame(mainLoop);
+    }
+    openTutorialModal(0);
+  });
+
+  document.getElementById('btn-heat').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    gameState.temp = Math.min(35, gameState.temp + 3.5);
+    renderEnvBar();
+  });
+
+  document.getElementById('btn-cool').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    gameState.temp = Math.max(10, gameState.temp - 3.5);
+    renderEnvBar();
+  });
+
+  document.getElementById('btn-water').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    gameState.humid = Math.min(100, gameState.humid + 18);
+    renderEnvBar();
+  });
+
+  document.getElementById('slot-p1').addEventListener('click', () => {
+    if (gameState.selectedP1 !== null) {
+      sfx.playClick();
+      gameState.selectedP1 = null;
+      renderAll();
+    }
+  });
+
+  document.getElementById('slot-p2').addEventListener('click', () => {
+    if (gameState.selectedP2 !== null) {
+      sfx.playClick();
+      gameState.selectedP2 = null;
+      renderAll();
+    }
+  });
+
+  document.getElementById('btn-breed').addEventListener('click', () => {
+    sfx.init();
+    executeBreeding();
+  });
+
+  document.getElementById('btn-delete-selected').addEventListener('click', () => {
+    sfx.init();
+    const targets = [gameState.selectedP1, gameState.selectedP2].filter(idx => idx !== null);
+    if (targets.length === 0) {
+      showToast('삭제할 부모 개체가 선택되지 않았습니다.', true);
+      return;
+    }
+    let deleted = 0;
+    for (const idx of [...new Set(targets)]) {
+      const plant = gameState.pots[idx];
+      if (plant && !plant.isStarter) {
+        gameState.pots[idx] = null;
+        deleted++;
+      }
+    }
+    gameState.selectedP1 = null;
+    gameState.selectedP2 = null;
+    if (deleted > 0) {
+      sfx.playSquash();
+      showToast(`🗑️ 선택된 개체 ${deleted}개를 삭제했습니다.`);
+    } else {
+      showToast('기초 종자는 수동 삭제할 수 없습니다.', true);
+    }
+    renderAll();
+  });
+
+  document.getElementById('btn-next-day').addEventListener('click', () => {
+    sfx.init();
+    sfx.playSuccess();
+    gameState.day++;
+    gameState.dailyBreeds = 0;
+    gameState.dailyOrdealsCleared = 0;
+    gameState.dailyOrdealGoal = gameState.day + 2;
+    gameState.dailyGoal = gameState.dailyOrdealGoal * 3;
+    gameState.dailyQuest = generateDailyQuest(gameState.day);
+
+    addScienceLog(`[날짜 경과] DAY ${gameState.day} 시작! 새로운 일일 과제: ${gameState.dailyQuest.label}`);
+    showToast(`🌅 DAY ${gameState.day} 시작! 시련 목표가 ${gameState.dailyOrdealGoal}회로 증가했습니다!`);
+    renderAll();
+  });
+
+  document.getElementById('btn-open-dex').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    openDexModal();
+  });
+
+  document.getElementById('btn-open-punnett').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    openPunnettModal();
+  });
+
+  document.getElementById('btn-open-tutorial').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    openTutorialModal(0);
+  });
+
+  document.getElementById('btn-open-ordeal-guide').addEventListener('click', () => {
+    sfx.init();
+    sfx.playClick();
+    document.getElementById('modal-ordeal-guide').style.display = 'flex';
+  });
+
+  document.getElementById('btn-copy-code').addEventListener('click', () => {
+    sfx.init();
+    copyFullHtmlCode();
+  });
+
+  document.getElementById('btn-tut-prev').addEventListener('click', () => {
+    sfx.playClick();
+    if (currentTutStep > 0) openTutorialModal(currentTutStep - 1);
+  });
+
+  document.getElementById('btn-tut-next').addEventListener('click', () => {
+    sfx.playClick();
+    if (currentTutStep < TUTORIAL_STEPS.length - 1) {
+      openTutorialModal(currentTutStep + 1);
+    } else {
+      document.getElementById('modal-tutorial').style.display = 'none';
+    }
+  });
+
+  document.querySelectorAll('.close-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      const targetId = btn.getAttribute('data-close');
+      const modal = document.getElementById(targetId);
+      if (modal) modal.style.display = 'none';
+    });
+  });
+
+  document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) backdrop.style.display = 'none';
+    });
+  });
+});
+</script>
+</body>
+</html>

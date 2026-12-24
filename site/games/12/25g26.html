@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>반짝반짝 원소 1번~20번 카드뒤집기 - 과학 개념 게임</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 및 전체 레이아웃 (외부 폰트 없이 깔끔한 시스템 산세리프 적용)
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      overflow-x: hidden;
+      padding: 12px;
+      position: relative;
+    }
+
+    /* 배경 반짝이는 별 장식 */
+    .star-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: #ffffff;
+      opacity: 0.6;
+      animation: twinkle var(--dur, 3s) infinite ease-in-out alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.15; transform: scale(0.8); }
+      100% { opacity: 0.9; transform: scale(1.25); }
+    }
+
+    /* 가로 800px 내외에서 스크롤 없이 한눈에 들어오는 메인 컨테이너 */
+    .app-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 820px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      border-radius: 28px;
+      box-shadow:
+        0 0 40px rgba(56, 189, 248, 0.2),
+        0 20px 50px rgba(0, 0, 0, 0.6),
+        inset 0 0 20px rgba(139, 92, 246, 0.15);
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 화면 전환 관리 */
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       2. 공통 버튼 & 네온 타이틀 스타일
+       ========================================================================== */
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #ffffff;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.08);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45);
+      font-size: 19px;
+      padding: 14px 32px;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+      border: 1.5px solid rgba(148, 163, 184, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .btn-hint {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+      font-size: 14px;
+      padding: 9px 14px;
+    }
+
+    .btn-sound {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      padding: 8px 12px;
+      font-size: 14px;
+      border-radius: 12px;
+    }
+
+    /* ==========================================================================
+       3. 첫 화면 (타이틀 및 난이도 선택)
+       ========================================================================== */
+    .title-hero {
+      text-align: center;
+      padding: 10px 8px 4px;
+    }
+
+    .badge-pill {
+      display: inline-block;
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.25), rgba(168, 85, 247, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .game-title {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.25;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 24px rgba(56, 189, 248, 0.25);
+      margin-bottom: 8px;
+    }
+
+    .game-subtitle {
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    /* 난이도 선택 카드 영역 */
+    .difficulty-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin: 4px 0;
+    }
+
+    .diff-card {
+      background: rgba(30, 41, 59, 0.75);
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .diff-card:hover {
+      border-color: rgba(56, 189, 248, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .diff-card.selected {
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.22), rgba(139, 92, 246, 0.22));
+      border-color: #38bdf8;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+    }
+
+    .diff-icon {
+      font-size: 32px;
+      margin-bottom: 6px;
+    }
+
+    .diff-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .diff-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    /* 게임 방법 요약 박스 */
+    .how-to-box {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-around;
+      gap: 10px;
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+
+    .how-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .start-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       4. 원소 1~20번 도감 화면 (학습 모드)
+       ========================================================================== */
+    .guide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      padding-bottom: 10px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .guide-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    .guide-grid::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.4);
+      border-radius: 999px;
+    }
+
+    .element-chip {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .element-chip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #38bdf8;
+    }
+
+    .element-chip-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: #f8fafc;
+    }
+
+    .element-chip-fact {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    /* ==========================================================================
+       5. 게임 플레이 화면 (상단 HUD, 카드 그리드, 하단 과학 배너)
+       ========================================================================== */
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 18px;
+      padding: 10px 14px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .stat-value {
+      color: #38bdf8;
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .stat-value.warning {
+      color: #f87171;
+      animation: pulseWarn 0.7s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
+    }
+
+    .combo-badge {
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      color: #fff;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.5);
+      opacity: 0;
+      transform: scale(0.8);
+      transition: all 0.2s ease;
+    }
+
+    .combo-badge.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* 타이머 진행 바 */
+    .timer-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22d3ee, #818cf8, #f472b6);
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+
+    /* 칭찬 배너 (매칭 성공 시 팝업 대신 부드럽게 표시) */
+    .praise-banner {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.15), rgba(59, 130, 246, 0.2), rgba(168, 85, 247, 0.15));
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #6ee7b7;
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+
+    /* 카드 그리드 (4열 고정으로 800px 화면에서 최적 비율 유지) */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      perspective: 1000px;
+    }
+
+    /* 개별 3D 플립 카드 */
+    .card {
+      height: 112px;
+      cursor: pointer;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card.flipped,
+    .card.matched {
+      transform: rotateY(180deg);
+    }
+
+    .card.matched {
+      cursor: default;
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      text-align: center;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    /* 카드 뒷면 (화려한 홀로그램 네온 패턴) */
+    .card-back {
+      background: linear-gradient(135deg, #1d4ed8 0%, #6d28d9 55%, #be185d 100%);
+      border: 2px solid rgba(125, 211, 252, 0.55);
+    }
+
+    .card-back::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 12px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+
+    .card-back-atom {
+      font-size: 30px;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+    }
+
+    .card-back-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: rgba(255, 255, 255, 0.85);
+      margin-top: 2px;
+    }
+
+    /* 카드 앞면: 유형 A (원자번호 + 원소기호 + 이모지) */
+    .card-front {
+      transform: rotateY(180deg);
+      background: linear-gradient(160deg, #f8fafc 0%, #e0f2fe 100%);
+      color: #0f172a;
+      border: 2.5px solid #38bdf8;
+    }
+
+    .card-front.type-info {
+      background: linear-gradient(160deg, #fefce8 0%, #fae8ff 100%);
+      border-color: #c084fc;
+    }
+
+    .card.matched .card-front {
+      background: linear-gradient(160deg, #dcfce7 0%, #a7f3d0 100%);
+      border-color: #10b981;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+    }
+
+    .el-number {
+      position: absolute;
+      top: 7px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #0284c7;
+      background: rgba(2, 132, 199, 0.12);
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .el-symbol {
+      font-size: 32px;
+      font-weight: 900;
+      color: #1e3a8a;
+      line-height: 1.1;
+      margin-top: 8px;
+    }
+
+    .el-emoji {
+      font-size: 22px;
+      margin-top: 2px;
+    }
+
+    .el-name {
+      font-size: 19px;
+      font-weight: 900;
+      color: #581c87;
+      margin-bottom: 4px;
+    }
+
+    .el-fact {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.3;
+      word-break: keep-all;
+    }
+
+    /* 하단 과학 지식 노트 */
+    .science-note {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+
+    .science-note-icon {
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       6. 결과 화면 (별점, 점수 상세, 칭찬 타이틀)
+       ========================================================================== */
+    .result-box {
+      text-align: center;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stars-display {
+      font-size: 46px;
+      letter-spacing: 6px;
+      filter: drop-shadow(0 4px 14px rgba(250, 204, 21, 0.5));
+    }
+
+    .result-title {
+      font-size: 28px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #fde047, #38bdf8, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .result-rank {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1.5px solid #34d399;
+      color: #6ee7b7;
+      font-weight: 800;
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+    }
+
+    .score-breakdown {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 15px;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+    }
+
+    .score-row.total {
+      border-top: 1px dashed rgba(148, 163, 184, 0.35);
+      padding-top: 8px;
+      margin-top: 2px;
+      font-size: 19px;
+      font-weight: 900;
+      color: #facc15;
+    }
+
+    /* 파티클 캔버스 (폭죽/별 축하 효과) */
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* 반응형 (작은 화면 대응) */
+    @media (max-width: 640px) {
+      .app-container {
+        padding: 14px;
+      }
+      .game-title {
+        font-size: 24px;
+      }
+      .card-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .card {
+        height: 98px;
+      }
+      .guide-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .difficulty-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 배경 별빛 & 축하 파티클 캔버스 -->
+  <div class="star-bg" id="star-bg"></div>
+  <canvas id="particle-canvas"></canvas>
+
+  <main class="app-container">
+    <!-- ========================================================================
+         화면 1: 타이틀 & 난이도 선택 화면
+         ======================================================================== -->
+    <section id="screen-start" class="screen active">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="badge-pill">🔬 초·중등 과학 주기율표 마스터</span>
+        <button type="button" class="btn btn-sound" id="btn-sound-start" aria-label="소리 켜기/끄기">🔊 소리 켜짐</button>
+      </div>
+
+      <div class="title-hero">
+        <h1 class="game-title">✨ 반짝반짝 원소 1번~20번 카드뒤집기 ✨</h1>
+        <p class="game-subtitle">
+          원자번호·원소기호 카드와 원소이름·특징 카드를 짝지어 보세요!<br />
+          연속으로 맞히면 화려한 콤보 보너스와 칭찬 배지가 쏟아집니다.
+        </p>
+      </div>
+
+      <!-- 난이도 선택 -->
+      <div class="difficulty-grid" role="radiogroup" aria-label="난이도 선택">
+        <div class="diff-card selected" data-mode="easy" tabindex="0">
+          <div class="diff-icon">🌱</div>
+          <div class="diff-name">아주 쉬움 (8장 / 4쌍)</div>
+          <div class="diff-desc">제한시간 90초 · 힌트 미리보기 3회<br />처음 배우는 친구에게 추천!</div>
+        </div>
+        <div class="diff-card" data-mode="normal" tabindex="0">
+          <div class="diff-icon">🚀</div>
+          <div class="diff-name">쉬움 도전 (12장 / 6쌍)</div>
+          <div class="diff-desc">제한시간 90초 · 힌트 미리보기 2회<br />더 높은 점수와 콤보에 도전!</div>
+        </div>
+      </div>
+
+      <!-- 쉬운 규칙 안내 -->
+      <div class="how-to-box">
+        <div class="how-item">🃏 <strong>1번 H 🎈</strong> ↔ <strong>수소 (가장 가벼운 기체)</strong></div>
+        <div class="how-item">👀 헷갈릴 땐 <strong>2초 미리보기 힌트</strong> 사용!</div>
+        <div class="how-item">🏆 최고 기록: <strong id="start-best-score">0점</strong></div>
+      </div>
+
+      <div class="start-actions">
+        <button type="button" class="btn btn-secondary" id="btn-open-guide">📖 1~20번 원소 도감 보기</button>
+        <button type="button" class="btn btn-primary" id="btn-start-game">🎮 게임 시작하기</button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         화면 2: 1번~20번 원소 도감 화면
+         ======================================================================== -->
+    <section id="screen-guide" class="screen">
+      <div class="guide-header">
+        <div>
+          <h2 style="font-size: 20px; font-weight: 900; color: #38bdf8;">📘 주기율표 1번~20번 원소 한눈에 보기</h2>
+          <p style="font-size: 13px; color: #cbd5e1;">게임 전에 원소 번호, 기호, 특징을 살짝 익혀보세요!</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btn-close-guide">⬅ 돌아가기</button>
+      </div>
+      <div class="guide-grid" id="guide-grid"></div>
+    </section>
+
+    <!-- ========================================================================
+         화면 3: 메인 카드뒤집기 게임 화면
+         ======================================================================== -->
+    <section id="screen-game" class="screen">
+      <!-- 상단 상태 표시줄 -->
+      <div class="hud-bar">
+        <div class="hud-stats">
+          <div class="stat-pill">⏱️ 남은시간 <span class="stat-value" id="hud-time">90</span>초</div>
+          <div class="stat-pill">⭐ 점수 <span class="stat-value" id="hud-score">0</span></div>
+          <div class="stat-pill">🧩 짝맞춤 <span class="stat-value" id="hud-pairs">0/6</span></div>
+          <span class="combo-badge" id="hud-combo">🔥 2 COMBO!</span>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" class="btn btn-hint" id="btn-hint">👀 미리보기 (2)</button>
+          <button type="button" class="btn btn-sound" id="btn-sound-game" aria-label="소리 켜기/끄기">🔊</button>
+          <button type="button" class="btn btn-secondary" id="btn-quit-game" style="padding: 8px 12px; font-size: 13px;">🏠 처음으로</button>
+        </div>
+      </div>
+
+      <!-- 제한시간 프로그레스 바 -->
+      <div class="timer-track">
+        <div class="timer-fill" id="timer-fill"></div>
+      </div>
+
+      <!-- 실시간 칭찬 & 피드백 배너 -->
+      <div class="praise-banner" id="praise-banner">
+        ✨ 카드를 두 장 뒤집어 [원자번호·기호]와 [원소이름·특징]의 짝을 맞춰보세요!
+      </div>
+
+      <!-- 카드 보드 -->
+      <div class="card-grid" id="card-grid"></div>
+
+      <!-- 하단 과학 개념 해설 배너 -->
+      <div class="science-note" id="science-note">
+        <span class="science-note-icon">🧪</span>
+        <div id="science-note-text">
+          <strong>과학 팁:</strong> 원소 1번부터 20번까지는 우리 주변의 공기와 물, 몸과 흙을 이루는 아주 중요한 기본 원소들이에요!
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         화면 4: 클리어 / 시간 종료 결과 화면
+         ======================================================================== -->
+    <section id="screen-result" class="screen">
+      <div class="result-box">
+        <div class="stars-display" id="result-stars">⭐⭐⭐</div>
+        <h2 class="result-title" id="result-title">🎉 완벽한 원소 마스터!</h2>
+        <div class="result-rank" id="result-rank">칭찬 배지: 과학 천재 연구원</div>
+
+        <div class="score-breakdown">
+          <div class="score-row"><span>기본 원소 짝맞춤 점수</span><strong id="res-base-score">0점</strong></div>
+          <div class="score-row"><span>연속 콤보 보너스</span><strong id="res-combo-score">0점</strong></div>
+          <div class="score-row"><span>남은 시간 보너스</span><strong id="res-time-score">0점</strong></div>
+          <div class="score-row total"><span>최종 획득 점수</span><span id="res-total-score">0점</span></div>
+        </div>
+
+        <p id="result-message" style="font-size: 14.5px; color: #cbd5e1; max-width: 520px; line-height: 1.5;">
+          정말 잘했어요! 주기율표 1번~20번 원소의 특징을 정확하게 기억하고 있네요.
+        </p>
+
+        <div class="start-actions">
+          <button type="button" class="btn btn-secondary" id="btn-result-home">🏠 첫 화면으로</button>
+          <button type="button" class="btn btn-primary" id="btn-play-again">🔄 한 판 더 하기</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. 주기율표 원자번호 1번~20번 과학 데이터 (초·중등 교육과정 기준 정확한 내용)
+       ========================================================================== */
+    const ELEMENTS_DATA = [
+      { num: 1,  symbol: "H",  name: "수소",     emoji: "🎈", shortFact: "우주에서 가장 가벼운 기체", detail: "1번 수소(H)는 우주에서 가장 많고 가벼운 기체로, 산소와 결합해 물을 만듭니다." },
+      { num: 2,  symbol: "He", name: "헬륨",     emoji: "🎉", shortFact: "풍선을 띄우는 안전한 기체", detail: "2번 헬륨(He)은 공기보다 가볍고 불이 붙지 않아 비행선이나 파티 풍선에 안전하게 쓰입니다." },
+      { num: 3,  symbol: "Li", name: "리튬",     emoji: "🔋", shortFact: "스마트폰 배터리의 핵심 금속", detail: "3번 리튬(Li)은 가장 가벼운 금속 원소로, 충전식 리튬 이온 배터리를 만드는 데 쓰입니다." },
+      { num: 4,  symbol: "Be", name: "베릴륨",   emoji: "💎", shortFact: "가볍고 단단한 에메랄드 성분", detail: "4번 베릴륨(Be)은 매우 가볍고 단단한 금속이며, 보석 에메랄드 속에 들어 있는 원소입니다." },
+      { num: 5,  symbol: "B",  name: "붕소",     emoji: "🥽", shortFact: "열에 강한 실험실 유리 원료", detail: "5번 붕소(B)는 높은 온도에서도 잘 깨지지 않는 내열 유리(비커·플라스크)를 만들 때 들어갑니다." },
+      { num: 6,  symbol: "C",  name: "탄소",     emoji: "✏️", shortFact: "연필심과 다이아몬드의 주인공", detail: "6번 탄소(C)는 모든 생명체의 뼈대가 되며, 배열에 따라 연필심(흑연)도 되고 다이아몬드도 됩니다." },
+      { num: 7,  symbol: "N",  name: "질소",     emoji: "🌬️", shortFact: "공기의 약 78%를 차지하는 기체", detail: "7번 질소(N)는 우리가 숨 쉬는 공기의 약 78%를 차지하며, 과자 봉지의 부서짐과 산패를 막아줍니다." },
+      { num: 8,  symbol: "O",  name: "산소",     emoji: "🫁", shortFact: "생물의 호흡과 연소에 꼭 필요", detail: "8번 산소(O)는 공기의 약 21%를 차지하며, 사람과 동물이 숨을 쉬고 물질이 타는 데 꼭 필요합니다." },
+      { num: 9,  symbol: "F",  name: "플루오린", emoji: "🦷", shortFact: "충치를 예방하는 치약 속 성분", detail: "9번 플루오린(F)은 치아를 단단하게 보호해 충치를 막아주는 '불소' 치약의 핵심 성분입니다." },
+      { num: 10, symbol: "Ne", name: "네온",     emoji: "🏮", shortFact: "전기를 흘리면 붉게 빛나는 기체", detail: "10번 네온(Ne)은 유리관에 넣고 전기를 흘리면 밝은 주황·붉은빛을 내어 네온사인 조명에 쓰입니다." },
+      { num: 11, symbol: "Na", name: "나트륨",   emoji: "🧂", shortFact: "소금(염화나트륨)을 이루는 금속", detail: "11번 나트륨(Na)은 염소와 만나 우리가 먹는 소금(염화나트륨)을 이루며 물과 격렬히 반응하는 금속입니다." },
+      { num: 12, symbol: "Mg", name: "마그네슘", emoji: "✨", shortFact: "타면서 눈부신 흰빛을 내는 금속", detail: "12번 마그네슘(Mg)은 가볍고 단단한 금속이며, 연소할 때 아주 밝은 흰색 불꽃을 냅니다." },
+      { num: 13, symbol: "Al", name: "알루미늄", emoji: "🥫", shortFact: "가볍고 녹슬지 않는 음료수 캔", detail: "13번 알루미늄(Al)은 가볍고 잘 휘어지며 공기 중에서 쉽게 녹슬지 않아 음료수 캔과 비행기에 쓰입니다." },
+      { num: 14, symbol: "Si", name: "규소",     emoji: "💻", shortFact: "반도체 칩과 모래·유리의 주성분", detail: "14번 규소(Si, 실리콘)는 지각에서 산소 다음으로 많으며, 컴퓨터 반도체 칩과 유리의 주원료입니다." },
+      { num: 15, symbol: "P",  name: "인",       emoji: "🧬", shortFact: "우리 뼈와 DNA를 이루는 원소", detail: "15번 인(P)은 동식물의 뼈, 이빨, 세포의 DNA에 꼭 필요한 영양소이며 성냥갑 옆면에도 쓰입니다." },
+      { num: 16, symbol: "S",  name: "황",       emoji: "🌋", shortFact: "화산 지대에서 발견되는 노란 고체", detail: "16번 황(S)은 화산 온천 주변에서 노란색 결정으로 발견되며, 의약품과 고무 가공 등에 활용됩니다." },
+      { num: 17, symbol: "Cl", name: "염소",     emoji: "🏊", shortFact: "수영장 물을 깨끗이 소독하는 원소", detail: "17번 염소(Cl)는 살균력이 뛰어나 수돗물과 수영장 물을 깨끗하게 소독하는 데 널리 쓰입니다." },
+      { num: 18, symbol: "Ar", name: "아르곤",   emoji: "💡", shortFact: "전구 속 필라멘트를 보호하는 기체", detail: "18번 아르곤(Ar)은 다른 물질과 거의 반응하지 않는 비활성 기체로, 전구 내부를 채워 필라멘트를 보호합니다." },
+      { num: 19, symbol: "K",  name: "칼륨",     emoji: "🍌", shortFact: "바나나·채소에 풍부한 필수 영양소", detail: "19번 칼륨(K)은 바나나, 감자, 채소에 많이 들어 있으며 우리 몸의 신경과 근육이 잘 움직이도록 돕습니다." },
+      { num: 20, symbol: "Ca", name: "칼슘",     emoji: "🥛", shortFact: "우유와 뼈·치아를 튼튼하게 하는 원소", detail: "20번 칼슘(Ca)은 우유와 멸치에 풍부하며, 사람의 뼈와 치아를 튼튼하게 만드는 필수 원소입니다." }
+    ];
+
+    /* ==========================================================================
+       2. Web Audio API 효과음 엔진 (버튼 클릭 후에만 활성화, 외부 파일 불필요)
+       ========================================================================== */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            this.ctx = new AudioContextClass();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+
+      playTone(freq, type, duration, startTimeOffset = 0, volume = 0.14) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + startTimeOffset;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      },
+
+      click() {
+        this.playTone(520, "sine", 0.09, 0, 0.12);
+      },
+
+      flip() {
+        this.playTone(380, "triangle", 0.08, 0, 0.1);
+        this.playTone(570, "triangle", 0.08, 0.04, 0.1);
+      },
+
+      match(combo) {
+        const boost = Math.min(combo * 35, 240);
+        this.playTone(523.25 + boost, "sine", 0.14, 0, 0.16);
+        this.playTone(659.25 + boost, "sine", 0.14, 0.08, 0.16);
+        this.playTone(783.99 + boost, "triangle", 0.24, 0.16, 0.18);
+      },
+
+      mismatch() {
+        this.playTone(260, "sine", 0.14, 0, 0.1);
+        this.playTone(210, "sine", 0.18, 0.09, 0.1);
+      },
+
+      hint() {
+        this.playTone(660, "sine", 0.12, 0, 0.12);
+        this.playTone(880, "sine", 0.18, 0.08, 0.12);
+      },
+
+      clear() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, "triangle", 0.28, idx * 0.1, 0.18);
+        });
+      }
+    };
+
+    /* ==========================================================================
+       3. 파티클 축하 폭죽 효과 (Canvas 기반)
+       ========================================================================== */
+    const ParticleSystem = {
+      canvas: document.getElementById("particle-canvas"),
+      ctx: null,
+      particles: [],
+      running: false,
+
+      init() {
+        this.ctx = this.canvas.getContext("2d");
+        this.resize();
+        window.addEventListener("resize", () => this.resize());
+      },
+
+      resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+      },
+
+      burst(x, y, count = 28) {
+        const colors = ["#38bdf8", "#facc15", "#f472b6", "#34d399", "#a78bfa", "#fb923c"];
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const speed = 2.5 + Math.random() * 5.5;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: 4 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: 0.018 + Math.random() * 0.015
+          });
+        }
+        if (!this.running) {
+          this.running = true;
+          this.loop();
+        }
+      },
+
+      loop() {
+        if (!this.running) return;
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12; // 부드러운 중력
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            this.particles.splice(i, 1);
+          } else {
+            this.ctx.save();
+            this.ctx.globalAlpha = p.alpha;
+            this.ctx.fillStyle = p.color;
+            this.ctx.beginPath();
+            this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.restore();
+          }
+        }
+
+        if (this.particles.length > 0) {
+          requestAnimationFrame(() => this.loop());
+        } else {
+          this.running = false;
+        }
+      }
+    };
+
+    /* ==========================================================================
+       4. 게임 상태 관리 (메모리 변수만 사용, localStorage 미사용)
+       ========================================================================== */
+    const GameState = {
+      mode: "easy", // "easy" (8장/4쌍) 또는 "normal" (12장/6쌍)
+      totalPairs: 4,
+      timeLimit: 90,
+      timeLeft: 90,
+      timerId: null,
+      score: 0,
+      baseScore: 0,
+      comboBonusTotal: 0,
+      bestScore: 0,
+      combo: 0,
+      matchedPairs: 0,
+      hintsLeft: 3,
+      flippedCards: [],
+      lockBoard: false,
+      isPreviewing: false
+    };
+
+    const PRAISE_MESSAGES = [
+      "🌟 대단해요! 원소 박사님이 다 되었네요!",
+      "🚀 와우! 정확하게 원소 짝을 찾아냈어요!",
+      "💎 최고예요! 주기율표 감각이 뛰어난데요?",
+      "✨ 환상적이에요! 과학 천재의 실력입니다!",
+      "🎉 멋져요! 기억력과 과학 실력이 쑥쑥 자라요!"
+    ];
+
+    /* ==========================================================================
+       5. DOM 요소 캐싱 및 초기화
+       ========================================================================== */
+    const screens = {
+      start: document.getElementById("screen-start"),
+      guide: document.getElementById("screen-guide"),
+      game: document.getElementById("screen-game"),
+      result: document.getElementById("screen-result")
+    };
+
+    function showScreen(name) {
+      Object.values(screens).forEach((el) => el.classList.remove("active"));
+      screens[name].classList.add("active");
+    }
+
+    // 배경 반짝이는 별 생성
+    function createStarryBackground() {
+      const container = document.getElementById("star-bg");
+      for (let i = 0; i < 45; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+        const size = (1.5 + Math.random() * 2.5).toFixed(1) + "px";
+        star.style.width = size;
+        star.style.height = size;
+        star.style.left = (Math.random() * 100).toFixed(2) + "%";
+        star.style.top = (Math.random() * 100).toFixed(2) + "%";
+        star.style.setProperty("--dur", (2 + Math.random() * 3).toFixed(1) + "s");
+        star.style.animationDelay = (Math.random() * 2).toFixed(1) + "s";
+        container.appendChild(star);
+      }
+    }
+
+    // 1번~20번 원소 도감 렌더링
+    function renderElementGuide() {
+      const grid = document.getElementById("guide-grid");
+      grid.innerHTML = "";
+      ELEMENTS_DATA.forEach((el) => {
+        const chip = document.createElement("div");
+        chip.className = "element-chip";
+        chip.innerHTML = `
+          <div class="element-chip-top">
+            <span>${el.num}번 · ${el.symbol}</span>
+            <span>${el.emoji}</span>
+          </div>
+          <div class="element-chip-name">${el.name}</div>
+          <div class="element-chip-fact">${el.shortFact}</div>
+        `;
+        grid.appendChild(chip);
+      });
+    }
+
+    // 소리 버튼 UI 동기화
+    function toggleSound() {
+      SoundFX.muted = !SoundFX.muted;
+      if (!SoundFX.muted) {
+        SoundFX.click();
+      }
+      document.getElementById("btn-sound-start").textContent = SoundFX.muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐";
+      document.getElementById("btn-sound-game").textContent = SoundFX.muted ? "🔇" : "🔊";
+    }
+
+    /* ==========================================================================
+       6. 핵심 게임 로직 (카드 생성, 플립, 매칭 판정, 힌트, 타이머, 결과)
+       ========================================================================== */
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function startNewGame() {
+      SoundFX.click();
+      clearInterval(GameState.timerId);
+
+      // 난이도 설정 반영
+      if (GameState.mode === "easy") {
+        GameState.totalPairs = 4; // 8장
+        GameState.timeLimit = 90;
+        GameState.hintsLeft = 3;
+      } else {
+        GameState.totalPairs = 6; // 12장
+        GameState.timeLimit = 90;
+        GameState.hintsLeft = 2;
+      }
+
+      GameState.timeLeft = GameState.timeLimit;
+      GameState.score = 0;
+      GameState.baseScore = 0;
+      GameState.comboBonusTotal = 0;
+      GameState.combo = 0;
+      GameState.matchedPairs = 0;
+      GameState.flippedCards = [];
+      GameState.lockBoard = false;
+      GameState.isPreviewing = false;
+
+      // 무작위로 원소 N개 선택 후 [기호 카드]와 [이름·특징 카드] 쌍 생성
+      const chosenElements = shuffleArray(ELEMENTS_DATA).slice(0, GameState.totalPairs);
+      const deck = [];
+
+      chosenElements.forEach((el) => {
+        deck.push({
+          pairId: el.num,
+          cardType: "symbol",
+          element: el
+        });
+        deck.push({
+          pairId: el.num,
+          cardType: "info",
+          element: el
+        });
+      });
+
+      const shuffledDeck = shuffleArray(deck);
+      renderBoard(shuffledDeck);
+      updateHUD();
+
+      document.getElementById("praise-banner").textContent =
+        "✨ 카드를 두 장 뒤집어 [원자번호·기호]와 [원소이름·특징]의 짝을 맞춰보세요!";
+      document.getElementById("science-note-text").innerHTML =
+        "<strong>과학 팁:</strong> 원소 카드를 맞히면 이곳에 해당 원소의 정확한 과학 설명이 나타납니다!";
+
+      showScreen("game");
+      startTimer();
+    }
+
+    function renderBoard(deck) {
+      const grid = document.getElementById("card-grid");
+      grid.innerHTML = "";
+
+      deck.forEach((cardData) => {
+        const cardEl = document.createElement("div");
+        cardEl.className = "card";
+        cardEl.dataset.pairId = String(cardData.pairId);
+        cardEl.dataset.cardType = cardData.cardType;
+
+        const el = cardData.element;
+        const frontContent =
+          cardData.cardType === "symbol"
+            ? `
+              <div class="card-face card-front type-symbol">
+                <span class="el-number">${el.num}번</span>
+                <div class="el-symbol">${el.symbol}</div>
+                <div class="el-emoji">${el.emoji}</div>
+              </div>
+            `
+            : `
+              <div class="card-face card-front type-info">
+                <div class="el-name">${el.name}</div>
+                <div class="el-fact">${el.shortFact}</div>
+              </div>
+            `;
+
+        cardEl.innerHTML = `
+          <div class="card-face card-back">
+            <div class="card-back-atom">⚛️</div>
+            <div class="card-back-label">ELEMENT</div>
+          </div>
+          ${frontContent}
+        `;
+
+        cardEl.addEventListener("click", () => handleCardClick(cardEl, el));
+        grid.appendChild(cardEl);
+      });
+    }
+
+    function handleCardClick(cardEl, elementObj) {
+      if (GameState.lockBoard || GameState.isPreviewing) return;
+      if (cardEl.classList.contains("flipped") || cardEl.classList.contains("matched")) return;
+
+      SoundFX.flip();
+      cardEl.classList.add("flipped");
+      GameState.flippedCards.push({ cardEl, elementObj });
+
+      if (GameState.flippedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      GameState.lockBoard = true;
+      const [first, second] = GameState.flippedCards;
+      const isMatch = first.cardEl.dataset.pairId === second.cardEl.dataset.pairId;
+
+      if (isMatch) {
+        // 매칭 성공!
+        GameState.combo += 1;
+        GameState.matchedPairs += 1;
+
+        const baseGain = 100;
+        const comboGain = GameState.combo >= 2 ? (GameState.combo - 1) * 50 : 0;
+        GameState.baseScore += baseGain;
+        GameState.comboBonusTotal += comboGain;
+        GameState.score += baseGain + comboGain;
+
+        SoundFX.match(GameState.combo);
+
+        first.cardEl.classList.add("matched");
+        second.cardEl.classList.add("matched");
+
+        // 카드 위치에서 축하 파티클 폭발
+        const rect1 = first.cardEl.getBoundingClientRect();
+        const rect2 = second.cardEl.getBoundingClientRect();
+        ParticleSystem.burst(rect1.left + rect1.width / 2, rect1.top + rect1.height / 2, 22);
+        ParticleSystem.burst(rect2.left + rect2.width / 2, rect2.top + rect2.height / 2, 22);
+
+        // 칭찬 배너 & 하단 과학 해설 업데이트
+        const praise = PRAISE_MESSAGES[Math.floor(Math.random() * PRAISE_MESSAGES.length)];
+        const comboText = comboGain > 0 ? ` (+${comboGain}점 연속 콤보 보너스!)` : "";
+        document.getElementById("praise-banner").textContent = `${praise}${comboText}`;
+
+        const el = first.elementObj;
+        document.getElementById("science-note-text").innerHTML =
+          `<strong>${el.emoji} [${el.num}번 ${el.name} (${el.symbol})]</strong> ${el.detail}`;
+
+        GameState.flippedCards = [];
+        GameState.lockBoard = false;
+        updateHUD();
+
+        // 모든 짝을 맞췄을 때 클리어 처리
+        if (GameState.matchedPairs === GameState.totalPairs) {
+          clearInterval(GameState.timerId);
+          setTimeout(() => finishGame(true), 650);
+        }
+      } else {
+        // 매칭 실패 시 부드럽게 다시 뒤집기
+        GameState.combo = 0;
+        SoundFX.mismatch();
+        updateHUD();
+
+        document.getElementById("praise-banner").textContent =
+          "💡 아쉽지만 짝이 달라요! 방금 본 카드의 위치를 잘 기억해 보세요.";
+
+        setTimeout(() => {
+          first.cardEl.classList.remove("flipped");
+          second.cardEl.classList.remove("flipped");
+          GameState.flippedCards = [];
+          GameState.lockBoard = false;
+        }, 780);
+      }
+    }
+
+    // 2초 미리보기(힌트) 기능: 아직 맞추지 않은 카드를 2초간 공개
+    function usePreviewHint() {
+      if (GameState.hintsLeft <= 0 || GameState.lockBoard || GameState.isPreviewing) return;
+
+      SoundFX.hint();
+      GameState.hintsLeft -= 1;
+      GameState.isPreviewing = true;
+
+      // 이미 1장 뒤집어 놓은 카드가 있다면 초기화
+      GameState.flippedCards.forEach((item) => item.cardEl.classList.remove("flipped"));
+      GameState.flippedCards = [];
+
+      const unmatchedCards = Array.from(document.querySelectorAll(".card:not(.matched)"));
+      unmatchedCards.forEach((c) => c.classList.add("flipped"));
+
+      document.getElementById("praise-banner").textContent =
+        "👀 2초간 모든 카드를 보여드립니다! 위치를 눈으로 찰칵 찍어두세요!";
+      updateHUD();
+
+      setTimeout(() => {
+        unmatchedCards.forEach((c) => c.classList.remove("flipped"));
+        GameState.isPreviewing = false;
+        document.getElementById("praise-banner").textContent =
+          "✨ 자, 이제 기억을 떠올려 짝을 맞춰볼까요?";
+      }, 2000);
+    }
+
+    function updateHUD() {
+      const timeEl = document.getElementById("hud-time");
+      timeEl.textContent = GameState.timeLeft;
+      if (GameState.timeLeft <= 15) {
+        timeEl.classList.add("warning");
+      } else {
+        timeEl.classList.remove("warning");
+      }
+
+      const percent = Math.max(0, (GameState.timeLeft / GameState.timeLimit) * 100);
+      document.getElementById("timer-fill").style.width = percent + "%";
+
+      document.getElementById("hud-score").textContent = GameState.score;
+      document.getElementById("hud-pairs").textContent = `${GameState.matchedPairs}/${GameState.totalPairs}`;
+
+      const comboBadge = document.getElementById("hud-combo");
+      if (GameState.combo >= 2) {
+        comboBadge.textContent = `🔥 ${GameState.combo} COMBO!`;
+        comboBadge.classList.add("show");
+      } else {
+        comboBadge.classList.remove("show");
+      }
+
+      const hintBtn = document.getElementById("btn-hint");
+      hintBtn.textContent = `👀 미리보기 (${GameState.hintsLeft})`;
+      hintBtn.disabled = GameState.hintsLeft <= 0 || GameState.isPreviewing;
+    }
+
+    function startTimer() {
+      clearInterval(GameState.timerId);
+      GameState.timerId = setInterval(() => {
+        GameState.timeLeft -= 1;
+        updateHUD();
+
+        if (GameState.timeLeft <= 0) {
+          clearInterval(GameState.timerId);
+          finishGame(false);
+        }
+      }, 1000);
+    }
+
+    function finishGame(isCleared) {
+      const timeBonus = isCleared ? GameState.timeLeft * 10 : 0;
+      const finalScore = GameState.score + timeBonus;
+
+      if (finalScore > GameState.bestScore) {
+        GameState.bestScore = finalScore;
+        document.getElementById("start-best-score").textContent = GameState.bestScore + "점";
+      }
+
+      document.getElementById("res-base-score").textContent = GameState.baseScore + "점";
+      document.getElementById("res-combo-score").textContent = "+" + GameState.comboBonusTotal + "점";
+      document.getElementById("res-time-score").textContent = "+" + timeBonus + "점";
+      document.getElementById("res-total-score").textContent = finalScore + "점";
+
+      if (isCleared) {
+        SoundFX.clear();
+        // 화면 중앙에 화려한 축하 폭죽 여러 발 발사
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        ParticleSystem.burst(cx - 140, cy - 60, 35);
+        ParticleSystem.burst(cx + 140, cy - 60, 35);
+        setTimeout(() => ParticleSystem.burst(cx, cy - 100, 45), 250);
+
+        if (GameState.timeLeft >= 45) {
+          document.getElementById("result-stars").textContent = "⭐⭐⭐";
+          document.getElementById("result-title").textContent = "🏆 전설의 원소 마스터 탄생!";
+          document.getElementById("result-rank").textContent = "칭찬 배지: 빛의 속도를 가진 과학 천재";
+        } else {
+          document.getElementById("result-stars").textContent = "⭐⭐⭐";
+          document.getElementById("result-title").textContent = "🎉 모든 원소 짝맞춤 대성공!";
+          document.getElementById("result-rank").textContent = "칭찬 배지: 꼼꼼하고 정확한 원소 박사";
+        }
+        document.getElementById("result-message").textContent =
+          "정말 잘했어요! 제한시간 안에 원소 1번~20번의 기호와 특징을 모두 정확하게 연결했습니다.";
+      } else {
+        document.getElementById("result-stars").textContent = "⭐⭐";
+        document.getElementById("result-title").textContent = "⏰ 시간이 다 되었어요! 아까워요!";
+        document.getElementById("result-rank").textContent = "칭찬 배지: 포기하지 않는 성실한 과학자";
+        document.getElementById("result-message").textContent =
+          `총 ${GameState.matchedPairs}쌍의 원소를 맞혔어요! '미리보기 힌트'를 활용하면 다음엔 꼭 성공할 수 있어요!`;
+      }
+
+      showScreen("result");
+    }
+
+    /* ==========================================================================
+       7. 이벤트 바인딩
+       ========================================================================== */
+    function initEvents() {
+      // 난이도 선택 카드
+      const diffCards = document.querySelectorAll(".diff-card");
+      diffCards.forEach((card) => {
+        const selectAction = () => {
+          SoundFX.click();
+          diffCards.forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          GameState.mode = card.dataset.mode;
+        };
+        card.addEventListener("click", selectAction);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectAction();
+          }
+        });
+      });
+
+      // 버튼 이벤트
+      document.getElementById("btn-start-game").addEventListener("click", startNewGame);
+      document.getElementById("btn-play-again").addEventListener("click", startNewGame);
+
+      document.getElementById("btn-open-guide").addEventListener("click", () => {
+        SoundFX.click();
+        showScreen("guide");
+      });
+
+      document.getElementById("btn-close-guide").addEventListener("click", () => {
+        SoundFX.click();
+        showScreen("start");
+      });
+
+      document.getElementById("btn-quit-game").addEventListener("click", () => {
+        SoundFX.click();
+        clearInterval(GameState.timerId);
+        showScreen("start");
+      });
+
+      document.getElementById("btn-result-home").addEventListener("click", () => {
+        SoundFX.click();
+        showScreen("start");
+      });
+
+      document.getElementById("btn-hint").addEventListener("click", usePreviewHint);
+      document.getElementById("btn-sound-start").addEventListener("click", toggleSound);
+      document.getElementById("btn-sound-game").addEventListener("click", toggleSound);
+    }
+
+    // 페이지 로드 시 초기화
+    window.addEventListener("DOMContentLoaded", () => {
+      createStarryBackground();
+      ParticleSystem.init();
+      renderElementGuide();
+      initEvents();
+    });
+  </script>
+</body>
+</html>

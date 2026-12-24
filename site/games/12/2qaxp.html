@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>소화기관 대모험: 영양소의 여정 (중3 과학)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0f9ff;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        /* 게임 캔버스 컨테이너 */
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+        }
+        /* 버튼 입체 효과 */
+        .btn-3d {
+            transition: all 0.1s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+        }
+        /* 가상 패드 버튼 */
+        .dpad-btn {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(4px);
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.05s, background-color 0.1s;
+        }
+        .dpad-btn:active, .dpad-btn.active {
+            transform: scale(0.92);
+            background: #e0f2fe;
+            border-color: #0284c7;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-gradient-to-br from-sky-50 via-indigo-50 to-rose-50 text-slate-800">
+
+    <!-- 상단 헤더 / HUD -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-2 flex items-center justify-between shadow-sm z-20 shrink-0">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">🔬</span>
+            <div>
+                <h1 class="font-jua text-lg sm:text-xl text-indigo-700 leading-tight">소화기관 대모험</h1>
+                <p class="text-[11px] text-slate-500 hidden sm:block">중학교 3학년 과학 - 영양소의 소화와 흡수</p>
+            </div>
+        </div>
+
+        <!-- 인게임 상태 HUD (게임 중 표시) -->
+        <div id="hud-panel" class="hidden flex-1 max-w-2xl mx-2 sm:mx-6 flex items-center justify-between gap-2 bg-slate-100/80 px-3 py-1.5 rounded-xl border border-slate-200">
+            <!-- 현재 영양소 상태 -->
+            <div class="flex items-center gap-2">
+                <div id="hud-char-icon" class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm bg-amber-500">녹</div>
+                <div>
+                    <div class="text-[10px] text-slate-500 font-bold">현재 분자 상태</div>
+                    <div id="hud-stage-name" class="text-xs sm:text-sm font-bold text-slate-800">녹말 (다당류)</div>
+                </div>
+            </div>
+
+            <!-- 분해도 게이지 -->
+            <div class="flex-1 max-w-[160px] sm:max-w-[220px]">
+                <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                    <span class="text-indigo-600">소화 진행도</span>
+                    <span id="hud-progress-text">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-300 rounded-full overflow-hidden">
+                    <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 현재 기관 표시 -->
+            <div class="hidden md:block text-right">
+                <div class="text-[10px] text-slate-500 font-bold">현재 위치</div>
+                <div id="hud-organ-name" class="text-sm font-jua text-rose-600">1. 입 (구강)</div>
+            </div>
+        </div>
+
+        <!-- 우측 유틸 버튼 -->
+        <div class="flex items-center gap-2">
+            <button onclick="toggleEncyclopedia(true)" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1 transition">
+                <span>📖</span> <span class="hidden sm:inline">소화 효소 도감</span>
+            </button>
+            <button id="btn-home" onclick="returnToMenu()" class="hidden px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs sm:text-sm font-bold transition">
+                처음으로
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 relative overflow-hidden flex flex-col">
+
+        <!-- 1. 시작 및 설정 화면 (모달/오버레이 형태) -->
+        <div id="setup-screen" class="absolute inset-0 z-10 overflow-y-auto p-4 sm:p-6 flex flex-col items-center justify-start sm:justify-center bg-gradient-to-b from-sky-50/95 to-indigo-100/95 backdrop-blur-sm">
+            <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl border border-indigo-100 p-5 sm:p-8 my-auto">
+                <div class="text-center mb-6">
+                    <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold mb-2">중3 과학 시뮬레이션</span>
+                    <h2 class="font-jua text-2xl sm:text-4xl text-slate-800 mb-2">내 몸속 소화기관 탐험하기!</h2>
+                    <p class="text-xs sm:text-sm text-slate-600">영양소 캐릭터와 식사 상황을 선택하고, 소화 효소들을 만나 최종 영양소로 분해되어 보세요!</p>
+                </div>
+
+                <!-- Step 1: 영양소 캐릭터 선택 -->
+                <div class="mb-6">
+                    <h3 class="font-bold text-sm sm:text-base text-slate-700 mb-3 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">1</span>
+                        탐험할 영양소 캐릭터를 선택하세요
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <!-- 녹말 -->
+                        <div onclick="selectNutrient('starch')" id="card-starch" class="nutrient-card cursor-pointer rounded-2xl p-4 border-2 border-indigo-500 bg-amber-50/70 shadow-md transition relative">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-16 h-16 rounded-2xl bg-amber-100/90 border border-amber-300 flex items-center justify-center shadow-inner shrink-0 overflow-hidden">
+                                    <canvas id="preview-starch" width="64" height="64"></canvas>
+                                </div>
+                                <div>
+                                    <div class="font-jua text-lg text-amber-900">녹말이 (탄수화물)</div>
+                                    <div class="text-[11px] font-bold text-amber-700">포도당 기차놀이 고분자</div>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                <span class="font-bold text-amber-800">입(아밀레이스)</span>에서 쌍둥이 엿당으로, <span class="font-bold text-amber-800">소장</span>에서 앙증맞은 <span class="underline decoration-amber-500 font-bold">포도당</span>이 됩니다.
+                            </p>
+                        </div>
+
+                        <!-- 단백질 -->
+                        <div onclick="selectNutrient('protein')" id="card-protein" class="nutrient-card cursor-pointer rounded-2xl p-4 border-2 border-slate-200 hover:border-rose-300 bg-white transition relative">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-16 h-16 rounded-2xl bg-rose-100/90 border border-rose-300 flex items-center justify-center shadow-inner shrink-0 overflow-hidden">
+                                    <canvas id="preview-protein" width="64" height="64"></canvas>
+                                </div>
+                                <div>
+                                    <div class="font-jua text-lg text-rose-900">단백이 (단백질)</div>
+                                    <div class="text-[11px] font-bold text-rose-700">알록달록 구슬 애벌레 구조</div>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                <span class="font-bold text-rose-800">위(펩신+염산)</span>에서 미니 애벌레로, <span class="font-bold text-rose-800">소장(트립신 등)</span>에서 젤리빈 <span class="underline decoration-rose-500 font-bold">아미노산</span>이 됩니다.
+                            </p>
+                        </div>
+
+                        <!-- 지방 -->
+                        <div onclick="selectNutrient('fat')" id="card-fat" class="nutrient-card cursor-pointer rounded-2xl p-4 border-2 border-slate-200 hover:border-emerald-300 bg-white transition relative">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-16 h-16 rounded-2xl bg-yellow-100/90 border border-yellow-300 flex items-center justify-center shadow-inner shrink-0 overflow-hidden">
+                                    <canvas id="preview-fat" width="64" height="64"></canvas>
+                                </div>
+                                <div>
+                                    <div class="font-jua text-lg text-yellow-900">지방이 (지방)</div>
+                                    <div class="text-[11px] font-bold text-yellow-700">말랑말랑 노란 푸딩 방울</div>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                입과 위를 지나 <span class="font-bold text-yellow-800">소장</span>에서 <span class="font-bold text-emerald-700">쓸개즙</span>의 도움과 <span class="font-bold text-yellow-800">라이페이스</span>에 의해 분해됩니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: 시뮬레이션 상황 선택 -->
+                <div class="mb-6">
+                    <h3 class="font-bold text-sm sm:text-base text-slate-700 mb-3 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">2</span>
+                        시뮬레이션 상황(조건)을 선택하세요
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div onclick="selectScenario('normal')" id="scen-normal" class="scenario-card cursor-pointer p-3.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/60 transition flex items-start gap-3">
+                            <span class="text-xl mt-0.5">😊</span>
+                            <div>
+                                <div class="font-bold text-sm text-indigo-900">상황 1: 정상적인 식사 (표준 소화)</div>
+                                <div class="text-xs text-slate-600 mt-0.5">꼭꼭 씹어 먹고 모든 소화기관과 소화 효소가 정상적으로 분비됩니다.</div>
+                            </div>
+                        </div>
+
+                        <div onclick="selectScenario('fast')" id="scen-fast" class="scenario-card cursor-pointer p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 bg-white transition flex items-start gap-3">
+                            <span class="text-xl mt-0.5">⚡</span>
+                            <div>
+                                <div class="font-bold text-sm text-slate-800">상황 2: 급하게 밥 먹기 (씹기 부족)</div>
+                                <div class="text-xs text-slate-600 mt-0.5">입에서의 저작 운동과 아밀레이스 접촉 시간이 부족해 소장의 부담이 커집니다!</div>
+                            </div>
+                        </div>
+
+                        <div onclick="selectScenario('stomach_weak')" id="scen-stomach_weak" class="scenario-card cursor-pointer p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 bg-white transition flex items-start gap-3">
+                            <span class="text-xl mt-0.5">🤢</span>
+                            <div>
+                                <div class="font-bold text-sm text-slate-800">상황 3: 과식 및 위장 기능 저하</div>
+                                <div class="text-xs text-slate-600 mt-0.5">위의 연동 운동이 둔해지고 위액(펩신/염산) 분비가 불규칙해집니다.</div>
+                            </div>
+                        </div>
+
+                        <div onclick="selectScenario('bile_low')" id="scen-bile_low" class="scenario-card cursor-pointer p-3.5 rounded-xl border-2 border-slate-200 hover:border-indigo-300 bg-white transition flex items-start gap-3">
+                            <span class="text-xl mt-0.5">🫧</span>
+                            <div>
+                                <div class="font-bold text-sm text-slate-800">상황 4: 쓸개즙 분비 부족 & 기름진 식사</div>
+                                <div class="text-xs text-slate-600 mt-0.5">쓸개즙이 부족해 지방의 유화 작용이 느려지고 라이페이스 효율이 감소합니다.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 시작 버튼 -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-100">
+                    <div class="text-xs text-slate-500 flex items-center gap-2">
+                        <span class="px-2 py-1 bg-slate-100 rounded font-mono font-bold text-slate-700">방향키 / WASD</span>
+                        <span>또는 화면 터치 패드로 직접 이동하세요!</span>
+                    </div>
+                    <button onclick="startGame()" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-jua text-lg rounded-2xl btn-3d flex items-center justify-center gap-2">
+                        <span>🚀 소화기관 탐험 시작!</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 실제 게임 플레이 영역 -->
+        <div id="play-screen" class="hidden flex-1 flex flex-col lg:flex-row p-2 sm:p-4 gap-3 overflow-hidden">
+            
+            <!-- 좌측/메인: 게임 캔버스 & 상단 교육 배너 -->
+            <div class="flex-1 flex flex-col relative min-h-0 bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                
+                <!-- 기관 진입 및 과학 팁 알림 바 -->
+                <div id="science-banner" class="bg-gradient-to-r from-indigo-600 to-sky-600 text-white px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span id="banner-icon" class="text-2xl shrink-0">👄</span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span id="banner-title" class="font-jua text-base sm:text-lg truncate">1단계: 입 (구강)</span>
+                                <span id="banner-badge" class="px-2 py-0.5 bg-white/20 rounded-full text-[10px] font-bold shrink-0">기계적 + 화학적 소화</span>
+                            </div>
+                            <p id="banner-desc" class="text-xs text-sky-100 truncate">치아로 음식물을 잘게 부수고, 침 속의 아밀레이스가 녹말을 엿당으로 분해합니다.</p>
+                        </div>
+                    </div>
+                    <!-- 실시간 상황 변경 드롭다운 -->
+                    <select id="ingame-scenario-select" onchange="changeScenarioIngame(this.value)" class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold rounded-lg px-2 py-1.5 border border-white/30 outline-none cursor-pointer shrink-0">
+                        <option value="normal" class="text-slate-800">상황: 정상 식사</option>
+                        <option value="fast" class="text-slate-800">상황: 급하게 먹기</option>
+                        <option value="stomach_weak" class="text-slate-800">상황: 위장 기능 저하</option>
+                        <option value="bile_low" class="text-slate-800">상황: 쓸개즙 부족</option>
+                    </select>
+                </div>
+
+                <!-- 캔버스 래퍼 -->
+                <div id="canvas-wrapper" class="flex-1 relative w-full h-full bg-rose-50 overflow-hidden">
+                    <canvas id="game-canvas"></canvas>
+
+                    <!-- 말풍선 / 기질 특이성 피드백 오버레이 -->
+                    <div id="toast-feedback" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg opacity-0 transition-opacity duration-300 flex items-center gap-2 z-10 whitespace-nowrap">
+                        <span id="toast-icon">💡</span>
+                        <span id="toast-text">아밀레이스는 녹말만 분해할 수 있어요!</span>
+                    </div>
+
+                    <!-- 다음 기관 이동 게이트 안내 -->
+                    <div id="gate-indicator" class="hidden pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 bg-emerald-600/95 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg animate-bounce flex flex-col items-center">
+                        <span>다음 기관으로!</span>
+                        <span class="text-lg">➡️</span>
+                    </div>
+
+                    <!-- 모바일/마우스용 가상 방향키 (우측 하단/좌측 하단) -->
+                    <div class="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-10 grid grid-cols-3 gap-1.5 w-32 h-32 sm:w-36 sm:h-36 opacity-85 hover:opacity-100">
+                        <div></div>
+                        <button id="btn-up" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-slate-700">▲</button>
+                        <div></div>
+                        <button id="btn-left" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-slate-700">◀</button>
+                        <div class="bg-slate-200/50 rounded-xl flex items-center justify-center text-[10px] font-bold text-slate-500">이동</div>
+                        <button id="btn-right" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-slate-700">▶</button>
+                        <div></div>
+                        <button id="btn-down" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-slate-700">▼</button>
+                        <div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측 사이드 패널: 소화기관 미니맵 & 과학 노트 -->
+            <aside class="w-full lg:w-80 bg-white rounded-2xl shadow-md border border-slate-200 p-3.5 flex flex-col justify-between gap-3 shrink-0 max-h-[34vh] lg:max-h-full overflow-y-auto">
+                <div>
+                    <h3 class="font-jua text-base text-slate-800 mb-2 flex items-center justify-between">
+                        <span>🗺️ 소화기관 이동 경로</span>
+                        <span id="scenario-badge" class="text-[11px] font-sans px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-md font-bold">정상 식사</span>
+                    </h3>
+                    
+                    <!-- 기관 스텝 진행바 -->
+                    <div class="grid grid-cols-5 lg:grid-cols-1 gap-1.5 mb-3" id="organ-steps">
+                        <div id="step-0" class="organ-step p-2 rounded-xl border border-indigo-400 bg-indigo-50 flex items-center gap-2">
+                            <span class="text-base">👄</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-indigo-900 truncate">1. 입</div>
+                                <div class="text-[10px] text-indigo-600 hidden lg:block truncate">침(아밀레이스) 분비</div>
+                            </div>
+                        </div>
+                        <div id="step-1" class="organ-step p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2 opacity-60">
+                            <span class="text-base">🧣</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-700 truncate">2. 식도</div>
+                                <div class="text-[10px] text-slate-500 hidden lg:block truncate">꿈틀운동(연동 운동)</div>
+                            </div>
+                        </div>
+                        <div id="step-2" class="organ-step p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2 opacity-60">
+                            <span class="text-base">🫃</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-700 truncate">3. 위</div>
+                                <div class="text-[10px] text-slate-500 hidden lg:block truncate">위액(펩신 + 염산)</div>
+                            </div>
+                        </div>
+                        <div id="step-3" class="organ-step p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2 opacity-60">
+                            <span class="text-base">🌀</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-700 truncate">4. 소장</div>
+                                <div class="text-[10px] text-slate-500 hidden lg:block truncate">쓸개즙·이자액·장액</div>
+                            </div>
+                        </div>
+                        <div id="step-4" class="organ-step p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2 opacity-60">
+                            <span class="text-base">✨</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-700 truncate">5. 융털 흡수</div>
+                                <div class="text-[10px] text-slate-500 hidden lg:block truncate">모세혈관 / 암죽관</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 현재 기관 학습 노트 -->
+                    <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3">
+                        <div class="text-xs font-bold text-amber-900 mb-1 flex items-center gap-1">
+                            <span>📌</span> <span id="note-title">핵심 과학 원리</span>
+                        </div>
+                        <p id="note-content" class="text-xs text-slate-700 leading-relaxed">
+                            소화 효소는 특정 영양소에만 작용하는 <strong>기질 특이성</strong>을 가집니다. 내 캐릭터를 분해할 수 있는 효소를 찾아 접촉하세요!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 현재 목표 안내 -->
+                <div class="bg-slate-800 text-white rounded-xl p-3 text-xs">
+                    <div class="text-slate-400 font-bold mb-1">🎯 현재 미션</div>
+                    <div id="mission-text" class="font-medium text-emerald-300 leading-snug">
+                        입에서 아밀레이스 효소와 만나 엿당으로 1차 분해된 후 오른쪽 식도 입구로 이동하세요!
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- 3. 클리어 및 학습 결과 리포트 모달 -->
+        <div id="result-modal" class="hidden fixed inset-0 z-30 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white max-w-2xl w-full rounded-3xl shadow-2xl border border-indigo-100 p-6 sm:p-8 my-auto">
+                <div class="text-center mb-5">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 text-3xl mb-2 animate-bounce">🎉</div>
+                    <h2 class="font-jua text-2xl sm:text-3xl text-slate-800">소화 및 융털 흡수 완료!</h2>
+                    <p id="result-subtitle" class="text-xs sm:text-sm text-slate-600 mt-1">녹말이 최종 산물인 포도당으로 분해되어 소장 융털의 모세혈관으로 흡수되었습니다.</p>
+                </div>
+
+                <!-- 요약 카드 -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 mb-5 space-y-2.5 text-xs sm:text-sm">
+                    <div class="flex justify-between border-b border-slate-200 pb-2">
+                        <span class="text-slate-500 font-bold">탐험한 영양소</span>
+                        <span id="rep-nutrient" class="font-bold text-indigo-700">녹말 (탄수화물)</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-200 pb-2">
+                        <span class="text-slate-500 font-bold">적용된 식사 상황</span>
+                        <span id="rep-scenario" class="font-bold text-slate-800">정상적인 식사</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-200 pb-2">
+                        <span class="text-slate-500 font-bold">작용한 핵심 소화액/효소</span>
+                        <span id="rep-enzymes" class="font-bold text-rose-600 text-right">침(아밀레이스) → 이자액(아밀레이스) → 탄수화물 소화 효소</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500 font-bold">최종 분해 산물 & 흡수 경로</span>
+                        <span id="rep-absorption" class="font-bold text-emerald-700 text-right">포도당 → 융털의 모세혈관</span>
+                    </div>
+                </div>
+
+                <!-- 확인 퀴즈 1문제 -->
+                <div class="bg-indigo-50/80 rounded-2xl p-4 border border-indigo-200 mb-6">
+                    <div class="text-xs font-bold text-indigo-700 mb-1">📝 중3 과학 확인 퀴즈</div>
+                    <p id="quiz-question" class="text-sm font-bold text-slate-800 mb-3">Q. 다음 중 쓸개즙에 대한 설명으로 옳은 것은?</p>
+                    <div id="quiz-options" class="grid grid-cols-1 gap-2">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                    <div id="quiz-feedback" class="hidden mt-2.5 text-xs font-bold p-2.5 rounded-xl"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                    <button onclick="returnToMenu()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-jua rounded-xl btn-3d">
+                        다른 영양소/상황 도전하기
+                    </button>
+                    <button onclick="restartSame()" class="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua rounded-xl">
+                        같은 조건 다시 플레이
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 소화 효소 도감 모달 -->
+        <div id="encyclopedia-modal" class="hidden fixed inset-0 z-40 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white max-w-2xl w-full rounded-3xl shadow-2xl p-6 max-h-[85vh] flex flex-col">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="font-jua text-xl text-indigo-800 flex items-center gap-2">
+                        <span>📖</span> 중3 과학 핵심: 소화액과 소화 효소 도감
+                    </h3>
+                    <button onclick="toggleEncyclopedia(false)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-bold text-slate-600">✕</button>
+                </div>
+                <div class="overflow-y-auto py-4 space-y-3 text-xs sm:text-sm">
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                        <div class="font-bold text-amber-900 text-base mb-1">1. 입 (침샘 → 침)</div>
+                        <p class="text-slate-700">• <strong>아밀레이스</strong>: 녹말을 중간 산물인 <strong>엿당</strong>으로 분해합니다. (단백질, 지방은 분해 못함)</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                        <div class="font-bold text-rose-900 text-base mb-1">2. 위 (위샘 → 위액)</div>
+                        <p class="text-slate-700">• <strong>펩신</strong>: 단백질을 중간 산물(폴리펩타이드)로 분해합니다.<br>• <strong>염산</strong>: 소화 효소는 아니지만 펩신의 작용을 돕고 음식물 속 세균을 제거(살균)합니다.</p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="font-bold text-emerald-900 text-base mb-1">3. 소장 (쓸개즙 + 이자액 + 장액)</div>
+                        <p class="text-slate-700 space-y-1">
+                            • <strong>쓸개즙</strong> (간에서 생성, 쓸개 저장): <span class="text-rose-600 font-bold">소화 효소가 없음!</span> 지방을 작은 알갱이로 유화시켜 라이페이스의 작용을 돕습니다.<br>
+                            • <strong>이자액</strong>: 3대 영양소 소화 효소가 모두 들어있습니다! (<strong>아밀레이스</strong>-녹말 분해, <strong>트립신</strong>-단백질 분해, <strong>라이페이스</strong>-지방을 지방산+모노글리세리드로 분해)<br>
+                            • <strong>장샘의 소화 효소</strong>: 엿당 → <strong>포도당</strong>, 중간 단백질 → <strong>아미노산</strong>으로 최종 분해합니다.
+                        </p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+                        <div class="font-bold text-sky-900 text-base mb-1">4. 소장 융털에서의 흡수</div>
+                        <p class="text-slate-700">
+                            • <strong>모세혈관</strong>: 수용성 영양소 (포도당, 아미노산, 무기염류, 수용성 비타민)<br>
+                            • <strong>암죽관</strong>: 지용성 영양소 (지방산과 모노글리세리드, 지용성 비타민)
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * 중학교 3학년 과학: 영양소의 소화와 흡수 시뮬레이터
+         * - 캔버스 기반 인터랙티브 2D 게임 엔진
+         * - Web Audio API를 활용한 효과음 내장 (외부 파일 불필요)
+         */
+
+        // --- 사운드 효과 (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type = 'sine', duration = 0.15, vol = 0.1) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playSound(event) {
+            if (event === 'digest') {
+                playTone(523.25, 'triangle', 0.12, 0.15);
+                setTimeout(() => playTone(659.25, 'triangle', 0.18, 0.15), 80);
+            } else if (event === 'wrong') {
+                playTone(190, 'sawtooth', 0.2, 0.08);
+            } else if (event === 'stage') {
+                playTone(440, 'sine', 0.12, 0.15);
+                setTimeout(() => playTone(554.37, 'sine', 0.12, 0.15), 100);
+                setTimeout(() => playTone(659.25, 'sine', 0.25, 0.15), 200);
+            } else if (event === 'clear') {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => playTone(f, 'triangle', 0.25, 0.15), i * 110);
+                });
+            }
+        }
+
+        // --- 과학 교육 데이터 정의 ---
+        const NUTRIENT_DATA = {
+            starch: {
+                id: 'starch',
+                name: '녹말 (탄수화물)',
+                shortName: '녹말',
+                color: '#f59e0b',
+                subColor: '#fef3c7',
+                stages: [
+                    { name: '녹말 (다당류)', desc: '포도당 수백 개가 길게 사슬처럼 연결된 큰 분자입니다.', size: 32 },
+                    { name: '엿당 (이당류)', desc: '아밀레이스에 의해 포도당 2개 단위로 1차 분해되었습니다!', size: 24 },
+                    { name: '포도당 (단당류)', desc: '소장 효소에 의해 최종 분해 완료! 이제 흡수될 수 있어요.', size: 16 }
+                ],
+                enzymesSummary: '침(아밀레이스) → 이자액(아밀레이스) → 탄수화물 소화 효소',
+                absorptionSummary: '포도당 → 소장 융털의 모세혈관',
+                quiz: {
+                    q: 'Q. 녹말이 입과 소장을 거치면서 최종적으로 분해되어 소장 융털로 흡수되는 영양소는 무엇인가요?',
+                    options: ['아미노산', '포도당', '지방산과 모노글리세리드', '엿당'],
+                    answer: 1,
+                    explanation: '녹말은 입과 이자액의 아밀레이스에 의해 엿당이 된 후, 소장의 탄수화물 소화 효소에 의해 최종적으로 포도당으로 분해되어 모세혈관으로 흡수됩니다.'
+                }
+            },
+            protein: {
+                id: 'protein',
+                name: '단백질',
+                shortName: '단백질',
+                color: '#e11d48',
+                subColor: '#ffe4e6',
+                stages: [
+                    { name: '단백질 (고분자)', desc: '다양한 아미노산이 복잡하게 꼬여 있는 큰 분자입니다.', size: 32 },
+                    { name: '중간 단백질 (폴리펩타이드)', desc: '위액의 펩신과 이자액의 트립신에 의해 작게 끊어졌습니다!', size: 24 },
+                    { name: '아미노산 (최종 산물)', desc: '소장 단백질 소화 효소에 의해 아미노산으로 최종 분해 완료!', size: 16 }
+                ],
+                enzymesSummary: '위액(펩신+염산) → 이자액(트립신) → 단백질 소화 효소',
+                absorptionSummary: '아미노산 → 소장 융털의 모세혈관',
+                quiz: {
+                    q: 'Q. 위에서 분비되는 위액 속 염산의 역할로 가장 옳은 것은 무엇인가요?',
+                    options: ['지방을 유화시킨다', '녹말을 엿당으로 직접 분해한다', '펩신의 작용을 돕고 살균 작용을 한다', '단백질을 아미노산으로 최종 분해한다'],
+                    answer: 2,
+                    explanation: '염산은 소화 효소는 아니지만, 위 내부를 산성으로 만들어 펩신이 활발히 작용하도록 돕고 음식물 속 세균을 죽이는 살균 작용을 합니다.'
+                }
+            },
+            fat: {
+                id: 'fat',
+                name: '지방',
+                shortName: '지방',
+                color: '#eab308',
+                subColor: '#fef9c3',
+                stages: [
+                    { name: '큰 지방 덩어리', desc: '물에 잘 섞이지 않아 효소가 접근하기 어려운 큰 지방 덩어리입니다.', size: 34 },
+                    { name: '유화된 작은 지방 방울', desc: '쓸개즙의 도움으로 잘게 쪼개져 라이페이스가 작용하기 쉬워졌습니다!', size: 25 },
+                    { name: '지방산 + 모노글리세리드', desc: '라이페이스에 의해 최종 분해 완료! 암죽관으로 흡수될 준비 끝!', size: 17 }
+                ],
+                enzymesSummary: '쓸개즙(유화 작용 도움) + 이자액(라이페이스)',
+                absorptionSummary: '지방산과 모노글리세리드 → 소장 융털의 암죽관',
+                quiz: {
+                    q: 'Q. 지방의 소화를 돕는 "쓸개즙"에 대한 설명으로 옳은 것은 무엇인가요?',
+                    options: ['소화 효소인 라이페이스가 들어 있다', '이자에서 만들어져 쓸개에 저장된다', '소화 효소는 없지만 지방을 유화시켜 소화를 돕는다', '위에서 분비되어 단백질을 분해한다'],
+                    answer: 2,
+                    explanation: '쓸개즙은 간에서 생성되어 쓸개에 저장되었다가 십이지장으로 분비됩니다. 소화 효소는 없지만 지방을 작은 알갱이로 유화시켜 라이페이스의 작용을 돕습니다.'
+                }
+            }
+        };
+
+        const SCENARIO_DATA = {
+            normal: {
+                id: 'normal',
+                name: '정상적인 식사',
+                speedMult: 1.0,
+                enzymeCountMult: 1.0,
+                bileActive: true,
+                stomachAcidActive: true,
+                desc: '모든 소화기관과 효소가 정상적으로 작동합니다.'
+            },
+            fast: {
+                id: 'fast',
+                name: '급하게 밥 먹기',
+                speedMult: 1.35,
+                enzymeCountMult: 0.65,
+                bileActive: true,
+                stomachAcidActive: true,
+                desc: '입에서 충분히 씹지 않아 덩어리가 크고 아밀레이스 접촉이 부족합니다!'
+            },
+            stomach_weak: {
+                id: 'stomach_weak',
+                name: '위장 기능 저하',
+                speedMult: 0.8,
+                enzymeCountMult: 0.6,
+                bileActive: true,
+                stomachAcidActive: false,
+                desc: '위 연동 운동이 느리고 염산/펩신 분비가 적어 위 소화가 더딥니다.'
+            },
+            bile_low: {
+                id: 'bile_low',
+                name: '쓸개즙 분비 부족',
+                speedMult: 1.0,
+                enzymeCountMult: 0.7,
+                bileActive: false,
+                stomachAcidActive: true,
+                desc: '쓸개즙이 부족해 지방의 유화 작용이 일어나기 어렵습니다!'
+            }
+        };
+
+        const ORGAN_STAGES = [
+            {
+                id: 0,
+                name: '1. 입 (구강)',
+                icon: '👄',
+                badge: '기계적 + 화학적 소화',
+                bgTop: '#fda4af',
+                bgBottom: '#fecdd3',
+                wallColor: '#e11d48',
+                desc: '치아의 저작 운동으로 음식물을 부수고, 침 속 아밀레이스가 녹말을 엿당으로 분해합니다.',
+                note: '침에는 "아밀레이스"만 들어있어 녹말만 분해됩니다. 단백질과 지방은 화학적 소화 없이 통과합니다.'
+            },
+            {
+                id: 1,
+                name: '2. 식도',
+                icon: '🧣',
+                badge: '물리적 이동 (꿈틀운동)',
+                bgTop: '#f9a8d4',
+                bgBottom: '#fbcfe8',
+                wallColor: '#db2777',
+                desc: '식도 벽의 근육이 수축과 이완을 반복하는 꿈틀운동(연동 운동)으로 음식물을 위로 보냅니다.',
+                note: '식도에서는 소화 효소가 분비되지 않으며, 음식물을 위까지 안전하게 운반하는 통로 역할을 합니다.'
+            },
+            {
+                id: 2,
+                name: '3. 위',
+                icon: '🫃',
+                badge: '단백질 소화 시작',
+                bgTop: '#fdba74',
+                bgBottom: '#fed7aa',
+                wallColor: '#ea580c',
+                desc: '위샘에서 분비된 위액 속 펩신이 염산의 도움을 받아 단백질을 중간 단계로 분해합니다.',
+                note: '강한 산성(염산) 환경 때문에 입에서 내려온 아밀레이스는 기능을 잃고, 오직 단백질만 소화됩니다.'
+            },
+            {
+                id: 3,
+                name: '4. 소장 (십이지장~소장)',
+                icon: '🌀',
+                badge: '3대 영양소 최종 소화',
+                bgTop: '#fde047',
+                bgBottom: '#fef08a',
+                wallColor: '#ca8a04',
+                desc: '쓸개즙, 이자액(아밀레이스·트립신·라이페이스), 장액의 효소가 총출동하여 최종 분해합니다!',
+                note: '소장은 길고 주름이 많으며, 3대 영양소가 모두 최종 산물(포도당, 아미노산, 지방산+모노글리세리드)로 분해되는 핵심 기관입니다.'
+            },
+            {
+                id: 4,
+                name: '5. 소장 내벽 융털 (흡수)',
+                icon: '✨',
+                badge: '영양소 흡수 완료 구역',
+                bgTop: '#86efac',
+                bgBottom: '#bbf7d0',
+                wallColor: '#16a34a',
+                desc: '소화가 완료된 작은 영양소들이 소장 내벽의 수많은 융털(모세혈관·암죽관)로 흡수됩니다!',
+                note: '포도당과 아미노산은 융털의 모세혈관으로, 지방산과 모노글리세리드는 암죽관으로 흡수되어 온몸으로 운반됩니다.'
+            }
+        ];
+
+        // --- 게임 전역 상태 ---
+        let selectedNutrient = 'starch';
+        let selectedScenario = 'normal';
+        let gameRunning = false;
+        let animationFrameId = null;
+
+        let currentOrganIdx = 0;
+        let digestionProgress = 0; // 0 ~ 100
+        let currentMoleStage = 0;  // 0: 초기, 1: 중간, 2: 최종
+        let toastTimeout = null;
+
+        // 플레이어 객체
+        const player = {
+            x: 100,
+            y: 200,
+            vx: 0,
+            vy: 0,
+            radius: 28,
+            speed: 4.5,
+            wobble: 0,
+            blinkTimer: 0,
+            isBlinking: false,
+            happyTimer: 0,
+            squash: 0,
+            emulsified: false // 지방 유화 여부
+        };
+
+        // 엔티티 목록 (효소, 치아, 연동운동 파동, 융털 등)
+        let entities = [];
+        let particles = [];
+        let waveOffset = 0;
+        let previewAnimId = null;
+        let previewTime = 0;
+
+        // 키 입력 상태
+        const keys = { up: false, down: false, left: false, right: false };
+
+        // --- UI 선택 핸들러 ---
+        function selectNutrient(type) {
+            selectedNutrient = type;
+            document.querySelectorAll('.nutrient-card').forEach(el => {
+                el.classList.remove('border-indigo-500', 'bg-amber-50/70', 'bg-rose-50/70', 'bg-yellow-50/70', 'shadow-md');
+                el.classList.add('border-slate-200', 'bg-white');
+            });
+            const activeCard = document.getElementById(`card-${type}`);
+            activeCard.classList.remove('border-slate-200', 'bg-white');
+            activeCard.classList.add('border-indigo-500', 'shadow-md');
+            if (type === 'starch') activeCard.classList.add('bg-amber-50/70');
+            if (type === 'protein') activeCard.classList.add('bg-rose-50/70');
+            if (type === 'fat') activeCard.classList.add('bg-yellow-50/70');
+        }
+
+        function selectScenario(scen) {
+            selectedScenario = scen;
+            document.querySelectorAll('.scenario-card').forEach(el => {
+                el.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+                el.classList.add('border-slate-200', 'bg-white');
+            });
+            const activeScen = document.getElementById(`scen-${scen}`);
+            activeScen.classList.remove('border-slate-200', 'bg-white');
+            activeScen.classList.add('border-indigo-500', 'bg-indigo-50/60');
+        }
+
+        function toggleEncyclopedia(show) {
+            const modal = document.getElementById('encyclopedia-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function showToast(icon, text) {
+            const toast = document.getElementById('toast-feedback');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-text').textContent = text;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        // --- 게임 시작 및 초기화 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper) return;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            // 플레이어가 화면 밖으로 나가지 않도록 보정
+            player.y = Math.min(Math.max(player.y, 60), canvas.height - 60);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function startGame() {
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('play-screen').classList.remove('hidden');
+            document.getElementById('hud-panel').classList.remove('hidden');
+            document.getElementById('btn-home').classList.remove('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+
+            document.getElementById('ingame-scenario-select').value = selectedScenario;
+
+            // 상태 초기화
+            currentOrganIdx = 0;
+            digestionProgress = 0;
+            currentMoleStage = 0;
+            player.emulsified = false;
+            particles = [];
+
+            resizeCanvas();
+            setupOrganStage(0);
+            updateHUD();
+
+            if (previewAnimId) cancelAnimationFrame(previewAnimId);
+            gameRunning = true;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop();
+        }
+
+        function returnToMenu() {
+            gameRunning = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            document.getElementById('setup-screen').classList.remove('hidden');
+            document.getElementById('play-screen').classList.add('hidden');
+            document.getElementById('hud-panel').classList.add('hidden');
+            document.getElementById('btn-home').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            startPreviewLoop();
+        }
+
+        function restartSame() {
+            startGame();
+        }
+
+        function changeScenarioIngame(newScen) {
+            selectedScenario = newScen;
+            document.getElementById('scenario-badge').textContent = SCENARIO_DATA[selectedScenario].name;
+            showToast('🔄', `상황 변경: ${SCENARIO_DATA[selectedScenario].name}`);
+            setupOrganStage(currentOrganIdx, true);
+        }
+
+        // --- 각 소화기관 스테이지 구성 ---
+        function setupOrganStage(organIdx, keepPosition = false) {
+            currentOrganIdx = organIdx;
+            const stage = ORGAN_STAGES[organIdx];
+            const scen = SCENARIO_DATA[selectedScenario];
+
+            if (!keepPosition) {
+                player.x = 75;
+                player.y = canvas.height / 2;
+            }
+
+            // UI 배너 & 사이드바 업데이트
+            document.getElementById('banner-icon').textContent = stage.icon;
+            document.getElementById('banner-title').textContent = stage.name;
+            document.getElementById('banner-badge').textContent = stage.badge;
+            document.getElementById('banner-desc').textContent = stage.desc;
+            document.getElementById('hud-organ-name').textContent = stage.name;
+            document.getElementById('note-content').textContent = stage.note;
+            document.getElementById('scenario-badge').textContent = scen.name;
+
+            // 미니맵 스텝 강조
+            for (let i = 0; i < 5; i++) {
+                const stepEl = document.getElementById(`step-${i}`);
+                if (i === organIdx) {
+                    stepEl.className = 'organ-step p-2 rounded-xl border-2 border-indigo-500 bg-indigo-50 flex items-center gap-2 shadow-sm';
+                } else if (i < organIdx) {
+                    stepEl.className = 'organ-step p-2 rounded-xl border border-emerald-300 bg-emerald-50/70 flex items-center gap-2 opacity-85';
+                } else {
+                    stepEl.className = 'organ-step p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2 opacity-50';
+                }
+            }
+
+            updateMissionText();
+
+            // 스테이지별 엔티티(효소, 장애물, 흡수 기관) 스폰
+            entities = [];
+            const w = canvas.width;
+            const h = canvas.height;
+            const countMult = scen.enzymeCountMult;
+
+            if (organIdx === 0) {
+                // [1. 입] 치아(저작 운동) + 아밀레이스 효소
+                const teethCount = selectedScenario === 'fast' ? 2 : 4;
+                for (let i = 0; i < teethCount; i++) {
+                    entities.push({
+                        type: 'tooth',
+                        x: w * 0.28 + i * (w * 0.16),
+                        y: i % 2 === 0 ? 55 : h - 55,
+                        isTop: i % 2 === 0,
+                        phase: i * 1.5,
+                        label: '치아 (저작)'
+                    });
+                }
+                const amyCount = Math.max(3, Math.round(6 * countMult));
+                for (let i = 0; i < amyCount; i++) {
+                    spawnEnzyme('amylase', '아밀레이스', '#f59e0b', 'starch');
+                }
+            } else if (organIdx === 1) {
+                // [2. 식도] 꿈틀운동(연동 운동) 링
+                for (let i = 0; i < 4; i++) {
+                    entities.push({
+                        type: 'peristalsis',
+                        x: w * 0.25 + i * (w * 0.18),
+                        phase: i * 1.2
+                    });
+                }
+            } else if (organIdx === 2) {
+                // [3. 위] 위액: 펩신 + 염산
+                const pepsinCount = Math.max(3, Math.round(6 * countMult));
+                for (let i = 0; i < pepsinCount; i++) {
+                    spawnEnzyme('pepsin', '펩신', '#e11d48', 'protein');
+                }
+                if (scen.stomachAcidActive) {
+                    for (let i = 0; i < 4; i++) {
+                        spawnEnzyme('hcl', '염산(HCl)', '#fb923c', 'helper_hcl');
+                    }
+                }
+            } else if (organIdx === 3) {
+                // [4. 소장] 쓸개즙 + 이자액(아밀레이스, 트립신, 라이페이스) + 장액 효소
+                if (scen.bileActive) {
+                    for (let i = 0; i < 4; i++) {
+                        spawnEnzyme('bile', '쓸개즙', '#10b981', 'helper_bile');
+                    }
+                } else {
+                    // 쓸개즙 부족 시 1개만 느리게 등장
+                    spawnEnzyme('bile', '쓸개즙(부족)', '#6ee7b7', 'helper_bile');
+                }
+
+                // 이자액 & 장액 효소들
+                const baseCount = Math.max(3, Math.round(5 * countMult));
+                for (let i = 0; i < baseCount; i++) {
+                    spawnEnzyme('amylase_small', '아밀레이스/장액', '#f59e0b', 'starch');
+                    spawnEnzyme('trypsin', '트립신/장액', '#e11d48', 'protein');
+                    spawnEnzyme('lipase', '라이페이스', '#eab308', 'fat');
+                }
+            } else if (organIdx === 4) {
+                // [5. 소장 내벽 융털] 모세혈관 & 암죽관
+                entities.push({
+                    type: 'villus',
+                    subType: 'capillary',
+                    x: w - 130,
+                    y: h * 0.3,
+                    radius: 52,
+                    color: '#ef4444',
+                    label: '융털 (모세혈관)',
+                    subLabel: '포도당·아미노산 흡수'
+                });
+                entities.push({
+                    type: 'villus',
+                    subType: 'lacteal',
+                    x: w - 130,
+                    y: h * 0.72,
+                    radius: 52,
+                    color: '#eab308',
+                    label: '융털 (암죽관)',
+                    subLabel: '지방산·모노글리세리드 흡수'
+                });
+            }
+        }
+
+        function spawnEnzyme(id, label, color, targetNutrient) {
+            const margin = 75;
+            entities.push({
+                type: 'enzyme',
+                id: id,
+                label: label,
+                color: color,
+                target: targetNutrient,
+                x: margin + 80 + Math.random() * (canvas.width - margin * 2 - 120),
+                y: margin + Math.random() * (canvas.height - margin * 2),
+                vx: (Math.random() - 0.5) * 2.2,
+                vy: (Math.random() - 0.5) * 2.2,
+                radius: 21,
+                consumed: false
+            });
+        }
+
+        function updateMissionText() {
+            const mEl = document.getElementById('mission-text');
+            if (currentOrganIdx === 0) {
+                if (selectedNutrient === 'starch') {
+                    mEl.textContent = '아밀레이스 효소와 부딪혀 엿당으로 1차 분해된 후 오른쪽 출구로 이동하세요!';
+                } else {
+                    mEl.textContent = '입에는 녹말 분해 효소만 있어요! 아밀레이스를 관찰하며 오른쪽 식도로 이동하세요.';
+                }
+            } else if (currentOrganIdx === 1) {
+                mEl.textContent = '식도의 꿈틀운동(연동 운동)을 타고 오른쪽 위(Stomach) 입구로 이동하세요!';
+            } else if (currentOrganIdx === 2) {
+                if (selectedNutrient === 'protein') {
+                    mEl.textContent = '염산의 도움을 받는 펩신 효소와 만나 단백질을 중간 단계로 분해하세요!';
+                } else {
+                    mEl.textContent = '위에서는 단백질만 소화됩니다! 위벽을 지나 오른쪽 소장 입구로 이동하세요.';
+                }
+            } else if (currentOrganIdx === 3) {
+                if (selectedNutrient === 'fat') {
+                    mEl.textContent = '먼저 초록색 [쓸개즙]으로 유화된 뒤, 노란색 [라이페이스]와 만나 최종 분해되세요!';
+                } else {
+                    mEl.textContent = '이자액과 장액의 소화 효소를 만나 100% 최종 산물로 분해된 후 융털 구역으로 가세요!';
+                }
+            } else if (currentOrganIdx === 4) {
+                if (digestionProgress >= 100) {
+                    const targetPath = selectedNutrient === 'fat' ? '암죽관' : '모세혈관';
+                    mEl.textContent = `분해 완료! 오른쪽 융털의 [${targetPath}]으로 이동하여 흡수되세요!`;
+                } else {
+                    mEl.textContent = '아직 분해가 덜 되었어요! 왼쪽 소장으로 돌아가 100% 분해된 뒤 오세요!';
+                }
+            }
+        }
+
+        function updateHUD() {
+            const data = NUTRIENT_DATA[selectedNutrient];
+            if (digestionProgress < 35) currentMoleStage = 0;
+            else if (digestionProgress < 100) currentMoleStage = 1;
+            else currentMoleStage = 2;
+
+            const stageInfo = data.stages[currentMoleStage];
+            player.radius = stageInfo.size;
+
+            const iconEl = document.getElementById('hud-char-icon');
+            iconEl.textContent = data.shortName[0];
+            iconEl.style.backgroundColor = data.color;
+
+            document.getElementById('hud-stage-name').textContent = stageInfo.name;
+            document.getElementById('hud-progress-text').textContent = `${Math.round(digestionProgress)}%`;
+            document.getElementById('hud-progress-bar').style.width = `${digestionProgress}%`;
+        }
+
+        // --- 파티클 생성 (하트, 별, 반짝이 이펙트) ---
+        function createBurst(x, y, color, count = 16) {
+            const shapes = ['star', 'heart', 'circle'];
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const spd = 2.2 + Math.random() * 3.8;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd - 0.8,
+                    life: 1.0,
+                    size: 5 + Math.random() * 4,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.15,
+                    shape: shapes[i % shapes.length],
+                    color
+                });
+            }
+        }
+
+        // --- 메인 게임 루프 ---
+        function gameLoop() {
+            if (!gameRunning) return;
+            update();
+            render();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            const scen = SCENARIO_DATA[selectedScenario];
+            const w = canvas.width;
+            const h = canvas.height;
+            waveOffset += 0.04;
+            player.wobble += 0.1;
+
+            // 눈 깜빡임 및 기쁨 표정 타이머 업데이트
+            player.blinkTimer++;
+            if (player.blinkTimer > 160) {
+                player.isBlinking = true;
+                if (player.blinkTimer > 170) {
+                    player.isBlinking = false;
+                    player.blinkTimer = 0;
+                }
+            }
+            if (player.happyTimer > 0) player.happyTimer--;
+
+            // 1. 플레이어 이동 처리
+            let dx = 0, dy = 0;
+            if (keys.up) dy -= 1;
+            if (keys.down) dy += 1;
+            if (keys.left) dx -= 1;
+            if (keys.right) dx += 1;
+
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.7071;
+                dy *= 0.7071;
+            }
+
+            // 이동 시 통통 튀는 스쿼시 & 스트레치 값 계산
+            const isMoving = dx !== 0 || dy !== 0;
+            if (isMoving) {
+                player.squash = Math.sin(player.wobble * 2.2) * 0.14;
+            } else {
+                player.squash *= 0.85;
+            }
+
+            // 식도(1번 스테이지)에서는 꿈틀운동에 의해 오른쪽으로 살짝 밀려나는 물리 효과
+            let peristalsisPush = currentOrganIdx === 1 ? 1.1 : 0;
+            // 급하게 먹기 상황에서는 전반적인 통과 속도가 빨라짐
+            const moveSpeed = player.speed * scen.speedMult;
+
+            player.x += dx * moveSpeed + peristalsisPush;
+            player.y += dy * moveSpeed;
+
+            // 소화관 벽 충돌 제한
+            const wallMargin = 48;
+            if (player.y < wallMargin + player.radius) player.y = wallMargin + player.radius;
+            if (player.y > h - wallMargin - player.radius) player.y = h - wallMargin - player.radius;
+            if (player.x < player.radius + 10) player.x = player.radius + 10;
+
+            // 오른쪽 끝 도달 시 다음 기관으로 전환
+            if (player.x > w - player.radius - 10) {
+                if (currentOrganIdx < 4) {
+                    // 급하게 먹기 알림
+                    if (currentOrganIdx === 0 && selectedNutrient === 'starch' && digestionProgress < 35) {
+                        showToast('⚡', '너무 빨리 삼켜서 입에서 녹말이 덜 분해되었어요! 소장에서 더 분해해야 해요.');
+                    }
+                    playSound('stage');
+                    setupOrganStage(currentOrganIdx + 1);
+                    return;
+                } else {
+                    player.x = w - player.radius - 10;
+                }
+            }
+
+            // 융털 구역(4번)에서 소화가 100% 미만일 때 왼쪽으로 돌아가면 소장(3번)으로 복귀 허용
+            if (currentOrganIdx === 4 && player.x <= player.radius + 12 && digestionProgress < 100) {
+                setupOrganStage(3);
+                player.x = w - 90;
+                showToast('🔙', '소장으로 돌아왔습니다. 효소를 더 만나 100% 분해되세요!');
+                return;
+            }
+
+            // 다음 기관 안내 화살표 표시 여부
+            const gateEl = document.getElementById('gate-indicator');
+            if (currentOrganIdx < 4) {
+                gateEl.classList.remove('hidden');
+            } else {
+                gateEl.classList.add('hidden');
+            }
+
+            // 2. 엔티티 업데이트 및 충돌 판정
+            entities.forEach(ent => {
+                if (ent.type === 'tooth') {
+                    // 치아 저작 운동 (위아래 움직임)
+                    const speed = selectedScenario === 'fast' ? 0.03 : 0.07;
+                    ent.phase += speed;
+                    const offset = Math.sin(ent.phase) * 28;
+                    ent.currentY = ent.isTop ? 55 + offset : h - 55 - offset;
+
+                    // 치아 접촉 시 물리적 쪼개짐 효과
+                    const dist = Math.hypot(player.x - ent.x, player.y - ent.currentY);
+                    if (dist < player.radius + 26) {
+                        player.x -= 4;
+                        if (selectedNutrient === 'starch' && digestionProgress < 15) {
+                            digestionProgress += 2;
+                            updateHUD();
+                            showToast('🦷', '치아의 저작 운동으로 음식물이 잘게 부서져 표면적이 넓어졌어요!');
+                        }
+                    }
+                } else if (ent.type === 'enzyme' && !ent.consumed) {
+                    // 효소 부유 움직임
+                    ent.x += ent.vx;
+                    ent.y += ent.vy;
+                    if (ent.x < 80 || ent.x > w - 80) ent.vx *= -1;
+                    if (ent.y < wallMargin + 25 || ent.y > h - wallMargin - 25) ent.vy *= -1;
+
+                    // 플레이어와 효소 충돌 체크
+                    const dist = Math.hypot(player.x - ent.x, player.y - ent.y);
+                    if (dist < player.radius + ent.radius) {
+                        handleEnzymeCollision(ent);
+                    }
+                } else if (ent.type === 'villus') {
+                    // 융털 흡수 판정
+                    const dist = Math.hypot(player.x - ent.x, player.y - ent.y);
+                    if (dist < player.radius + ent.radius - 10) {
+                        handleVillusAbsorption(ent);
+                    }
+                }
+            });
+
+            // 3. 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        // --- 효소 충돌 및 기질 특이성 로직 ---
+        let lastWrongTime = 0;
+        function handleEnzymeCollision(ent) {
+            const now = Date.now();
+
+            // 1) 보조 인자 (염산, 쓸개즙) 처리
+            if (ent.target === 'helper_hcl') {
+                ent.consumed = true;
+                player.happyTimer = 65;
+                createBurst(ent.x, ent.y, ent.color, 14);
+                playSound('digest');
+                if (selectedNutrient === 'protein') {
+                    digestionProgress = Math.min(50, digestionProgress + 10);
+                    updateHUD();
+                    showToast('🧪', '염산이 펩신의 작용을 돕고 음식물 속 세균을 제거합니다!');
+                } else {
+                    showToast('🧪', '염산은 위에서 살균 작용을 하고 펩신을 도와줍니다.');
+                }
+                return;
+            }
+
+            if (ent.target === 'helper_bile') {
+                ent.consumed = true;
+                player.happyTimer = 75;
+                createBurst(ent.x, ent.y, ent.color, 16);
+                playSound('digest');
+                if (selectedNutrient === 'fat') {
+                    player.emulsified = true;
+                    digestionProgress = Math.min(45, digestionProgress + 25);
+                    updateHUD();
+                    updateMissionText();
+                    showToast('🫧', '쓸개즙의 유화 작용! 큰 지방이 작은 방울로 쪼개져 라이페이스 효율이 급상승합니다!');
+                } else {
+                    showToast('🫧', '쓸개즙은 소화 효소가 없지만 지방의 유화 작용을 돕습니다.');
+                }
+                return;
+            }
+
+            // 2) 기질 특이성 판정 (내 영양소와 효소의 타겟이 일치하는가?)
+            if (ent.target === selectedNutrient) {
+                // 상한선 체크 (입/위에서는 최대 45%까지만 1차 분해 가능, 소장에서 100% 완료)
+                const maxStageProgress = currentOrganIdx < 3 ? 45 : 100;
+                if (digestionProgress >= maxStageProgress && currentOrganIdx < 3) {
+                    if (now - lastWrongTime > 1800) {
+                        lastWrongTime = now;
+                        showToast('✅', '이 기관에서의 1차 소화는 충분해요! 오른쪽 다음 기관으로 이동하세요.');
+                    }
+                    return;
+                }
+
+                ent.consumed = true;
+                player.happyTimer = 75;
+                createBurst(ent.x, ent.y, ent.color, 18);
+                playSound('digest');
+
+                // 분해량 계산
+                let gain = 22;
+                if (selectedNutrient === 'fat') {
+                    if (!player.emulsified) {
+                        gain = 12; // 쓸개즙 유화 전에는 라이페이스 효율이 낮음
+                        showToast('⚠️', '쓸개즙 유화 작용이 부족해 라이페이스가 천천히 분해합니다!');
+                    } else {
+                        gain = 28;
+                        showToast('✨', '유화된 지방이 라이페이스에 의해 지방산과 모노글리세리드로 빠르게 분해됩니다!');
+                    }
+                } else if (selectedNutrient === 'starch') {
+                    const nextName = currentOrganIdx === 0 ? '엿당' : '포도당';
+                    showToast('✨', `${ent.label} 작용! 녹말이 ${nextName}으로 분해되고 있어요!`);
+                } else if (selectedNutrient === 'protein') {
+                    const nextName = currentOrganIdx === 2 ? '중간 단백질' : '아미노산';
+                    showToast('✨', `${ent.label} 작용! 단백질이 ${nextName}으로 분해되고 있어요!`);
+                }
+
+                digestionProgress = Math.min(maxStageProgress, digestionProgress + gain);
+                updateHUD();
+                updateMissionText();
+
+            } else {
+                // 기질 특이성 불일치 피드백
+                if (now - lastWrongTime > 1600) {
+                    lastWrongTime = now;
+                    playSound('wrong');
+                    const myName = NUTRIENT_DATA[selectedNutrient].shortName;
+                    showToast('🚫', `기질 특이성! [${ent.label}]는 ${myName}을(를) 분해할 수 없어요!`);
+                }
+            }
+        }
+
+        // --- 소장 융털 흡수 처리 ---
+        let lastVillusTime = 0;
+        function handleVillusAbsorption(villus) {
+            const now = Date.now();
+            if (digestionProgress < 100) {
+                if (now - lastVillusTime > 1800) {
+                    lastVillusTime = now;
+                    playSound('wrong');
+                    showToast('⚠️', '분자가 너무 커서 융털을 통과할 수 없어요! 왼쪽 소장에서 100% 분해되세요!');
+                }
+                return;
+            }
+
+            const isFat = selectedNutrient === 'fat';
+            const correctSubType = isFat ? 'lacteal' : 'capillary';
+
+            if (villus.subType === correctSubType) {
+                // 클리어!
+                gameRunning = false;
+                playSound('clear');
+                showClearReport();
+            } else {
+                if (now - lastVillusTime > 1800) {
+                    lastVillusTime = now;
+                    playSound('wrong');
+                    if (isFat) {
+                        showToast('🚫', '지방산과 모노글리세리드는 지용성이므로 [암죽관]으로 흡수됩니다!');
+                    } else {
+                        showToast('🚫', '포도당과 아미노산은 수용성이므로 [모세혈관]으로 흡수됩니다!');
+                    }
+                }
+            }
+        }
+
+        // --- 캔버스 렌더링 ---
+        function render() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const stage = ORGAN_STAGES[currentOrganIdx];
+
+            // 배경 그라데이션 (소화관 내부)
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, stage.bgTop);
+            grad.addColorStop(0.5, '#fff5f7');
+            grad.addColorStop(1, stage.bgBottom);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 소화관 상/하단 점막 벽 (물결 무늬)
+            drawOrganWalls(w, h, stage.wallColor);
+
+            // 엔티티 그리기
+            entities.forEach(ent => {
+                if (ent.type === 'tooth') {
+                    drawTooth(ent);
+                } else if (ent.type === 'peristalsis') {
+                    drawPeristalsis(ent, h);
+                } else if (ent.type === 'enzyme' && !ent.consumed) {
+                    drawEnzyme(ent);
+                } else if (ent.type === 'villus') {
+                    drawVillus(ent);
+                }
+            });
+
+            // 플레이어 캐릭터 (분자 구조 시각화) 그리기
+            drawNutrientCharacter();
+
+            // 파티클 그리기 (별, 하트, 반짝이)
+            particles.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot || 0);
+                p.rot = (p.rot || 0) + (p.vRot || 0);
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                if (p.shape === 'heart') {
+                    drawHeartShape(ctx, 0, 0, p.size || 6);
+                } else if (p.shape === 'star') {
+                    drawStarShape(ctx, 0, 0, 5, (p.size || 6) * 1.2, (p.size || 6) * 0.5);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, (p.size || 5) * 0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+        }
+
+        function drawHeartShape(c, x, y, size) {
+            c.beginPath();
+            c.moveTo(x, y + size * 0.3);
+            c.bezierCurveTo(x - size, y - size * 0.6, x - size * 0.5, y - size * 1.3, x, y - size * 0.5);
+            c.bezierCurveTo(x + size * 0.5, y - size * 1.3, x + size, y - size * 0.6, x, y + size * 0.3);
+            c.fill();
+        }
+
+        function drawStarShape(c, cx, cy, spikes, outerRadius, innerRadius) {
+            let rot = (Math.PI / 2) * 3;
+            let step = Math.PI / spikes;
+            c.beginPath();
+            c.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                c.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+                rot += step;
+                c.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+                rot += step;
+            }
+            c.closePath();
+            c.fill();
+        }
+
+        function drawOrganWalls(w, h, wallColor) {
+            ctx.save();
+            ctx.fillStyle = wallColor;
+            ctx.globalAlpha = 0.25;
+
+            // 상단 점막
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            for (let x = 0; x <= w; x += 20) {
+                const y = 42 + Math.sin(x * 0.025 + waveOffset) * 8;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(w, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // 하단 점막
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            for (let x = 0; x <= w; x += 20) {
+                const y = h - 42 + Math.cos(x * 0.025 + waveOffset) * 8;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawTooth(ent) {
+            ctx.save();
+            ctx.translate(ent.x, ent.currentY);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+
+            // 귀여운 어금니 실루엣
+            ctx.beginPath();
+            ctx.roundRect(-24, -22, 48, 44, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            // 어금니 광택 & 귀여운 표정
+            ctx.fillStyle = '#f1f5f9';
+            ctx.beginPath();
+            ctx.ellipse(-10, -10, 6, 3, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawCuteFace(ctx, 0, 2, 0.75, false, false, '#475569');
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 10px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText('치아', 0, ent.isTop ? -28 : 35);
+            ctx.restore();
+        }
+
+        function drawPeristalsis(ent, h) {
+            const squeeze = Math.sin(waveOffset * 1.5 + ent.phase) * 28;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(219, 39, 119, 0.35)';
+            ctx.lineWidth = 6;
+            ctx.setLineDash([10, 8]);
+            ctx.beginPath();
+            ctx.ellipse(ent.x, h / 2, 22, (h / 2) - 55 - squeeze, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#be185d';
+            ctx.font = 'bold 11px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText('꿈틀운동 ➔', ent.x, h / 2);
+            ctx.restore();
+        }
+
+        function drawEnzyme(ent) {
+            ctx.save();
+            const bobY = Math.sin(waveOffset * 2 + ent.x * 0.05) * 3;
+            ctx.translate(ent.x, ent.y + bobY);
+
+            // 요정 날개 (작고 반투명한 하트/타원 날개)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.strokeStyle = ent.color;
+            ctx.lineWidth = 1.5;
+            const wingFlap = Math.sin(waveOffset * 5 + ent.y) * 0.25;
+            ctx.save();
+            ctx.rotate(-0.3 + wingFlap);
+            ctx.beginPath();
+            ctx.ellipse(-ent.radius * 0.85, -ent.radius * 0.4, 9, 5, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.save();
+            ctx.rotate(0.3 - wingFlap);
+            ctx.beginPath();
+            ctx.ellipse(ent.radius * 0.85, -ent.radius * 0.4, 9, 5, 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 팩맨/효소 활성 부위 본체
+            ctx.fillStyle = ent.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, ent.radius, 0.22 * Math.PI, 1.78 * Math.PI);
+            ctx.lineTo(0, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // 효소 캐릭터의 초롱초롱한 눈 & 볼터치
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(-4, -8, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            // 눈 반짝이
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-5, -9.2, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+            // 발그레 볼터치
+            ctx.fillStyle = 'rgba(255, 182, 193, 0.85)';
+            ctx.beginPath();
+            ctx.ellipse(-9, -4, 3.5, 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 효소 이름 둥근 배지 라벨
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.beginPath();
+            ctx.roundRect(-34, ent.radius + 4, 68, 16, 8);
+            ctx.fill();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 10px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText(ent.label, 0, ent.radius + 15);
+            ctx.restore();
+        }
+
+        function drawVillus(ent) {
+            ctx.save();
+            ctx.translate(ent.x, ent.y);
+
+            // 융털 돌기 원형 구역
+            ctx.fillStyle = ent.color + '25';
+            ctx.strokeStyle = ent.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, ent.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText(ent.label, 0, -4);
+
+            ctx.fillStyle = '#334155';
+            ctx.font = '10px "Noto Sans KR"';
+            ctx.fillText(ent.subLabel, 0, 14);
+            ctx.restore();
+        }
+
+        // --- 공통 귀여운 표정 그리기 헬퍼 (큰 눈망울, 하이라이트, 볼터치, 입) ---
+        function drawCuteFace(c, x, y, scale = 1, isHappy = false, isBlinking = false, eyeColor = '#1e293b') {
+            c.save();
+            c.translate(x, y);
+            c.scale(scale, scale);
+
+            // 발그레 볼터치
+            c.fillStyle = 'rgba(251, 113, 133, 0.55)';
+            c.beginPath();
+            c.ellipse(-10, 3, 4.2, 2.5, 0, 0, Math.PI * 2);
+            c.ellipse(10, 3, 4.2, 2.5, 0, 0, Math.PI * 2);
+            c.fill();
+
+            if (isHappy) {
+                // 기쁠 때 웃는 눈 (^ ^)
+                c.strokeStyle = eyeColor;
+                c.lineWidth = 2.4;
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(-8.5, 0); c.lineTo(-5.5, -3.5); c.lineTo(-2.5, 0);
+                c.moveTo(2.5, 0); c.lineTo(5.5, -3.5); c.lineTo(8.5, 0);
+                c.stroke();
+
+                // 활짝 웃는 입
+                c.fillStyle = '#f43f5e';
+                c.beginPath();
+                c.arc(0, 2.5, 4, 0, Math.PI);
+                c.fill();
+            } else if (isBlinking) {
+                // 눈 깜빡임 (- -)
+                c.strokeStyle = eyeColor;
+                c.lineWidth = 2.2;
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(-8, -1); c.lineTo(-3, -1);
+                c.moveTo(3, -1); c.lineTo(8, -1);
+                c.stroke();
+
+                // 작은 미소
+                c.beginPath();
+                c.arc(0, 2, 2.5, 0.1 * Math.PI, 0.9 * Math.PI);
+                c.stroke();
+            } else {
+                // 초롱초롱한 큰 눈망울
+                c.fillStyle = eyeColor;
+                c.beginPath();
+                c.arc(-5.5, -1.5, 3.4, 0, Math.PI * 2);
+                c.arc(5.5, -1.5, 3.4, 0, Math.PI * 2);
+                c.fill();
+
+                // 눈동자 반짝이 하이라이트 (큰 점 + 작은 점)
+                c.fillStyle = '#ffffff';
+                c.beginPath();
+                c.arc(-6.6, -2.7, 1.4, 0, Math.PI * 2);
+                c.arc(4.4, -2.7, 1.4, 0, Math.PI * 2);
+                c.arc(-4.6, -0.5, 0.7, 0, Math.PI * 2);
+                c.arc(6.4, -0.5, 0.7, 0, Math.PI * 2);
+                c.fill();
+
+                // 앙증맞은 w / u 입 모양
+                c.strokeStyle = eyeColor;
+                c.lineWidth = 1.8;
+                c.lineCap = 'round';
+                c.beginPath();
+                c.arc(-1.8, 2.2, 1.8, 0.1 * Math.PI, 0.9 * Math.PI);
+                c.stroke();
+                c.beginPath();
+                c.arc(1.8, 2.2, 1.8, 0.1 * Math.PI, 0.9 * Math.PI);
+                c.stroke();
+            }
+            c.restore();
+        }
+
+        // --- 영양소 캐릭터 그리기 엔진 (인게임 & 프리뷰 공용) ---
+        function renderNutrientBody(c, type, stage, wobble, squash, isHappy, isBlinking, isEmulsified) {
+            const pulse = Math.sin(wobble) * 1.5;
+            const scaleX = 1 + squash;
+            const scaleY = 1 - squash;
+            c.scale(scaleX, scaleY);
+
+            if (type === 'starch') {
+                // 1. 녹말 (탄수화물): 포동포동 식빵/구름 육각형 기차놀이 -> 엿당 쌍둥이 -> 알사탕 포도당
+                if (stage === 0) {
+                    // 기차놀이처럼 손을 잡고 연결된 3명의 육각형 친구들
+                    const train = [
+                        { x: -18, y: Math.sin(wobble) * 2.5, r: 12, fill: '#fcd34d', stroke: '#d97706' },
+                        { x: 0,   y: Math.cos(wobble) * 2.5, r: 13.5, fill: '#fbbf24', stroke: '#b45309' },
+                        { x: 18,  y: Math.sin(wobble + 1) * 2.5, r: 12, fill: '#f59e0b', stroke: '#b45309' }
+                    ];
+                    // 연결 고리 (손잡기)
+                    c.strokeStyle = '#b45309';
+                    c.lineWidth = 4;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.moveTo(train[0].x, train[0].y);
+                    c.lineTo(train[1].x, train[1].y);
+                    c.lineTo(train[2].x, train[2].y);
+                    c.stroke();
+
+                    train.forEach((node, idx) => {
+                        drawRoundedHexagon(c, node.x, node.y, node.r, node.fill, node.stroke);
+                        if (idx === 1) {
+                            drawCuteFace(c, node.x, node.y + 1, 0.85, isHappy, isBlinking);
+                        } else {
+                            // 양옆 친구들도 작은 웃는 눈
+                            drawCuteFace(c, node.x, node.y + 1, 0.55, true, false);
+                        }
+                    });
+                } else if (stage === 1) {
+                    // 2인조 엿당 쌍둥이
+                    const yOff = Math.sin(wobble * 1.3) * 2;
+                    c.strokeStyle = '#d97706';
+                    c.lineWidth = 4;
+                    c.beginPath();
+                    c.moveTo(-11, yOff);
+                    c.lineTo(11, -yOff);
+                    c.stroke();
+
+                    drawRoundedHexagon(c, -11, yOff, 13.5, '#fbbf24', '#b45309');
+                    drawCuteFace(c, -11, yOff + 1, 0.72, isHappy, isBlinking);
+
+                    drawRoundedHexagon(c, 11, -yOff, 13.5, '#fcd34d', '#b45309');
+                    drawCuteFace(c, 11, -yOff + 1, 0.72, isHappy, isBlinking);
+                } else {
+                    // 최종 산물: 앙증맞은 알사탕 같은 포도당 친구!
+                    // 핑크/골드 리본 장식
+                    c.fillStyle = '#fb7185';
+                    c.beginPath();
+                    c.ellipse(-5, -17, 5, 3, -0.4, 0, Math.PI * 2);
+                    c.ellipse(5, -17, 5, 3, 0.4, 0, Math.PI * 2);
+                    c.fill();
+
+                    drawRoundedHexagon(c, 0, 0, 17 + pulse * 0.3, '#fde047', '#d97706');
+                    // 반짝이 하이라이트
+                    c.fillStyle = 'rgba(255,255,255,0.65)';
+                    c.beginPath();
+                    c.ellipse(-6, -7, 4.5, 2.2, -0.5, 0, Math.PI * 2);
+                    c.fill();
+                    drawCuteFace(c, 0, 1, 0.9, isHappy, isBlinking);
+                }
+            } else if (type === 'protein') {
+                // 2. 단백질: 알록달록 구슬 인형 애벌레 -> 미니 애벌레 -> 젤리빈 아미노산
+                if (stage === 0) {
+                    const beads = [
+                        { x: -18, y: 4 + Math.sin(wobble) * 3, r: 10.5, fill: '#fda4af', stroke: '#e11d48' },
+                        { x: -8,  y: -7 + Math.cos(wobble) * 3, r: 11.5, fill: '#fb7185', stroke: '#be123c' },
+                        { x: 4,   y: 5 + Math.sin(wobble + 1) * 3, r: 12, fill: '#f43f5e', stroke: '#9f1239' },
+                        { x: 16,  y: -5 + Math.cos(wobble + 1) * 3, r: 13.5, fill: '#e11d48', stroke: '#881337' }
+                    ];
+                    // 애벌레 더듬이 (머리 쪽)
+                    const head = beads[3];
+                    c.strokeStyle = '#be123c';
+                    c.lineWidth = 2.2;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.moveTo(head.x - 3, head.y - 11); c.lineTo(head.x - 7, head.y - 19);
+                    c.moveTo(head.x + 3, head.y - 11); c.lineTo(head.x + 7, head.y - 19);
+                    c.stroke();
+                    c.fillStyle = '#fde047';
+                    c.beginPath();
+                    c.arc(head.x - 7, head.y - 19, 2.5, 0, Math.PI * 2);
+                    c.arc(head.x + 7, head.y - 19, 2.5, 0, Math.PI * 2);
+                    c.fill();
+
+                    beads.forEach((b, idx) => {
+                        c.fillStyle = b.fill;
+                        c.strokeStyle = '#ffffff';
+                        c.lineWidth = 2;
+                        c.beginPath();
+                        c.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                        c.fill();
+                        c.stroke();
+                        if (idx === 3) {
+                            drawCuteFace(c, b.x, b.y + 1, 0.85, isHappy, isBlinking);
+                        }
+                    });
+                } else if (stage === 1) {
+                    // 짧은 미니 애벌레 (구슬 2개)
+                    const b1y = Math.sin(wobble * 1.4) * 2.5;
+                    const b2y = -b1y;
+                    c.fillStyle = '#fb7185';
+                    c.strokeStyle = '#ffffff';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.arc(-9, b1y, 12, 0, Math.PI * 2);
+                    c.fill();
+                    c.stroke();
+
+                    c.fillStyle = '#f43f5e';
+                    c.beginPath();
+                    c.arc(9, b2y, 13, 0, Math.PI * 2);
+                    c.fill();
+                    c.stroke();
+                    drawCuteFace(c, 9, b2y + 1, 0.82, isHappy, isBlinking);
+                } else {
+                    // 최종 산물: 말랑한 젤리빈 모양 아미노산!
+                    c.fillStyle = '#fb7185';
+                    c.strokeStyle = '#ffffff';
+                    c.lineWidth = 2.5;
+                    c.beginPath();
+                    c.roundRect(-16, -13, 32, 26, 13);
+                    c.fill();
+                    c.stroke();
+
+                    // 젤리빈 광택
+                    c.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                    c.beginPath();
+                    c.ellipse(-6, -6, 5, 2.2, -0.3, 0, Math.PI * 2);
+                    c.fill();
+
+                    drawCuteFace(c, 0, 1, 0.88, isHappy, isBlinking);
+                }
+            } else if (type === 'fat') {
+                // 3. 지방: 말랑말랑 노란 물방울/푸딩 덩어리 -> 유화 방울 -> 하트 블록(모노글리세리드) + 리본(지방산)
+                if (stage === 0) {
+                    // 통통한 노란 물방울/푸딩 마스코트
+                    const r = 21 + pulse * 0.4;
+                    c.fillStyle = '#fde047';
+                    c.strokeStyle = '#eab308';
+                    c.lineWidth = 3;
+                    c.beginPath();
+                    c.moveTo(0, -r - 6);
+                    c.bezierCurveTo(r + 6, -r * 0.2, r + 4, r, 0, r);
+                    c.bezierCurveTo(-r - 4, r, -r - 6, -r * 0.2, 0, -r - 6);
+                    c.fill();
+                    c.stroke();
+
+                    // 푸딩 시럽 모자
+                    c.fillStyle = '#f59e0b';
+                    c.beginPath();
+                    c.arc(0, -r + 3, 9, Math.PI, 0);
+                    c.fill();
+
+                    // 광택
+                    c.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    c.beginPath();
+                    c.ellipse(-8, -4, 4, 7, -0.3, 0, Math.PI * 2);
+                    c.fill();
+
+                    drawCuteFace(c, 0, 3, 0.95, isHappy, isBlinking);
+                } else if (stage === 1) {
+                    // 쓸개즙에 의해 유화된 뽀글뽀글 작은 지방 방울 3총사
+                    const drops = [
+                        { x: 0, y: -6, r: 14, main: true },
+                        { x: -14, y: 9, r: 9, main: false },
+                        { x: 14, y: 9, r: 9, main: false }
+                    ];
+                    drops.forEach(d => {
+                        c.fillStyle = '#fef08a';
+                        c.strokeStyle = '#eab308';
+                        c.lineWidth = 2.2;
+                        c.beginPath();
+                        c.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                        c.fill();
+                        c.stroke();
+                        if (d.main) {
+                            drawCuteFace(c, d.x, d.y + 1, 0.8, isHappy, isBlinking);
+                        }
+                    });
+                } else {
+                    // 최종 산물: 하트 블록(모노글리세리드) + 팔랑이는 리본(지방산) 조합!
+                    // 하트 몸통 (모노글리세리드)
+                    c.fillStyle = '#facc15';
+                    drawHeartShape(c, -4, 7, 17);
+                    c.strokeStyle = '#ca8a04';
+                    c.lineWidth = 2;
+                    c.stroke();
+
+                    // 옆에 나란히 있는 귀엽고 길쭉한 리본 (지방산)
+                    const waveR = Math.sin(wobble * 2) * 2;
+                    c.strokeStyle = '#f59e0b';
+                    c.lineWidth = 4.5;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.moveTo(11, -7);
+                    c.quadraticCurveTo(17, -7 + waveR, 22, -5);
+                    c.moveTo(11, 4);
+                    c.quadraticCurveTo(17, 4 - waveR, 22, 6);
+                    c.stroke();
+
+                    drawCuteFace(c, -4, -1, 0.78, isHappy, isBlinking);
+                }
+            }
+        }
+
+        // --- 인게임 플레이어 캐릭터 렌더링 ---
+        function drawNutrientCharacter() {
+            const data = NUTRIENT_DATA[selectedNutrient];
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // 캐릭터 바닥 은은한 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.12)';
+            ctx.beginPath();
+            ctx.ellipse(0, player.radius + 4, player.radius * 0.75, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            renderNutrientBody(
+                ctx,
+                selectedNutrient,
+                currentMoleStage,
+                player.wobble,
+                player.squash,
+                player.happyTimer > 0,
+                player.isBlinking,
+                player.emulsified
+            );
+            ctx.restore();
+
+            // 캐릭터 하단 둥근 이름표 배지
+            const tagText = data.stages[currentMoleStage].name.split(' ')[0];
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.beginPath();
+            ctx.roundRect(-28, player.radius + 7, 56, 17, 8.5);
+            ctx.fill();
+            ctx.strokeStyle = data.color;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 10px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillText(tagText, 0, player.radius + 19);
+
+            ctx.restore();
+        }
+
+        function drawRoundedHexagon(c, cx, cy, r, fill, stroke) {
+            c.save();
+            c.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const angle = (Math.PI / 3) * i;
+                const x = cx + r * Math.cos(angle);
+                const y = cy + r * Math.sin(angle);
+                if (i === 0) c.moveTo(x, y);
+                else c.lineTo(x, y);
+            }
+            c.closePath();
+            c.lineJoin = 'round';
+            c.lineWidth = 5;
+            c.strokeStyle = fill;
+            c.stroke();
+            c.fillStyle = fill;
+            c.fill();
+
+            c.lineWidth = 2;
+            c.strokeStyle = stroke;
+            c.stroke();
+            c.restore();
+        }
+
+        // --- 시작 화면 캐릭터 선택 카드 라이브 프리뷰 루프 ---
+        function startPreviewLoop() {
+            if (previewAnimId) cancelAnimationFrame(previewAnimId);
+            const types = ['starch', 'protein', 'fat'];
+
+            function loop() {
+                if (!document.getElementById('setup-screen') || document.getElementById('setup-screen').classList.contains('hidden')) {
+                    return;
+                }
+                previewTime += 0.08;
+                const isBlink = (Math.floor(previewTime * 15) % 140) > 132;
+
+                types.forEach((t, idx) => {
+                    const pCanvas = document.getElementById(`preview-${t}`);
+                    if (!pCanvas) return;
+                    const pCtx = pCanvas.getContext('2d');
+                    pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+                    pCtx.save();
+                    const hop = Math.abs(Math.sin(previewTime + idx)) * 3;
+                    pCtx.translate(32, 34 - hop);
+                    pCtx.scale(0.82, 0.82);
+                    const sq = Math.sin((previewTime + idx) * 2) * 0.08;
+                    renderNutrientBody(pCtx, t, 0, previewTime + idx, sq, selectedNutrient === t, isBlink, false);
+                    pCtx.restore();
+                });
+
+                previewAnimId = requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        // --- 클리어 결과 리포트 & 퀴즈 ---
+        function showClearReport() {
+            const nData = NUTRIENT_DATA[selectedNutrient];
+            const sData = SCENARIO_DATA[selectedScenario];
+
+            document.getElementById('result-subtitle').textContent =
+                `${nData.name}이(가) 최종 분해되어 ${nData.absorptionSummary.split('→')[1].trim()}으로 성공적으로 흡수되었습니다!`;
+            document.getElementById('rep-nutrient').textContent = nData.name;
+            document.getElementById('rep-scenario').textContent = sData.name;
+            document.getElementById('rep-enzymes').textContent = nData.enzymesSummary;
+            document.getElementById('rep-absorption').textContent = nData.absorptionSummary;
+
+            // 퀴즈 세팅
+            const qObj = nData.quiz;
+            document.getElementById('quiz-question').textContent = qObj.q;
+            const optContainer = document.getElementById('quiz-options');
+            const fbEl = document.getElementById('quiz-feedback');
+            fbEl.classList.add('hidden');
+            optContainer.innerHTML = '';
+
+            qObj.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'text-left px-3.5 py-2.5 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-200 text-xs sm:text-sm font-medium text-slate-800 transition';
+                btn.textContent = `${idx + 1}. ${optText}`;
+                btn.onclick = () => {
+                    fbEl.classList.remove('hidden');
+                    if (idx === qObj.answer) {
+                        playSound('digest');
+                        fbEl.className = 'mt-2.5 text-xs font-bold p-3 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300';
+                        fbEl.textContent = `⭕ 정답입니다! ${qObj.explanation}`;
+                    } else {
+                        playSound('wrong');
+                        fbEl.className = 'mt-2.5 text-xs font-bold p-3 rounded-xl bg-rose-100 text-rose-900 border border-rose-300';
+                        fbEl.textContent = `❌ 다시 생각해 보세요! 힌트: ${qObj.explanation}`;
+                    }
+                };
+                optContainer.appendChild(btn);
+            });
+
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        // --- 키보드 & 가상 방향키 이벤트 바인딩 ---
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'w', 'W'].includes(e.key)) keys.up = true;
+            if (['ArrowDown', 's', 'S'].includes(e.key)) keys.down = true;
+            if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = true;
+            if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (['ArrowUp', 'w', 'W'].includes(e.key)) keys.up = false;
+            if (['ArrowDown', 's', 'S'].includes(e.key)) keys.down = false;
+            if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = false;
+            if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = false;
+        });
+
+        function bindDpad(btnId, dirKey) {
+            const btn = document.getElementById(btnId);
+            const start = (e) => { e.preventDefault(); keys[dirKey] = true; btn.classList.add('active'); };
+            const end = (e) => { e.preventDefault(); keys[dirKey] = false; btn.classList.remove('active'); };
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+        }
+
+        window.onload = function () {
+            bindDpad('btn-up', 'up');
+            bindDpad('btn-down', 'down');
+            bindDpad('btn-left', 'left');
+            bindDpad('btn-right', 'right');
+            startPreviewLoop();
+        };
+    </script>
+</body>
+</html>

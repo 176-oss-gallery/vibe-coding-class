@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 작품 제목 설정 -->
+    <title>스페이스바 - 우주 과학 개념 게임</title>
+    <style>
+        /* 전체 기본 스타일 및 우주 배경 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        }
+
+        body {
+            background-color: #090d16;
+            /* CSS로 은하수와 별빛 배경 표현 */
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 4px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 3px),
+                radial-gradient(rgba(255,255,255,.4), rgba(255,255,255,.1) 2px, transparent 4px),
+                radial-gradient(circle at 50% 50%, #1b2745 0%, #090d16 100%);
+            background-size: 550px 550px, 350px 350px, 250px 250px, 100% 100%;
+            background-position: 0 0, 40px 60px, 130px 270px, 0 0;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* 가로 800px 기준 메인 게임 컨테이너 */
+        .game-container {
+            width: 100%;
+            max-width: 800px;
+            background: rgba(19, 28, 49, 0.92);
+            border: 3px solid #3b82f6;
+            border-radius: 24px;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.4), inset 0 0 20px rgba(59, 130, 246, 0.2);
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 560px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 화면 전환을 위한 클래스 */
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            flex-grow: 1;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ================= 1. 시작 화면 스타일 ================= */
+        .start-screen {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 24px;
+        }
+
+        .planet-deco {
+            font-size: 64px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-12px); }
+        }
+
+        .game-title {
+            font-size: 48px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            background: linear-gradient(90deg, #60a5fa, #a78bfa, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 15px rgba(96, 165, 250, 0.3);
+        }
+
+        .game-subtitle {
+            font-size: 18px;
+            color: #cbd5e1;
+            line-height: 1.6;
+            background: rgba(30, 41, 59, 0.8);
+            padding: 16px 24px;
+            border-radius: 16px;
+            border: 1px solid #475569;
+        }
+
+        .highlight-yellow {
+            color: #facc15;
+            font-weight: bold;
+        }
+
+        /* ================= 2. 게임 진행 화면 스타일 ================= */
+        /* 상단: 점수판 및 타이머 */
+        .top-board {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0f172a;
+            padding: 14px 24px;
+            border-radius: 16px;
+            border: 2px solid #334155;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .score-value {
+            color: #38bdf8;
+            font-size: 26px;
+        }
+
+        .timer-value {
+            color: #f87171;
+            font-size: 26px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 2배 보너스 배지 */
+        .bonus-badge {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: 900;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.8);
+            animation: pulse 1s infinite;
+            visibility: hidden;
+        }
+
+        .bonus-badge.show {
+            visibility: visible;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        /* 중간: 문제 영역 */
+        .middle-question-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: rgba(30, 41, 59, 0.7);
+            border: 2px solid #475569;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        /* 2배 찬스일 때 문제 상자 강조 */
+        .middle-question-area.double-active {
+            border-color: #facc15;
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+        }
+
+        .question-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            font-size: 15px;
+            color: #94a3b8;
+        }
+
+        .question-text {
+            font-size: 23px;
+            font-weight: bold;
+            line-height: 1.5;
+            color: #f8fafc;
+            margin-bottom: 22px;
+            word-break: keep-all;
+        }
+
+        /* 보기 버튼 그리드 */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 2px solid #475569;
+            border-radius: 14px;
+            padding: 14px 18px;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #334155;
+            border-color: #60a5fa;
+        }
+
+        /* 사용자가 선택한 보기 스타일 */
+        .option-btn.selected {
+            background: #1d4ed8;
+            border-color: #93c5fd;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.6);
+        }
+
+        /* 정답/오답 확인 후 스타일 */
+        .option-btn.correct {
+            background: #15803d !important;
+            border-color: #4ade80 !important;
+            color: #ffffff !important;
+        }
+
+        .option-btn.wrong {
+            background: #b91c1c !important;
+            border-color: #f87171 !important;
+            color: #ffffff !important;
+        }
+
+        /* 해설 및 알림 메시지 영역 (alert 대신 사용) */
+        .feedback-box {
+            margin-top: 16px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            line-height: 1.4;
+            min-height: 52px;
+            display: flex;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.6);
+            color: #cbd5e1;
+        }
+
+        .feedback-box.success {
+            background: rgba(21, 128, 61, 0.3);
+            border: 1px solid #4ade80;
+            color: #bbf7d0;
+        }
+
+        .feedback-box.error {
+            background: rgba(185, 28, 28, 0.3);
+            border: 1px solid #f87171;
+            color: #fecaca;
+        }
+
+        .feedback-box.warning {
+            background: rgba(202, 138, 4, 0.3);
+            border: 1px solid #facc15;
+            color: #fef08a;
+        }
+
+        /* 하단: 확인 버튼 영역 */
+        .bottom-action-area {
+            display: flex;
+            justify-content: center;
+        }
+
+        .primary-btn {
+            width: 100%;
+            max-width: 360px;
+            padding: 16px 32px;
+            font-size: 22px;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #1e3a8a, 0 10px 20px rgba(37, 99, 235, 0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .primary-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .primary-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #1e3a8a, 0 4px 10px rgba(37, 99, 235, 0.4);
+        }
+
+        .primary-btn.next-mode {
+            background: linear-gradient(135deg, #059669, #10b981);
+            box-shadow: 0 6px 0 #065f46, 0 10px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        /* ================= 3. 결과 화면 스타일 ================= */
+        .result-screen {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 20px;
+        }
+
+        .result-title {
+            font-size: 36px;
+            font-weight: 900;
+            color: #60a5fa;
+        }
+
+        .result-card {
+            background: #0f172a;
+            border: 2px solid #3b82f6;
+            border-radius: 20px;
+            padding: 24px 40px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .final-score {
+            font-size: 54px;
+            font-weight: 900;
+            color: #facc15;
+            margin: 10px 0;
+        }
+
+        .result-stats {
+            font-size: 18px;
+            color: #cbd5e1;
+            line-height: 1.8;
+        }
+
+        /* 반응형 대응 (작은 화면에서도 깨지지 않도록) */
+        @media (max-width: 640px) {
+            .options-grid {
+                grid-template-columns: 1fr;
+            }
+            .game-title {
+                font-size: 36px;
+            }
+            .question-text {
+                font-size: 19px;
+            }
+            .top-board {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        
+        <!-- 1. 시작 화면 -->
+        <div id="startScreen" class="screen start-screen active">
+            <div class="planet-deco">🚀🪐✨</div>
+            <h1 class="game-title">스페이스바</h1>
+            <p class="game-subtitle">
+                우리 반 우주 탐험대를 위한 과학 퀴즈!<br>
+                제한시간 <strong>2분</strong> 동안 우주 과학 문제를 맞춰보세요.<br>
+                정답을 맞히면 <strong>1점</strong>, 중간중간 등장하는 <span class="highlight-yellow">⚡점수 2배 찬스</span>에서는 <strong>2점</strong>을 얻어요!
+            </p>
+            <button id="startBtn" class="primary-btn">탐험 시작하기</button>
+        </div>
+
+        <!-- 2. 게임 진행 화면 -->
+        <div id="playScreen" class="screen">
+            <!-- 위쪽: 점수판 & 타이머 -->
+            <div class="top-board">
+                <div class="stat-box">
+                    <span>🏆 점수:</span>
+                    <span id="scoreDisplay" class="score-value">0</span>
+                    <span>점</span>
+                </div>
+
+                <!-- 점수 2배 이벤트 알림 배지 -->
+                <div id="bonusBadge" class="bonus-badge">⚡ 이번 문제 점수 2배!</div>
+
+                <div class="stat-box">
+                    <span>⏱️ 남은 시간:</span>
+                    <span id="timerDisplay" class="timer-value">02:00</span>
+                </div>
+            </div>
+
+            <!-- 중간: 문제 & 보기 영역 -->
+            <div id="questionBox" class="middle-question-area">
+                <div class="question-header">
+                    <span id="questionNumber">문제 1</span>
+                    <span>난이도: 쉬움 🌟</span>
+                </div>
+                <div id="questionText" class="question-text">
+                    문제가 여기에 표시됩니다.
+                </div>
+                <div id="optionsContainer" class="options-grid">
+                    <!-- 자바스크립트로 4개의 보기 버튼이 생성됩니다 -->
+                </div>
+                <div id="feedbackBox" class="feedback-box">
+                    보기를 선택한 뒤 아래 [확인] 버튼을 눌러주세요!
+                </div>
+            </div>
+
+            <!-- 아래쪽: 확인 버튼 -->
+            <div class="bottom-action-area">
+                <button id="confirmBtn" class="primary-btn">확인</button>
+            </div>
+        </div>
+
+        <!-- 3. 결과 화면 -->
+        <div id="resultScreen" class="screen result-screen">
+            <div class="planet-deco">🛸🎉🌟</div>
+            <h2 class="result-title">우주 탐험 완료!</h2>
+            <div class="result-card">
+                <div>최종 획득 점수</div>
+                <div id="finalScoreDisplay" class="final-score">0점</div>
+                <div id="resultDetail" class="result-stats">
+                    맞힌 문제: 0개 / 푼 문제: 0개
+                </div>
+            </div>
+            <button id="restartBtn" class="primary-btn">다시 도전하기</button>
+        </div>
+
+    </div>
+
+    <script>
+        /* =================================================================
+           1. 우주 과학 문제 데이터베이스 (쉬움 난이도, 과학적 사실 기반)
+           ================================================================= */
+        const SPACE_QUESTIONS = [
+            {
+                q: "태양계에서 크기가 가장 큰 행성은 무엇일까요?",
+                options: ["지구", "목성", "토성", "화성"],
+                answer: 1,
+                explanation: "목성은 태양계에서 가장 큰 행성으로, 지구가 약 1,300개나 들어갈 수 있을 만큼 거대합니다."
+            },
+            {
+                q: "태양에서 가장 가까운 거리에 있는 행성은 무엇일까요?",
+                options: ["수성", "금성", "지구", "해왕성"],
+                answer: 0,
+                explanation: "태양계 행성은 태양에서 가까운 순서대로 수성-금성-지구-화성-목성-토성-천왕성-해왕성입니다."
+            },
+            {
+                q: "지구의 유일한 자연 위성으로, 밤하늘에서 가장 밝게 보이는 천체는 무엇일까요?",
+                options: ["화성", "달", "북극성", "금성"],
+                answer: 1,
+                explanation: "달은 지구 주위를 도는 지구의 유일한 자연 위성입니다."
+            },
+            {
+                q: "스스로 빛과 열을 내는 '항성(별)'에 해당하는 것은 무엇일까요?",
+                options: ["지구", "달", "태양", "목성"],
+                answer: 2,
+                explanation: "태양은 스스로 빛과 열을 내는 항성(별)이며, 지구와 목성 같은 행성은 태양 빛을 반사해 보입니다."
+            },
+            {
+                q: "지구에서 낮과 밤이 매일 번갈아 나타나는 이유는 무엇일까요?",
+                options: ["지구가 스스로 도는 자전 때문", "달이 지구를 돌기 때문", "태양이 꺼졌다 켜지기 때문", "구름이 태양을 가리기 때문"],
+                answer: 0,
+                explanation: "지구가 하루에 한 바퀴씩 자전하면서 태양 빛을 받는 쪽은 낮, 반대쪽은 밤이 됩니다."
+            },
+            {
+                q: "지구에 봄, 여름, 가을, 겨울의 사계절이 생기는 가장 주된 이유는 무엇일까요?",
+                options: ["달의 모양이 변해서", "지구의 자전축이 기울어진 채 태양 주위를 공전해서", "태양의 크기가 변해서", "별똥별이 떨어져서"],
+                answer: 1,
+                explanation: "지구가 자전축이 약 23.5도 기울어진 상태로 태양 주위를 공전하기 때문에 계절의 변화가 생깁니다."
+            },
+            {
+                q: "얼음과 암석 조각으로 이루어진 크고 아름다운 고리를 가진 행성은 무엇일까요?",
+                options: ["수성", "화성", "토성", "금성"],
+                answer: 2,
+                explanation: "토성은 얼음 알갱이와 암석 조각들이 모여 만든 뚜렷하고 아름다운 고리를 가지고 있습니다."
+            },
+            {
+                q: "표면에 산화철(녹슨 철 성분)이 많아 붉은색으로 보이는 행성은 무엇일까요?",
+                options: ["화성", "천왕성", "해왕성", "수성"],
+                answer: 0,
+                explanation: "화성은 토양에 산화철이 풍부하여 붉게 보이기 때문에 '붉은 행성'이라고도 불립니다."
+            },
+            {
+                q: "두꺼운 이산화탄소 대기로 덮여 있어 태양계 행성 중 표면 온도가 가장 뜨거운 행성은?",
+                options: ["수성", "금성", "화성", "토성"],
+                answer: 1,
+                explanation: "금성은 두꺼운 이산화탄소 대기가 일으키는 강한 온실 효과 때문에 수성보다도 표면 온도가 높습니다."
+            },
+            {
+                q: "우리 지구가 속해 있는 거대한 별들의 집단(은하)의 이름은 무엇일까요?",
+                options: ["안드로메다 은하", "우리은하", "삼각형자리 은하", "마젤란 은하"],
+                answer: 1,
+                explanation: "태양계와 지구는 '우리은하'에 속해 있으며, 밤하늘의 은하수는 우리은하의 일부를 옆에서 본 모습입니다."
+            },
+            {
+                q: "달의 모양이 초승달, 반달, 보름달처럼 날짜에 따라 변해 보이는 이유는 무엇일까요?",
+                options: ["달이 스스로 찌그러져서", "달이 지구 주위를 공전하면서 태양 빛을 반사하는 부분이 달라져서", "지구의 그림자가 매일 달을 가려서", "구름이 달을 가려서"],
+                answer: 1,
+                explanation: "달이 지구 주위를 공전함에 따라 태양·지구·달의 위치가 바뀌어 우리 눈에 보이는 밝은 부분의 모양이 변합니다."
+            },
+            {
+                q: "태양계에서 가장 바깥쪽 궤도를 돌고 있는 파란빛의 행성은 무엇일까요?",
+                options: ["천왕성", "해왕성", "목성", "토성"],
+                answer: 1,
+                explanation: "해왕성은 태양계의 8개 행성 중 태양에서 가장 멀리 떨어져 있는 행성입니다."
+            },
+            {
+                q: "우주 공간의 먼지나 작은 암석 조각이 지구 대기권으로 들어와 불타면서 빛을 내는 현상은?",
+                options: ["유성(별똥별)", "혜성", "인공위성", "오로라"],
+                answer: 0,
+                explanation: "작은 우주 물질이 지구의 대기와 마찰을 일으켜 타면서 밝은 빛줄기를 만드는 것을 유성(별똥별)이라고 합니다."
+            },
+            {
+                q: "지구 표면의 약 70%가 물로 덮여 있어 우주에서 보면 푸르게 보이는 행성은 어디일까요?",
+                options: ["화성", "지구", "금성", "수성"],
+                answer: 1,
+                explanation: "지구는 액체 상태의 물이 풍부하게 존재하여 생명체가 살아가는 푸른 행성입니다."
+            },
+            {
+                q: "밤하늘에서 북쪽 방향을 찾을 때 기준이 되는 별은 무엇일까요?",
+                options: ["북극성", "시리우스", "직녀성", "견우성"],
+                answer: 0,
+                explanation: "북극성은 지구의 북극 자전축 방향에 거의 일치하게 위치해 있어 항상 북쪽 하늘에서 길잡이 역할을 합니다."
+            },
+            {
+                q: "얼음과 먼지로 이루어져 있으며, 태양에 가까워지면 긴 꼬리가 생기는 천체는 무엇일까요?",
+                options: ["혜성", "행성", "위성", "소행성"],
+                answer: 0,
+                explanation: "혜성은 얼음과 먼지로 이루어져 태양에 가까워지면 얼음이 기체로 변하면서 아름다운 꼬리를 만듭니다."
+            },
+            {
+                q: "태양과 달 사이에 지구가 일직선으로 놓여 달이 지구의 그림자에 가려지는 현상은?",
+                options: ["일식", "월식", "백야", "밀물"],
+                answer: 1,
+                explanation: "태양-지구-달 순서로 일직선이 되어 보름달이 지구의 그림자 속으로 들어가는 현상을 월식이라고 합니다."
+            },
+            {
+                q: "태양과 지구 사이에 달이 일직선으로 놓여 달이 태양을 가리는 현상은 무엇일까요?",
+                options: ["일식", "월식", "유성우", "썰물"],
+                answer: 0,
+                explanation: "태양-달-지구 순서로 일직선이 되어 달이 태양의 일부나 전체를 가리는 현상을 일식이라고 합니다."
+            }
+        ];
+
+        /* =================================================================
+           2. 내장 효과음 생성기 (외부 파일 없이 Web Audio API 사용)
+           - 반드시 사용자가 버튼을 클릭한 이후에만 작동합니다.
+           ================================================================= */
+        let audioCtx = null;
+
+        function playSound(type) {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    // 가벼운 버튼 터치음
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'correct') {
+                    // 정답 멜로디
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // 도
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // 미
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // 솔
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'double') {
+                    // 2배 보너스 정답 특별 멜로디
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.08);
+                    osc.frequency.setValueAtTime(783.99, now + 0.16);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } else if (type === 'wrong') {
+                    // 오답 효과음
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.linearRampToValueAtTime(170, now + 0.25);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'end') {
+                    // 종료 효과음
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.15);
+                    osc.frequency.setValueAtTime(659.25, now + 0.3);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                }
+            } catch (e) {
+                // 오디오 미지원 환경에서도 게임 진행에 문제가 없도록 예외 처리
+            }
+        }
+
+        /* =================================================================
+           3. 게임 상태 변수 및 DOM 요소 연결
+           ================================================================= */
+        const GAME_TIME_SECONDS = 120; // 제한시간 2분 (120초)
+
+        let score = 0;
+        let timeLeft = GAME_TIME_SECONDS;
+        let timerInterval = null;
+        let shuffledQuestions = [];
+        let currentIndex = 0;
+        let selectedOptionIndex = null;
+        let isAnswered = false;
+        let isDoubleBonus = false;
+        let correctCount = 0;
+        let solvedCount = 0;
+
+        // 화면 요소
+        const startScreen = document.getElementById('startScreen');
+        const playScreen = document.getElementById('playScreen');
+        const resultScreen = document.getElementById('resultScreen');
+
+        // 버튼 및 디스플레이 요소
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const confirmBtn = document.getElementById('confirmBtn');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const bonusBadge = document.getElementById('bonusBadge');
+        const questionBox = document.getElementById('questionBox');
+        const questionNumber = document.getElementById('questionNumber');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const feedbackBox = document.getElementById('feedbackBox');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const resultDetail = document.getElementById('resultDetail');
+
+        /* =================================================================
+           4. 게임 핵심 로직 함수
+           ================================================================= */
+
+        // 배열 무작위 섞기 (피셔-예이츠 셔플)
+        function shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // 화면 전환 함수
+        function showScreen(screenElement) {
+            startScreen.classList.remove('active');
+            playScreen.classList.remove('active');
+            resultScreen.classList.remove('active');
+            screenElement.classList.add('active');
+        }
+
+        // 시간 형식 변환 (초 -> MM:SS)
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // 게임 시작 및 초기화
+        function startGame() {
+            playSound('click');
+            score = 0;
+            timeLeft = GAME_TIME_SECONDS;
+            currentIndex = 0;
+            correctCount = 0;
+            solvedCount = 0;
+            shuffledQuestions = shuffleArray(SPACE_QUESTIONS);
+
+            scoreDisplay.textContent = score;
+            timerDisplay.textContent = formatTime(timeLeft);
+
+            showScreen(playScreen);
+            loadQuestion();
+
+            // 기존 타이머 정리 후 새 타이머 시작
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = formatTime(timeLeft);
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        // 문제 불러오기
+        function loadQuestion() {
+            // 모든 문제를 다 풀었다면 다시 섞어서 계속 출제 (2분 동안 끊김 없이 플레이)
+            if (currentIndex >= shuffledQuestions.length) {
+                shuffledQuestions = shuffleArray(SPACE_QUESTIONS);
+                currentIndex = 0;
+            }
+
+            const currentQ = shuffledQuestions[currentIndex];
+            selectedOptionIndex = null;
+            isAnswered = false;
+
+            // 중간중간 점수 2배 찬스 결정 (3번째 문제마다 또는 약 35% 확률로 등장)
+            isDoubleBonus = ((solvedCount + 1) % 3 === 0) || (Math.random() < 0.25);
+
+            if (isDoubleBonus) {
+                bonusBadge.classList.add('show');
+                questionBox.classList.add('double-active');
+            } else {
+                bonusBadge.classList.remove('show');
+                questionBox.classList.remove('double-active');
+            }
+
+            // UI 텍스트 업데이트
+            questionNumber.textContent = `문제 ${solvedCount + 1}`;
+            questionText.textContent = currentQ.q;
+
+            // 보기 버튼 생성
+            optionsContainer.innerHTML = '';
+            const optionLabels = ['①', '②', '③', '④'];
+
+            currentQ.options.forEach((optionText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<span>${optionLabels[idx]}</span> <span>${optionText}</span>`;
+                btn.addEventListener('click', () => selectOption(idx, btn));
+                optionsContainer.appendChild(btn);
+            });
+
+            // 안내 메시지 및 확인 버튼 초기화
+            feedbackBox.className = 'feedback-box';
+            feedbackBox.textContent = isDoubleBonus
+                ? '⚡ 점수 2배 찬스 문제입니다! 보기를 고르고 [확인]을 눌러주세요.'
+                : '보기를 선택한 뒤 아래 [확인] 버튼을 눌러주세요!';
+
+            confirmBtn.textContent = '확인';
+            confirmBtn.classList.remove('next-mode');
+        }
+
+        // 보기 선택 처리
+        function selectOption(index, clickedBtn) {
+            if (isAnswered) return; // 이미 정답을 확인한 상태면 선택 변경 불가
+
+            playSound('click');
+            selectedOptionIndex = index;
+
+            const allBtns = optionsContainer.querySelectorAll('.option-btn');
+            allBtns.forEach(btn => btn.classList.remove('selected'));
+            clickedBtn.classList.add('selected');
+
+            // 경고 메시지가 떠 있었다면 기본 안내로 복구
+            if (feedbackBox.classList.contains('warning')) {
+                feedbackBox.className = 'feedback-box';
+                feedbackBox.textContent = '선택 완료! 아래 [확인] 버튼을 눌러 정답을 확인하세요.';
+            }
+        }
+
+        // 하단 [확인] / [다음 문제] 버튼 클릭 처리
+        function handleConfirmClick() {
+            // 1) 아직 정답 확인 전인 경우 -> 정답 채점
+            if (!isAnswered) {
+                if (selectedOptionIndex === null) {
+                    playSound('click');
+                    feedbackBox.className = 'feedback-box warning';
+                    feedbackBox.textContent = '⚠️ 먼저 보기(①~④) 중 하나를 선택해주세요!';
+                    return;
+                }
+
+                isAnswered = true;
+                solvedCount++;
+
+                const currentQ = shuffledQuestions[currentIndex];
+                const allBtns = optionsContainer.querySelectorAll('.option-btn');
+
+                // 모든 보기 버튼 비활성화 및 정답/오답 색상 표시
+                allBtns.forEach((btn, idx) => {
+                    btn.disabled = true;
+                    if (idx === currentQ.answer) {
+                        btn.classList.add('correct');
+                    } else if (idx === selectedOptionIndex) {
+                        btn.classList.add('wrong');
+                    }
+                });
+
+                // 정답 여부 판정 및 점수 부여
+                if (selectedOptionIndex === currentQ.answer) {
+                    const earnedPoints = isDoubleBonus ? 2 : 1;
+                    score += earnedPoints;
+                    correctCount++;
+                    scoreDisplay.textContent = score;
+
+                    playSound(isDoubleBonus ? 'double' : 'correct');
+                    feedbackBox.className = 'feedback-box success';
+                    feedbackBox.textContent = `⭕ 정답입니다! (+${earnedPoints}점) ${currentQ.explanation}`;
+                } else {
+                    playSound('wrong');
+                    feedbackBox.className = 'feedback-box error';
+                    feedbackBox.textContent = `❌ 아쉽네요! ${currentQ.explanation}`;
+                }
+
+                // 버튼을 '다음 문제'로 변경
+                confirmBtn.textContent = '다음 문제 ➔';
+                confirmBtn.classList.add('next-mode');
+            } 
+            // 2) 이미 정답을 확인한 상태인 경우 -> 다음 문제로 이동
+            else {
+                playSound('click');
+                currentIndex++;
+                loadQuestion();
+            }
+        }
+
+        // 게임 종료 처리
+        function endGame() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            playSound('end');
+
+            finalScoreDisplay.textContent = `${score}점`;
+            resultDetail.innerHTML = `
+                총 푼 문제: <strong>${solvedCount}개</strong><br>
+                정답을 맞힌 문제: <strong>${correctCount}개</strong>
+            `;
+
+            showScreen(resultScreen);
+        }
+
+        /* =================================================================
+           5. 이벤트 리스너 등록
+           ================================================================= */
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        confirmBtn.addEventListener('click', handleConfirmClick);
+
+        // 키보드 스페이스바(Space)로도 확인/다음 문제 진행 가능하도록 편의 기능 추가
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && playScreen.classList.contains('active')) {
+                e.preventDefault();
+                handleConfirmClick();
+            }
+        });
+    </script>
+</body>
+</html>

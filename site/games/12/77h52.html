@@ -1,0 +1,2960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>볼트 서킷 (Volt Circuit)</title>
+  <style>
+    /* 기본 초기화 및 시스템 폰트 설정 (외부 라이브러리/폰트/링크 미사용) */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #111936 0%, #050814 100%);
+      color: #ffffff;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+      overflow-x: hidden;
+    }
+
+    /* 가로 840px 최적화 반응형 메인 컨테이너 */
+    #app-container {
+      width: 100%;
+      max-width: 850px;
+      background: #131b36;
+      border: 3px solid #3b4d8a;
+      border-radius: 20px;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.78), 0 0 30px rgba(56, 189, 248, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 유틸리티 바 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 18px;
+      background: rgba(9, 13, 28, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+
+    #btn-mute {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 4px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+    #btn-mute:hover {
+      background: #334155;
+    }
+
+    /* 화면 전환 */
+    .screen {
+      display: none;
+      padding: 18px 22px;
+      min-height: 585px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 7색 무지개 타이틀 */
+    .rainbow-title {
+      font-size: 2.3rem;
+      font-weight: 900;
+      text-align: center;
+      background: linear-gradient(90deg, #ff595e, #ff924c, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shine 4s linear infinite;
+      letter-spacing: -1px;
+    }
+
+    @keyframes shine {
+      to { background-position: 200% center; }
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 12px 15px;
+    }
+
+    /* 과학 개념 요약 그리드 */
+    .science-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    @media (max-width: 640px) {
+      .science-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .science-box {
+      background: rgba(15, 23, 42, 0.8);
+      border-radius: 12px;
+      padding: 12px;
+      border-left: 5px solid #38bdf8;
+    }
+
+    .science-box.series { border-left-color: #f97316; }
+    .science-box.parallel { border-left-color: #22c55e; }
+
+    .science-box h3 {
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+      color: #f8fafc;
+    }
+
+    .science-box p {
+      font-size: 0.81rem;
+      line-height: 1.42;
+      color: #cbd5e1;
+    }
+
+    /* 9가지 아이템 & 방해 요소 능력 도표 스타일 */
+    .item-chart-wrap {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1.5px solid #38bdf8;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .item-chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #fde047;
+    }
+
+    .chart-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chart-tab-btn {
+      background: #1e293b;
+      border: 1.5px solid #475569;
+      color: #cbd5e1;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chart-tab-btn.active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    .item-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      max-height: 185px;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+
+    @media (max-width: 640px) {
+      .item-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .item-info-card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .item-info-card.hidden-card {
+      display: none;
+    }
+
+    .item-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .item-card-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .item-card-desc {
+      font-size: 0.78rem;
+      line-height: 1.42;
+      color: #cbd5e1;
+    }
+
+    .badge-good {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border: 1px solid #34d399;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .badge-hazard {
+      background: rgba(239, 68, 68, 0.24);
+      color: #fca5a5;
+      border: 1px solid #f87171;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .badge-attack {
+      background: rgba(168, 85, 247, 0.26);
+      color: #e9d5ff;
+      border: 1px solid #c084fc;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    /* 버튼 스타일 */
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s, background 0.2s;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.45);
+      font-size: 1.08rem;
+      padding: 12px 26px;
+    }
+
+    .btn-secondary {
+      background: #283566;
+      border: 2px solid #475569;
+    }
+
+    .btn-secondary.selected {
+      background: #2563eb;
+      border-color: #93c5fd;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.65);
+    }
+
+    /* 난이도 선택 */
+    .diff-group {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    .diff-btn {
+      flex: 1;
+      max-width: 190px;
+      padding: 9px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 2px solid #334155;
+      color: #cbd5e1;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .diff-btn.active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+    }
+
+    /* 정비소(Garage) 화면 */
+    .garage-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 15px;
+      margin: 10px 0;
+    }
+
+    @media (max-width: 650px) {
+      .garage-layout { grid-template-columns: 1fr; }
+    }
+
+    .circuit-board {
+      background: #0b132b;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      position: relative;
+    }
+
+    .schematic-container {
+      width: 100%;
+      height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .wire-loop {
+      width: 92%;
+      height: 126px;
+      border: 3px dashed #38bdf8;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 10px 14px;
+      position: relative;
+      animation: wireFlow 1.1s linear infinite;
+    }
+
+    @keyframes wireFlow {
+      0% { border-color: #38bdf8; box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.2); }
+      50% { border-color: #fde047; box-shadow: inset 0 0 18px rgba(253, 224, 71, 0.3); }
+      100% { border-color: #38bdf8; box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.2); }
+    }
+
+    .battery-rack {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .battery-rack.parallel-mode {
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .battery-unit {
+      display: inline-flex;
+      align-items: center;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #facc15;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      font-weight: bold;
+      color: #fde047;
+      position: relative;
+    }
+
+    .battery-unit::after {
+      content: '+';
+      position: absolute;
+      right: -8px;
+      width: 6px;
+      height: 12px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0 3px 3px 0;
+    }
+
+    .motor-node {
+      background: #1e293b;
+      border: 2px solid #a855f7;
+      border-radius: 50%;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: bold;
+      color: #e9d5ff;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.45);
+    }
+
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.88rem;
+    }
+
+    .meter-bar-bg {
+      width: 115px;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .meter-bar-fill {
+      height: 100%;
+      background: #38bdf8;
+      transition: width 0.25s;
+    }
+
+    /* 레이싱 게임 화면 */
+    #race-screen {
+      padding: 10px 14px;
+      gap: 7px;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: 0.75fr 1.15fr 0.85fr 0.85fr 1.2fr 1.25fr;
+      gap: 6px;
+      background: #0f172a;
+      padding: 7px 10px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      align-items: center;
+    }
+
+    @media (max-width: 720px) {
+      .hud-top {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .hud-item {
+      text-align: center;
+    }
+
+    .hud-label {
+      font-size: 0.67rem;
+      color: #94a3b8;
+    }
+
+    .hud-val {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .rank-badge {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 8px;
+      display: inline-block;
+      font-size: 0.96rem;
+    }
+
+    /* 보유 아이템 슬롯 HUD */
+    .held-item-slot {
+      background: #1e293b;
+      border: 1.5px dashed #64748b;
+      border-radius: 8px;
+      padding: 3px 6px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #94a3b8;
+      margin-top: 2px;
+      transition: all 0.2s;
+    }
+
+    .held-item-slot.has-item {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1.5px solid #34d399;
+      color: #fde047;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+      animation: pulseBadge 0.85s infinite alternate;
+    }
+
+    .held-item-slot.has-attack {
+      background: rgba(168, 85, 247, 0.28);
+      border: 1.5px solid #e879f9;
+      color: #fdf4ff;
+      box-shadow: 0 0 12px rgba(217, 70, 239, 0.55);
+      animation: pulseBadge 0.85s infinite alternate;
+    }
+
+    .battery-gauge-wrap {
+      width: 100%;
+      height: 10px;
+      background: #334155;
+      border-radius: 5px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+
+    #hud-battery-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #eab308, #22c55e);
+      transition: width 0.1s linear;
+    }
+
+    /* 활성화된 버프/디버프 상태 표시 바 */
+    #active-effects-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 24px;
+      align-items: center;
+      padding: 0 4px;
+    }
+
+    .effect-chip {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      animation: pulseBadge 0.9s infinite alternate;
+    }
+
+    .effect-chip.buff {
+      background: rgba(16, 185, 129, 0.25);
+      border: 1.5px solid #34d399;
+      color: #a7f3d0;
+    }
+
+    .effect-chip.debuff {
+      background: rgba(239, 68, 68, 0.28);
+      border: 1.5px solid #f87171;
+      color: #fecaca;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    /* 캔버스 및 미니맵 래퍼 */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #475569;
+      background: #070b16;
+    }
+
+    #race-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 왼쪽 위 현재 코스 안내 배너 */
+    #zone-banner {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #facc15;
+      border-radius: 12px;
+      padding: 7px 12px;
+      max-width: 335px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+
+    #zone-name {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #fde047;
+    }
+
+    #zone-hint {
+      font-size: 0.74rem;
+      color: #e2e8f0;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    /* 오른쪽 위 미니맵 (코스 안내 지도) */
+    #minimap-box {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 148px;
+      height: 132px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #94a3b8;
+      border-radius: 12px;
+      padding: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    #minimap-title {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      font-weight: bold;
+      margin-bottom: 2px;
+    }
+
+    #minimap-canvas {
+      width: 130px;
+      height: 92px;
+    }
+
+    .minimap-legend {
+      font-size: 0.62rem;
+      color: #94a3b8;
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 하단 실시간 상태 알림 토스트 */
+    #status-toast {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.79rem;
+      font-weight: bold;
+      border: 1.5px solid #38bdf8;
+      white-space: nowrap;
+      max-width: 95%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    /* 하단 컨트롤 덱 (좌차선 / 아이템 사용(Space) / 직렬·병렬 교체 / 우차선) */
+    .control-deck {
+      display: grid;
+      grid-template-columns: 0.82fr 1.15fr 1.75fr 0.82fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 720px) {
+      .control-deck {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .steer-btn {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #64748b;
+      border-radius: 12px;
+      color: #f8fafc;
+      font-size: 0.96rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      transition: background 0.1s, transform 0.08s;
+      touch-action: manipulation;
+    }
+
+    .steer-btn:active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      transform: scale(0.97);
+    }
+
+    .steer-sub {
+      font-size: 0.66rem;
+      color: #94a3b8;
+      font-weight: normal;
+      margin-top: 2px;
+    }
+
+    /* 아이템 사용 버튼 (Space) */
+    .use-item-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 12px;
+      color: #94a3b8;
+      font-size: 0.88rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      transition: all 0.15s;
+      touch-action: manipulation;
+    }
+
+    .use-item-btn.ready {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #a7f3d0;
+      color: #ffffff;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.65);
+    }
+
+    .use-item-btn.ready-attack {
+      background: linear-gradient(135deg, #7e22ce, #c026d3);
+      border-color: #f5d0fe;
+      color: #ffffff;
+      box-shadow: 0 0 15px rgba(217, 70, 239, 0.65);
+    }
+
+    .use-item-btn.ready:active, .use-item-btn.ready-attack:active {
+      transform: scale(0.97);
+    }
+
+    .circuit-switch-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .switch-btn {
+      padding: 7px 8px;
+      border-radius: 12px;
+      border: 2px solid #475569;
+      background: #1e293b;
+      color: #fff;
+      cursor: pointer;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+
+    .switch-btn.active-series {
+      background: linear-gradient(135deg, #c2410c, #ea580c);
+      border-color: #fdba74;
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.65);
+    }
+
+    .switch-btn.active-parallel {
+      background: linear-gradient(135deg, #15803d, #16a34a);
+      border-color: #86efac;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.65);
+    }
+
+    .key-badge {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.64rem;
+      margin-top: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* 결과 및 순위표 */
+    .record-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.86rem;
+    }
+
+    .record-table th, .record-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: center;
+    }
+
+    .record-table th {
+      color: #93c5fd;
+      background: rgba(30, 41, 59, 0.65);
+    }
+
+    .player-row {
+      background: rgba(250, 204, 21, 0.14);
+    }
+
+    .safety-note {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      text-align: center;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-container">
+  <!-- 상단 음소거 및 안내 바 -->
+  <div class="top-bar">
+    <span>⚡ 중학교 과학 · 전기 회로 레이싱</span>
+    <button type="button" id="btn-mute">🔊 효과음 켜짐</button>
+  </div>
+
+  <!-- 1. 시작 화면 -->
+  <section id="start-screen" class="screen active">
+    <div>
+      <h1 class="rainbow-title">⚡ 볼트 서킷 (Volt Circuit) 🏎️</h1>
+      <p style="text-align: center; color: #cbd5e1; font-size: 0.91rem; margin-top: 4px;">
+        <strong>직렬·병렬 회로 전환</strong>과 <strong>스페이스바(Space) 아이템 사용</strong>으로 AI 라이벌을 추월하세요!
+      </p>
+
+      <!-- 과학 개념 핵심 요약 -->
+      <div class="science-grid">
+        <div class="science-box series">
+          <h3>🔋 직렬연결 (+극과 -극을 교대로 연결)</h3>
+          <p>
+            • <strong>전체 전압:</strong> 각 전지 전압의 합 (1.5V × 3개 = <strong>4.5V</strong>)<br>
+            • <strong>주행 특징:</strong> 모터 출력이 강해 오르막길·직선 구간에 유리하지만 에너지가 빨리 닳습니다.
+          </p>
+        </div>
+        <div class="science-box parallel">
+          <h3>🔋 병렬연결 (+극끼리, -극끼리 연결)</h3>
+          <p>
+            • <strong>전체 전압:</strong> 전지 1개 전압과 동일 (<strong>1.5V</strong> 유지)<br>
+            • <strong>주행 특징:</strong> 전류가 나누어 흘러 전지 수명이 길어지고 급커브에서 안정적입니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- 11가지 트랙 아이템 & 위험 요소 능력 안내 (탭 필터 + 카드형 배치) -->
+      <div class="item-chart-wrap">
+        <div class="item-chart-header">
+          <span>📋 아이템 & 장애물 한눈에 보기 (아이템은 최대 1개 보유 · Space 키로 사용)</span>
+        </div>
+
+        <div class="chart-tabs" id="start-chart-tabs">
+          <button type="button" class="chart-tab-btn active" data-filter="all">전체 보기 (11종)</button>
+          <button type="button" class="chart-tab-btn" data-filter="good">🟢 내 차량 강화 (5종)</button>
+          <button type="button" class="chart-tab-btn" data-filter="attack">🟣 상대 AI 공격 (5종)</button>
+          <button type="button" class="chart-tab-btn" data-filter="hazard">🔴 고정 장애물 (1종)</button>
+        </div>
+
+        <div class="item-cards-grid" id="start-item-cards">
+          <!-- 내 차량 강화 5종 -->
+          <div class="item-info-card" data-category="good">
+            <div class="item-card-top">
+              <span class="item-card-title">⚡ 급속 충전</span>
+              <span class="badge-good">🟢 강화 · 즉시 회복</span>
+            </div>
+            <div class="item-card-desc">배터리 잔량을 <strong>+30% 즉시 회복</strong>하여 방전을 막아줍니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="good">
+            <div class="item-card-top">
+              <span class="item-card-title">🚀 부스터 에너지</span>
+              <span class="badge-good">🟢 강화 · 2.5초</span>
+            </div>
+            <div class="item-card-desc">모터에 추가 전력을 공급해 <strong>2.5초간 최고 속도로 가속</strong>합니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="good">
+            <div class="item-card-top">
+              <span class="item-card-title">🛡️ 절연 실드</span>
+              <span class="badge-good">🟢 강화 · 4.0초</span>
+            </div>
+            <div class="item-card-desc">전기를 차단하는 절연체 보호막으로 <strong>장애물·차량 충격을 막아냅니다.</strong></div>
+          </div>
+
+          <div class="item-info-card" data-category="good">
+            <div class="item-card-top">
+              <span class="item-card-title">🧲 자석 코일</span>
+              <span class="badge-good">🟢 강화 · 4.0초</span>
+            </div>
+            <div class="item-card-desc">전자석의 인력으로 주변 차선의 아이템을 <strong>자동으로 끌어당깁니다.</strong> (슬롯이 비어 있을 때 작동)</div>
+          </div>
+
+          <div class="item-info-card" data-category="good">
+            <div class="item-card-top">
+              <span class="item-card-title">⚙️ 자동 변속기</span>
+              <span class="badge-good">🟢 강화 · 3.5초</span>
+            </div>
+            <div class="item-card-desc">현재 도로 코스에 가장 유리한 회로(직렬/병렬)로 <strong>자동 전환</strong>해 줍니다.</div>
+          </div>
+
+          <!-- 상대 AI 공격 5종 -->
+          <div class="item-info-card" data-category="attack">
+            <div class="item-card-top">
+              <span class="item-card-title">💧 물방울 폭탄</span>
+              <span class="badge-attack">🟣 공격 · 2.5초 감속</span>
+            </div>
+            <div class="item-card-desc">앞선 AI 레이서에게 물방울을 던져 <strong>합선·미끄러짐 감속</strong>을 유발합니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="attack">
+            <div class="item-card-top">
+              <span class="item-card-title">⚡ 합선 스파크</span>
+              <span class="badge-attack">🟣 공격 · 2.0초 정지급</span>
+            </div>
+            <div class="item-card-desc">상대 AI 회로에 고전압 스파크를 날려 <strong>일시 정지급 큰 감속</strong>을 줍니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="attack">
+            <div class="item-card-top">
+              <span class="item-card-title">🧲 역방향 자기장탄</span>
+              <span class="badge-attack">🟣 공격 · 2.5초 혼란</span>
+            </div>
+            <div class="item-card-desc">상대 AI의 회로를 자기장으로 교란해 <strong>차선 제어 혼란 및 감속</strong>을 유발합니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="attack">
+            <div class="item-card-top">
+              <span class="item-card-title">🧊 냉각 안개탄</span>
+              <span class="badge-attack">🟣 공격 · 2.5초 저하</span>
+            </div>
+            <div class="item-card-desc">상대 AI의 전지 온도를 낮춰 <strong>화학 반응 둔화로 속도를 저하</strong>시킵니다.</div>
+          </div>
+
+          <div class="item-info-card" data-category="attack">
+            <div class="item-card-top">
+              <span class="item-card-title">🔌 저항 과부하탄</span>
+              <span class="badge-attack">🟣 공격 · 2.5초 감속</span>
+            </div>
+            <div class="item-card-desc">상대 AI 회로에 큰 저항($R$)을 직렬 연결해 <strong>전류 흐름을 방해</strong>합니다.</div>
+          </div>
+
+          <!-- 고정 장애물 1종 -->
+          <div class="item-info-card" data-category="hazard">
+            <div class="item-card-top">
+              <span class="item-card-title">⚠️ 과전류 바리케이드</span>
+              <span class="badge-hazard">🔴 장애물 · 즉시 충격</span>
+            </div>
+            <div class="item-card-desc">트랙 고정 위험물! 부딪히면 <strong>즉시 크게 감속되고 배터리가 12% 소모</strong>됩니다.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 난이도 선택 -->
+      <div class="card" style="text-align: center;">
+        <div style="font-weight: bold; font-size: 0.9rem; color: #fde047;">🎯 AI 경쟁 난이도 선택</div>
+        <div class="diff-group" id="difficulty-selector">
+          <button type="button" class="diff-btn active" data-diff="easy">쉬움 (입문 서킷)</button>
+          <button type="button" class="diff-btn" data-diff="normal">보통 (표준 서킷)</button>
+          <button type="button" class="diff-btn" data-diff="hard">어려움 (고속 라이벌)</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 10px;">
+      <button type="button" id="btn-to-garage" class="btn btn-primary">
+        🔧 정비소로 입장하기
+      </button>
+      <p class="safety-note">※ 전기 안전 수칙: 물기가 묻은 손이나 물방울이 전기 회로에 닿으면 저항이 급격히 작아져 합선(단락)과 감전 위험이 발생합니다.</p>
+    </div>
+  </section>
+
+  <!-- 2. 출발 전 정비소 화면 -->
+  <section id="garage-screen" class="screen">
+    <div>
+      <h2 style="font-size: 1.38rem; color: #fde047; text-align: center;">🔧 출발 전 정비소: 기본 전기 회로 설계</h2>
+      <p style="text-align: center; color: #cbd5e1; font-size: 0.85rem; margin-top: 4px;">
+        <strong>전지 개수(2개 또는 3개)</strong>와 출발 시 <strong>연결 방식</strong>을 선택해 전압과 지속력을 확인하세요.
+      </p>
+
+      <div class="garage-layout">
+        <!-- 왼쪽: 실시간 회로도 시각화 -->
+        <div class="circuit-board">
+          <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 8px; font-weight: bold;">
+            [닫힌회로 모식도 · 전류 흐름 시각화]
+          </div>
+          <div class="schematic-container">
+            <div class="wire-loop">
+              <div id="garage-battery-rack" class="battery-rack">
+                <!-- JS로 건전지 렌더링 -->
+              </div>
+              <div class="motor-node">
+                <span>⚙️</span>
+                <span>모터</span>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 8px; font-size: 0.83rem; color: #38bdf8; font-weight: bold; text-align: center;" id="garage-formula">
+            전체 전압 V = 1.5V + 1.5V = 3.0V
+          </div>
+        </div>
+
+        <!-- 오른쪽: 설정 컨트롤 & 계측기 -->
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 5px; font-weight: bold;">1. 전지 개수 선택 (1개당 1.5V)</div>
+            <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+              <button type="button" class="btn btn-secondary selected" id="btn-count-2" style="flex:1; padding: 9px;">🔋 전지 2개</button>
+              <button type="button" class="btn btn-secondary" id="btn-count-3" style="flex:1; padding: 9px;">🔋 전지 3개</button>
+            </div>
+
+            <div style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 5px; font-weight: bold;">2. 초기 연결 방식 선택</div>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <button type="button" class="btn btn-secondary selected" id="btn-conn-series" style="flex:1; padding: 9px;">⚡ 직렬 연결</button>
+              <button type="button" class="btn btn-secondary" id="btn-conn-parallel" style="flex:1; padding: 9px;">🛡️ 병렬 연결</button>
+            </div>
+          </div>
+
+          <div style="background: rgba(15,23,42,0.75); padding: 9px 12px; border-radius: 10px;">
+            <div class="meter-row">
+              <span>총 전압 (V)</span>
+              <strong id="stat-voltage" style="color: #facc15;">3.0 V</strong>
+            </div>
+            <div class="meter-row">
+              <span>모터 최고 출력</span>
+              <div class="meter-bar-bg"><div id="bar-speed" class="meter-bar-fill" style="width: 72%; background: #f97316;"></div></div>
+            </div>
+            <div class="meter-row" style="border-bottom: none;">
+              <span>전지 지속력 (수명)</span>
+              <div class="meter-bar-bg"><div id="bar-life" class="meter-bar-fill" style="width: 45%; background: #22c55e;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="background: rgba(56, 189, 248, 0.1); border-color: #38bdf8; font-size: 0.82rem; line-height: 1.46;">
+        💡 <strong>조작법 요약:</strong><br>
+        • <strong>차선 이동:</strong> <code>←</code> / <code>→</code> (또는 <code>A</code> / <code>D</code>)<br>
+        • <strong>아이템 사용·공격 발사:</strong> <code>Space</code> 키(또는 하단 아이템 버튼)로 강화 발동 또는 상대 AI 레이서 공격!<br>
+        • <strong>직렬 ↔ 병렬 회로 전환:</strong> <code>Shift</code> 또는 <code>W</code> / <code>↑</code> 키(또는 하단 회로 버튼)로 코스별 최적 회로 교체!
+        <div style="margin-top: 6px; text-align: right;">
+          <button type="button" id="btn-toggle-garage-chart" style="background: #1e293b; border: 1px solid #38bdf8; color: #7dd3fc; padding: 3px 10px; border-radius: 8px; font-size: 0.76rem; cursor: pointer; font-weight: bold;">
+            📋 아이템 10종 & 장애물 도표 다시 보기
+          </button>
+        </div>
+      </div>
+
+      <!-- 정비소용 접이식 아이템 도표 -->
+      <div id="garage-item-chart" class="item-chart-wrap" style="display: none; margin-top: 8px; margin-bottom: 0;">
+        <div class="item-chart-header">
+          <span>📋 트랙 아이템 10종 & 고정 장애물 요약 (아이템은 최대 1개만 보유 가능)</span>
+          <button type="button" id="btn-close-garage-chart" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-weight: bold;">✖ 닫기</button>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr; gap: 5px; font-size: 0.76rem; color: #e2e8f0; line-height: 1.5;">
+          <div style="background: rgba(16, 185, 129, 0.12); padding: 6px 8px; border-radius: 8px; border-left: 3px solid #34d399;">
+            <span class="badge-good">🟢 강화 (Space)</span> <strong>⚡급속 충전</strong>(+30% 회복) · <strong>🚀부스터 에너지</strong>(2.5초 초가속) · <strong>🛡️절연 실드</strong>(4초 무적 방어) · <strong>🧲자석 코일</strong>(4초 아이템 흡수) · <strong>⚙️자동 변속기</strong>(3.5초 자동 회로 전환)
+          </div>
+          <div style="background: rgba(168, 85, 247, 0.14); padding: 6px 8px; border-radius: 8px; border-left: 3px solid #c084fc;">
+            <span class="badge-attack">🟣 공격 (Space)</span> <strong>💧물방울 폭탄</strong>(2.5초 감속) · <strong>⚡합선 스파크</strong>(2초 정지급 충격) · <strong>🧲역방향 자기장탄</strong>(2.5초 조향 혼란) · <strong>🧊냉각 안개탄</strong>(2.5초 화학반응 둔화) · <strong>🔌저항 과부하탄</strong>(2.5초 전류 방해)
+          </div>
+          <div style="background: rgba(239, 68, 68, 0.14); padding: 6px 8px; border-radius: 8px; border-left: 3px solid #f87171;">
+            <span class="badge-hazard">🔴 고정 장애물</span> <strong>⚠️과전류 바리케이드</strong>(충돌 시 즉시 감속 & 배터리 -12%)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; margin-top: 10px;">
+      <button type="button" id="btn-back-start" class="btn btn-secondary">⬅ 이전으로</button>
+      <button type="button" id="btn-start-race" class="btn btn-primary">🏁 레이스 출발!</button>
+    </div>
+  </section>
+
+  <!-- 3. 레이싱 게임 화면 -->
+  <section id="race-screen" class="screen">
+    <!-- 상단 계기판 HUD -->
+    <div class="hud-top">
+      <div class="hud-item">
+        <div class="hud-label">현재 순위</div>
+        <div class="hud-val"><span id="hud-rank" class="rank-badge">1위</span> <span style="font-size:0.72rem; color:#94a3b8;">/ 4대</span></div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">현재 전압 / 회로</div>
+        <div class="hud-val" id="hud-voltage" style="color: #facc15;">3.0V (직렬)</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">현재 속도</div>
+        <div class="hud-val" id="hud-speed">0 km/h</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">주행 시간</div>
+        <div class="hud-val" id="hud-timer">0.00 초</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">보유 아이템 (Space)</div>
+        <div id="hud-held-item" class="held-item-slot">비어 있음</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">배터리 잔량 (<span id="hud-bat-pct">100</span>%)</div>
+        <div class="battery-gauge-wrap">
+          <div id="hud-battery-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 현재 활성화된 버프/디버프 상태 배지 영역 -->
+    <div id="active-effects-bar">
+      <span style="font-size: 0.74rem; color: #94a3b8;">활성 효과: 없음 (이로운 아이템을 얻은 뒤 Space 키로 사용하세요!)</span>
+    </div>
+
+    <!-- 7색 무지개 서킷 캔버스 + 미니맵 -->
+    <div class="canvas-wrapper">
+      <canvas id="race-canvas"></canvas>
+
+      <!-- 왼쪽 위 현재 코스 안내 배너 -->
+      <div id="zone-banner">
+        <div id="zone-name">🌈 출발 일반 평지 구간</div>
+        <div id="zone-hint">직렬 연결로 높은 전압을 내어 선두로 치고 나가세요!</div>
+      </div>
+
+      <!-- 오른쪽 위 미니맵 (코스 안내 지도) -->
+      <div id="minimap-box">
+        <div id="minimap-title">🗺️ 실시간 서킷 지도</div>
+        <canvas id="minimap-canvas" width="130" height="92"></canvas>
+        <div class="minimap-legend">
+          <span style="color:#fde047;">● 나</span>
+          <span style="color:#f43f5e;">● 스파크</span>
+          <span style="color:#38bdf8;">● 옴</span>
+          <span style="color:#a855f7;">● 암페어</span>
+        </div>
+      </div>
+
+      <!-- 하단 실시간 상태 피드백 -->
+      <div id="status-toast">◀ ▶ 차선 이동 · [Space] 아이템 사용 · [Shift/W] 직렬·병렬 교체</div>
+    </div>
+
+    <!-- 하단 컨트롤 덱 -->
+    <div class="control-deck">
+      <button type="button" id="btn-steer-left" class="steer-btn">
+        <span>◀ 왼쪽</span>
+        <span class="steer-sub">← / A</span>
+      </button>
+
+      <button type="button" id="btn-use-item" class="use-item-btn">
+        <span id="btn-use-item-title">🎒 아이템 없음</span>
+        <span class="key-badge">Space 키로 사용</span>
+      </button>
+
+      <div class="circuit-switch-pair">
+        <button type="button" id="btn-switch-series" class="switch-btn active-series">
+          <div style="font-weight: 800; font-size: 0.86rem;">⚡ 직렬 (<span id="label-series-v">3.0V</span>)</div>
+          <div style="font-size: 0.65rem; color: #ffedd5;">고출력·고속</div>
+          <span class="key-badge">Shift / W 교체</span>
+        </button>
+
+        <button type="button" id="btn-switch-parallel" class="switch-btn">
+          <div style="font-weight: 800; font-size: 0.86rem;">🛡️ 병렬 (1.5V)</div>
+          <div style="font-size: 0.65rem; color: #dcfce7;">전류분산·절약</div>
+          <span class="key-badge">Shift / W 교체</span>
+        </button>
+      </div>
+
+      <button type="button" id="btn-steer-right" class="steer-btn">
+        <span>오른쪽 ▶</span>
+        <span class="steer-sub">→ / D</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 4. 완주 및 결과 화면 -->
+  <section id="result-screen" class="screen">
+    <div>
+      <h2 id="result-title" class="rainbow-title" style="font-size: 2rem;">🏆 최종 1위! 무지개 서킷 완주!</h2>
+      <p id="result-subtitle" style="text-align: center; color: #cbd5e1; margin-top: 4px; font-size: 0.94rem;">
+        나의 완주 기록: <strong id="final-time" style="color: #fde047; font-size: 1.2rem;">0.00초</strong>
+      </p>
+
+      <!-- 과학 학습 피드백 -->
+      <div class="card" style="margin-top: 10px; border-left: 5px solid #38bdf8;">
+        <h3 style="font-size: 0.94rem; color: #7dd3fc; margin-bottom: 4px;">🔬 주행 전기 회로 분석 피드백</h3>
+        <p id="science-report" style="font-size: 0.84rem; line-height: 1.46; color: #e2e8f0;">
+          직렬연결과 병렬연결을 적절히 전환하여 전압과 전지 수명을 훌륭하게 조절했습니다!
+        </p>
+      </div>
+
+      <!-- 레이스 최종 순위표 (비식별 기록표) -->
+      <div class="card" style="margin-top: 10px;">
+        <div style="font-weight: bold; font-size: 0.9rem; color: #fde047;">🏁 볼트 서킷 최종 순위 및 기록표</div>
+        <table class="record-table">
+          <thead>
+            <tr>
+              <th>최종 순위</th>
+              <th>레이서 (비식별)</th>
+              <th>주행 회로 특성</th>
+              <th>완주 기록</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body">
+            <!-- JS 동적 생성 -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 12px; justify-content: center; margin-top: 12px;">
+      <button type="button" id="btn-retry-garage" class="btn btn-secondary">🔧 정비소로 돌아가기</button>
+      <button type="button" id="btn-play-again" class="btn btn-primary">🔄 다시 하기</button>
+    </div>
+  </section>
+</div>
+
+<script>
+  /**
+   * ==========================================
+   * 1. Web Audio API 효과음 합성기 (버튼 클릭 후에만 작동)
+   * ==========================================
+   */
+  const SoundFX = {
+    ctx: null,
+    muted: false,
+    init() {
+      if (this.muted) return;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    },
+    playTone(freq, type, duration, gainVal = 0.12, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    click() {
+      this.init();
+      this.playTone(540, 'sine', 0.08, 0.1);
+    },
+    sparkle() {
+      this.init();
+      this.playTone(659.25, 'triangle', 0.14, 0.14, 0);
+      this.playTone(880.00, 'triangle', 0.16, 0.14, 0.05);
+      this.playTone(1318.5, 'sine', 0.24, 0.16, 0.10);
+    },
+    storeItem() {
+      this.init();
+      this.playTone(523.25, 'sine', 0.09, 0.12, 0);
+      this.playTone(783.99, 'sine', 0.12, 0.13, 0.05);
+    },
+    useItem() {
+      this.init();
+      this.playTone(587.33, 'triangle', 0.1, 0.14, 0);
+      this.playTone(880.00, 'triangle', 0.15, 0.15, 0.05);
+      this.playTone(1174.66, 'sine', 0.2, 0.15, 0.10);
+    },
+    attackLaunch() {
+      this.init();
+      this.playTone(320, 'sawtooth', 0.09, 0.13, 0);
+      this.playTone(680, 'square', 0.14, 0.14, 0.04);
+    },
+    attackHit() {
+      this.init();
+      this.playTone(880, 'square', 0.08, 0.15, 0);
+      this.playTone(440, 'sawtooth', 0.18, 0.15, 0.05);
+      this.playTone(220, 'triangle', 0.22, 0.15, 0.12);
+    },
+    shieldBlock() {
+      this.init();
+      this.playTone(440, 'sine', 0.1, 0.14, 0);
+      this.playTone(660, 'sine', 0.16, 0.14, 0.06);
+    },
+    hazardHit() {
+      this.init();
+      this.playTone(180, 'sawtooth', 0.22, 0.12, 0);
+      this.playTone(135, 'sawtooth', 0.24, 0.12, 0.1);
+    },
+    bump() {
+      this.init();
+      this.playTone(220, 'square', 0.08, 0.08, 0);
+    },
+    finish() {
+      this.init();
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        this.playTone(f, 'triangle', 0.24, 0.15, idx * 0.1);
+      });
+    }
+  };
+
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    SoundFX.muted = !SoundFX.muted;
+    e.target.textContent = SoundFX.muted ? '🔇 효과음 꺼짐' : '🔊 효과음 켜짐';
+    if (!SoundFX.muted) SoundFX.click();
+  });
+
+  /**
+   * ==========================================
+   * 2. 10가지 트랙 아이템(강화 5종 + 공격 5종) & 고정 장애물 정의
+   * ==========================================
+   */
+  const ITEM_CATALOG = {
+    // [내 차량 강화/보조 아이템 5종 - 획득 후 Space 키로 발동]
+    charge: {
+      kind: 'good',
+      emoji: '⚡',
+      label: '⚡ 급속 충전',
+      glow: '#10b981',
+      bg: '#064e3b',
+      border: '#34d399',
+      text: '#a7f3d0'
+    },
+    booster: {
+      kind: 'good',
+      emoji: '🚀',
+      label: '🚀 부스터 에너지',
+      glow: '#f59e0b',
+      bg: '#78350f',
+      border: '#fbbf24',
+      text: '#fef08a'
+    },
+    shield: {
+      kind: 'good',
+      emoji: '🛡️',
+      label: '🛡️ 절연 실드',
+      glow: '#38bdf8',
+      bg: '#0c4a6e',
+      border: '#7dd3fc',
+      text: '#e0f2fe'
+    },
+    magnet: {
+      kind: 'good',
+      emoji: '🧲',
+      label: '🧲 자석 코일',
+      glow: '#14b8a6',
+      bg: '#134e4a',
+      border: '#5eead4',
+      text: '#ccfbf1'
+    },
+    autoshift: {
+      kind: 'good',
+      emoji: '⚙️',
+      label: '⚙️ 자동 변속기',
+      glow: '#eab308',
+      bg: '#713f12',
+      border: '#fde047',
+      text: '#fef9c3'
+    },
+
+    // [상대 AI 레이서 공격 아이템 5종 - 획득 후 Space 키로 발사!]
+    waterbomb: {
+      kind: 'attack',
+      emoji: '💧',
+      label: '💧 물방울 폭탄',
+      glow: '#38bdf8',
+      bg: '#1e3a8a',
+      border: '#93c5fd',
+      text: '#dbeafe',
+      projColor: '#38bdf8',
+      debuffTag: '💧 합선·미끄러짐',
+      duration: 2.5,
+      slowFactor: 0.55
+    },
+    shipspark: {
+      kind: 'attack',
+      emoji: '⚡',
+      label: '⚡ 합선 스파크',
+      glow: '#facc15',
+      bg: '#7c2d12',
+      border: '#fde047',
+      text: '#fef08a',
+      projColor: '#fde047',
+      debuffTag: '⚡ 고전압 합선정지',
+      duration: 2.0,
+      slowFactor: 0.25
+    },
+    reversefield: {
+      kind: 'attack',
+      emoji: '🧲',
+      label: '🧲 역방향 자기장탄',
+      glow: '#e879f9',
+      bg: '#701a75',
+      border: '#f5d0fe',
+      text: '#fae8ff',
+      projColor: '#e879f9',
+      debuffTag: '🧲 자기장 조향혼란',
+      duration: 2.5,
+      slowFactor: 0.62
+    },
+    coldfog: {
+      kind: 'attack',
+      emoji: '🧊',
+      label: '🧊 냉각 안개탄',
+      glow: '#67e8f9',
+      bg: '#164e63',
+      border: '#a5f3fc',
+      text: '#cffafe',
+      projColor: '#a5f3fc',
+      debuffTag: '🧊 저온 반응둔화',
+      duration: 2.5,
+      slowFactor: 0.58
+    },
+    overload: {
+      kind: 'attack',
+      emoji: '🔌',
+      label: '🔌 저항 과부하탄',
+      glow: '#fb7185',
+      bg: '#881337',
+      border: '#fda4af',
+      text: '#ffe4e6',
+      projColor: '#fb7185',
+      debuffTag: '🔌 고저항 전류방해',
+      duration: 2.5,
+      slowFactor: 0.52
+    },
+
+    // [트랙 위 고정 위험 방해 요소]
+    overcurrent: {
+      kind: 'hazard',
+      emoji: '⚠️',
+      label: '⚠️ 과전류 주의!',
+      stripeColor: '#facc15'
+    }
+  };
+
+  const GOOD_KEYS = ['charge', 'booster', 'shield', 'magnet', 'autoshift'];
+  const ATTACK_KEYS = ['waterbomb', 'shipspark', 'reversefield', 'coldfog', 'overload'];
+
+  // 3차선 X좌표 (-0.56: 왼쪽 차선, 0: 가운데 차선, +0.56: 오른쪽 차선)
+  const LANES = [-0.56, 0, 0.56];
+
+  /**
+   * ==========================================
+   * 3. 게임 상태 및 과학 물리 모델
+   * ==========================================
+   */
+  const state = {
+    difficulty: 'easy',       // 'easy' | 'normal' | 'hard'
+    batteryCount: 2,          // 2 또는 3 (개당 1.5V)
+    connection: 'series',     // 'series' | 'parallel'
+    isRacing: false,
+    distance: 0,
+    totalDistance: 2800,
+    speed: 0,
+    laneIndex: 1,             // 0(좌), 1(중), 2(우)
+    laneX: 0,                 // 실제 부드러운 X 위치
+    batteryEnergy: 100,
+    elapsedTime: 0,
+    optimalSwitchCount: 0,
+    itemsCollected: 0,
+    itemsUsed: 0,
+    attacksHit: 0,
+    hazardsHit: 0,
+    lastZoneId: -1,
+    sparkles: [],
+    projectiles: [],          // 상대 AI 레이서를 향해 날아가는 공격 투사체 배열
+    roadOffset: 0,
+    aiRacers: [],
+    trackObjects: [],
+    heldItem: null,           // 보유 중인 아이템 키 (강화 5종 또는 공격 5종)
+    playerGhostTimer: 0,      // 레이서 충돌 시 1.0초간 상호 충돌 불가 타이머
+    // 플레이어 버프 타이머 (초)
+    effects: {
+      booster: 0,      // 2.5초 초고속 가속
+      shield: 0,       // 4.0초 무적 보호막
+      magnet: 0,       // 4.0초 주변 아이템 자동 흡수
+      autoshift: 0     // 3.5초 코스에 맞는 직렬/병렬 자동 전환
+    }
+  };
+
+  const DIFFICULTY_CONFIG = {
+    easy:   { label: '쉬움',   totalDist: 2500, drainMult: 0.72, aiBaseMult: 0.85, skidPenalty: 0.70 },
+    normal: { label: '보통',   totalDist: 3100, drainMult: 1.00, aiBaseMult: 0.96, skidPenalty: 0.56 },
+    hard:   { label: '어려움', totalDist: 3700, drainMult: 1.28, aiBaseMult: 1.08, skidPenalty: 0.44 }
+  };
+
+  // 다양한 코스 구간 (일반 평지, 가파른 오르막길, 긴 내구 직선로, 급커브, 부스터 구간)
+  const TRACK_ZONES = [
+    {
+      id: 0,
+      startRatio: 0.0,
+      endRatio: 0.20,
+      name: '🌈 출발 일반 평지 구간',
+      ideal: 'series',
+      curve: 0,
+      slope: 0,
+      boostZone: false,
+      hint: '출발 직선 평지! [직렬 연결]로 높은 전압을 내어 선두로 치고 나가세요!'
+    },
+    {
+      id: 1,
+      startRatio: 0.20,
+      endRatio: 0.42,
+      name: '⛰️ 가파른 오르막길 (직렬 유리)',
+      ideal: 'series',
+      curve: 0,
+      slope: 1,
+      boostZone: false,
+      hint: '가파른 오르막길입니다! 큰 출력이 필요하니 [직렬 연결]을 유지하세요!'
+    },
+    {
+      id: 2,
+      startRatio: 0.42,
+      endRatio: 0.66,
+      name: '🔋 긴 내구 직선로 (병렬 유리)',
+      ideal: 'parallel',
+      curve: 0,
+      slope: 0,
+      boostZone: false,
+      hint: '배터리 소모가 큰 긴 내구 직선로! [병렬 연결(1.5V)]로 전류를 분산해 아끼세요!'
+    },
+    {
+      id: 3,
+      startRatio: 0.66,
+      endRatio: 0.84,
+      name: '🌀 무지개 급커브 구간 (병렬 유리)',
+      ideal: 'parallel',
+      curve: 1,
+      slope: 0,
+      boostZone: false,
+      hint: '급커브 구간! 직렬은 과속으로 미끄러집니다. [병렬 연결]로 안정 주행하세요!'
+    },
+    {
+      id: 4,
+      startRatio: 0.84,
+      endRatio: 1.0,
+      name: '⚡ 최종 하이퍼 부스터 구간 (직렬 유리)',
+      ideal: 'series',
+      curve: 0,
+      slope: 0,
+      boostZone: true,
+      hint: '결승선 앞 부스터 구간! [직렬 연결] 최고 전압으로 AI 라이벌을 추월하세요!'
+    }
+  ];
+
+  // 미니맵 좌표
+  const MINIMAP_POINTS = [
+    { x: 24, y: 74 }, { x: 65, y: 74 }, { x: 104, y: 74 },
+    { x: 114, y: 55 }, { x: 105, y: 34 }, { x: 82, y: 21 },
+    { x: 54, y: 18 }, { x: 29, y: 26 }, { x: 17, y: 47 },
+    { x: 24, y: 74 }
+  ];
+
+  /**
+   * ==========================================
+   * 4. 화면 전환 및 정비소 로직
+   * ==========================================
+   */
+  const screens = {
+    start: document.getElementById('start-screen'),
+    garage: document.getElementById('garage-screen'),
+    race: document.getElementById('race-screen'),
+    result: document.getElementById('result-screen')
+  };
+
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      SoundFX.click();
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.difficulty = btn.dataset.diff;
+    });
+  });
+
+  document.getElementById('btn-to-garage').addEventListener('click', () => {
+    SoundFX.click();
+    updateGarageUI();
+    showScreen('garage');
+  });
+
+  document.getElementById('btn-back-start').addEventListener('click', () => {
+    SoundFX.click();
+    showScreen('start');
+  });
+
+  document.getElementById('btn-toggle-garage-chart').addEventListener('click', () => {
+    SoundFX.click();
+    const chart = document.getElementById('garage-item-chart');
+    chart.style.display = chart.style.display === 'none' ? 'block' : 'none';
+  });
+
+  document.getElementById('btn-close-garage-chart').addEventListener('click', () => {
+    SoundFX.click();
+    document.getElementById('garage-item-chart').style.display = 'none';
+  });
+
+  // 첫 화면 아이템 안내 탭 필터 기능
+  document.querySelectorAll('#start-chart-tabs .chart-tab-btn').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      SoundFX.click();
+      document.querySelectorAll('#start-chart-tabs .chart-tab-btn').forEach(b => b.classList.remove('active'));
+      tabBtn.classList.add('active');
+      const filter = tabBtn.dataset.filter;
+      document.querySelectorAll('#start-item-cards .item-info-card').forEach(card => {
+        if (filter === 'all' || card.dataset.category === filter) {
+          card.classList.remove('hidden-card');
+        } else {
+          card.classList.add('hidden-card');
+        }
+      });
+    });
+  });
+
+  function getCurrentVoltage() {
+    return state.connection === 'series' ? (1.5 * state.batteryCount) : 1.5;
+  }
+
+  function updateGarageUI() {
+    const rack = document.getElementById('garage-battery-rack');
+    rack.innerHTML = '';
+    rack.classList.toggle('parallel-mode', state.connection === 'parallel');
+
+    for (let i = 1; i <= state.batteryCount; i++) {
+      const bat = document.createElement('div');
+      bat.className = 'battery-unit';
+      bat.textContent = `전지${i} (1.5V)`;
+      rack.appendChild(bat);
+    }
+
+    const v = getCurrentVoltage();
+    const formulaEl = document.getElementById('garage-formula');
+    document.getElementById('stat-voltage').textContent = `${v.toFixed(1)} V`;
+
+    if (state.connection === 'series') {
+      const parts = Array(state.batteryCount).fill('1.5V').join(' + ');
+      formulaEl.textContent = `직렬 연결: 전체 전압 V = ${parts} = ${v.toFixed(1)}V (고전압·고출력)`;
+      document.getElementById('bar-speed').style.width = state.batteryCount === 3 ? '100%' : '72%';
+      document.getElementById('bar-life').style.width = state.batteryCount === 3 ? '30%' : '45%';
+    } else {
+      formulaEl.textContent = `병렬 연결: 전체 전압 V = 1.5V 유지 (전류 분산 → 수명 ${state.batteryCount}배!)`;
+      document.getElementById('bar-speed').style.width = '48%';
+      document.getElementById('bar-life').style.width = state.batteryCount === 3 ? '100%' : '76%';
+    }
+
+    document.getElementById('btn-count-2').classList.toggle('selected', state.batteryCount === 2);
+    document.getElementById('btn-count-3').classList.toggle('selected', state.batteryCount === 3);
+    document.getElementById('btn-conn-series').classList.toggle('selected', state.connection === 'series');
+    document.getElementById('btn-conn-parallel').classList.toggle('selected', state.connection === 'parallel');
+  }
+
+  document.getElementById('btn-count-2').addEventListener('click', () => {
+    SoundFX.click();
+    state.batteryCount = 2;
+    updateGarageUI();
+  });
+  document.getElementById('btn-count-3').addEventListener('click', () => {
+    SoundFX.click();
+    state.batteryCount = 3;
+    updateGarageUI();
+  });
+  document.getElementById('btn-conn-series').addEventListener('click', () => {
+    SoundFX.click();
+    state.connection = 'series';
+    updateGarageUI();
+  });
+  document.getElementById('btn-conn-parallel').addEventListener('click', () => {
+    SoundFX.click();
+    state.connection = 'parallel';
+    updateGarageUI();
+  });
+
+  /**
+   * ==========================================
+   * 5. 3차선 직접 운전 조작, 아이템 사용(Space) 및 회로 전환
+   * ==========================================
+   */
+  function moveLane(dir) {
+    if (!state.isRacing) return;
+    // 역방향 자기장 디버프 적용 시 좌우 조작 반전
+    const actualDir = state.effects.reverseSteer > 0 ? -dir : dir;
+    const nextIdx = Math.max(0, Math.min(2, state.laneIndex + actualDir));
+    if (nextIdx !== state.laneIndex) {
+      state.laneIndex = nextIdx;
+      SoundFX.click();
+    }
+  }
+
+  function updateHeldItemUI() {
+    const slotEl = document.getElementById('hud-held-item');
+    const btnEl = document.getElementById('btn-use-item');
+    const btnTitleEl = document.getElementById('btn-use-item-title');
+
+    slotEl.classList.remove('has-item', 'has-attack');
+    btnEl.classList.remove('ready', 'ready-attack');
+
+    if (state.heldItem) {
+      const info = ITEM_CATALOG[state.heldItem];
+      slotEl.textContent = info.label;
+      if (info.kind === 'attack') {
+        slotEl.classList.add('has-attack');
+        btnEl.classList.add('ready-attack');
+        btnTitleEl.textContent = `🎯 ${info.label} 발사!`;
+      } else {
+        slotEl.classList.add('has-item');
+        btnEl.classList.add('ready');
+        btnTitleEl.textContent = `${info.label} 사용!`;
+      }
+    } else {
+      slotEl.textContent = '비어 있음';
+      btnTitleEl.textContent = '🎒 아이템 없음';
+    }
+  }
+
+  function selectAttackTargetAI() {
+    // 1순위: 내 앞(전방)에 있는 AI 중 가장 가까운 레이서
+    const ahead = state.aiRacers
+      .filter(ai => !ai.finished && ai.distance >= state.distance)
+      .sort((a, b) => a.distance - b.distance);
+    if (ahead.length > 0) return ahead[0];
+
+    // 2순위: 전방에 AI가 없으면 전체 미완주 AI 중 가장 거리가 가까운 레이서 자동 추적
+    const nearest = state.aiRacers
+      .filter(ai => !ai.finished)
+      .sort((a, b) => Math.abs(a.distance - state.distance) - Math.abs(b.distance - state.distance));
+    return nearest.length > 0 ? nearest[0] : state.aiRacers[0];
+  }
+
+  function useHeldItem() {
+    if (!state.isRacing) return;
+    if (!state.heldItem) {
+      SoundFX.click();
+      setToast('🎒 보유 중인 아이템이 없습니다! 트랙 위의 아이템을 먼저 획득하세요.', '#94a3b8');
+      return;
+    }
+
+    const type = state.heldItem;
+    const info = ITEM_CATALOG[type];
+    state.heldItem = null;
+    state.itemsUsed++;
+    updateHeldItemUI();
+
+    const px = raceCanvas.width / 2 + state.laneX * (raceCanvas.width * 0.34);
+    const py = raceCanvas.height - 54;
+
+    // 1) 상대 AI 레이서 공격 아이템 5종 발사 처리
+    if (info.kind === 'attack') {
+      const targetAI = selectAttackTargetAI();
+      SoundFX.attackLaunch();
+      triggerSparkles(px, py - 10, 18);
+
+      if (targetAI) {
+        state.projectiles.push({
+          type,
+          targetAI,
+          distance: state.distance + 8,
+          laneX: state.laneX,
+          progress: 0 // 0 -> 1로 타겟 추적 애니메이션
+        });
+        setToast(`🎯 [${targetAI.name}]을(를) 향해 ${info.label} 발사!`, '#e879f9');
+      }
+      return;
+    }
+
+    // 2) 내 차량 강화 아이템 5종 발동 처리
+    SoundFX.useItem();
+    triggerSparkles(px, py, 28);
+
+    if (type === 'charge') {
+      state.batteryEnergy = Math.min(100, state.batteryEnergy + 30);
+      setToast('⚡ 급속 충전 발동! 배터리 잔량이 +30% 즉시 회복되었습니다!', '#34d399');
+    } else if (type === 'booster') {
+      state.effects.booster = 2.5;
+      state.speed += 48;
+      setToast('🚀 부스터 에너지 발동! 2.5초 동안 초고속으로 질주합니다!', '#fbbf24');
+    } else if (type === 'shield') {
+      state.effects.shield = 4.0;
+      setToast('🛡️ 절연 실드 발동! 4초 동안 과전류 장애물과 충돌을 막아냅니다!', '#38bdf8');
+    } else if (type === 'magnet') {
+      state.effects.magnet = 4.0;
+      setToast('🧲 자석 코일 발동! 4초 동안 주변 차선의 아이템을 자동으로 끌어당깁니다!', '#5eead4');
+    } else if (type === 'autoshift') {
+      state.effects.autoshift = 3.5;
+      const zone = getCurrentZone();
+      if (state.connection !== zone.ideal) {
+        switchCircuitDuringRace(zone.ideal, true);
+      } else {
+        setToast('⚙️ 자동 변속기 발동! 3.5초 동안 코스에 최적화된 회로를 자동 유지합니다!', '#fde047');
+      }
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!state.isRacing) return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
+      moveLane(-1);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      moveLane(1);
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      useHeldItem();
+    } else if (e.key === '1') {
+      switchCircuitDuringRace('series');
+    } else if (e.key === '2') {
+      switchCircuitDuringRace('parallel');
+    } else if (e.key === 'Shift' || e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      switchCircuitDuringRace(state.connection === 'series' ? 'parallel' : 'series');
+    }
+  });
+
+  document.getElementById('btn-steer-left').addEventListener('click', () => moveLane(-1));
+  document.getElementById('btn-steer-right').addEventListener('click', () => moveLane(1));
+  document.getElementById('btn-use-item').addEventListener('click', useHeldItem);
+
+  function switchCircuitDuringRace(newConn, isAuto = false) {
+    if (!state.isRacing || state.connection === newConn) return;
+    state.connection = newConn;
+    updateSwitchButtonsUI();
+
+    const zone = getCurrentZone();
+    if (zone.ideal === newConn) {
+      state.optimalSwitchCount++;
+      state.speed += 18;
+      SoundFX.sparkle();
+      const px = raceCanvas.width / 2 + state.laneX * (raceCanvas.width * 0.34);
+      triggerSparkles(px, raceCanvas.height - 54, 34);
+      setToast(
+        isAuto
+          ? `⚙️ 자동 변속기 작동! [${zone.name}]에 최적화된 ${newConn === 'series' ? '직렬' : '병렬'}연결 전환!`
+          : `✨ 최적 회로 연결! [${zone.name}]에 알맞은 ${newConn === 'series' ? '직렬' : '병렬'}연결 보너스!`,
+        '#fde047'
+      );
+    } else if (!isAuto) {
+      SoundFX.click();
+      setToast(`🔄 ${newConn === 'series' ? '직렬 연결(고전압)' : '병렬 연결(1.5V 전류분산)'}로 교체했습니다.`, '#38bdf8');
+    }
+  }
+
+  document.getElementById('btn-switch-series').addEventListener('click', () => switchCircuitDuringRace('series'));
+  document.getElementById('btn-switch-parallel').addEventListener('click', () => switchCircuitDuringRace('parallel'));
+
+  function updateSwitchButtonsUI() {
+    document.getElementById('label-series-v').textContent = `${(1.5 * state.batteryCount).toFixed(1)}V`;
+    document.getElementById('btn-switch-series').classList.toggle('active-series', state.connection === 'series');
+    document.getElementById('btn-switch-parallel').classList.toggle('active-parallel', state.connection === 'parallel');
+  }
+
+  function setToast(msg, borderColor = '#38bdf8') {
+    const toast = document.getElementById('status-toast');
+    toast.textContent = msg;
+    toast.style.borderColor = borderColor;
+  }
+
+  /**
+   * ==========================================
+   * 6. AI 라이벌 3대 및 9가지 트랙 아이템 배치
+   * ==========================================
+   */
+  function initAIRacersAndObjects() {
+    state.aiRacers = [
+      {
+        id: 'spark',
+        name: '스파크호',
+        strategy: '직렬 위주 공격형',
+        colorTop: '#fb7185',
+        colorBottom: '#e11d48',
+        miniColor: '#f43f5e',
+        distance: 22,
+        laneIndex: 0,
+        laneX: LANES[0],
+        speed: 0,
+        energy: 100,
+        connection: 'series',
+        baseSkill: 1.01,
+        ghostTimer: 0, // 레이서 간 충돌 시 1초간 상호 충돌 불가 타이머
+        debuffTimer: 0,
+        debuffType: null,
+        debuffSlowFactor: 1.0,
+        finished: false,
+        finishTime: 0
+      },
+      {
+        id: 'ohm',
+        name: '옴스타',
+        strategy: '코스 맞춤 균형형',
+        colorTop: '#38bdf8',
+        colorBottom: '#0284c7',
+        miniColor: '#38bdf8',
+        distance: 14,
+        laneIndex: 2,
+        laneX: LANES[2],
+        speed: 0,
+        energy: 100,
+        connection: 'series',
+        baseSkill: 0.98,
+        ghostTimer: 0,
+        debuffTimer: 0,
+        debuffType: null,
+        debuffSlowFactor: 1.0,
+        finished: false,
+        finishTime: 0
+      },
+      {
+        id: 'ampere',
+        name: '암페어카',
+        strategy: '병렬 위주 지구력형',
+        colorTop: '#c084fc',
+        colorBottom: '#7e22ce',
+        miniColor: '#a855f7',
+        distance: 6,
+        laneIndex: 1,
+        laneX: LANES[1],
+        speed: 0,
+        energy: 100,
+        connection: 'parallel',
+        baseSkill: 0.94,
+        ghostTimer: 0,
+        debuffTimer: 0,
+        debuffType: null,
+        debuffSlowFactor: 1.0,
+        finished: false,
+        finishTime: 0
+      }
+    ];
+
+    // 3차선 트랙 위에 강화 아이템 5종 + 공격 아이템 5종 + 고정 과전류 장애물 배치 (약 220m 간격)
+    state.trackObjects = [];
+    const step = 220;
+    let waveIdx = 0;
+
+    for (let d = 220; d < state.totalDistance - 150; d += step) {
+      const shuffledLanes = [0, 1, 2].sort(() => Math.random() - 0.5);
+
+      // 1) 획득 가능 아이템 (강화 5종과 공격 5종을 번갈아 배치)
+      const pickItemType = waveIdx % 2 === 0
+        ? GOOD_KEYS[Math.floor(waveIdx / 2) % GOOD_KEYS.length]
+        : ATTACK_KEYS[Math.floor(waveIdx / 2) % ATTACK_KEYS.length];
+
+      state.trackObjects.push({
+        type: pickItemType,
+        laneIndex: shuffledLanes[0],
+        laneX: LANES[shuffledLanes[0]],
+        distance: d,
+        collected: false
+      });
+
+      // 2) 고정 위험 방해 요소 (⚠️ 과전류 바리케이드)
+      state.trackObjects.push({
+        type: 'overcurrent',
+        laneIndex: shuffledLanes[1],
+        laneX: LANES[shuffledLanes[1]],
+        distance: d + 108,
+        collected: false
+      });
+
+      waveIdx++;
+    }
+  }
+
+  /**
+   * ==========================================
+   * 7. 레이싱 메인 루프 & 물리 시뮬레이션
+   * ==========================================
+   */
+  const raceCanvas = document.getElementById('race-canvas');
+  const ctx = raceCanvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimap-canvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  function resizeRaceCanvas() {
+    const rect = raceCanvas.parentElement.getBoundingClientRect();
+    raceCanvas.width = rect.width;
+    raceCanvas.height = rect.height;
+  }
+
+  window.addEventListener('resize', () => {
+    if (state.isRacing) resizeRaceCanvas();
+  });
+
+  function getZoneByDistance(dist) {
+    const ratio = Math.min(0.999, Math.max(0, dist / state.totalDistance));
+    return TRACK_ZONES.find(z => ratio >= z.startRatio && ratio < z.endRatio) || TRACK_ZONES[0];
+  }
+
+  function getCurrentZone() {
+    return getZoneByDistance(state.distance);
+  }
+
+  function triggerSparkles(x, y, count = 30) {
+    const colors = ['#fde047', '#ffffff', '#38bdf8', '#f472b6', '#a3e635'];
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 2.2 + Math.random() * 4.5;
+      state.sparkles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 1.5,
+        size: 3 + Math.random() * 4,
+        alpha: 1,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+  }
+
+  let lastFrameTime = 0;
+
+  function startRace() {
+    SoundFX.click();
+    const cfg = DIFFICULTY_CONFIG[state.difficulty];
+    state.totalDistance = cfg.totalDist;
+    state.distance = 0;
+    state.speed = 0;
+    state.laneIndex = 1;
+    state.laneX = LANES[1];
+    state.batteryEnergy = 100;
+    state.elapsedTime = 0;
+    state.optimalSwitchCount = 0;
+    state.itemsCollected = 0;
+    state.itemsUsed = 0;
+    state.attacksHit = 0;
+    state.hazardsHit = 0;
+    state.lastZoneId = -1;
+    state.sparkles = [];
+    state.projectiles = [];
+    state.heldItem = null;
+    state.playerGhostTimer = 0;
+    Object.keys(state.effects).forEach(k => state.effects[k] = 0);
+    state.isRacing = true;
+
+    initAIRacersAndObjects();
+    updateHeldItemUI();
+    showScreen('race');
+    resizeRaceCanvas();
+    updateSwitchButtonsUI();
+
+    lastFrameTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+
+  document.getElementById('btn-start-race').addEventListener('click', startRace);
+  document.getElementById('btn-play-again').addEventListener('click', startRace);
+  document.getElementById('btn-retry-garage').addEventListener('click', () => {
+    SoundFX.click();
+    updateGarageUI();
+    showScreen('garage');
+  });
+
+  function gameLoop(now) {
+    if (!state.isRacing) return;
+    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    updatePhysics(dt);
+    renderRaceScene();
+    renderMinimap();
+
+    if (state.distance >= state.totalDistance) {
+      finishRace();
+      return;
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  function handleTrackObjectContact(obj) {
+    const px = raceCanvas.width / 2 + state.laneX * (raceCanvas.width * 0.34);
+    const py = raceCanvas.height - 54;
+    const info = ITEM_CATALOG[obj.type];
+
+    // 강화 아이템(good) 또는 공격 아이템(attack) 처리: 이미 보유 중이면 추가 획득 불가!
+    if (info.kind === 'good' || info.kind === 'attack') {
+      if (state.heldItem !== null) {
+        const heldInfo = ITEM_CATALOG[state.heldItem];
+        setToast(`🔒 이미 [${heldInfo.label}]을(를) 보유 중입니다! 먼저 Space 키로 사용한 뒤 새 아이템을 얻으세요.`, '#fbbf24');
+        return;
+      }
+
+      obj.collected = true;
+      state.itemsCollected++;
+      state.heldItem = obj.type;
+      updateHeldItemUI();
+      SoundFX.storeItem();
+      triggerSparkles(px, py, 16);
+
+      const actionWord = info.kind === 'attack' ? '발사' : '사용';
+      const badgeColor = info.kind === 'attack' ? '#e879f9' : '#34d399';
+      setToast(`🎒 [${info.label}] 획득! 원하는 순간에 Space 키(또는 아이템 버튼)로 ${actionWord}하세요!`, badgeColor);
+      return;
+    }
+
+    // 고정 위험 방해 요소(⚠️ 과전류 바리케이드) 처리
+    obj.collected = true;
+    if (state.effects.shield > 0) {
+      SoundFX.shieldBlock();
+      triggerSparkles(px, py, 20);
+      setToast(`🛡️ 절연 실드 방어 성공! [${info.label}]의 과전류 충격을 완벽히 차단했습니다!`, '#7dd3fc');
+      return;
+    }
+
+    state.hazardsHit++;
+    SoundFX.hazardHit();
+    state.speed *= 0.50;
+    state.batteryEnergy = Math.max(0, state.batteryEnergy - 12);
+    setToast('⚠️ 과전류 바리케이드 충돌! 과부하 충격으로 즉시 감속되고 배터리가 12% 소모됩니다!', '#f87171');
+  }
+
+  function updateEffectsUI() {
+    const bar = document.getElementById('active-effects-bar');
+    const chips = [];
+
+    if (state.playerGhostTimer > 0) chips.push(`<span class="effect-chip buff">👻 충돌 면제 ${state.playerGhostTimer.toFixed(1)}s</span>`);
+    if (state.effects.booster > 0) chips.push(`<span class="effect-chip buff">🚀 부스터 ${state.effects.booster.toFixed(1)}s</span>`);
+    if (state.effects.shield > 0) chips.push(`<span class="effect-chip buff">🛡️ 절연 실드 ${state.effects.shield.toFixed(1)}s</span>`);
+    if (state.effects.magnet > 0) chips.push(`<span class="effect-chip buff">🧲 자석 코일 ${state.effects.magnet.toFixed(1)}s</span>`);
+    if (state.effects.autoshift > 0) chips.push(`<span class="effect-chip buff">⚙️ 자동 변속기 ${state.effects.autoshift.toFixed(1)}s</span>`);
+
+    // 공격받아 상태이상에 걸린 AI 라이벌 표시
+    state.aiRacers.forEach(ai => {
+      if (ai.debuffTimer > 0 && ai.debuffType) {
+        const info = ITEM_CATALOG[ai.debuffType];
+        chips.push(`<span class="effect-chip debuff">🎯 ${ai.name}: ${info.debuffTag} (${ai.debuffTimer.toFixed(1)}s)</span>`);
+      }
+    });
+
+    bar.innerHTML = chips.length > 0
+      ? chips.join('')
+      : '<span style="font-size: 0.74rem; color: #94a3b8;">활성 효과: 없음 (강화·공격 아이템을 얻은 뒤 Space 키로 발동하세요!)</span>';
+  }
+
+  function updatePhysics(dt) {
+    state.elapsedTime += dt;
+    const cfg = DIFFICULTY_CONFIG[state.difficulty];
+    const zone = getCurrentZone();
+
+    // 타이머 감소
+    if (state.playerGhostTimer > 0) state.playerGhostTimer = Math.max(0, state.playerGhostTimer - dt);
+    Object.keys(state.effects).forEach(k => {
+      if (state.effects[k] > 0) state.effects[k] = Math.max(0, state.effects[k] - dt);
+    });
+    updateEffectsUI();
+
+    // 자동 변속기 버프 활성화 중이면 구간에 맞는 회로로 자동 전환
+    if (state.effects.autoshift > 0 && state.connection !== zone.ideal) {
+      switchCircuitDuringRace(zone.ideal, true);
+    }
+
+    // 1. 코스 구간 진입 안내
+    if (zone.id !== state.lastZoneId) {
+      state.lastZoneId = zone.id;
+      document.getElementById('zone-name').textContent = zone.name;
+      document.getElementById('zone-hint').textContent = zone.hint;
+
+      if (state.connection === zone.ideal) {
+        state.optimalSwitchCount++;
+        SoundFX.sparkle();
+        const px = raceCanvas.width / 2 + state.laneX * (raceCanvas.width * 0.34);
+        triggerSparkles(px, raceCanvas.height - 54, 30);
+        setToast(`✨ 최적 상태 유지! [${zone.name}]에 알맞은 회로가 연결되어 있습니다!`, '#fde047');
+      } else {
+        setToast(`📢 코스 변경! ${zone.ideal === 'series' ? '[직렬 연결]' : '[병렬 연결]'}로 전환하면 유리합니다!`, '#38bdf8');
+      }
+    }
+
+    // 2. 플레이어 3차선 부드러운 이동 보간
+    const targetX = LANES[state.laneIndex];
+    state.laneX += (targetX - state.laneX) * Math.min(1, dt * 11);
+
+    // 3. 플레이어 과학 기반 속도 및 배터리 소모 계산
+    const voltage = getCurrentVoltage();
+    let targetSpeed = voltage * 52;
+    let drainRate = state.connection === 'series'
+      ? (state.batteryCount === 3 ? 5.5 : 4.3) * cfg.drainMult
+      : (state.batteryCount === 3 ? 1.5 : 2.1) * cfg.drainMult;
+
+    if (zone.curve !== 0 && state.connection === 'series') {
+      targetSpeed *= cfg.skidPenalty; // 급커브 직렬 과속 미끄러짐 감속
+    }
+    if (zone.slope > 0 && state.connection === 'parallel') {
+      targetSpeed *= 0.56; // 가파른 오르막 병렬 출력 부족 감속
+    }
+    if (zone.boostZone && state.connection === 'series') {
+      targetSpeed *= 1.18; // 부스터 구간 직렬 시너지
+    }
+
+    // 버프 속도 보정
+    if (state.effects.booster > 0) targetSpeed *= 1.44;
+
+    if (state.batteryEnergy <= 0) {
+      state.batteryEnergy = 0;
+      targetSpeed = state.effects.booster > 0 ? 155 : 64;
+    } else {
+      state.batteryEnergy = Math.max(0, state.batteryEnergy - drainRate * dt);
+    }
+
+    state.speed += (targetSpeed - state.speed) * dt * 3.8;
+    state.distance += state.speed * dt;
+    state.roadOffset = (state.roadOffset + state.speed * dt * 2.3) % 80;
+
+    // 4. 트랙 아이템 & 고정 장애물 자석 흡수 및 충돌 판정
+    state.trackObjects.forEach(obj => {
+      if (obj.collected) return;
+      const info = ITEM_CATALOG[obj.type];
+      const distDiff = obj.distance - state.distance;
+
+      // 자석 코일 활성화 시 슬롯이 비어 있을 때만 전방 145m 이내 아이템을 플레이어 차선으로 끌어당김
+      if (state.effects.magnet > 0 && state.heldItem === null && (info.kind === 'good' || info.kind === 'attack') && distDiff > -10 && distDiff < 145) {
+        obj.laneX += (state.laneX - obj.laneX) * Math.min(1, dt * 7.5);
+      }
+
+      const laneDiff = Math.abs(obj.laneX - state.laneX);
+      if (Math.abs(distDiff) < 23 && laneDiff < 0.24) {
+        handleTrackObjectContact(obj);
+      }
+    });
+
+    // 4-1. 발사된 공격 투사체(물방울 폭탄, 합선 스파크 등) 추적 및 명중 판정
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const proj = state.projectiles[i];
+      proj.progress += dt * 2.4; // 약 0.42초 만에 타겟 AI 레이서에게 명중
+
+      const target = proj.targetAI;
+      if (target) {
+        const startDist = state.distance + 8;
+        proj.distance = startDist + (target.distance - startDist) * Math.min(1, proj.progress);
+        proj.laneX = state.laneX + (target.laneX - state.laneX) * Math.min(1, proj.progress);
+      }
+
+      if (proj.progress >= 1.0) {
+        const info = ITEM_CATALOG[proj.type];
+        if (target && !target.finished) {
+          target.debuffTimer = info.duration;
+          target.debuffType = proj.type;
+          target.debuffSlowFactor = info.slowFactor;
+          target.speed *= info.slowFactor;
+          state.attacksHit++;
+          SoundFX.attackHit();
+
+          const relDist = target.distance - state.distance;
+          const hitProj = projectTrackPoint(relDist, target.laneX, raceCanvas.width, raceCanvas.height, raceCanvas.height * 0.35, zone.curve);
+          if (hitProj.visible) {
+            triggerSparkles(hitProj.x, hitProj.y - 16 * hitProj.scale, 30);
+          }
+          setToast(`💥 명중! [${target.name}]에게 ${info.label} 적중! (${info.debuffTag} ${info.duration}초)`, '#f472b6');
+        }
+        state.projectiles.splice(i, 1);
+      }
+    }
+
+    // 5. AI 라이벌 3대 업데이트
+    state.aiRacers.forEach(ai => {
+      if (ai.ghostTimer > 0) ai.ghostTimer = Math.max(0, ai.ghostTimer - dt);
+      if (ai.debuffTimer > 0) {
+        ai.debuffTimer = Math.max(0, ai.debuffTimer - dt);
+        if (ai.debuffTimer <= 0) {
+          ai.debuffType = null;
+          ai.debuffSlowFactor = 1.0;
+        }
+      }
+      if (ai.finished) return;
+
+      const aiZone = getZoneByDistance(ai.distance);
+      if (ai.id === 'ohm') {
+        ai.connection = aiZone.ideal;
+      } else if (ai.id === 'spark') {
+        ai.connection = ai.energy > 22 ? 'series' : 'parallel';
+      } else {
+        ai.connection = aiZone.slope > 0 ? 'series' : 'parallel';
+      }
+
+      const aiV = ai.connection === 'series' ? 3.75 : 1.5;
+      let aiTargetSpd = aiV * 50 * ai.baseSkill * cfg.aiBaseMult;
+
+      if (aiZone.curve !== 0 && ai.connection === 'series') aiTargetSpd *= 0.62;
+      if (aiZone.slope > 0 && ai.connection === 'parallel') aiTargetSpd *= 0.60;
+
+      // 공격 아이템 피격 상태이상 감속 적용
+      if (ai.debuffTimer > 0) {
+        aiTargetSpd *= ai.debuffSlowFactor;
+      }
+
+      const aiDrain = ai.connection === 'series' ? 4.2 * cfg.drainMult : 1.6 * cfg.drainMult;
+      if (ai.energy <= 0) {
+        ai.energy = 0;
+        aiTargetSpd = 65;
+      } else {
+        ai.energy = Math.max(0, ai.energy - aiDrain * dt);
+      }
+
+      // AI 3차선 변경 (역방향 자기장탄 피격 시 차선 제어 혼란)
+      const laneChangeChance = ai.debuffType === 'reversefield' ? 0.08 : 0.015;
+      if (Math.random() < laneChangeChance) {
+        ai.laneIndex = Math.floor(Math.random() * 3);
+      }
+      ai.laneX += (LANES[ai.laneIndex] - ai.laneX) * Math.min(1, dt * 6);
+
+      ai.speed += (aiTargetSpd - ai.speed) * dt * 3.3;
+      ai.distance += ai.speed * dt;
+
+      // 플레이어와 AI 차량 충돌 처리 (충돌 후 1.0초간 상호 충돌 불가 처리!)
+      const dDiff = Math.abs(ai.distance - state.distance);
+      const lDiff = Math.abs(state.laneX - ai.laneX);
+      const canCollide = state.playerGhostTimer <= 0 && ai.ghostTimer <= 0;
+
+      if (canCollide && dDiff < 25 && lDiff < 0.24) {
+        // 양쪽 차량 모두 1.0초간 충돌 불가 상태 부여
+        state.playerGhostTimer = 1.0;
+        ai.ghostTimer = 1.0;
+
+        if (state.effects.shield <= 0) {
+          state.speed *= 0.90;
+          SoundFX.bump();
+          setToast(`💥 [${ai.name}]와 접촉! 1초간 레이서 간 충돌 불가(유예) 상태가 적용됩니다.`, '#fbbf24');
+        } else {
+          SoundFX.shieldBlock();
+          setToast(`🛡️ 절연 실드로 [${ai.name}]와의 충격을 막아냈습니다! (1초 충돌 유예)`, '#7dd3fc');
+        }
+      }
+
+      if (ai.distance >= state.totalDistance && !ai.finished) {
+        ai.finished = true;
+        ai.finishTime = state.elapsedTime;
+      }
+    });
+
+    // AI 레이서끼리 충돌 시에도 1.0초간 상호 충돌 불가 처리
+    for (let i = 0; i < state.aiRacers.length; i++) {
+      for (let j = i + 1; j < state.aiRacers.length; j++) {
+        const a1 = state.aiRacers[i];
+        const a2 = state.aiRacers[j];
+        if (a1.finished || a2.finished) continue;
+        if (a1.ghostTimer <= 0 && a2.ghostTimer <= 0) {
+          if (Math.abs(a1.distance - a2.distance) < 24 && Math.abs(a1.laneX - a2.laneX) < 0.24) {
+            a1.ghostTimer = 1.0;
+            a2.ghostTimer = 1.0;
+          }
+        }
+      }
+    }
+
+    // 6. 실시간 순위 계산 (1위 ~ 4위)
+    let rank = 1;
+    state.aiRacers.forEach(ai => {
+      if (ai.distance > state.distance) rank++;
+    });
+
+    document.getElementById('hud-rank').textContent = `${rank}위`;
+    document.getElementById('hud-voltage').textContent =
+      `${voltage.toFixed(1)}V (${state.connection === 'series' ? '직렬' : '병렬'})`;
+    document.getElementById('hud-speed').textContent = `${Math.round(state.speed)} km/h`;
+    document.getElementById('hud-timer').textContent = `${state.elapsedTime.toFixed(2)} 초`;
+    const pct = Math.ceil(state.batteryEnergy);
+    document.getElementById('hud-bat-pct').textContent = pct;
+    document.getElementById('hud-battery-bar').style.width = `${pct}%`;
+
+    // 스파클 파티클 갱신
+    for (let i = state.sparkles.length - 1; i >= 0; i--) {
+      const p = state.sparkles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.12;
+      p.alpha -= dt * 1.6;
+      if (p.alpha <= 0) state.sparkles.splice(i, 1);
+    }
+  }
+
+  /**
+   * ==========================================
+   * 8. 7색 무지개 3차선 3D 원근 렌더링
+   * ==========================================
+   */
+  function projectTrackPoint(relDist, laneX, w, h, horizonY, zoneCurve) {
+    const maxView = 260;
+    const norm = Math.max(0, Math.min(1, 1 - relDist / maxView));
+    const t = Math.pow(norm, 1.45);
+    const roadH = h - horizonY;
+    const y = horizonY + t * roadH;
+    const curveShift = zoneCurve * Math.pow(1 - t, 2) * 140;
+    const roadW = 84 + t * (w * 0.80);
+    const cx = w / 2 + curveShift;
+    const x = cx + laneX * (roadW * 0.48);
+    const scale = 0.25 + t * 0.85;
+    return { x, y, scale, visible: relDist >= -15 && relDist <= maxView };
+  }
+
+  function renderRaceScene() {
+    const w = raceCanvas.width;
+    const h = raceCanvas.height;
+    const horizonY = h * 0.35;
+    const zone = getCurrentZone();
+
+    // 1. 밤하늘 우주 배경
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#090d24');
+    skyGrad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, horizonY);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    for (let i = 0; i < 26; i++) {
+      ctx.fillRect((i * 97) % w, ((i * 53) % (horizonY - 8)) + 4, 2, 2);
+    }
+
+    ctx.fillStyle = '#060918';
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    // 2. 7색 무지개 도로 렌더링 (빨·주·노·초·파·남·보)
+    const rainbowColors = ['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#4f46e5', '#9333ea'];
+    const strips = 46;
+    const roadH = h - horizonY;
+
+    for (let i = 0; i < strips; i++) {
+      const t1 = i / strips;
+      const t2 = (i + 1) / strips;
+      const y1 = horizonY + Math.pow(t1, 1.45) * roadH;
+      const y2 = horizonY + Math.pow(t2, 1.45) * roadH;
+
+      const curveShift1 = zone.curve * Math.pow(1 - t1, 2) * 140;
+      const curveShift2 = zone.curve * Math.pow(1 - t2, 2) * 140;
+
+      const roadW1 = 84 + t1 * (w * 0.80);
+      const roadW2 = 84 + t2 * (w * 0.80);
+
+      const cx1 = w / 2 + curveShift1;
+      const cx2 = w / 2 + curveShift2;
+
+      for (let b = 0; b < rainbowColors.length; b++) {
+        const fL = (b / rainbowColors.length) - 0.5;
+        const fR = ((b + 1) / rainbowColors.length) - 0.5;
+
+        ctx.beginPath();
+        ctx.moveTo(cx1 + roadW1 * fL, y1);
+        ctx.lineTo(cx1 + roadW1 * fR, y1);
+        ctx.lineTo(cx2 + roadW2 * fR, y2 + 1);
+        ctx.lineTo(cx2 + roadW2 * fL, y2 + 1);
+        ctx.closePath();
+
+        const stripePhase = Math.floor((t1 * 18 - state.roadOffset * 0.08)) % 2 === 0;
+        ctx.fillStyle = rainbowColors[b];
+        ctx.globalAlpha = stripePhase ? 0.92 : 0.76;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 3차선 구분 점선 (왼쪽/가운데/오른쪽 차선 경계선)
+      const laneDividers = [-0.165, 0.165];
+      laneDividers.forEach(divRatio => {
+        if (Math.floor((t1 * 14 - state.roadOffset * 0.08)) % 2 === 0) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.lineWidth = 1.5 + t2 * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx1 + roadW1 * divRatio, y1);
+          ctx.lineTo(cx2 + roadW2 * divRatio, y2);
+          ctx.stroke();
+        }
+      });
+
+      // 도로 양쪽 흰색 연석
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5 + t2 * 3;
+      ctx.beginPath();
+      ctx.moveTo(cx1 - roadW1 * 0.5, y1);
+      ctx.lineTo(cx2 - roadW2 * 0.5, y2);
+      ctx.moveTo(cx1 + roadW1 * 0.5, y1);
+      ctx.lineTo(cx2 + roadW2 * 0.5, y2);
+      ctx.stroke();
+    }
+
+    // 3. 화가 알고리즘 정렬(먼 객체부터 가까운 객체 순)
+    const renderables = [];
+
+    state.trackObjects.forEach(obj => {
+      if (obj.collected) return;
+      const relDist = obj.distance - state.distance;
+      if (relDist > -10 && relDist < 260) {
+        renderables.push({ kind: 'object', relDist, data: obj });
+      }
+    });
+
+    state.projectiles.forEach(proj => {
+      const relDist = proj.distance - state.distance;
+      if (relDist > -15 && relDist < 260) {
+        renderables.push({ kind: 'projectile', relDist, data: proj });
+      }
+    });
+
+    state.aiRacers.forEach(ai => {
+      const relDist = ai.distance - state.distance;
+      if (relDist > -20 && relDist < 260) {
+        renderables.push({ kind: 'ai', relDist, data: ai });
+      }
+    });
+
+    renderables.push({ kind: 'player', relDist: 0 });
+    renderables.sort((a, b) => b.relDist - a.relDist);
+
+    const pulse = 0.78 + 0.22 * Math.sin(performance.now() * 0.013);
+
+    renderables.forEach(item => {
+      if (item.kind === 'projectile') {
+        const pObj = item.data;
+        const info = ITEM_CATALOG[pObj.type];
+        const proj = projectTrackPoint(item.relDist, pObj.laneX, w, h, horizonY, zone.curve);
+        if (!proj.visible) return;
+
+        ctx.save();
+        ctx.translate(proj.x, proj.y - 18 * proj.scale);
+        ctx.scale(proj.scale * 1.15, proj.scale * 1.15);
+        ctx.shadowColor = info.projColor;
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = info.projColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(info.emoji, 0, 0);
+        ctx.restore();
+      } else if (item.kind === 'object') {
+        const obj = item.data;
+        const info = ITEM_CATALOG[obj.type];
+        const proj = projectTrackPoint(item.relDist, obj.laneX, w, h, horizonY, zone.curve);
+        if (!proj.visible) return;
+
+        if (info.kind === 'hazard') {
+          // 1) 도로 바닥 위험 예고 가이드라인
+          const frontDist = Math.max(0, item.relDist - 26);
+          const frontProj = projectTrackPoint(frontDist, obj.laneX, w, h, horizonY, zone.curve);
+          if (frontProj.visible) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(proj.x - 24 * proj.scale, proj.y);
+            ctx.lineTo(proj.x + 24 * proj.scale, proj.y);
+            ctx.lineTo(frontProj.x + 28 * frontProj.scale, frontProj.y);
+            ctx.lineTo(frontProj.x - 28 * frontProj.scale, frontProj.y);
+            ctx.closePath();
+            ctx.fillStyle = `rgba(220, 38, 38, ${0.35 * pulse})`;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(254, 202, 202, ${0.8 * pulse})`;
+            ctx.lineWidth = Math.max(1.5, 2 * proj.scale);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 2) 어두운 차콜 바탕 + 노란·검정 경고 바리케이드 + 깜빡이는 붉은 네온 외곽선
+          ctx.save();
+          ctx.translate(proj.x, proj.y - 12 * proj.scale);
+          ctx.scale(proj.scale, proj.scale);
+
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 16 * pulse;
+
+          ctx.fillStyle = '#111827';
+          ctx.beginPath();
+          ctx.roundRect(-28, -16, 56, 26, 6);
+          ctx.fill();
+
+          // 사선 경고 줄무늬
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(-26, -14, 52, 22, 5);
+          ctx.clip();
+          ctx.fillStyle = info.stripeColor;
+          for (let sx = -44; sx < 44; sx += 16) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -16);
+            ctx.lineTo(sx + 8, -16);
+            ctx.lineTo(sx - 4, 10);
+            ctx.lineTo(sx - 12, 10);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // 중앙 이모지 원형 배지
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#111827';
+          ctx.beginPath();
+          ctx.arc(0, -3, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(info.emoji, 0, -3);
+
+          // 깜빡이는 붉은 네온 외곽선
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-28, -16, 56, 26, 6);
+          ctx.stroke();
+
+          // 상단 경고 라벨
+          ctx.fillStyle = 'rgba(153, 27, 27, 0.96)';
+          ctx.beginPath();
+          ctx.roundRect(-45, -39, 90, 19, 6);
+          ctx.fill();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 10.5px sans-serif';
+          ctx.fillText(info.label, 0, -29);
+          ctx.restore();
+        } else {
+          // 이로운 아이템 5종 (초록/황금/하늘색 네온 후광 + 상단 이름표)
+          ctx.save();
+          ctx.translate(proj.x, proj.y - 12 * proj.scale);
+          ctx.scale(proj.scale, proj.scale);
+
+          ctx.shadowColor = info.glow;
+          ctx.shadowBlur = 15 * pulse;
+
+          ctx.fillStyle = info.bg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 19, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = info.border;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.font = 'bold 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(info.emoji, 0, 0);
+
+          // 상단 이름표 라벨
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(-42, -37, 84, 17, 5);
+          ctx.fill();
+          ctx.strokeStyle = info.border;
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          ctx.fillStyle = info.text;
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(info.label, 0, -28.5);
+          ctx.restore();
+        }
+      } else if (item.kind === 'ai') {
+        const ai = item.data;
+        const proj = projectTrackPoint(item.relDist, ai.laneX, w, h, horizonY, zone.curve);
+        if (!proj.visible) return;
+        const aiDebuffTag = ai.debuffTimer > 0 && ai.debuffType ? ITEM_CATALOG[ai.debuffType].debuffTag : null;
+        drawCarSprite(
+          proj.x,
+          proj.y - 14 * proj.scale,
+          proj.scale,
+          ai.colorTop,
+          ai.colorBottom,
+          ai.name,
+          ai.connection === 'series' ? '직렬' : '병렬',
+          false,
+          ai.ghostTimer > 0,
+          aiDebuffTag
+        );
+      } else if (item.kind === 'player') {
+        const proj = projectTrackPoint(0, state.laneX, w, h, horizonY, zone.curve);
+        const topC = state.connection === 'series' ? '#fb923c' : '#34d399';
+        const botC = state.connection === 'series' ? '#dc2626' : '#0284c7';
+        drawCarSprite(
+          proj.x,
+          h - 46,
+          1.05,
+          topC,
+          botC,
+          `나 (${getCurrentVoltage().toFixed(1)}V)`,
+          state.connection === 'series' ? '직렬' : '병렬',
+          state.effects.shield > 0,
+          state.playerGhostTimer > 0,
+          null
+        );
+      }
+    });
+
+    // 4. 스파클 파티클 렌더링
+    state.sparkles.forEach(p => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawCarSprite(x, y, scale, colorTop, colorBottom, label, modeTag, hasShield, isGhost, debuffTag) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // 레이서 충돌 시 1초간 반투명 깜빡임 처리
+    if (isGhost) {
+      const blink = Math.floor(performance.now() / 80) % 2 === 0;
+      ctx.globalAlpha = blink ? 0.35 : 0.75;
+    }
+
+    // 절연 실드 보호막 이펙트
+    if (hasShield) {
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 공격 피격 상태이상 링 이펙트
+    if (debuffTag) {
+      ctx.save();
+      ctx.strokeStyle = '#e879f9';
+      ctx.fillStyle = 'rgba(232, 121, 249, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 그림자
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 20, 40, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 타이어
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-36, -6, 11, 20);
+    ctx.fillRect(25, -6, 11, 20);
+
+    // 차체
+    const grad = ctx.createLinearGradient(-26, -18, 26, 14);
+    grad.addColorStop(0, colorTop);
+    grad.addColorStop(1, colorBottom);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(-26, -16, 52, 30, 9);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 공격 피격 상태이상 배지 표시
+    if (debuffTag) {
+      ctx.fillStyle = 'rgba(112, 26, 117, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(-48, -56, 96, 17, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fdf4ff';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(debuffTag, 0, -44);
+    }
+
+    // 상단 이름표 배지
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(-34, -36, 68, 16, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, 0, -25);
+
+    // 차체 위 연결 방식 표시
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(modeTag, 0, 3);
+
+    ctx.restore();
+  }
+
+  /**
+   * ==========================================
+   * 9. 오른쪽 위 미니맵 (코스 안내 지도)
+   * ==========================================
+   */
+  function getMinimapCoord(progress) {
+    const p = Math.max(0, Math.min(1, progress));
+    const totalSeg = MINIMAP_POINTS.length - 1;
+    const exact = p * totalSeg;
+    const idx = Math.min(totalSeg - 1, Math.floor(exact));
+    const t = exact - idx;
+    const p1 = MINIMAP_POINTS[idx];
+    const p2 = MINIMAP_POINTS[idx + 1];
+    return {
+      x: p1.x + (p2.x - p1.x) * t,
+      y: p1.y + (p2.y - p1.y) * t
+    };
+  }
+
+  function renderMinimap() {
+    miniCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
+
+    const grad = miniCtx.createLinearGradient(15, 15, 115, 80);
+    grad.addColorStop(0, '#ff595e');
+    grad.addColorStop(0.35, '#ffca3a');
+    grad.addColorStop(0.7, '#8ac926');
+    grad.addColorStop(1, '#38bdf8');
+
+    miniCtx.strokeStyle = grad;
+    miniCtx.lineWidth = 5.5;
+    miniCtx.lineJoin = 'round';
+    miniCtx.beginPath();
+    MINIMAP_POINTS.forEach((pt, idx) => {
+      if (idx === 0) miniCtx.moveTo(pt.x, pt.y);
+      else miniCtx.lineTo(pt.x, pt.y);
+    });
+    miniCtx.stroke();
+
+    // 결승선 표시
+    miniCtx.fillStyle = '#ffffff';
+    miniCtx.fillRect(21, 69, 5, 10);
+
+    // AI 레이서 3대 점 표시
+    state.aiRacers.forEach(ai => {
+      const pos = getMinimapCoord(ai.distance / state.totalDistance);
+      miniCtx.fillStyle = ai.miniColor;
+      miniCtx.beginPath();
+      miniCtx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+      miniCtx.fill();
+      miniCtx.strokeStyle = '#ffffff';
+      miniCtx.lineWidth = 1;
+      miniCtx.stroke();
+    });
+
+    // 플레이어 위치 점 표시
+    const playerPos = getMinimapCoord(state.distance / state.totalDistance);
+    miniCtx.fillStyle = '#fde047';
+    miniCtx.beginPath();
+    miniCtx.arc(playerPos.x, playerPos.y, 5.5, 0, Math.PI * 2);
+    miniCtx.fill();
+    miniCtx.strokeStyle = '#111827';
+    miniCtx.lineWidth = 1.8;
+    miniCtx.stroke();
+  }
+
+  /**
+   * ==========================================
+   * 10. 완주 처리 및 과학 학습 피드백
+   * ==========================================
+   */
+  function finishRace() {
+    state.isRacing = false;
+    SoundFX.finish();
+
+    const playerTime = state.elapsedTime;
+    document.getElementById('final-time').textContent = `${playerTime.toFixed(2)}초`;
+
+    const standings = [
+      {
+        name: '레이서 #1 (나)',
+        strategy: `전지 ${state.batteryCount}개 · 최적전환 ${state.optimalSwitchCount}회 · 아이템 사용 ${state.itemsUsed}회`,
+        time: playerTime,
+        isPlayer: true
+      }
+    ];
+
+    state.aiRacers.forEach(ai => {
+      const estTime = ai.finished
+        ? ai.finishTime
+        : playerTime + ((state.totalDistance - ai.distance) / Math.max(70, ai.speed));
+      standings.push({
+        name: `${ai.name} (AI)`,
+        strategy: ai.strategy,
+        time: estTime,
+        isPlayer: false
+      });
+    });
+
+    standings.sort((a, b) => a.time - b.time);
+    const myRank = standings.findIndex(s => s.isPlayer) + 1;
+
+    document.getElementById('result-title').textContent =
+      myRank === 1 ? '🏆 최종 1위! 무지개 서킷 챔피언!' : `🏁 최종 ${myRank}위! 무지개 서킷 완주!`;
+
+    let report = `전지 ${state.batteryCount}개를 사용해 코스에 알맞은 직렬·병렬연결을 총 ${state.optimalSwitchCount}회 정확히 맞추었고, 아이템 사용 ${state.itemsUsed}회(상대 AI 공격 명중 ${state.attacksHit}회)를 기록했습니다. `;
+    if (state.batteryEnergy > 15) {
+      report += `긴 직선로와 급커브에서 병렬연결(1.5V)로 전류를 분산시켜 전지 수명을 잘 관리한 덕분에 배터리가 ${Math.ceil(state.batteryEnergy)}% 남았습니다.`;
+    } else {
+      report += `직렬연결(${(1.5 * state.batteryCount).toFixed(1)}V)의 높은 전압으로 가파른 오르막길과 부스터 구간을 빠르게 돌파했지만 전지 소모가 컸습니다.`;
+    }
+    document.getElementById('science-report').textContent = report;
+
+    const tbody = document.getElementById('leaderboard-body');
+    tbody.innerHTML = '';
+    standings.forEach((item, idx) => {
+      const tr = document.createElement('tr');
+      if (item.isPlayer) tr.className = 'player-row';
+      const medal = idx === 0 ? '🥇 1위' : idx === 1 ? '🥈 2위' : idx === 2 ? '🥉 3위' : '4위';
+      tr.innerHTML = `
+        <td><strong>${medal}</strong></td>
+        <td><strong>${item.name}</strong></td>
+        <td>${item.strategy}</td>
+        <td style="color: #fde047; font-weight: bold;">${item.time.toFixed(2)}초</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    showScreen('result');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,3905 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mission: 연구소 탈출</title>
+  <style>
+    /* =========================================================================
+       1. 기본 변수 및 클린 화이트 연구소 시뮬레이션 테마 (화이트 · 무채색 · 경고 적색)
+       ========================================================================= */
+    :root {
+      --bg-dark: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --border-pixel: #cbd5e1;
+      --lab-white: #0f172a;
+      --lab-silver: #475569;
+      --lab-safe: #1e293b;
+      --lab-red: #dc2626;
+      --lab-red-bright: #ef4444;
+      --lab-amber: #d97706;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+      overflow-x: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 820px;
+      background-color: var(--bg-panel);
+      border: 2px solid #94a3b8;
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 상단 상태 HUD */
+    .top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(90deg, #f8fafc, #ffffff, #f8fafc);
+      border-bottom: 2px solid var(--border-pixel);
+      padding: 10px 14px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .armor-bar {
+      display: flex;
+      gap: 4px;
+    }
+
+    .armor-pip {
+      width: 22px;
+      height: 14px;
+      background: #1e293b;
+      border: 1px solid #0f172a;
+      border-radius: 2px;
+      transition: all 0.25s ease;
+    }
+
+    .armor-pip.broken {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    .timer-box {
+      font-family: monospace;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      background: #f8fafc;
+      border: 1.5px solid #94a3b8;
+      padding: 3px 10px;
+      border-radius: 4px;
+    }
+
+    .timer-box.danger {
+      color: #dc2626;
+      background: #fef2f2;
+      border-color: var(--lab-red-bright);
+      animation: blinkDanger 0.7s infinite alternate;
+    }
+
+    @keyframes blinkDanger {
+      from { opacity: 1; }
+      to { opacity: 0.55; }
+    }
+
+    /* 스테이지 진행 바 */
+    .stage-progress {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      padding: 6px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border-pixel);
+    }
+
+    .stage-node {
+      font-size: 10.5px;
+      text-align: center;
+      padding: 4px 2px;
+      border-radius: 4px;
+      background: #ffffff;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-node.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .stage-node.cleared {
+      background: #e2e8f0;
+      color: #1e293b;
+      border-color: #94a3b8;
+    }
+
+    /* 스테이지 안내 배너 */
+    .stage-banner {
+      padding: 7px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 메인 캔버스 영역 */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      background: #f8fafc;
+      border-bottom: 2px solid var(--border-pixel);
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+    }
+
+    /* 하단 조작 버튼 바 */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #f8fafc;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #94a3b8;
+      border-radius: 5px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s, background 0.15s;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .ctrl-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.jump {
+      border-color: #334155;
+      color: #0f172a;
+    }
+
+    .ctrl-btn.dash {
+      border-color: #64748b;
+      color: #1e293b;
+    }
+
+    .ctrl-btn.interact {
+      background: var(--lab-red);
+      border-color: #b91c1c;
+      color: #ffffff;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 하단 내러티브 로그 */
+    .story-bar {
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1e293b;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      min-height: 36px;
+    }
+
+    /* =========================================================================
+       2. 오버레이 화면 (시작 화면 / 가계도 단말기 모달 / 시네마틱 컷신 / 엔딩)
+       ========================================================================= */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.96);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 30;
+      text-align: center;
+      color: #0f172a;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .game-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 13px;
+      color: #dc2626;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .intro-card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 14px 16px;
+      max-width: 680px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #1e293b;
+      margin-bottom: 16px;
+    }
+
+    .intro-card ul {
+      margin-top: 8px;
+      padding-left: 18px;
+    }
+
+    .intro-card li {
+      margin-bottom: 4px;
+    }
+
+    .start-big-btn {
+      background: #0f172a;
+      color: #ffffff;
+      border: 2px solid #0f172a;
+      border-radius: 6px;
+      padding: 12px 32px;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .start-big-btn:hover {
+      background: #1e293b;
+    }
+
+    /* 난이도 선택 버튼 그룹 */
+    .difficulty-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      background: #ffffff;
+      color: #334155;
+      border: 1.5px solid #94a3b8;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .diff-btn:hover {
+      border-color: #0f172a;
+    }
+
+    .diff-btn.selected[data-diff="easy"] {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .diff-btn.selected[data-diff="normal"] {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .diff-btn.selected[data-diff="hard"] {
+      background: var(--lab-red);
+      border-color: #b91c1c;
+      color: #ffffff;
+    }
+
+    .diff-desc-box {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 14px;
+      margin-bottom: 14px;
+    }
+
+    /* 유전학 단말기 모달 (화이트 연구소 정밀 분석 패널) */
+    .terminal-box {
+      width: 100%;
+      max-width: 680px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: left;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+      max-height: 92vh;
+      overflow-y: auto;
+      color: #0f172a;
+    }
+
+    .terminal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #cbd5e1;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .terminal-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      background: #0f172a;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .terminal-close {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .legend-line {
+      font-size: 12.5px;
+      color: #0f172a;
+      background: #f8fafc;
+      border-left: 3px solid var(--lab-red);
+      padding: 6px 10px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+
+    /* 가계도 시각화 그리드 */
+    .pedigree-board {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .gen-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px dashed #cbd5e1;
+      padding-bottom: 6px;
+    }
+
+    .gen-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .gen-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #475569;
+      min-width: 78px;
+    }
+
+    .gen-members {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+
+    .member-card {
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
+      border-radius: 5px;
+      padding: 5px 10px;
+      text-align: center;
+      min-width: 82px;
+    }
+
+    .member-card.target {
+      border: 2px solid var(--lab-red);
+      background: #fef2f2;
+    }
+
+    .member-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .member-pheno {
+      font-size: 17px;
+      margin: 2px 0;
+    }
+
+    /* 유전자형 분석 차트 텍스트 */
+    .neon-geno {
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: 1px;
+    }
+
+    .member-card.target .neon-geno {
+      color: #dc2626;
+    }
+
+    .relation-line {
+      color: #64748b;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .puzzle-prompt {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
+    .helper-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .chip-btn {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1.5px solid #94a3b8;
+      border-radius: 4px;
+      padding: 5px 12px;
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .chip-btn:hover {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .answer-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .answer-input {
+      flex: 1;
+      background: #ffffff;
+      border: 1.5px solid #64748b;
+      border-radius: 5px;
+      padding: 8px 12px;
+      color: #0f172a;
+      font-family: monospace;
+      font-size: 16px;
+      font-weight: 800;
+      outline: none;
+    }
+
+    .answer-input:focus {
+      border-color: #0f172a;
+    }
+
+    .submit-btn {
+      background: var(--lab-red);
+      color: #ffffff;
+      border: 1px solid #b91c1c;
+      border-radius: 5px;
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .feedback-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #fef2f2;
+      border: 1px solid var(--lab-red);
+      color: #991b1b;
+    }
+
+    .feedback-box.hidden {
+      display: none;
+    }
+
+    /* 시네마틱 도트 컷신 모달 (화이트 연구소 로그 프레임) */
+    .cutscene-box {
+      width: 100%;
+      max-width: 620px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+    }
+
+    .cutscene-letterbox-top {
+      background: #f1f5f9;
+      color: #dc2626;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 7px 14px;
+      letter-spacing: 1px;
+      text-align: left;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    canvas#cutscene-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #e2e8f0;
+      image-rendering: pixelated;
+    }
+
+    .cutscene-dialogue {
+      background: #ffffff;
+      padding: 14px 16px;
+      text-align: left;
+      border-top: 2px solid #cbd5e1;
+    }
+
+    .cutscene-speaker {
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .cutscene-text {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #1e293b;
+      margin-bottom: 12px;
+      min-height: 42px;
+    }
+
+    .cutscene-next-btn {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      float: right;
+    }
+
+    /* =========================================================================
+       고해상도 감동 엔딩 애니메이션 오버레이 (약 40초 시네마틱 연출)
+       ========================================================================= */
+    .ending-cinematic-box {
+      width: 100%;
+      max-width: 760px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 45px rgba(15, 23, 42, 0.22);
+    }
+
+    .ending-cinema-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 1px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    canvas#ending-anime-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0f172a;
+      image-rendering: pixelated;
+    }
+
+    .ending-subtitle-bar {
+      background: #ffffff;
+      padding: 16px 20px;
+      text-align: center;
+      border-top: 2px solid #cbd5e1;
+    }
+
+    .ending-caption {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.6;
+      color: #0f172a;
+      min-height: 48px;
+      margin-bottom: 10px;
+    }
+
+    .ending-progress-track {
+      width: 100%;
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .ending-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #64748b, #0f172a, #dc2626);
+      transition: width 0.2s linear;
+    }
+
+    .ending-skip-btn {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-radius: 5px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ending-skip-btn:hover {
+      background: #e2e8f0;
+    }
+
+    /* 결과 요약 리스트 */
+    .summary-list {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 14px;
+      max-height: 180px;
+      overflow-y: auto;
+      text-align: left;
+      font-size: 12px;
+      color: #1e293b;
+      margin: 12px 0;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    .summary-list li {
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- 상단 상태 HUD -->
+    <header class="top-hud">
+      <div class="hud-group">
+        <span class="hud-label">🛡️ 방호복 내구도</span>
+        <div class="armor-bar" id="armor-bar">
+          <div class="armor-pip"></div>
+          <div class="armor-pip"></div>
+          <div class="armor-pip"></div>
+          <div class="armor-pip"></div>
+          <div class="armor-pip"></div>
+        </div>
+        <span id="hud-diff-badge" style="font-size:11px; font-weight:800; padding:2px 7px; border-radius:4px; background:#f1f5f9; color:#0f172a; border:1px solid #94a3b8;">난이도: 중</span>
+      </div>
+
+      <div class="hud-group">
+        <span class="hud-label">⏱️ 남은 탈출 시간</span>
+        <div class="timer-box" id="timer-display">09:00</div>
+      </div>
+    </header>
+
+    <!-- 7개 스테이지 맵 바 -->
+    <nav class="stage-progress" id="stage-progress">
+      <div class="stage-node active">1. 외곽진입</div>
+      <div class="stage-node">2. 격리문(3)</div>
+      <div class="stage-node">3. 동생구출</div>
+      <div class="stage-node">4. 합동추격</div>
+      <div class="stage-node">5. 스승작별</div>
+      <div class="stage-node">6. 백신·코어</div>
+      <div class="stage-node">7. 옥상방어</div>
+    </nav>
+
+    <!-- 현재 스테이지 배너 -->
+    <div class="stage-banner">
+      <span id="stage-banner-text">STAGE 1: 외곽 진입로</span>
+      <span style="font-size:11px; color:#475569;">이동: ←/→ · 점프: Space · 대시: X · 중화파동: Z · 조사: E</span>
+    </div>
+
+    <!-- 2D 픽셀 아트 플랫포머 캔버스 -->
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" width="800" height="250"></canvas>
+    </div>
+
+    <!-- 하단 터치/마우스 조작 바 -->
+    <div class="controls-bar">
+      <div class="control-group">
+        <button type="button" class="ctrl-btn" id="btn-left">◀ 이동</button>
+        <button type="button" class="ctrl-btn" id="btn-right">이동 ▶</button>
+        <button type="button" class="ctrl-btn jump" id="btn-jump">▲ 점프</button>
+        <button type="button" class="ctrl-btn dash" id="btn-dash">⚡ 대시 (X)</button>
+        <button type="button" class="ctrl-btn" id="btn-pulse" style="border-color: #334155; color: #0f172a;">🔊 중화 파동 (Z)</button>
+      </div>
+      <button type="button" class="ctrl-btn interact" id="btn-interact" disabled>🔍 장치 조사 (E)</button>
+    </div>
+
+    <!-- 하단 상황 로그 -->
+    <div class="story-bar" id="story-bar">
+      유전 연구소에 진입했습니다. 장치 앞에 다가가 유전 암호를 해독하세요.
+    </div>
+
+    <!-- =======================================================================
+         시작 화면 오버레이
+         ======================================================================= -->
+    <section class="overlay-screen" id="start-screen">
+      <div class="game-title">MISSION: 연구소 탈출</div>
+      <div class="game-subtitle">[중3 과학] 멘델의 유전 원리 &amp; 가계도 조사 시네마틱 2D 플랫포머</div>
+      <div class="intro-card">
+        <p><strong>📜 작전 브리핑:</strong> 유전 안정화 연구소에 비상 봉쇄가 발령되었습니다! 중앙 통제실에 고립된 동생을 구출하고, 멘델의 유전 원리와 가계도 암호를 해독해 연구소를 탈출하세요.</p>
+        <ul>
+          <li><strong>조작 방법:</strong> 이동(<code>←/→</code>), 점프(<code>Space</code>), 회피 대시(<code>X</code>), 초음파 중화 파동(<code>Z</code>), 장치 조사(<code>E</code>)</li>
+          <li><strong>STAGE 1~5 (돌파 · 동생 구출 · 합동 추격 · 스승의 유산):</strong> 레이저 방벽과 추격전을 돌파하며 단말기의 유전자형을 해독하세요.</li>
+          <li><strong>STAGE 6~7 (백신 조합·추격 해킹 &amp; 옥상 방어전):</strong> 안정화 백신(RrYy)을 합성하고 변이체 추격을 따돌린 뒤, 옥상에서 <strong>중화 파동([Z])</strong>으로 백신 살포를 지켜내세요!</li>
+        </ul>
+      </div>
+
+      <!-- 난이도 선택 영역 -->
+      <div class="difficulty-group" id="difficulty-group">
+        <button type="button" class="diff-btn" data-diff="easy">🟢 하 (쉬움)</button>
+        <button type="button" class="diff-btn selected" data-diff="normal">🟡 중 (보통)</button>
+        <button type="button" class="diff-btn" data-diff="hard">🔴 상 (어려움)</button>
+      </div>
+      <div class="diff-desc-box" id="diff-desc-box">
+        [중 · 보통] 제한 시간 9분 · 방호복 내구도 5칸 · 추격자 표준 속도 · 옥상 백신 방어 60초
+      </div>
+
+      <button type="button" class="start-big-btn" id="start-game-btn">▶ 탐사 시작</button>
+    </section>
+
+    <!-- =======================================================================
+         유전학 단말기 퍼즐 모달 오버레이
+         ======================================================================= -->
+    <section class="overlay-screen hidden" id="puzzle-modal">
+      <div class="terminal-box">
+        <div class="terminal-header">
+          <div>
+            <span class="terminal-badge" id="pz-badge">유전 단말기</span>
+            <strong id="pz-title" style="margin-left:8px; font-size:15px;">보안 장치</strong>
+          </div>
+          <button type="button" class="terminal-close" id="pz-close-btn">닫기 (ESC)</button>
+        </div>
+
+        <div class="legend-line" id="pz-legend">형질 안내</div>
+
+        <!-- 3대 이내 가계도 / 교배 표 -->
+        <div class="pedigree-board" id="pz-pedigree"></div>
+
+        <div class="puzzle-prompt" id="pz-prompt">질문 내용</div>
+
+        <!-- 유전자형 빠른 입력 칩 -->
+        <div class="helper-chips" id="pz-chips"></div>
+
+        <div class="answer-row">
+          <input type="text" class="answer-input" id="pz-input" placeholder="유전자형 입력 (예: Rr)" autocomplete="off" />
+          <button type="button" class="submit-btn" id="pz-submit-btn">해독 승인</button>
+        </div>
+
+        <div class="feedback-box hidden" id="pz-feedback"></div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         시네마틱 도트 애니메이션 컷신 오버레이
+         ======================================================================= -->
+    <section class="overlay-screen hidden" id="cutscene-modal">
+      <div class="cutscene-box">
+        <div class="cutscene-letterbox-top" id="cs-badge">CINEMATIC LOG</div>
+        <canvas id="cutscene-canvas" width="510" height="132"></canvas>
+        <div class="cutscene-dialogue">
+          <div class="cutscene-speaker" id="cs-speaker">연구원</div>
+          <div class="cutscene-text" id="cs-text">대사</div>
+          <button type="button" class="cutscene-next-btn" id="cs-next-btn">다음 ▶</button>
+          <div style="clear:both;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         최종 감동 엔딩 애니메이션 컷신 오버레이 (약 40초 풀 애니메이션)
+         ======================================================================= -->
+    <section class="overlay-screen hidden" id="ending-anime-modal">
+      <div class="ending-cinematic-box">
+        <div class="ending-cinema-header">
+          <span>🎬 EPILOGUE // 새벽빛 너머의 약속</span>
+          <span id="ending-time-label">00:00 / 00:40</span>
+        </div>
+        <canvas id="ending-anime-canvas" width="760" height="320"></canvas>
+        <div class="ending-subtitle-bar">
+          <div class="ending-caption" id="ending-caption-text">...</div>
+          <div class="ending-progress-track">
+            <div class="ending-progress-fill" id="ending-progress-fill"></div>
+          </div>
+          <button type="button" class="ending-skip-btn" id="ending-skip-btn">결과 화면으로 이동 ▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         게임 클리어 / 게임 오버 결과 화면 오버레이
+         ======================================================================= -->
+    <section class="overlay-screen hidden" id="end-screen">
+      <div class="game-title" id="end-title">MISSION COMPLETE!</div>
+      <div class="game-subtitle" id="end-subtitle">연구소 탈출 성공</div>
+      <ul class="summary-list" id="end-summary-list"></ul>
+      <button type="button" class="start-big-btn" id="restart-btn">↻ 다시 도전하기</button>
+    </section>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. Web Audio API 효과음 모듈 (사용자 버튼 클릭 후에만 재생)
+       ========================================================================= */
+    const SoundFX = (() => {
+      let audioCtx = null;
+
+      function ensureContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(freq, type, duration, volume = 0.08) {
+        try {
+          ensureContext();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (err) {
+          // 오디오 차단 환경 안전 무시
+        }
+      }
+
+      return {
+        init: () => ensureContext(),
+        jump: () => playTone(320, 'square', 0.1, 0.06),
+        dash: () => {
+          playTone(440, 'triangle', 0.08, 0.08);
+          setTimeout(() => playTone(660, 'sine', 0.1, 0.08), 35);
+        },
+        pulse: () => {
+          playTone(520, 'sine', 0.08, 0.1);
+          setTimeout(() => playTone(880, 'triangle', 0.14, 0.1), 40);
+        },
+        calm: () => {
+          playTone(659.25, 'sine', 0.1, 0.08);
+          setTimeout(() => playTone(987.77, 'sine', 0.14, 0.08), 55);
+        },
+        damage: () => {
+          playTone(150, 'sawtooth', 0.22, 0.12);
+          setTimeout(() => playTone(110, 'sawtooth', 0.25, 0.12), 80);
+        },
+        correct: () => {
+          playTone(523.25, 'sine', 0.12, 0.09);
+          setTimeout(() => playTone(659.25, 'sine', 0.12, 0.09), 90);
+          setTimeout(() => playTone(783.99, 'sine', 0.22, 0.1), 180);
+        },
+        cutsceneNext: () => playTone(480, 'triangle', 0.07, 0.06),
+        gameOver: () => {
+          playTone(220, 'sawtooth', 0.25, 0.1);
+          setTimeout(() => playTone(165, 'sawtooth', 0.35, 0.1), 180);
+        },
+        // 엔딩 애니메이션용 잔잔한 오르골/피아노 화음 노트
+        endingNote: (freq) => playTone(freq, 'sine', 1.4, 0.045)
+      };
+    })();
+
+    /* =========================================================================
+       2. 중3 과학 교과서(멘델의 유전 원리 & 상염색체 가계도) 스테이지 데이터
+       ========================================================================= */
+    const PROLOGUE_CUTSCENE = [
+      {
+        badge: "PROLOGUE // 비상 무전 수신",
+        sceneType: "prologue_radio",
+        speaker: "동생 (중앙 통제실 무전)",
+        text: "형! 연구소 유전 안정화 장치에 이상이 생겨서 격리 문이 전부 잠겼어! 난 중앙 통제실에 있어!"
+      },
+      {
+        badge: "MISSION START // 연구소 진입",
+        sceneType: "stage1_dash",
+        speaker: "연구원 (주인공)",
+        text: "기다려! 멘델 유전 암호 단말기를 해독해서 반드시 너를 구하고 백신을 완성할게!"
+      }
+    ];
+
+    const STAGES_DATA = [
+      {
+        id: 0,
+        name: "STAGE 1: 외곽 진입로 (우열의 원리)",
+        theme: "corridor",
+        story: "외곽 격벽이 내려와 있습니다. 레이저를 피해 우측 단말기 앞에서 [E] 키를 눌러 암호를 해독하세요.",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 240, y: 170, w: 140, h: 12 },
+          { x: 470, y: 145, w: 160, h: 12 }
+        ],
+        hazards: [
+          { x: 350, y: 185, w: 12, h: 30, period: 130, offset: 0 }
+        ],
+        puzzles: [
+          {
+            id: "outer_gate",
+            label: "외곽 격벽 제어기",
+            x: 680,
+            y: 215,
+            badge: "멘델의 우열의 원리",
+            legend: "🧬 형질: <strong>R</strong>(정상 수용체, 우성) &gt; <strong>r</strong>(변이 수용체, 열성)",
+            prompt: "[우열의 원리] 순종 정상(RR)과 순종 변이(rr)를 교배했을 때, 잡종 1대(F₁)에서 모두 정상 형질(🛡️)로 나타나는 자손의 유전자형은?",
+            validAnswers: ["Rr", "rR"],
+            normalizedExact: "Rr",
+            helpers: ["RR", "Rr", "rr"],
+            generations: [
+              {
+                label: "어버이(P)",
+                members: [
+                  { id: "순종 우성", pheno: "🛡️", geno: "RR" },
+                  { relation: true },
+                  { id: "순종 열성", pheno: "⚠️", geno: "rr" }
+                ]
+              },
+              {
+                label: "잡종 1대(F₁)",
+                members: [
+                  { id: "해독 코드", pheno: "🛡️", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              RR: "❌ 오답: 순종 어버이(RR × rr)로부터 각각 R과 r을 하나씩 물려받으므로 순종 RR이 될 수 없습니다.",
+              rr: "❌ 오답: 잡종 1대(Rr)에서는 우성 형질(R)만 겉으로 드러나며 열성(r)은 숨겨집니다.",
+              default: "❌ 오답: 대문자 R과 소문자 r이 하나씩 결합한 잡종 유전자형을 입력하세요."
+            },
+            summary: "우열의 원리: 순종 대립 형질(RR × rr) 교배 시 잡종 1대(Rr)는 모두 우성 형질만 나타남."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 1 CLEAR // 외곽 격벽 개방",
+            sceneType: "stage1_dash",
+            speaker: "연구원 (주인공)",
+            text: "좋아, 외곽 격벽이 열렸어! 다음 구역은 3중 격리 복도다. 서둘러 돌파하자!"
+          }
+        ]
+      },
+      {
+        id: 1,
+        name: "STAGE 2: 격리 복도 (3중 보안 문 돌파)",
+        theme: "corridor",
+        story: "3개의 격리 보안 문이 가로막고 있습니다! 1번 문부터 차례대로 유전 원리를 해독해 문을 여세요.",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 160, y: 175, w: 90, h: 12 },
+          { x: 370, y: 175, w: 90, h: 12 },
+          { x: 580, y: 175, w: 90, h: 12 }
+        ],
+        hazards: [
+          { x: 315, y: 185, w: 12, h: 30, period: 125, offset: 20 },
+          { x: 525, y: 185, w: 12, h: 30, period: 125, offset: 80 }
+        ],
+        puzzles: [
+          {
+            id: "door_1",
+            label: "제1 보안 문",
+            x: 220,
+            y: 215,
+            badge: "멘델의 분리의 법칙 (1/3)",
+            legend: "🧬 형질: <strong>A</strong>(안정 효소, 우성) &gt; <strong>a</strong>(불안정 효소, 열성)",
+            prompt: "[제1 문] 잡종 1대(Aa)를 자가 수분(Aa × Aa)하여 얻은 잡종 2대(F₂)에서 열성 형질(⚠️)이 나타나는 개체의 유전자형은?",
+            validAnswers: ["aa"],
+            normalizedExact: "aa",
+            helpers: ["AA", "Aa", "aa"],
+            generations: [
+              {
+                label: "잡종 1대(F₁)",
+                members: [
+                  { id: "개체 1", pheno: "🧪", geno: "Aa" },
+                  { relation: true },
+                  { id: "개체 2", pheno: "🧪", geno: "Aa" }
+                ]
+              },
+              {
+                label: "잡종 2대(F₂)",
+                members: [
+                  { id: "우성(3)", pheno: "🧪", geno: "AA / Aa" },
+                  { id: "열성(1)", pheno: "⚠️", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              AA: "❌ 오답: AA는 우성 순종으로 안정 효소(🧪) 형질이 나타납니다.",
+              Aa: "❌ 오답: Aa는 우열의 원리에 의해 우성 형질(🧪)이 나타납니다.",
+              default: "❌ 오답: 열성 형질이 겉으로 드러나려면 열성 대립유전자만 두 개(순종) 있어야 합니다."
+            },
+            summary: "분리의 법칙: Aa × Aa 자가 수분 시 F₂의 표현형 비는 우성:열성 = 3:1, 열성 유전자형은 aa."
+          },
+          {
+            id: "door_2",
+            label: "제2 보안 문",
+            x: 450,
+            y: 215,
+            badge: "상염색체 가계도 분석 (2/3)",
+            legend: "🧬 형질: <strong>E</strong>(정상 귓불·분리형, 우성) &gt; <strong>e</strong>(부착형, 열성)",
+            prompt: "[제2 문] 부모가 모두 우성 형질(👂)인데 열성 형질(ee) 자녀가 태어났습니다. 아버지의 유전자형은 무엇일까요?",
+            validAnswers: ["Ee", "eE"],
+            normalizedExact: "Ee",
+            helpers: ["EE", "Ee", "ee"],
+            generations: [
+              {
+                label: "부모 세대",
+                members: [
+                  { id: "아버지(?)", pheno: "👂", geno: "?", isTarget: true },
+                  { relation: true },
+                  { id: "어머니", pheno: "👂", geno: "Ee" }
+                ]
+              },
+              {
+                label: "자녀 세대",
+                members: [
+                  { id: "자녀 1", pheno: "👂", geno: "EE" },
+                  { id: "자녀 2", pheno: "🔸", geno: "ee" }
+                ]
+              }
+            ],
+            wrongReasons: {
+              EE: "❌ 오답: 아버지가 EE라면 자녀에게 반드시 E를 물려주므로 ee 자녀가 태어날 수 없습니다.",
+              ee: "❌ 오답: 아버지는 우성 형질(👂)을 나타내므로 우성 유전자 E를 적어도 하나 가지고 있습니다.",
+              default: "❌ 오답: 부모에게 없던 열성 형질(ee)이 자녀에게 나타나면 부모는 모두 잡종입니다."
+            },
+            summary: "가계도 추론: 우성 부모 사이에서 열성(ee) 자녀가 태어나면 부모는 모두 잡종(Ee)."
+          },
+          {
+            id: "door_3",
+            label: "제3 보안 문",
+            x: 680,
+            y: 215,
+            badge: "잡종 비율 분석 (3/3)",
+            legend: "🧬 형질: <strong>B</strong>(항체 활성, 우성) &gt; <strong>b</strong>(비활성, 열성)",
+            prompt: "[제3 문] 잡종(Bb)과 열성 순종(bb)을 교배했을 때, 우성 형질(🛡️)로 태어나는 자손의 유전자형은?",
+            validAnswers: ["Bb", "bB"],
+            normalizedExact: "Bb",
+            helpers: ["BB", "Bb", "bb"],
+            generations: [
+              {
+                label: "부모 교배",
+                members: [
+                  { id: "잡종 부모", pheno: "🛡️", geno: "Bb" },
+                  { relation: true },
+                  { id: "열성 부모", pheno: "⚪", geno: "bb" }
+                ]
+              },
+              {
+                label: "우성 자손",
+                members: [
+                  { id: "보안 코드", pheno: "🛡️", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              BB: "❌ 오답: 한쪽 부모가 bb이므로 모든 자손에게 b를 하나씩 물려주어 BB는 나올 수 없습니다.",
+              bb: "❌ 오답: bb는 열성 형질(⚪)입니다. 우성 형질(🛡️) 자손의 유전자형을 찾으세요.",
+              default: "❌ 오답: Bb × bb 교배에서 우성 형질(🛡️) 자손은 반드시 잡종 유전자형을 가집니다."
+            },
+            summary: "교배 비율: Bb × bb 교배 시 우성(Bb) : 열성(bb) = 1 : 1 비율로 자손이 형성됨."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 2 CLEAR // 3중 격리 보안 문 개방",
+            sceneType: "stage1_doors",
+            speaker: "연구원 (주인공)",
+            text: "3개의 격리 보안 문을 모두 열었어! 바로 앞이 동생이 갇혀 있는 중앙 통제실이야!"
+          }
+        ]
+      },
+      {
+        id: 2,
+        name: "STAGE 3: 중앙 통제실 (동생 구출 작전)",
+        theme: "control",
+        story: "통제실 격리 유리벽 너머에 동생이 보입니다! 3대 가계도를 판별해 격리 잠금을 해제하세요.",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 180, y: 170, w: 130, h: 12 },
+          { x: 380, y: 135, w: 140, h: 12 }
+        ],
+        hazards: [
+          { x: 340, y: 185, w: 12, h: 30, period: 120, offset: 0 }
+        ],
+        puzzles: [
+          {
+            id: "rescue_sibling",
+            label: "중앙 통제실 동생 격리 장치",
+            x: 620,
+            y: 215,
+            badge: "3대 가계도 동생 판별",
+            legend: "🧬 형질: <strong>T</strong>(일반 세포, 우성) &gt; <strong>t</strong>(면역 보호 필요 형질, 열성)",
+            prompt: "[동생 구출] 3대 가계도에서 부모(Tt × Tt)는 모두 정상 형질(🙂)이지만, 동생은 열성 형질(🧒)을 나타냅니다. 동생의 유전자형은?",
+            validAnswers: ["tt"],
+            normalizedExact: "tt",
+            helpers: ["TT", "Tt", "tt"],
+            generations: [
+              {
+                label: "1대(조부모)",
+                members: [
+                  { id: "할아버지", pheno: "🙂", geno: "TT" },
+                  { relation: true },
+                  { id: "할머니", pheno: "🧒", geno: "tt" }
+                ]
+              },
+              {
+                label: "2대(부모)",
+                members: [
+                  { id: "아버지", pheno: "🙂", geno: "Tt" },
+                  { relation: true },
+                  { id: "어머니", pheno: "🙂", geno: "Tt" }
+                ]
+              },
+              {
+                label: "3대(형제)",
+                members: [
+                  { id: "나(형)", pheno: "🙂", geno: "Tt" },
+                  { id: "동생(?)", pheno: "🧒", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              TT: "❌ 오답: TT는 우성 순종이므로 정상 형질(🙂)로 나타납니다.",
+              Tt: "❌ 오답: Tt는 우성 유전자 T 때문에 정상 형질(🙂)로 나타납니다.",
+              default: "❌ 오답: 열성 형질이 표현되려면 부모로부터 t를 하나씩 물려받은 열성 순종이어야 합니다."
+            },
+            summary: "3대 가계도 분석: 정상 부모(Tt × Tt) 사이에서 태어난 열성 형질 동생의 유전자형은 tt."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 3 CLEAR // 중앙 통제실 재회",
+            sceneType: "stage2_reunion",
+            speaker: "동생",
+            text: "형!! 진짜로 와줬구나! 무서웠지만 형이 꼭 찾아올 줄 알았어!"
+          },
+          {
+            badge: "EMERGENCY // 통제실 봉쇄 경보 & 드론 추격!",
+            sceneType: "stage4_drone_chase_intro",
+            speaker: "연구원 (주인공)",
+            text: "위험해! 격리 해제 신호를 감지한 폭주 방역 드론이 쫓아오고 있어! 내 손을 꽉 잡고 달려!"
+          }
+        ]
+      },
+      {
+        id: 3,
+        name: "STAGE 4: 연결 복도 (동생과 합동 추격 탈출전)",
+        theme: "alert",
+        story: "🚨 뒤쪽에서 폭주 방역 드론이 추격해 옵니다! 동생과 함께 레이저를 돌파해 비상 승강기 암호를 해독하세요!",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 160, y: 170, w: 120, h: 12 },
+          { x: 360, y: 140, w: 130, h: 12 },
+          { x: 560, y: 170, w: 140, h: 12 }
+        ],
+        hazards: [
+          { x: 305, y: 185, w: 12, h: 30, period: 115, offset: 0 },
+          { x: 515, y: 185, w: 12, h: 30, period: 115, offset: 55 }
+        ],
+        puzzles: [
+          {
+            id: "elevator_escape",
+            label: "비상 승강기 격벽 단말기",
+            x: 640,
+            y: 170,
+            badge: "상염색체 가계도 승강기 인증",
+            legend: "🧬 형질: <strong>M</strong>(신경 안정 인자, 우성) &gt; <strong>m</strong>(민감 인자, 열성)",
+            prompt: "[합동 탈출] 부모가 모두 우성 형질(Mm × Mm)일 때, 태어날 수 있는 자손의 유전자형 비(MM : Mm : mm)에서 가장 많은 비율을 차지하는 잡종 유전자형은?",
+            validAnswers: ["Mm", "mM"],
+            normalizedExact: "Mm",
+            helpers: ["MM", "Mm", "mm"],
+            generations: [
+              {
+                label: "부모 세대",
+                members: [
+                  { id: "아버지", pheno: "🛡️", geno: "Mm" },
+                  { relation: true },
+                  { id: "어머니", pheno: "🛡️", geno: "Mm" }
+                ]
+              },
+              {
+                label: "자손 비율(1:2:1)",
+                members: [
+                  { id: "우성 순종(1)", pheno: "🛡️", geno: "MM" },
+                  { id: "잡종(2) [최다]", pheno: "🛡️", geno: "?", isTarget: true },
+                  { id: "열성 순종(1)", pheno: "⚪", geno: "mm" }
+                ]
+              }
+            ],
+            wrongReasons: {
+              MM: "❌ 오답: Mm × Mm 교배에서 MM은 1/4(25%) 비율로 나타납니다. 절반(2/4)을 차지하는 잡종을 찾으세요.",
+              mm: "❌ 오답: mm는 1/4(25%) 비율로 나타나는 열성 순종입니다.",
+              default: "❌ 오답: 분리의 법칙에 따라 Mm × Mm 교배 시 MM : Mm : mm = 1 : 2 : 1이 됩니다."
+            },
+            summary: "분리의 법칙 비율: Mm × Mm 교배 시 자손의 유전자형 비는 MM : Mm : mm = 1 : 2 : 1 (잡종 Mm이 절반)."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 4 CLEAR // 비상 승강기 격벽 차단!",
+            sceneType: "stage4_drone_blocked",
+            speaker: "동생",
+            text: "휴... 드론을 따돌렸어! 그런데 형, 저기 앞 연구실 유리벽 너머에 수석 연구원 박사님이 계셔!"
+          }
+        ]
+      },
+      {
+        id: 4,
+        name: "STAGE 5: 수석 연구원의 기록실 (스승의 마지막 유산)",
+        theme: "lab",
+        story: "격리 방호벽 너머에 수석 연구원(스승)이 있습니다. 스승님이 남긴 유전 설계도를 해독하세요.",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 180, y: 170, w: 140, h: 12 },
+          { x: 400, y: 140, w: 140, h: 12 }
+        ],
+        hazards: [
+          { x: 350, y: 185, w: 12, h: 30, period: 125, offset: 15 }
+        ],
+        puzzles: [
+          {
+            id: "mentor_farewell",
+            label: "수석 연구원 유전 설계도 단말기",
+            x: 630,
+            y: 215,
+            badge: "멘델의 독립의 법칙 (생식세포 형성)",
+            legend: "🧬 형질: <strong>R</strong>(항원 결합, 우성) &gt; <strong>r</strong> / <strong>Y</strong>(면역 활성, 우성) &gt; <strong>y</strong>",
+            prompt: "[스승의 기록] 순종 우성 배양액(RRYY)에서 감수 분열로 만들어지는 생식세포의 유전자형은 무엇일까요? (두 글자로 입력)",
+            validAnswers: ["RY", "YR"],
+            normalizedExact: "RY",
+            helpers: ["RY", "Ry", "rY", "ry"],
+            generations: [
+              {
+                label: "순종 모세포",
+                members: [
+                  { id: "순종 우성 원액", pheno: "🧬", geno: "RRYY" }
+                ]
+              },
+              {
+                label: "생식세포 형성",
+                members: [
+                  { id: "백신 결합 인자", pheno: "✨", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              ry: "❌ 오답: ry는 순종 열성(rryy)에서 만들어지는 생식세포입니다.",
+              Ry: "❌ 오답: 순종 우성(RRYY)에는 열성 유전자 y가 없으므로 Ry가 만들어지지 않습니다.",
+              default: "❌ 오답: RRYY에서 대립유전자 쌍(R, R)과 (Y, Y)가 하나씩 분리되어 들어간 생식세포(RY)를 입력하세요."
+            },
+            summary: "생식세포 형성: 순종 우성(RRYY)이 감수 분열하면 모든 생식세포의 유전자형은 RY가 됨."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 5 // 수석 연구원의 마지막 부탁",
+            sceneType: "stage5_mentor_farewell",
+            speaker: "수석 연구원 (스승)",
+            text: "자네가 무사히 와줄 줄 알았네... 나는 변이 파장에 노출되어 이곳에 남아 격벽을 제어해야 하네. 내가 지켜낸 최종 배합 코드를 넘겨주겠네."
+          },
+          {
+            badge: "FAREWELL // 스승과의 작별",
+            sceneType: "stage5_mentor_farewell",
+            speaker: "연구원 (주인공)",
+            text: "박사님...! 꼭 살아서 다시 뵙겠습니다. 박사님이 지켜내신 백신으로 연구소 사람들을 전부 구해내겠습니다!"
+          }
+        ]
+      },
+      {
+        id: 5,
+        name: "STAGE 6: 유전 배양실 & 코어 (백신 조합 & 변이체 추격)",
+        theme: "alert",
+        story: "🚨 스승님의 코드로 백신(RrYy)을 합성하자 변이체가 쫓아옵니다! 배양기와 코어 단말기 2곳을 연속 돌파하세요!",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 140, y: 170, w: 120, h: 12 },
+          { x: 340, y: 135, w: 130, h: 12 },
+          { x: 540, y: 170, w: 150, h: 12 }
+        ],
+        hazards: [
+          { x: 280, y: 185, w: 12, h: 30, period: 115, offset: 0 },
+          { x: 495, y: 185, w: 12, h: 30, period: 115, offset: 58 }
+        ],
+        puzzles: [
+          {
+            id: "vaccine_synth",
+            label: "안정화 백신 합성 배양기 (1/2)",
+            x: 200,
+            y: 170,
+            badge: "멘델의 독립의 법칙 (백신 합성)",
+            legend: "🧬 형질: <strong>R</strong>(항원 결합, 우성) &gt; <strong>r</strong> / <strong>Y</strong>(면역 활성, 우성) &gt; <strong>y</strong>",
+            prompt: "[1/2 백신 조합] 스승님의 순종 우성 원액(RRYY)과 순종 열성 원액(rryy)을 교배하여 얻는 잡종 1대(F₁) 안정화 백신의 유전자형은?",
+            validAnswers: ["RrYy", "RryY", "rRYy", "rryY", "YyRr"],
+            normalizedExact: "RrYy",
+            helpers: ["RRYY", "RrYy", "rryy", "RRyy"],
+            generations: [
+              {
+                label: "원액 배양(P)",
+                members: [
+                  { id: "순종 우성", pheno: "🧬", geno: "RRYY" },
+                  { relation: true },
+                  { id: "순종 열성", pheno: "🧫", geno: "rryy" }
+                ]
+              },
+              {
+                label: "백신(F₁)",
+                members: [
+                  { id: "안정화 백신", pheno: "💉", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              RRYY: "❌ 오답: 순종 어버이(RRYY × rryy)에서 생식세포 RY와 ry가 결합하므로 잡종 1대가 됩니다.",
+              rryy: "❌ 오답: 생식세포 RY와 ry가 수정되어 우성과 열성 대립유전자를 모두 갖게 됩니다.",
+              default: "❌ 오답: 생식세포 RY와 ry가 결합한 잡종 1대 유전자형(RrYy)을 입력하세요."
+            },
+            summary: "독립의 법칙: RRYY × rryy 교배 시 생식세포 RY와 ry가 결합하여 잡종 1대 백신(RrYy) 생성."
+          },
+          {
+            id: "core_hack",
+            label: "중앙 제어 코어 단말기 (2/2)",
+            x: 620,
+            y: 170,
+            badge: "3대 가계도 형제 유전자 분석",
+            legend: "🧬 형질: <strong>H</strong>(면역 인자 활성, 우성) &gt; <strong>h</strong>(비활성, 열성)",
+            prompt: "[2/2 코어 해킹] 3대 가계도에서 부모(Hh × Hh) 사이에서 태어난 면역 인자 활성 형제(나)가 가질 수 있는 잡종 유전자형은?",
+            validAnswers: ["Hh", "hH"],
+            normalizedExact: "Hh",
+            helpers: ["HH", "Hh", "hh"],
+            generations: [
+              {
+                label: "1대(조부모)",
+                members: [
+                  { id: "할아버지", pheno: "🛡️", geno: "HH" },
+                  { relation: true },
+                  { id: "할머니", pheno: "⚪", geno: "hh" }
+                ]
+              },
+              {
+                label: "2대(부모)",
+                members: [
+                  { id: "아버지", pheno: "🛡️", geno: "Hh" },
+                  { relation: true },
+                  { id: "어머니", pheno: "🛡️", geno: "Hh" }
+                ]
+              },
+              {
+                label: "3대(형제 인증)",
+                members: [
+                  { id: "동생", pheno: "⚪", geno: "hh" },
+                  { id: "나(잡종 코드)", pheno: "🛡️", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              HH: "❌ 오답: 문제에서 부모(Hh × Hh)로부터 우성과 열성 대립유전자를 하나씩 물려받은 '잡종' 유전자형을 요구하고 있습니다.",
+              hh: "❌ 오답: hh는 열성 순종(동생의 유전자형)입니다. 면역 인자 활성(🛡️)은 우성 형질입니다.",
+              default: "❌ 오답: 대문자 H와 소문자 h를 함께 가진 잡종 유전자형을 입력하세요."
+            },
+            summary: "형제 가계도 대조: Hh × Hh 부모 사이에서 우성 잡종(Hh)과 열성 순종(hh) 형제가 함께 나타날 수 있음."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "STAGE 6 CLEAR // 강철 방역 셔터 긴급 폐쇄!",
+            sceneType: "stage5_chase_shutter",
+            speaker: "연구원 (주인공)",
+            text: "휴... 간발의 차였어! 백신(RrYy) 합성과 코어 해킹이 동시에 완료되면서 추격하던 변이체 바로 앞에서 강철 셔터가 닫혔어!"
+          },
+          {
+            badge: "FINAL STAGE // 옥상 백신 살포 타워",
+            sceneType: "stage5_hack",
+            speaker: "동생",
+            text: "형, 이제 저 위 옥상 환기 타워에 백신만 장전하면 연구소 전체와 박사님까지 모두 구할 수 있어!"
+          }
+        ]
+      },
+      {
+        id: 6,
+        name: "STAGE 7: 옥상 헬리패드 (최종 암호 & 60초 백신 살포 방어전)",
+        theme: "alert",
+        story: "최상층 옥상입니다! 먼저 우측 상단 살포 타워의 3대 가계도 암호를 해독해 백신을 가동하세요!",
+        platforms: [
+          { x: 0, y: 215, w: 800, h: 35 },
+          { x: 140, y: 175, w: 110, h: 12 },
+          { x: 300, y: 140, w: 110, h: 12 },
+          { x: 460, y: 105, w: 110, h: 12 },
+          { x: 620, y: 105, w: 150, h: 12 }
+        ],
+        hazards: [
+          { x: 255, y: 185, w: 12, h: 30, period: 105, offset: 0 },
+          { x: 415, y: 185, w: 12, h: 30, period: 105, offset: 52 }
+        ],
+        puzzles: [
+          {
+            id: "escape_gate",
+            label: "옥상 백신 살포 타워",
+            x: 695,
+            y: 105,
+            badge: "최종 가계도 보안 키 판독",
+            legend: "🧬 형질: <strong>D</strong>(보안 키 보유, 우성) &gt; <strong>d</strong>(미보유, 열성)",
+            prompt: "[백신 타워 가동] 보안 키 보유자(Dd) 아버지와 미보유자(dd) 어머니 사이에서 태어난 '보안 키 보유 자녀(🔑)'는 어머니로부터 d를 하나 물려받습니다. 이 자녀의 유전자형은?",
+            validAnswers: ["Dd", "dD"],
+            normalizedExact: "Dd",
+            helpers: ["DD", "Dd", "dd"],
+            generations: [
+              {
+                label: "부모 세대",
+                members: [
+                  { id: "아버지", pheno: "🔑", geno: "Dd" },
+                  { relation: true },
+                  { id: "어머니", pheno: "🔒", geno: "dd" }
+                ]
+              },
+              {
+                label: "자녀 세대(탈출 키)",
+                members: [
+                  { id: "자녀 1 (미보유)", pheno: "🔒", geno: "dd" },
+                  { id: "자녀 2 (보유 · ?)", pheno: "🔑", geno: "?", isTarget: true }
+                ]
+              }
+            ],
+            wrongReasons: {
+              DD: "❌ 오답: 어머니가 dd이므로 자녀에게 반드시 d를 하나 물려주어 DD는 나올 수 없습니다.",
+              dd: "❌ 오답: 자녀 2는 우성 형질인 보안 키(🔑)를 가지고 있으므로 아버지로부터 우성 유전자 D를 물려받았습니다.",
+              default: "❌ 오답: 아버지에게서 D, 어머니에게서 d를 하나씩 물려받은 잡종 유전자형(Dd)을 입력하세요."
+            },
+            summary: "최종 보안 키 판독: Dd × dd 교배에서 우성 형질 자손은 어머니로부터 d를 받아 반드시 잡종(Dd)이 됨."
+          }
+        ],
+        cutscene: [
+          {
+            badge: "MISSION COMPLETE // 전 구역 백신 살포 완료!",
+            sceneType: "stage6_vaccine_mist",
+            speaker: "연구원 (주인공)",
+            text: "60초를 버텨냈어! 푸른색 안정화 백신 안개가 연구소 전체에 퍼지면서 변이체들이 모두 진정되고 격벽도 해제되고 있어!"
+          }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       3. 게임 상태(State) 및 DOM 요소 참조
+       ========================================================================= */
+    const DIFFICULTY_CONFIG = {
+      easy: {
+        label: '하 (쉬움)',
+        shortLabel: '하',
+        color: '#0f172a',
+        timeSeconds: 660, // 11분
+        maxArmor: 7,
+        chaserSpeedMult: 0.78,
+        laserSpeedMult: 1.25, // 주기가 길어져 레이저가 천천히 작동
+        defenseSeconds: 40,
+        spawnIntervalBase: 145,
+        mutantSpeedMult: 0.8,
+        desc: '[하 · 쉬움] 제한 시간 11분 · 방호복 내구도 7칸 · 추격자 느림 · 옥상 백신 방어 40초 · 단말기 힌트 표시'
+      },
+      normal: {
+        label: '중 (보통)',
+        shortLabel: '중',
+        color: '#0f172a',
+        timeSeconds: 540, // 9분 (기존 밸런스)
+        maxArmor: 5,
+        chaserSpeedMult: 1.0,
+        laserSpeedMult: 1.0,
+        defenseSeconds: 60,
+        spawnIntervalBase: 115,
+        mutantSpeedMult: 1.0,
+        desc: '[중 · 보통] 제한 시간 9분 · 방호복 내구도 5칸 · 추격자 표준 속도 · 옥상 백신 방어 60초'
+      },
+      hard: {
+        label: '상 (어려움)',
+        shortLabel: '상',
+        color: '#dc2626',
+        timeSeconds: 420, // 7분
+        maxArmor: 4,
+        chaserSpeedMult: 1.22,
+        laserSpeedMult: 0.82, // 주기가 짧아져 레이저가 빠르게 전환
+        defenseSeconds: 75,
+        spawnIntervalBase: 85,
+        mutantSpeedMult: 1.22,
+        desc: '[상 · 어려움] 제한 시간 7분 · 방호복 내구도 4칸 · 추격자 빠름 · 옥상 백신 방어 75초'
+      }
+    };
+
+    const state = {
+      difficulty: 'normal',
+      isRunning: false,
+      isCutscene: false,
+      isPrologue: false,
+      remainingSeconds: 540,
+      armor: 5,
+      maxArmor: 5,
+      currentStageIdx: 0,
+      currentPuzzleIdx: 0,
+      activePuzzle: null,
+      timerInterval: null,
+      animFrameId: null,
+      hasSibling: false,
+      hasVaccine: false,
+      cameraShake: 0,
+      frameCount: 0,
+      solvedSummaries: [],
+      cutsceneQueue: [],
+      cutsceneStep: 0,
+      cutsceneFrame: 0,
+      endingAnime: {
+        active: false,
+        frame: 0,
+        totalFrames: 2400, // 60fps 기준 정확히 40초 시네마틱 애니메이션
+        lastNoteStep: -1
+      },
+      // 추격자 상태 (STAGE 4 드론 추격전 & STAGE 6 변이체 추격전)
+      chaser: {
+        active: false,
+        type: 'mutant',
+        x: -40,
+        y: 173,
+        speed: 1.45
+      },
+      // STAGE 7 60초 백신 살포 방어전 상태
+      defense: {
+        active: false,
+        remainingFrames: 3600, // 60fps * 60초 = 3600프레임
+        spawnTimer: 0,
+        mutants: [],
+        pulses: []
+      },
+      player: {
+        x: 50,
+        y: 175,
+        w: 32,
+        h: 40,
+        vx: 0,
+        vy: 0,
+        onGround: false,
+        facing: 1,
+        dashTimer: 0,
+        dashCooldown: 0,
+        pulseCooldown: 0,
+        invulnTimer: 0,
+        trail: []
+      },
+      keys: {
+        left: false,
+        right: false
+      }
+    };
+
+    const els = {
+      canvas: document.getElementById('game-canvas'),
+      ctx: document.getElementById('game-canvas').getContext('2d'),
+      csCanvas: document.getElementById('cutscene-canvas'),
+      csCtx: document.getElementById('cutscene-canvas').getContext('2d'),
+      endAnimeModal: document.getElementById('ending-anime-modal'),
+      endAnimeCanvas: document.getElementById('ending-anime-canvas'),
+      endAnimeCtx: document.getElementById('ending-anime-canvas').getContext('2d'),
+      endTimeLabel: document.getElementById('ending-time-label'),
+      endCaptionText: document.getElementById('ending-caption-text'),
+      endProgressFill: document.getElementById('ending-progress-fill'),
+      armorBar: document.getElementById('armor-bar'),
+      hudDiffBadge: document.getElementById('hud-diff-badge'),
+      diffDescBox: document.getElementById('diff-desc-box'),
+      timerDisplay: document.getElementById('timer-display'),
+      stageProgress: document.getElementById('stage-progress'),
+      stageBanner: document.getElementById('stage-banner-text'),
+      storyBar: document.getElementById('story-bar'),
+      btnInteract: document.getElementById('btn-interact'),
+      startScreen: document.getElementById('start-screen'),
+      puzzleModal: document.getElementById('puzzle-modal'),
+      pzBadge: document.getElementById('pz-badge'),
+      pzTitle: document.getElementById('pz-title'),
+      pzLegend: document.getElementById('pz-legend'),
+      pzPedigree: document.getElementById('pz-pedigree'),
+      pzPrompt: document.getElementById('pz-prompt'),
+      pzChips: document.getElementById('pz-chips'),
+      pzInput: document.getElementById('pz-input'),
+      pzFeedback: document.getElementById('pz-feedback'),
+      cutsceneModal: document.getElementById('cutscene-modal'),
+      csBadge: document.getElementById('cs-badge'),
+      csSpeaker: document.getElementById('cs-speaker'),
+      csText: document.getElementById('cs-text'),
+      endScreen: document.getElementById('end-screen'),
+      endTitle: document.getElementById('end-title'),
+      endSubtitle: document.getElementById('end-subtitle'),
+      endSummaryList: document.getElementById('end-summary-list')
+    };
+
+    /* =========================================================================
+       4. 게임 초기화 및 타이머 / HUD 관리
+       ========================================================================= */
+    function startGame() {
+      SoundFX.init();
+      SoundFX.correct();
+
+      clearInterval(state.timerInterval);
+      cancelAnimationFrame(state.animFrameId);
+
+      const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+
+      state.isRunning = true;
+      state.isCutscene = false;
+      state.isPrologue = false;
+      state.endingAnime.active = false;
+      state.remainingSeconds = cfg.timeSeconds;
+      state.maxArmor = cfg.maxArmor;
+      state.armor = cfg.maxArmor;
+      state.currentStageIdx = 0;
+      state.currentPuzzleIdx = 0;
+      state.activePuzzle = null;
+      state.hasSibling = false;
+      state.hasVaccine = false;
+      state.cameraShake = 0;
+      state.frameCount = 0;
+      state.solvedSummaries = [];
+      state.chaser = { active: false, type: 'mutant', x: -40, y: 173, speed: 1.45 * cfg.chaserSpeedMult };
+      state.defense = { active: false, remainingFrames: cfg.defenseSeconds * 60, spawnTimer: 0, mutants: [], pulses: [] };
+
+      els.hudDiffBadge.textContent = `난이도: ${cfg.shortLabel}`;
+      els.hudDiffBadge.style.color = cfg.color;
+
+      els.startScreen.classList.add('hidden');
+      els.endScreen.classList.add('hidden');
+      els.puzzleModal.classList.add('hidden');
+      els.cutsceneModal.classList.add('hidden');
+      els.endAnimeModal.classList.add('hidden');
+
+      renderArmorBarSlots();
+      updateArmorUI();
+      updateTimerUI();
+      initStage(0);
+
+      // 프롤로그 시네마틱 컷신 재생 후 게임 시작
+      startCutscene(PROLOGUE_CUTSCENE, true);
+
+      state.timerInterval = setInterval(() => {
+        if (!state.isRunning || state.isCutscene || state.activePuzzle) return;
+        state.remainingSeconds--;
+        updateTimerUI();
+        if (state.remainingSeconds <= 0) {
+          const minText = Math.floor(cfg.timeSeconds / 60);
+          endGame(false, `⏰ 제한 시간(${minText}분)이 모두 경과했습니다! 연구소 외곽 봉쇄가 완료되었습니다.`);
+        }
+      }, 1000);
+
+      gameLoop();
+    }
+
+    function initStage(stageIdx) {
+      const stage = STAGES_DATA[stageIdx];
+      const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+      state.currentStageIdx = stageIdx;
+      state.currentPuzzleIdx = 0;
+      state.activePuzzle = null;
+
+      state.player.x = 50;
+      state.player.y = 175;
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.onGround = false;
+      state.player.facing = 1;
+      state.player.dashTimer = 0;
+      state.player.dashCooldown = 0;
+      state.player.pulseCooldown = 0;
+      state.player.invulnTimer = 0;
+      state.player.trail = [];
+      state.keys.left = false;
+      state.keys.right = false;
+
+      // STAGE 4(인덱스 3: 드론 합동 추격전) & STAGE 6(인덱스 5: 변이체 추격전) 활성화
+      if (stageIdx === 3) {
+        state.chaser = { active: true, type: 'drone', x: -30, y: 155, speed: 1.38 * cfg.chaserSpeedMult };
+      } else if (stageIdx === 5) {
+        state.chaser = { active: true, type: 'mutant', x: -30, y: 173, speed: 1.45 * cfg.chaserSpeedMult };
+      } else {
+        state.chaser.active = false;
+      }
+
+      // STAGE 7 방어전 초기화
+      state.defense = { active: false, remainingFrames: cfg.defenseSeconds * 60, spawnTimer: 0, mutants: [], pulses: [] };
+
+      els.stageBanner.textContent = stage.name;
+      els.storyBar.textContent = stage.story;
+      updateStageMapUI();
+    }
+
+    function renderArmorBarSlots() {
+      els.armorBar.innerHTML = '';
+      for (let i = 0; i < state.maxArmor; i++) {
+        const pip = document.createElement('div');
+        pip.className = 'armor-pip';
+        els.armorBar.appendChild(pip);
+      }
+    }
+
+    function updateArmorUI() {
+      const pips = els.armorBar.querySelectorAll('.armor-pip');
+      pips.forEach((pip, idx) => {
+        if (idx < state.armor) {
+          pip.classList.remove('broken');
+        } else {
+          pip.classList.add('broken');
+        }
+      });
+    }
+
+    function updateTimerUI() {
+      const min = String(Math.floor(Math.max(0, state.remainingSeconds) / 60)).padStart(2, '0');
+      const sec = String(Math.max(0, state.remainingSeconds) % 60).padStart(2, '0');
+      els.timerDisplay.textContent = `${min}:${sec}`;
+      if (state.remainingSeconds <= 60) {
+        els.timerDisplay.classList.add('danger');
+      } else {
+        els.timerDisplay.classList.remove('danger');
+      }
+    }
+
+    function updateStageMapUI() {
+      const nodes = els.stageProgress.querySelectorAll('.stage-node');
+      nodes.forEach((node, idx) => {
+        node.classList.remove('active', 'cleared');
+        if (idx < state.currentStageIdx) {
+          node.classList.add('cleared');
+        } else if (idx === state.currentStageIdx) {
+          node.classList.add('active');
+        }
+      });
+    }
+
+    function takeEnvironmentDamage(reasonText) {
+      SoundFX.damage();
+      state.armor = Math.max(0, state.armor - 1);
+      state.cameraShake = 12;
+      updateArmorUI();
+      els.storyBar.textContent = `${reasonText} (남은 방어구: ${state.armor}/${state.maxArmor})`;
+      if (state.armor <= 0) {
+        endGame(false, "🛡️ 방호복 내구도가 모두 소진되었습니다! 더 이상 연구소 내부에서 버틸 수 없습니다.");
+      }
+    }
+
+    /* =========================================================================
+       5. 조작(이동 · 점프 · 회피 대시 · 중화 파동 · 장치 조사)
+       ========================================================================= */
+    function triggerJump() {
+      if (!state.isRunning || state.isCutscene || state.activePuzzle) return;
+      if (state.player.onGround) {
+        state.player.vy = -8.6;
+        state.player.onGround = false;
+        SoundFX.jump();
+      }
+    }
+
+    function triggerDash() {
+      if (!state.isRunning || state.isCutscene || state.activePuzzle) return;
+      const p = state.player;
+      if (p.dashCooldown <= 0 && p.dashTimer <= 0) {
+        p.dashTimer = 11;
+        p.dashCooldown = 36;
+        p.vy = 0;
+        p.vx = p.facing * 9.5;
+        SoundFX.dash();
+      }
+    }
+
+    function triggerNeutralizePulse() {
+      if (!state.isRunning || state.isCutscene || state.activePuzzle) return;
+      const p = state.player;
+      if (p.pulseCooldown <= 0) {
+        p.pulseCooldown = 18;
+        SoundFX.pulse();
+        state.defense.pulses.push({
+          x: p.x + (p.facing === 1 ? p.w : -16),
+          y: p.y + 12,
+          vx: p.facing * 8.5,
+          life: 32
+        });
+      }
+    }
+
+    function bindControls() {
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          if (!state.activePuzzle && !state.isCutscene) {
+            e.preventDefault();
+            triggerJump();
+          }
+        }
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') {
+          e.preventDefault();
+          triggerDash();
+        }
+        if (e.code === 'KeyZ' || e.code === 'KeyC') {
+          e.preventDefault();
+          triggerNeutralizePulse();
+        }
+        if (e.code === 'KeyE' || e.code === 'Enter') {
+          if (state.activePuzzle) {
+            if (e.code === 'Enter') {
+              e.preventDefault();
+              handleAnswerSubmit();
+            }
+            return;
+          }
+          if (state.isCutscene) {
+            e.preventDefault();
+            advanceCutscene();
+            return;
+          }
+          if (!els.btnInteract.disabled) {
+            triggerInteract();
+          }
+        }
+        if (e.code === 'Escape' && state.activePuzzle) {
+          closePuzzleTerminal();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+      });
+
+      const btnLeft = document.getElementById('btn-left');
+      const btnRight = document.getElementById('btn-right');
+
+      const holdStart = (dir) => (e) => {
+        e.preventDefault();
+        state.keys[dir] = true;
+      };
+      const holdEnd = (dir) => (e) => {
+        e.preventDefault();
+        state.keys[dir] = false;
+      };
+
+      btnLeft.addEventListener('mousedown', holdStart('left'));
+      btnLeft.addEventListener('mouseup', holdEnd('left'));
+      btnLeft.addEventListener('mouseleave', holdEnd('left'));
+      btnLeft.addEventListener('touchstart', holdStart('left'), { passive: false });
+      btnLeft.addEventListener('touchend', holdEnd('left'));
+
+      btnRight.addEventListener('mousedown', holdStart('right'));
+      btnRight.addEventListener('mouseup', holdEnd('right'));
+      btnRight.addEventListener('mouseleave', holdEnd('right'));
+      btnRight.addEventListener('touchstart', holdStart('right'), { passive: false });
+      btnRight.addEventListener('touchend', holdEnd('right'));
+
+      document.getElementById('btn-jump').addEventListener('click', triggerJump);
+      document.getElementById('btn-dash').addEventListener('click', triggerDash);
+      document.getElementById('btn-pulse').addEventListener('click', triggerNeutralizePulse);
+      els.btnInteract.addEventListener('click', triggerInteract);
+
+      document.getElementById('start-game-btn').addEventListener('click', startGame);
+      document.getElementById('restart-btn').addEventListener('click', startGame);
+      document.getElementById('pz-close-btn').addEventListener('click', closePuzzleTerminal);
+      document.getElementById('pz-submit-btn').addEventListener('click', handleAnswerSubmit);
+      document.getElementById('cs-next-btn').addEventListener('click', advanceCutscene);
+      document.getElementById('ending-skip-btn').addEventListener('click', finishEndingAnime);
+
+      // 난이도 선택 버튼 이벤트
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.cutsceneNext();
+          document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          const diffKey = btn.getAttribute('data-diff');
+          state.difficulty = diffKey;
+          const cfg = DIFFICULTY_CONFIG[diffKey];
+          if (cfg && els.diffDescBox) {
+            els.diffDescBox.textContent = cfg.desc;
+          }
+        });
+      });
+    }
+
+    /* =========================================================================
+       6. 물리 엔진 & 스테이지 기믹 업데이트
+       ========================================================================= */
+    function updatePhysics() {
+      const stage = STAGES_DATA[state.currentStageIdx];
+      const p = state.player;
+
+      if (p.dashCooldown > 0) p.dashCooldown--;
+      if (p.pulseCooldown > 0) p.pulseCooldown--;
+      if (p.invulnTimer > 0) p.invulnTimer--;
+
+      if (p.dashTimer > 0) {
+        p.dashTimer--;
+        p.trail.push({ x: p.x, y: p.y, alpha: 0.7 });
+      } else {
+        const moveSpeed = 3.5;
+        if (state.keys.left) {
+          p.vx = -moveSpeed;
+          p.facing = -1;
+        } else if (state.keys.right) {
+          p.vx = moveSpeed;
+          p.facing = 1;
+        } else {
+          p.vx *= 0.75;
+          if (Math.abs(p.vx) < 0.1) p.vx = 0;
+        }
+        p.vy += 0.45; // 중력
+      }
+
+      // 잔상 페이드
+      for (let i = p.trail.length - 1; i >= 0; i--) {
+        p.trail[i].alpha -= 0.08;
+        if (p.trail[i].alpha <= 0) p.trail.splice(i, 1);
+      }
+
+      const prevBottom = p.y + p.h;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      // 좌우 경계 제한
+      if (p.x < 10) p.x = 10;
+      if (p.x + p.w > 790) p.x = 790 - p.w;
+
+      // STAGE 2(격리 복도)에서는 아직 열리지 않은 보안 문 너머로 지나갈 수 없음
+      if (state.currentStageIdx === 1 && state.currentPuzzleIdx < stage.puzzles.length) {
+        const lockedDoor = stage.puzzles[state.currentPuzzleIdx];
+        if (p.x + p.w > lockedDoor.x - 10) {
+          p.x = lockedDoor.x - 10 - p.w;
+        }
+      }
+
+      // 플랫폼 착지 판정
+      p.onGround = false;
+      stage.platforms.forEach(plat => {
+        if (
+          p.vy >= 0 &&
+          prevBottom <= plat.y + 6 &&
+          p.y + p.h >= plat.y &&
+          p.x + p.w - 6 > plat.x &&
+          p.x + 6 < plat.x + plat.w
+        ) {
+          p.y = plat.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        }
+      });
+
+      // 방역 레이저 장애물 충돌 판정 (대시 중이거나 방어전 중에는 무적)
+      if (!state.defense.active) {
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        stage.hazards.forEach(hz => {
+          const adjPeriod = Math.round(hz.period * cfg.laserSpeedMult);
+          const cycle = (state.frameCount + hz.offset) % adjPeriod;
+          const isLaserOn = cycle < adjPeriod * 0.52;
+          if (isLaserOn && p.dashTimer <= 0 && p.invulnTimer <= 0) {
+            if (p.x + p.w - 4 > hz.x && p.x + 4 < hz.x + hz.w && p.y + p.h > hz.y && p.y < hz.y + hz.h) {
+              p.invulnTimer = 65;
+              p.vx = -p.facing * 5;
+              p.vy = -4.5;
+              takeEnvironmentDamage("⚠️ 방역 레이저에 접촉했습니다! [X] 회피 대시나 점프로 돌파하세요!");
+            }
+          }
+        });
+      }
+
+      // =========================================================
+      // STAGE 4(드론) & STAGE 6(변이체) 추격전 이동 및 충돌 판정
+      // =========================================================
+      if ((state.currentStageIdx === 3 || state.currentStageIdx === 5) && state.chaser.active) {
+        const ch = state.chaser;
+        // 플레이어 뒤쪽에서 일정 거리 이상 벌어지면 가속하여 긴박감 유지
+        const gap = p.x - ch.x;
+        const dynamicSpeed = gap > 260 ? ch.speed * 1.45 : ch.speed;
+        ch.x += dynamicSpeed;
+
+        // 드론은 플레이어 높이를 부드럽게 추적
+        if (ch.type === 'drone') {
+          const targetY = Math.min(168, Math.max(115, p.y - 6));
+          ch.y += (targetY - ch.y) * 0.05;
+        }
+
+        // 추격자 접촉 판정 (회피 대시 중에는 회피 가능)
+        if (
+          p.dashTimer <= 0 &&
+          p.invulnTimer <= 0 &&
+          p.x + p.w - 6 > ch.x &&
+          p.x + 6 < ch.x + 30 &&
+          p.y + p.h - 4 > ch.y &&
+          p.y + 4 < ch.y + 34
+        ) {
+          p.invulnTimer = 75;
+          p.vx = 5.5;
+          p.vy = -4.5;
+          ch.x = Math.max(-20, ch.x - 95); // 타격 후 잠시 거리 벌림
+          const msg = ch.type === 'drone'
+            ? "🚨 폭주 방역 드론의 충격파에 피격되었습니다! [X] 대시로 빠르게 단말기까지 돌파하세요!"
+            : "🚨 추격하는 변이체와 충돌했습니다! [X] 회피 대시로 거리를 벌리세요!";
+          takeEnvironmentDamage(msg);
+          if (!state.isRunning) return;
+        }
+      }
+
+      // =========================================================
+      // 초음파 중화 파동([Z]) 투사체 이동 업데이트
+      // =========================================================
+      for (let i = state.defense.pulses.length - 1; i >= 0; i--) {
+        const pulse = state.defense.pulses[i];
+        pulse.x += pulse.vx;
+        pulse.life--;
+        if (pulse.life <= 0 || pulse.x < 0 || pulse.x > 800) {
+          state.defense.pulses.splice(i, 1);
+        }
+      }
+
+      // =========================================================
+      // STAGE 7: 백신 살포 & 초음파 중화 방어전 업데이트
+      // =========================================================
+      if (state.currentStageIdx === 6 && state.defense.active) {
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const def = state.defense;
+        def.remainingFrames--;
+        def.spawnTimer++;
+
+        const halfFrames = Math.floor((cfg.defenseSeconds * 60) / 2);
+        const spawnInterval = def.remainingFrames > halfFrames ? cfg.spawnIntervalBase : Math.max(55, cfg.spawnIntervalBase - 30);
+        if (def.spawnTimer >= spawnInterval) {
+          def.spawnTimer = 0;
+          const fromLeft = Math.random() < 0.5;
+          def.mutants.push({
+            x: fromLeft ? 15 : 750,
+            y: 173,
+            dir: fromLeft ? 1 : -1,
+            speed: (0.95 + Math.random() * 0.45) * cfg.mutantSpeedMult,
+            hp: 2,
+            hitFlash: 0
+          });
+        }
+
+        for (let i = def.mutants.length - 1; i >= 0; i--) {
+          const m = def.mutants[i];
+          if (m.hitFlash > 0) m.hitFlash--;
+          m.x += m.dir * m.speed;
+
+          let calmed = false;
+          for (let j = def.pulses.length - 1; j >= 0; j--) {
+            const pulse = def.pulses[j];
+            if (pulse.x + 16 > m.x && pulse.x < m.x + 32 && Math.abs(pulse.y - (m.y + 16)) < 26) {
+              state.defense.pulses.splice(j, 1);
+              m.hp--;
+              m.hitFlash = 10;
+              m.x -= m.dir * 24;
+              if (m.hp <= 0) {
+                SoundFX.calm();
+                def.mutants.splice(i, 1);
+                calmed = true;
+              }
+              break;
+            }
+          }
+          if (calmed) continue;
+
+          // 중앙 백신 살포 코어(x=380~420)에 도달 시 방어구 피해
+          if (Math.abs((m.x + 16) - 400) < 22) {
+            def.mutants.splice(i, 1);
+            takeEnvironmentDamage("⚠️ 변이체가 중앙 살포기에 접근했습니다! [Z] 중화 파동으로 양쪽에서 다가오는 변이체를 진정시키세요!");
+            if (!state.isRunning) return;
+          }
+        }
+
+        if (def.remainingFrames <= 0) {
+          def.active = false;
+          def.mutants = [];
+          startCutscene(STAGES_DATA[6].cutscene, false);
+          return;
+        }
+      }
+
+      // 가까운 상호작용 장치 탐색
+      if (state.defense.active) {
+        els.btnInteract.disabled = true;
+        return;
+      }
+
+      const targetPuzzle = stage.puzzles[state.currentPuzzleIdx];
+      if (targetPuzzle) {
+        const distX = Math.abs((p.x + p.w / 2) - targetPuzzle.x);
+        const distY = Math.abs((p.y + p.h) - targetPuzzle.y);
+        if (distX < 46 && distY < 32) {
+          els.btnInteract.disabled = false;
+          els.btnInteract.textContent = `🔍 ${targetPuzzle.label} 조사 (E)`;
+        } else {
+          els.btnInteract.disabled = true;
+          els.btnInteract.textContent = "🔍 장치 조사 (E)";
+        }
+      } else {
+        els.btnInteract.disabled = true;
+      }
+    }
+
+    /* =========================================================================
+       7. 유전학 단말기 모달 및 정답/오답 판정
+       ========================================================================= */
+    function triggerInteract() {
+      if (!state.isRunning || state.isCutscene || state.activePuzzle || state.defense.active) return;
+      const stage = STAGES_DATA[state.currentStageIdx];
+      const pz = stage.puzzles[state.currentPuzzleIdx];
+      if (!pz) return;
+
+      const distX = Math.abs((state.player.x + state.player.w / 2) - pz.x);
+      const distY = Math.abs((state.player.y + state.player.h) - pz.y);
+      if (distX < 46 && distY < 32) {
+        openPuzzleTerminal(pz);
+      }
+    }
+
+    function openPuzzleTerminal(pz) {
+      SoundFX.cutsceneNext();
+      state.activePuzzle = pz;
+      state.keys.left = false;
+      state.keys.right = false;
+
+      els.pzBadge.textContent = pz.badge;
+      els.pzTitle.textContent = pz.label;
+      els.pzLegend.innerHTML = pz.legend;
+      if (state.difficulty === 'easy') {
+        els.pzPrompt.innerHTML = `${pz.prompt}<br><span style="color:#dc2626; font-weight:800; font-size:12.5px;">💡 [난이도 하 힌트] 유전자형은 대문자(우성)와 소문자(열성) 조합 규칙에 따라 '${pz.normalizedExact.length}글자'로 구성됩니다.</span>`;
+      } else {
+        els.pzPrompt.textContent = pz.prompt;
+      }
+      els.pzInput.value = "";
+      els.pzFeedback.classList.add('hidden');
+
+      // 가계도 세대별 렌더링
+      els.pzPedigree.innerHTML = "";
+      pz.generations.forEach(gen => {
+        const row = document.createElement('div');
+        row.className = 'gen-row';
+
+        const title = document.createElement('div');
+        title.className = 'gen-title';
+        title.textContent = gen.label;
+        row.appendChild(title);
+
+        const membersBox = document.createElement('div');
+        membersBox.className = 'gen-members';
+
+        gen.members.forEach(m => {
+          if (m.relation) {
+            const rel = document.createElement('span');
+            rel.className = 'relation-line';
+            rel.textContent = '━━ × ━━';
+            membersBox.appendChild(rel);
+          } else {
+            const card = document.createElement('div');
+            card.className = 'member-card' + (m.isTarget ? ' target' : '');
+            card.innerHTML = `
+              <div class="member-name">${m.id}</div>
+              <div class="member-pheno">${m.pheno}</div>
+              <div class="neon-geno">${m.geno}</div>
+            `;
+            membersBox.appendChild(card);
+          }
+        });
+
+        row.appendChild(membersBox);
+        els.pzPedigree.appendChild(row);
+      });
+
+      // 빠른 입력 칩 렌더링
+      els.pzChips.innerHTML = "";
+      pz.helpers.forEach(chipText => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip-btn';
+        btn.textContent = chipText;
+        btn.addEventListener('click', () => {
+          els.pzInput.value = chipText;
+          els.pzInput.focus();
+        });
+        els.pzChips.appendChild(btn);
+      });
+
+      els.puzzleModal.classList.remove('hidden');
+      setTimeout(() => els.pzInput.focus(), 50);
+    }
+
+    function closePuzzleTerminal() {
+      state.activePuzzle = null;
+      els.puzzleModal.classList.add('hidden');
+    }
+
+    function handleAnswerSubmit() {
+      const pz = state.activePuzzle;
+      if (!pz) return;
+
+      const userRaw = els.pzInput.value.trim();
+      if (!userRaw) {
+        els.pzFeedback.textContent = "⚠️ 유전자형을 입력한 뒤 해독 승인 버튼을 눌러주세요.";
+        els.pzFeedback.classList.remove('hidden');
+        return;
+      }
+
+      if (pz.validAnswers.includes(userRaw)) {
+        const stage = STAGES_DATA[state.currentStageIdx];
+        closePuzzleTerminal();
+
+        const stageSummary = `${stage.name} (${pz.label}) → ${pz.summary}`;
+        if (!state.solvedSummaries.includes(stageSummary)) {
+          state.solvedSummaries.push(stageSummary);
+        }
+
+        if (state.currentStageIdx === 2) state.hasSibling = true;
+        if (state.currentStageIdx === 3 || state.currentStageIdx === 5) state.chaser.active = false;
+        if (state.currentStageIdx === 5 && state.currentPuzzleIdx === 0) state.hasVaccine = true;
+        // STAGE 7(인덱스 6) 살포 타워 암호 해독 시 백신 살포 방어전 개시
+        if (state.currentStageIdx === 6 && !state.defense.active) {
+          const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+          SoundFX.correct();
+          state.defense.active = true;
+          state.defense.remainingFrames = cfg.defenseSeconds * 60;
+          state.player.x = 384;
+          state.player.y = 175;
+          els.stageBanner.textContent = `🚨 FINAL DEFENSE: 백신 살포 중! ${cfg.defenseSeconds}초 동안 [Z] 중화 파동으로 변이체를 막아내세요!`;
+          els.storyBar.textContent = `🧪 옥상 살포 타워가 가동되었습니다! 양쪽에서 다가오는 변이체들을 [Z] 중화 파동으로 ${cfg.defenseSeconds}초 동안 진정시키세요!`;
+          return;
+        }
+
+        state.currentPuzzleIdx++;
+        if (state.currentPuzzleIdx < stage.puzzles.length) {
+          SoundFX.correct();
+          const nextDoor = stage.puzzles[state.currentPuzzleIdx];
+          els.storyBar.textContent = `✅ 암호 해독 성공! 다음 목표인 [${nextDoor.label}] 앞으로 이동하세요.`;
+        } else {
+          SoundFX.correct();
+          startCutscene(stage.cutscene, false);
+        }
+      } else {
+        // 오답 처리: 방어구 내구도 1칸 감소 + 상세 오답 이유 표시
+        SoundFX.damage();
+        state.armor = Math.max(0, state.armor - 1);
+        updateArmorUI();
+
+        const reason = pz.wrongReasons[userRaw] || pz.wrongReasons[userRaw.toUpperCase()] || pz.wrongReasons.default;
+        els.pzFeedback.textContent = `${reason} (방호복 내구도 -1 / 남은 기회: ${state.armor}회)`;
+        els.pzFeedback.classList.remove('hidden');
+
+        if (state.armor <= 0) {
+          closePuzzleTerminal();
+          endGame(false, "🛡️ 오답 누적으로 방호복 내구도가 모두 소진되었습니다! 유전 암호를 다시 복습해 보세요.");
+        }
+      }
+    }
+
+    /* =========================================================================
+       8. 시네마틱 도트 애니메이션 컷신 제어
+       ========================================================================= */
+    function startCutscene(queue, isPrologue) {
+      state.isCutscene = true;
+      state.isPrologue = isPrologue;
+      state.cutsceneQueue = queue;
+      state.cutsceneStep = 0;
+      state.cutsceneFrame = 0;
+      state.keys.left = false;
+      state.keys.right = false;
+
+      renderCutsceneStep();
+      els.cutsceneModal.classList.remove('hidden');
+    }
+
+    function renderCutsceneStep() {
+      const stepData = state.cutsceneQueue[state.cutsceneStep];
+      if (!stepData) return;
+      els.csBadge.textContent = stepData.badge;
+      els.csSpeaker.textContent = stepData.speaker;
+      els.csText.textContent = stepData.text;
+    }
+
+    function advanceCutscene() {
+      SoundFX.cutsceneNext();
+      state.cutsceneStep++;
+      state.cutsceneFrame = 0;
+
+      if (state.cutsceneStep < state.cutsceneQueue.length) {
+        renderCutsceneStep();
+      } else {
+        els.cutsceneModal.classList.add('hidden');
+        state.isCutscene = false;
+
+        if (state.isPrologue) {
+          state.isPrologue = false;
+          return;
+        }
+
+        if (state.currentStageIdx + 1 < STAGES_DATA.length) {
+          initStage(state.currentStageIdx + 1);
+        } else {
+          startEndingAnime();
+        }
+      }
+    }
+
+    /* =========================================================================
+       8-2. 40초 고해상도 감동 엔딩 애니메이션 컷신 (부드러운 일러스트 연출)
+       ========================================================================= */
+    function startEndingAnime() {
+      state.endingAnime.active = true;
+      state.endingAnime.frame = 0;
+      state.endingAnime.lastNoteStep = -1;
+      els.endAnimeModal.classList.remove('hidden');
+    }
+
+    function finishEndingAnime() {
+      state.endingAnime.active = false;
+      els.endAnimeModal.classList.add('hidden');
+      endGame(true, "🎉 축하합니다! 멘델의 유전 원리와 가계도 분석으로 동생과 스승님을 구하고 연구소 탈출에 성공했습니다!");
+    }
+
+    /**
+     * 최고 밀도 도트 그래픽(Pixel Art) 엔딩 배경 풍경 엔진
+     * (청록/황금 디더링 하늘, 대각선 도트 빛줄기, 무너진 거대 철탑, 폐허 도시, 물웅덩이 반사)
+     */
+    function drawAnimeSkyAndLandscape(ctx, W, H, sunRiseRatio, frame) {
+      const px = (x, y, w, h, color) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2);
+      };
+
+      const horizonY = 216;
+
+      // 1. 다층 픽셀 디더링 하늘 그라데이션 (청록/코발트 상공 -> 황금빛 일출 지평선)
+      const skyBands = sunRiseRatio < 0.35
+        ? ['#061121', '#0b1d36', '#132d4e', '#1e3a5f', '#312e59', '#4c3558']
+        : sunRiseRatio < 0.7
+        ? ['#0c243c', '#153e5c', '#1e5b78', '#4a7c82', '#b45309', '#f59e0b']
+        : ['#0f3d5e', '#1d5b8c', '#2b7bb9', '#5fa8d3', '#fde047', '#fef9c3'];
+
+      const bandH = Math.ceil(horizonY / skyBands.length);
+      skyBands.forEach((col, i) => {
+        const y0 = i * bandH;
+        px(0, y0, W, bandH, col);
+        // 경계면 2px 체크무늬 도트 디더링
+        if (i > 0) {
+          for (let dx = 0; dx < W; dx += 8) {
+            px(dx, y0, 4, 2, skyBands[i - 1]);
+            px(dx + 4, y0 - 2, 4, 2, col);
+          }
+        }
+      });
+
+      // 2. 도트 일러스트 구름 레이어 (황금빛 림라이트 + 청회색 그림자)
+      const cloudDrift = Math.floor(frame * 0.12);
+      const clouds = [
+        { x: 90, y: 42, w: 120, h: 16 },
+        { x: 290, y: 30, w: 160, h: 20 },
+        { x: 520, y: 48, w: 140, h: 18 },
+        { x: 670, y: 28, w: 110, h: 14 }
+      ];
+      clouds.forEach((c, idx) => {
+        const cx = ((c.x + cloudDrift * (idx % 2 === 0 ? 1 : 0.6)) % (W + 180)) - 90;
+        const rimCol = sunRiseRatio > 0.4 ? '#fde047' : '#64748b';
+        const bodyCol = sunRiseRatio > 0.4 ? '#f1f5f9' : '#334155';
+        const shadeCol = sunRiseRatio > 0.4 ? '#cbd5e1' : '#1e293b';
+
+        // 계단식 도트 구름 형태
+        px(cx + 16, c.y, c.w - 32, 4, bodyCol);
+        px(cx + 8, c.y + 4, c.w - 16, 4, bodyCol);
+        px(cx, c.y + 8, c.w, 6, shadeCol);
+        px(cx + 4, c.y + 14, c.w - 8, 4, rimCol); // 하단 황금빛 림라이트
+      });
+
+      // 3. 계단식 도트 태양 & 대각선 빛줄기(God Rays)
+      const sunX = 470;
+      const sunY = Math.round(horizonY - 18 - sunRiseRatio * 105);
+
+      // 태양 외곽 도트 후광
+      px(sunX - 38, sunY - 26, 76, 52, 'rgba(253, 224, 71, 0.16)');
+      px(sunX - 28, sunY - 20, 56, 40, 'rgba(253, 224, 71, 0.28)');
+      // 픽셀 원형 태양
+      px(sunX - 12, sunY - 18, 24, 36, '#fde047');
+      px(sunX - 18, sunY - 12, 36, 24, '#fde047');
+      px(sunX - 10, sunY - 12, 20, 24, '#fffbeb');
+      px(sunX - 12, sunY - 10, 24, 20, '#ffffff');
+
+      // 대각선 계단식 도트 빛줄기
+      if (sunRiseRatio > 0.35) {
+        ctx.fillStyle = `rgba(254, 249, 195, ${0.11 * sunRiseRatio})`;
+        for (let r = -2; r <= 2; r++) {
+          for (let step = 0; step < 26; step++) {
+            const ry = sunY + 18 + step * 6;
+            if (ry >= horizonY) break;
+            const rx = sunX + r * step * 5 - step * 2;
+            const rw = 12 + step * 2;
+            ctx.fillRect(Math.round(rx / 2) * 2, Math.round(ry / 2) * 2, Math.round(rw / 2) * 2, 4);
+          }
+        }
+      }
+
+      // 4. 원경 산맥 & 아포칼립스 폐허 도시 스카이라인 (도트 실루엣 + 깨진 창문)
+      const ridgeCol = sunRiseRatio > 0.5 ? '#334155' : '#1e293b';
+      for (let mx = 0; mx < W; mx += 4) {
+        const mh = 18 + Math.floor(Math.sin(mx * 0.018) * 10 + Math.cos(mx * 0.042) * 6);
+        px(mx, horizonY - mh, 4, mh, ridgeCol);
+      }
+
+      const bldDark = sunRiseRatio > 0.5 ? '#1e293b' : '#0f172a';
+      const bldMid = sunRiseRatio > 0.5 ? '#475569' : '#1e293b';
+      const winLit = sunRiseRatio > 0.5 ? '#fde047' : '#38bdf8';
+
+      const ruins = [
+        { x: 20, w: 48, h: 76, notch: 14 },
+        { x: 76, w: 38, h: 54, notch: 8 },
+        { x: 122, w: 56, h: 88, notch: 18 },
+        { x: 296, w: 44, h: 50, notch: 10 },
+        { x: 548, w: 50, h: 66, notch: 12 },
+        { x: 608, w: 64, h: 84, notch: 16 },
+        { x: 684, w: 46, h: 58, notch: 10 }
+      ];
+      ruins.forEach(b => {
+        px(b.x, horizonY - b.h, b.w, b.h, bldDark);
+        // 부서진 상단 실루엣
+        px(b.x, horizonY - b.h, Math.floor(b.w * 0.55), 6, bldMid);
+        px(b.x + b.w - b.notch, horizonY - b.h, b.notch, 8, skyBands[4]);
+        // 도트 창문 격자
+        for (let wy = horizonY - b.h + 12; wy < horizonY - 10; wy += 10) {
+          for (let wx = b.x + 6; wx < b.x + b.w - 8; wx += 8) {
+            if (((wx + wy) % 3) !== 0) {
+              px(wx, wy, 4, 4, winLit);
+            }
+          }
+        }
+      });
+
+      // 5. 중앙 거대 무너진 트러스 철탑 (에펠탑형 도트 구조물)
+      const tx = 226;
+      const towerCol = sunRiseRatio > 0.5 ? '#0f172a' : '#090d16';
+      const towerHi = sunRiseRatio > 0.5 ? '#475569' : '#334155';
+
+      // 하부 양쪽 곡선 다리 (2px 도트 계단)
+      for (let i = 0; i < 48; i++) {
+        const dy = i * 2;
+        const spread = Math.floor(38 - i * 0.58);
+        px(tx - spread, horizonY - dy, 4, 2, towerCol);
+        px(tx + spread - 4, horizonY - dy, 4, 2, towerCol);
+        px(tx - spread + 2, horizonY - dy, 2, 2, towerHi);
+        // 내부 X자 트러스
+        if (i % 8 === 0 && i < 42) {
+          px(tx - spread + 4, horizonY - dy, (spread - 4) * 2, 2, towerCol);
+        }
+      }
+      // 전망대 데크 2단
+      px(tx - 24, horizonY - 46, 48, 6, towerCol);
+      px(tx - 24, horizonY - 46, 48, 2, towerHi);
+      px(tx - 14, horizonY - 96, 28, 4, towerCol);
+
+      // 오른쪽으로 꺾여 기울어진 상단 첨탑부
+      for (let s = 0; s < 32; s++) {
+        const sy = horizonY - 96 - s * 2;
+        const tiltX = tx + Math.floor(s * 0.55);
+        const halfW = Math.max(2, 8 - Math.floor(s / 5));
+        px(tiltX - halfW, sy, halfW * 2, 2, towerCol);
+        if (s % 6 === 0) {
+          px(tiltX - halfW - 2, sy, halfW * 2 + 4, 2, towerHi);
+        }
+      }
+
+      // 6. 중경 폐허 광장 바닥 & 도트 물웅덩이 수면 반사(Puddle Reflection)
+      px(0, horizonY, W, 38, sunRiseRatio > 0.5 ? '#334155' : '#1e293b');
+      px(0, horizonY + 38, W, 36, sunRiseRatio > 0.5 ? '#1e293b' : '#0f172a');
+      px(0, horizonY + 74, W, H - (horizonY + 74), '#090d16');
+
+      // 지평선 물웅덩이 반사 영역
+      const poolY = horizonY + 10;
+      const poolCol1 = sunRiseRatio > 0.45 ? '#fde047' : '#38bdf8';
+      const poolCol2 = sunRiseRatio > 0.45 ? '#7dd3fc' : '#1e3a8a';
+      px(160, poolY, 440, 26, poolCol2);
+      px(210, poolY + 4, 340, 18, poolCol1);
+
+      // 수면 반사 잔물결 애니메이션
+      for (let w = 0; w < 8; w++) {
+        const wy = poolY + 2 + w * 3;
+        const shift = Math.floor(Math.sin(frame * 0.06 + w) * 12);
+        px(240 + shift + w * 14, wy, 180 - w * 16, 2, '#fffbeb');
+      }
+
+      // 7. 전경 콘크리트 잔해, 철근 & 희망의 새싹 도트 디테일
+      px(0, H - 34, 64, 34, '#090d16');
+      px(64, H - 22, 56, 22, '#090d16');
+      px(120, H - 12, 42, 12, '#090d16');
+      px(0, H - 34, 60, 2, '#334155');
+
+      px(W - 72, H - 38, 72, 38, '#090d16');
+      px(W - 134, H - 24, 62, 24, '#090d16');
+      px(W - 180, H - 12, 46, 12, '#090d16');
+      px(W - 70, H - 38, 70, 2, '#334155');
+
+      // 삐져나온 계단식 도트 철근
+      for (let r = 0; r < 10; r++) {
+        px(28 + r * 2, H - 34 - r * 2, 2, 2, '#475569');
+        px(W - 36 - r * 2, H - 38 - r * 2, 2, 2, '#475569');
+      }
+
+      // 폐허 틈에서 피어난 새싹 도트
+      const grassCol = sunRiseRatio > 0.5 ? '#22c55e' : '#15803d';
+      const flowerCol = '#fde047';
+      [36, 52, 92, 646, 686, 722].forEach((gx, idx) => {
+        const sway = (Math.floor(frame / 12) + idx) % 2 === 0 ? 0 : 2;
+        px(gx, H - 18, 2, 10, grassCol);
+        px(gx + sway, H - 24, 2, 6, grassCol);
+        if (idx % 2 === 0) {
+          px(gx + sway, H - 26, 2, 2, flowerCol);
+        }
+      });
+
+      // 8. 공기 중 떠다니는 황금빛 도트 입자 (2x2 픽셀)
+      for (let i = 0; i < 24; i++) {
+        const pxX = ((i * 53 + Math.floor(frame * 0.45)) % (W - 10));
+        const pxY = 64 + ((i * 37) % 140) + Math.floor(Math.sin((frame + i * 15) * 0.04) * 6);
+        px(pxX, pxY, 2, 2, '#fef08a');
+      }
+    }
+
+    /**
+     * 엔딩 전용 대형 고밀도 도트 캐릭터 렌더러 (주인공 · 동생 · 수석 연구원)
+     */
+    function drawAnimeCharacter(ctx, x, y, scale, role, pose, frame) {
+      ctx.save();
+      // 픽셀 그리드 스냅
+      const sx = Math.round(x / 2) * 2;
+      const sy = Math.round(y / 2) * 2;
+      ctx.translate(sx, sy);
+
+      const p = (dx, dy, dw, dh, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(dx * 2, dy * 2, dw * 2, dh * 2);
+      };
+
+      const isSib = (role === 'sibling');
+      const isMentor = (role === 'mentor');
+      const walkStep = pose === 'walk' ? Math.floor(frame / 7) % 4 : 0;
+      const bob = (walkStep === 1 || walkStep === 3) ? -1 : 0;
+      const yOff = isSib ? 4 : 0;
+
+      // 발밑 그림자
+      p(-7, 27, 14, 2, 'rgba(0, 0, 0, 0.45)');
+
+      // 다리 & 부츠
+      const legShift = walkStep === 1 ? -2 : (walkStep === 3 ? 2 : 0);
+      p(-4 + legShift, 15 + yOff, 3, 11 - yOff, '#1e293b');
+      p(1 - legShift, 15 + yOff, 3, 11 - yOff, '#1e293b');
+      p(-4 + legShift, 25, 4, 2, '#090d16');
+      p(1 - legShift, 25, 4, 2, '#090d16');
+
+      // 몸통 (연구원 코트 / 동생 방호 재킷)
+      const coatMain = isSib ? '#38bdf8' : '#f8fafc';
+      const coatShade = isSib ? '#0284c7' : '#cbd5e1';
+      p(-6, -4 + bob + yOff, 12, 19 - yOff, '#090d16'); // 외곽선
+      p(-5, -3 + bob + yOff, 10, 17 - yOff, coatMain);
+      p(-5, -3 + bob + yOff, 2, 17 - yOff, coatShade);
+
+      if (isMentor) {
+        // 수석 연구원 넥타이
+        p(0, -2 + bob, 2, 9, '#0284c7');
+      } else if (!isSib) {
+        // 주인공 ID 배지
+        p(2, -1 + bob, 2, 2, '#38bdf8');
+      }
+
+      // 팔 (손 내밀기 / 걷기)
+      if (pose === 'reach') {
+        p(5, -2 + bob + yOff, 6, 3, coatMain);
+        p(10, -1 + bob + yOff, 2, 2, '#fed7aa');
+      } else {
+        const armSwing = walkStep === 1 ? 1 : (walkStep === 3 ? -1 : 0);
+        p(-7, -2 + bob + yOff + armSwing, 2, 10 - yOff, coatShade);
+        p(5, -2 + bob + yOff - armSwing, 2, 10 - yOff, coatMain);
+      }
+
+      // 머리 외곽선 & 얼굴
+      p(-6, -16 + bob + yOff, 12, 12, '#090d16');
+      p(-5, -15 + bob + yOff, 10, 10, '#fed7aa');
+      p(-5, -7 + bob + yOff, 10, 2, '#fdba74'); // 턱 명암
+
+      // 머리카락 (스승: 백발 / 주인공: 짙은 갈색 / 동생: 밝은 갈색)
+      const hairCol = isMentor ? '#cbd5e1' : (isSib ? '#92400e' : '#78350f');
+      const hairHi = isMentor ? '#f1f5f9' : '#b45309';
+      p(-5, -15 + bob + yOff, 10, 4, hairCol);
+      p(-3, -14 + bob + yOff, 5, 1, hairHi);
+
+      // 온화한 눈매와 미소 (안경 없음)
+      p(2, -10 + bob + yOff, 2, 2, '#090d16');
+      p(1, -7 + bob + yOff, 2, 1, '#9a3412');
+
+      ctx.restore();
+    }
+
+    function renderEndingAnime() {
+      if (!state.endingAnime.active) return;
+
+      const ea = state.endingAnime;
+      ea.frame++;
+      const f = ea.frame;
+      const total = ea.totalFrames; // 2400프레임 = 40초
+
+      // 잔잔한 피아노 아르페지오 배경음 (45프레임마다 한 음씩 재생)
+      const melody = [523.25, 659.25, 783.99, 987.77, 880.00, 783.99, 659.25, 587.33];
+      const noteStep = Math.floor(f / 45);
+      if (noteStep !== ea.lastNoteStep) {
+        ea.lastNoteStep = noteStep;
+        SoundFX.endingNote(melody[noteStep % melody.length]);
+      }
+
+      const secNow = Math.min(40, Math.floor(f / 60));
+      els.endTimeLabel.textContent = `${String(Math.floor(secNow / 60)).padStart(2, '0')}:${String(secNow % 60).padStart(2, '0')} / 00:40`;
+      els.endProgressFill.style.width = `${Math.min(100, (f / total) * 100)}%`;
+
+      const ctx = els.endAnimeCtx;
+      const W = 760;
+      const H = 320;
+      ctx.clearRect(0, 0, W, H);
+
+      // 40초를 4개의 감동적인 시네마틱 도트 씬(각 10초 = 600프레임)으로 구성
+      if (f < 600) {
+        // [0~10초] 제1막: 푸른 안정화 백신 도트 안개가 퍼지며 연구소 정화
+        const p = f / 600;
+        drawAnimeSkyAndLandscape(ctx, W, H, p * 0.25, f);
+
+        // 도트 연구소 건물 외관
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(138, 78, 484, 184);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(140, 80, 480, 180);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(160, 100, 440, 160);
+
+        // 창문마다 붉은 경보등이 푸른 안전등으로 정화되는 도트 연출
+        for (let wx = 190; wx <= 530; wx += 85) {
+          for (let wy = 120; wy <= 190; wy += 45) {
+            const isCured = ((wx + wy) % 300) / 300 < p * 1.2;
+            ctx.fillStyle = isCured ? '#38bdf8' : '#ef4444';
+            ctx.fillRect(wx, wy, 50, 24);
+            ctx.fillStyle = isCured ? '#bae6fd' : '#fca5a5';
+            ctx.fillRect(wx + 4, wy + 4, 12, 4);
+          }
+        }
+
+        // 옥상 살포 타워에서 퍼지는 계단식 도트 백신 안개 파동
+        const waveR = Math.floor((40 + p * 340) / 4) * 4;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.fillRect(380 - waveR, Math.max(10, 90 - Math.floor(waveR * 0.4)), waveR * 2, Math.min(200, waveR));
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
+        ctx.fillRect(380 - Math.floor(waveR * 0.6), Math.max(20, 90 - Math.floor(waveR * 0.25)), Math.floor(waveR * 1.2), Math.min(120, Math.floor(waveR * 0.6)));
+
+        els.endCaptionText.textContent = "옥상 환기 타워에서 퍼져 나간 안정화 백신(RrYy)이 연구소 전체의 변이 파장을 잠재웠습니다...";
+      } else if (f < 1200) {
+        // [10~20초] 제2막: 격리벽이 열리고 수석 연구원(스승)과 극적인 도트 재회
+        const p = (f - 600) / 600;
+        drawAnimeSkyAndLandscape(ctx, W, H, 0.25 + p * 0.25, f);
+
+        // 열려 있는 도트 연구소 출입구
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(78, 73, 194, 189);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(80, 75, 190, 185);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(180, 110, 70, 150);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(184, 114, 16, 142);
+
+        // 스승님이 걸어 나오고 주인공과 동생이 맞이함
+        const mentorX = 215 + Math.min(115, p * 140);
+        drawAnimeCharacter(ctx, mentorX, 206, 1, 'mentor', p < 0.8 ? 'walk' : 'reach', f);
+        drawAnimeCharacter(ctx, 395, 206, 1, 'researcher', 'reach', f);
+        drawAnimeCharacter(ctx, 445, 206, 1, 'sibling', 'idle', f);
+
+        els.endCaptionText.textContent = "굳게 닫혀 있던 격리 방호벽이 열리고, 무사히 진정된 수석 연구원 박사님이 걸어 나왔습니다.";
+      } else if (f < 1800) {
+        // [20~30초] 제3막: 떠오르는 아침 햇살 아래 폐허 도시를 뒤로하고 나란히 걸어 나감
+        const p = (f - 1200) / 600;
+        drawAnimeSkyAndLandscape(ctx, W, H, 0.5 + p * 0.4, f);
+
+        const walkBase = 240 + p * 230;
+        drawAnimeCharacter(ctx, walkBase - 65, 212, 1, 'mentor', 'walk', f);
+        drawAnimeCharacter(ctx, walkBase, 212, 1, 'researcher', 'walk', f);
+        drawAnimeCharacter(ctx, walkBase + 44, 212, 1, 'sibling', 'walk', f);
+
+        els.endCaptionText.textContent = "“우리가 함께 지켜낸 생명의 원리 덕분에 모두가 살아남았구나.” — 세 사람은 찬란한 새벽빛 속으로 발걸음을 내디뎠습니다.";
+      } else {
+        // [30~40초] 제4막: 희망찬 아침 하늘과 감동적인 도트 엔딩 크레딧
+        const p = (f - 1800) / 600;
+        drawAnimeSkyAndLandscape(ctx, W, H, 0.9 + p * 0.1, f);
+
+        drawAnimeCharacter(ctx, 415, 212, 1, 'mentor', 'idle', f);
+        drawAnimeCharacter(ctx, 480, 212, 1, 'researcher', 'idle', f);
+        drawAnimeCharacter(ctx, 524, 212, 1, 'sibling', 'idle', f);
+
+        // 중앙 도트 프레임 엔딩 타이틀 카드
+        const alpha = Math.min(1, p * 2.2);
+        ctx.fillStyle = `rgba(9, 13, 22, ${alpha * 0.72})`;
+        ctx.fillRect(110, 84, 540, 112);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${alpha})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(110, 84, 540, 112);
+
+        ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
+        ctx.font = 'bold 26px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('MISSION: 연구소 탈출 — COMPLETE', W / 2, 132);
+
+        ctx.fillStyle = `rgba(224, 242, 254, ${alpha})`;
+        ctx.font = 'bold 15px "Malgun Gothic", sans-serif';
+        ctx.fillText('멘델의 유전 원리와 가계도 탐사로 모두의 생명을 지켜냈습니다.', W / 2, 168);
+
+        els.endCaptionText.textContent = "긴 밤이 끝나고, 새로운 아침이 밝았습니다. 플레이해 주셔서 감사합니다!";
+      }
+
+      if (f >= total) {
+        finishEndingAnime();
+      }
+    }
+
+    function endGame(isVictory, subtitleText) {
+      state.isRunning = false;
+      state.isCutscene = false;
+      clearInterval(state.timerInterval);
+
+      if (isVictory) {
+        SoundFX.correct();
+        els.endTitle.textContent = "MISSION COMPLETE!";
+        els.endTitle.style.color = "#0f172a";
+      } else {
+        SoundFX.gameOver();
+        els.endTitle.textContent = "GAME OVER";
+        els.endTitle.style.color = "#dc2626";
+      }
+
+      els.endSubtitle.textContent = subtitleText;
+      els.endSummaryList.innerHTML = "";
+
+      if (state.solvedSummaries.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = "아직 해독 완료한 유전 단말기가 없습니다. 다시 도전해 보세요!";
+        els.endSummaryList.appendChild(li);
+      } else {
+        state.solvedSummaries.forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = `✔ ${item}`;
+          els.endSummaryList.appendChild(li);
+        });
+      }
+
+      els.endScreen.classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       9. 도트 그래픽(Pixel Art) 렌더링 엔진 (초고밀도 산업/연구소 건축 풍경)
+       ========================================================================= */
+    /**
+     * 최고 밀도 픽셀 아트 다층 배경 풍경 렌더러
+     * (레퍼런스 반영: 채광창 빛줄기, 대형 환기 팬, 격벽 밸브 도어, 원통 사일로, 트러스/파이프)
+     */
+    function drawDetailedPixelBackdrop(ctx, W, H, groundY, theme, frame) {
+      // 1. 엔딩 전용 황금빛 아침 노을 & 폐허 연구소 풍경
+      if (theme === 'sunset') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, groundY * 0.25);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(0, groundY * 0.25, W, groundY * 0.25);
+        ctx.fillStyle = '#be185d';
+        ctx.fillRect(0, groundY * 0.5, W, groundY * 0.22);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(0, groundY * 0.72, W, groundY * 0.28);
+        for (let dx = 0; dx < W; dx += 4) {
+          ctx.fillRect(dx, Math.floor(groundY * 0.72) - 2, 2, 2);
+        }
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(W - 120, Math.floor(groundY * 0.52), 36, 36);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(W - 114, Math.floor(groundY * 0.52) + 6, 24, 24);
+
+        ctx.fillStyle = '#312e81';
+        for (let mx = 0; mx < W; mx += 2) {
+          const mh = 18 + Math.sin(mx * 0.018) * 12 + Math.cos(mx * 0.045) * 6;
+          ctx.fillRect(mx, groundY - mh, 2, mh);
+        }
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(16, groundY - 72, 58, 72);
+        ctx.fillRect(30, groundY - 88, 12, 16);
+
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, groundY, W, H - groundY);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(0, groundY, W, 5);
+        for (let gx = 4; gx < W; gx += 10) {
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(gx, groundY - 2, 2, 3);
+          if (gx % 30 === 4) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(gx + 4, groundY - 3, 2, 2);
+          }
+        }
+        return;
+      }
+
+      const isAlert = (theme === 'alert');
+      const isLab = (theme === 'lab');
+      const isControl = (theme === 'control');
+
+      // 2. 원경 깊이감(Depth) 벽면 & 어두운 산업 공간 베이스
+      if (isAlert) {
+        // 레퍼런스 1 우하단 스타일: 붉은 안개와 아포칼립스 철골 크레인 외곽
+        ctx.fillStyle = '#1c0a12';
+        ctx.fillRect(0, 0, W, groundY);
+        ctx.fillStyle = '#2e101d';
+        ctx.fillRect(0, 24, W, groundY - 24);
+
+        // 원경 안개 산맥 & 송전탑/크레인 실루엣
+        ctx.fillStyle = '#4c162b';
+        for (let cx = 20; cx < W; cx += 160) {
+          // 수직 트러스 타워
+          ctx.fillRect(cx, 18, 4, groundY - 18);
+          ctx.fillRect(cx + 22, 18, 4, groundY - 18);
+          for (let ty = 24; ty < groundY - 10; ty += 16) {
+            ctx.fillRect(cx + 4, ty, 18, 2);
+            // X자 대각 트러스
+            for (let d = 0; d < 16; d += 2) {
+              ctx.fillRect(cx + 4 + d, ty + d, 2, 2);
+              ctx.fillRect(cx + 20 - d, ty + d, 2, 2);
+            }
+          }
+          // 상단 크레인 붐대
+        ctx.fillRect(cx - 25, 22, 95, 4);
+      }
+    } else {
+      // 레퍼런스 2 스타일: 클린 화이트 & 밝은 회백색 연구소 내부 벽면
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, 0, W, groundY);
+
+      // 상단 벽면 명암 패널 (밝은 쿨그레이 천장부 -> 클린 화이트/라이트실버 벽면)
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 18, W, 38);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 56, W, groundY - 56);
+
+      // 도트 디더링 경계선
+      for (let dx = 0; dx < W; dx += 4) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(dx, 56, 2, 2);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(dx + 2, 54, 2, 2);
+      }
+    }
+
+    // 3. 레퍼런스 1(좌상단) 핵심 연출: 천장 격자 채광창 & 대각선 볼류메트릭 빛줄기(God Rays)
+    if (!isAlert) {
+      for (let wx = 48; wx < W - 40; wx += 210) {
+        // 천장 채광창 프레임
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(wx - 2, 16, 88, 34);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(wx, 18, 84, 30);
+
+        // 격자 창살 (가로/세로 2px)
+        ctx.fillStyle = '#94a3b8';
+        for (let gx = wx + 14; gx < wx + 84; gx += 14) {
+          ctx.fillRect(gx, 18, 2, 30);
+        }
+        ctx.fillRect(wx, 27, 84, 2);
+        ctx.fillRect(wx, 38, 84, 2);
+
+        // 대각선으로 쏟아지는 채광 빛줄기 (화이트 하이라이트 레이어)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(wx, 48);
+        ctx.lineTo(wx + 84, 48);
+        ctx.lineTo(wx + 138, groundY);
+        ctx.lineTo(wx + 36, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // 4. 레퍼런스 1 & 2 공통: 천장 다중 파이프 번들 & 대형 트러스 빔
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, 0, W, 16);
+    // 3중 평행 파이프 번들 (명암 입체 도트)
+    const pipeYs = [4, 9, 14];
+    pipeYs.forEach((py, idx) => {
+      ctx.fillStyle = idx === 1 ? '#64748b' : '#475569';
+      ctx.fillRect(0, py, W, 3);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, py, W, 1);
+    });
+    // 파이프 결속 브래킷 (70px 간격)
+    for (let bx = 20; bx < W; bx += 70) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(bx, 2, 6, 17);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(bx + 2, 4, 2, 13);
+    }
+
+    // 5. 스테이지 테마별 초고밀도 건축 구조물 & 배경 오브젝트
+    for (let sx = 24; sx < W - 20; sx += 210) {
+      // 수직 고강도 트러스 기둥 (명암 4단계 + 리벳)
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(sx, 16, 26, groundY - 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(sx + 2, 16, 22, groundY - 16);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(sx + 3, 16, 4, groundY - 16); // 좌측 하이라이트
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(sx + 19, 16, 4, groundY - 16); // 우측 그림자
+      // 트러스 교차 빔 & 볼트
+      for (let ty = 24; ty < groundY - 12; ty += 18) {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(sx + 4, ty, 18, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(sx + 5, ty + 4, 2, 2);
+        ctx.fillRect(sx + 19, ty + 4, 2, 2);
+      }
+
+      if (theme === 'corridor') {
+        // [레퍼런스 2 스타일] 붉은 원형 밸브 핸들이 달린 화이트 중장갑 격벽 문 + 강화유리 관찰창
+        const doorX = sx + 34;
+        const doorY = groundY - 96;
+        // 격벽 외곽 프레임
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(doorX + 2, doorY, 64, 96);
+        ctx.fillRect(doorX, doorY + 2, 68, 94);
+        // 격벽 밝은 화이트/라이트그레이 패널
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(doorX + 4, doorY + 4, 60, 92);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(doorX + 6, doorY + 6, 52, 88);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(doorX + 56, doorY + 6, 6, 88);
+
+          // 격벽 패널 절개선 및 섹터 번호 '03'
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(doorX + 38, doorY + 8, 2, 28);
+          ctx.fillRect(doorX + 38, doorY + 62, 2, 32);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 9px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('03', doorX + 44, doorY + 24);
+
+          // 중앙 잠금 블록 & 붉은 원형 밸브 핸들 (레퍼런스 2 핵심 포인트!)
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(doorX + 18, doorY + 36, 26, 26);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(doorX + 19, doorY + 37, 22, 22);
+          // 붉은 밸브 휠
+          const vx = doorX + 30;
+          const vy = doorY + 48;
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(vx - 7, vy - 9, 14, 2);
+          ctx.fillRect(vx - 7, vy + 7, 14, 2);
+          ctx.fillRect(vx - 9, vy - 7, 2, 14);
+          ctx.fillRect(vx + 7, vy - 7, 2, 14);
+          // 밸브 십자 살대 & 하이라이트
+          ctx.fillRect(vx - 7, vy - 1, 14, 2);
+          ctx.fillRect(vx - 1, vy - 7, 2, 14);
+          ctx.fillStyle = '#fca5a5';
+          ctx.fillRect(vx - 5, vy - 8, 5, 1);
+
+          // 문 옆 제어 패널 & 수직 배관
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(doorX + 72, doorY + 28, 12, 22);
+          ctx.fillStyle = '#39ff14';
+          ctx.fillRect(doorX + 76, doorY + 32, 4, 3);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(doorX + 75, doorY + 38, 6, 7);
+
+          // 우측 넓은 강화유리 관찰창 & 하단 난간
+          const winX = doorX + 90;
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(winX, doorY + 14, 78, 44);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(winX + 3, doorY + 17, 72, 38);
+          // 유리 반사 대각선
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+          ctx.fillRect(winX + 10, doorY + 19, 8, 34);
+          ctx.fillRect(winX + 22, doorY + 19, 3, 34);
+          // 관찰창 아래 수평 메탈 난간 & 걸레받이 경고 줄무늬
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(winX - 4, doorY + 64, 84, 3);
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(winX - 4, groundY - 10, 84, 10);
+          ctx.fillStyle = '#fbbf24';
+          for (let st = winX; st < winX + 76; st += 12) {
+            ctx.fillRect(st, groundY - 8, 6, 6);
+          }
+
+        } else if (isLab || isControl) {
+          // [레퍼런스 1 좌상단/좌하단 스타일] 회전하는 대형 환기 팬 + 원통 배양 사일로 + 철제 사다리
+          const fanX = sx + 56;
+          const fanY = 44;
+          // 원형 환기 팬 하우징
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(fanX - 18, fanY - 18, 36, 36);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(fanX - 16, fanY - 16, 32, 32);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(fanX - 13, fanY - 13, 26, 26);
+
+          // 회전하는 팬 블레이드 (8방향 도트)
+          const rotPhase = Math.floor(frame / 4) % 2;
+          ctx.fillStyle = '#64748b';
+          if (rotPhase === 0) {
+            ctx.fillRect(fanX - 12, fanY - 1, 24, 2);
+            ctx.fillRect(fanX - 1, fanY - 12, 2, 24);
+          } else {
+            for (let d = -9; d <= 9; d += 2) {
+              ctx.fillRect(fanX + d, fanY + d, 2, 2);
+              ctx.fillRect(fanX + d, fanY - d, 2, 2);
+            }
+          }
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(fanX - 3, fanY - 3, 6, 6);
+
+          // 거대 원통형 유전 배양 사일로 (입체 음영 4단계 + 유리창 + 기포)
+          const tankX = sx + 94;
+          const tankY = groundY - 94;
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(tankX, tankY, 54, 94);
+          // 원통 입체 쉐이딩 (좌측 밝음 -> 중앙 -> 우측 어두움)
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(tankX + 2, tankY + 2, 10, 90);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(tankX + 12, tankY + 2, 24, 90);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(tankX + 36, tankY + 2, 16, 90);
+          // 수평 보강 링 3단
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(tankX, tankY + 14, 54, 4);
+          ctx.fillRect(tankX, tankY + 48, 54, 4);
+          ctx.fillRect(tankX, tankY + 80, 54, 4);
+
+          // 사일로 중앙 배양액 관측 윈도우 & 기포
+          ctx.fillStyle = isControl ? '#0369a1' : '#065f46';
+          ctx.fillRect(tankX + 14, tankY + 22, 22, 52);
+          ctx.fillStyle = isControl ? '#38bdf8' : '#34d399';
+          ctx.fillRect(tankX + 16, tankY + 24, 5, 48);
+          ctx.fillStyle = '#ecfdf5';
+          const b1 = (frame + sx) % 42;
+          const b2 = (frame * 1.4 + sx) % 42;
+          ctx.fillRect(tankX + 21, tankY + 68 - b1, 2, 2);
+          ctx.fillRect(tankX + 29, tankY + 68 - b2, 3, 3);
+
+          // 사일로 옆 철제 점검 사다리 (레퍼런스 1 좌상단 디테일)
+          const ladX = tankX + 58;
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(ladX, tankY + 6, 2, 88);
+          ctx.fillRect(ladX + 12, tankY + 6, 2, 88);
+          ctx.fillStyle = '#94a3b8';
+          for (let ly = tankY + 12; ly < groundY - 4; ly += 9) {
+            ctx.fillRect(ladX + 2, ly, 10, 2);
+          }
+
+        } else if (isAlert) {
+          // [레퍼런스 1 우상단/우하단 스타일] 고가 원통 물탱크 + 철골 지지대 + 난간 & 잔해
+          const siloX = sx + 48;
+          const siloY = groundY - 104;
+          // 하부 4주식 철골 지지 프레임
+          ctx.fillStyle = '#1f0d16';
+          ctx.fillRect(siloX + 4, siloY + 46, 4, 58);
+          ctx.fillRect(siloX + 46, siloY + 46, 4, 58);
+          ctx.fillRect(siloX + 8, siloY + 64, 38, 3);
+          ctx.fillRect(siloX + 8, siloY + 84, 38, 3);
+
+          // 상부 원통형 저장 탱크 (세로 패널 질감 + 입체 명암)
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(siloX, siloY, 54, 48);
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(siloX + 2, siloY + 2, 12, 44);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(siloX + 14, siloY + 2, 24, 44);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(siloX + 38, siloY + 2, 14, 44);
+          for (let px = siloX + 8; px < siloX + 50; px += 8) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(px, siloY + 2, 1, 44);
+          }
+
+          // 난간 및 바닥 잔해 디테일
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(sx + 114, groundY - 22, 84, 3);
+          for (let rx = sx + 116; rx < sx + 196; rx += 10) {
+            ctx.fillRect(rx, groundY - 22, 2, 22);
+          }
+          // 바닥 구조물 잔해 블록
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(sx + 124, groundY - 6, 18, 6);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(sx + 130, groundY - 10, 14, 4);
+        }
+      }
+
+      // 6. 비상 경보 붉은 점멸 오버레이
+      if (isAlert && Math.floor(frame / 18) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 42, 109, 0.09)';
+        ctx.fillRect(0, 0, W, groundY);
+      }
+    }
+
+    function renderCanvas() {
+      const ctx = els.ctx;
+      const stage = STAGES_DATA[state.currentStageIdx];
+
+      ctx.save();
+      if (state.cameraShake > 0) {
+        const dx = (Math.random() - 0.5) * state.cameraShake;
+        const dy = (Math.random() - 0.5) * state.cameraShake;
+        ctx.translate(dx, dy);
+        state.cameraShake *= 0.85;
+        if (state.cameraShake < 0.5) state.cameraShake = 0;
+      }
+
+      // 1. 고퀄리티 다층 픽셀 아트 배경 풍경 렌더링
+      drawDetailedPixelBackdrop(ctx, 800, 250, 215, stage.theme, state.frameCount);
+
+      // 2. 플랫폼 바닥 그리기 (연구소 강철 데크 타일 + 화이트/실버 상단 엣지 + 리벳)
+      stage.platforms.forEach(plat => {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(plat.x, plat.y + 3, plat.w, plat.h - 3);
+        ctx.fillStyle = '#e4e4e7';
+        ctx.fillRect(plat.x, plat.y, plat.w, 2);
+        ctx.fillStyle = '#71717a';
+        ctx.fillRect(plat.x, plat.y + 2, plat.w, 2);
+        // 바닥 타일 분할선 및 볼트 도트
+        ctx.fillStyle = '#18181b';
+        for (let bx = plat.x + 12; bx < plat.x + plat.w - 8; bx += 32) {
+          ctx.fillRect(bx, plat.y + 4, 2, plat.h - 4);
+          ctx.fillStyle = '#52525b';
+          ctx.fillRect(bx + 5, plat.y + 7, 3, 3);
+          ctx.fillStyle = '#18181b';
+        }
+      });
+
+      // 3. 방역 레이저 장애물 그리기 (고출력 적색 방역 빔)
+      if (!state.defense.active) {
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        stage.hazards.forEach(hz => {
+          const adjPeriod = Math.round(hz.period * cfg.laserSpeedMult);
+          const cycle = (state.frameCount + hz.offset) % adjPeriod;
+          const isLaserOn = cycle < adjPeriod * 0.52;
+          ctx.fillStyle = '#3f3f46';
+          ctx.fillRect(hz.x - 2, hz.y - 6, hz.w + 4, 6);
+          ctx.fillRect(hz.x - 2, hz.y + hz.h, hz.w + 4, 5);
+          if (isLaserOn) {
+            ctx.fillStyle = 'rgba(220, 38, 38, 0.25)';
+            ctx.fillRect(hz.x - 4, hz.y, hz.w + 8, hz.h);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(hz.x + 2, hz.y, hz.w - 4, hz.h);
+            ctx.fillStyle = '#fecaca';
+            ctx.fillRect(hz.x + 5, hz.y, 2, hz.h);
+          } else {
+            ctx.fillStyle = 'rgba(220, 38, 38, 0.2)';
+            ctx.fillRect(hz.x + 5, hz.y, 2, hz.h);
+          }
+        });
+      }
+
+      // 4. 스테이지 내 상호작용 장치(보안 문, 동생, 스승, 배양기, 코어, 살포 타워) 렌더링
+      stage.puzzles.forEach((pz, idx) => {
+        const isSolved = idx < state.currentPuzzleIdx || (state.currentStageIdx === 6 && state.defense.active);
+        const isCurrentTarget = (idx === state.currentPuzzleIdx) && !state.defense.active;
+        drawPixelStageObject(ctx, pz, isCurrentTarget, isSolved);
+      });
+
+      // 5. STAGE 4(드론) & STAGE 6(변이체): 추격자 도트 스프라이트 렌더링
+      if ((state.currentStageIdx === 3 || state.currentStageIdx === 5) && state.chaser.active) {
+        if (state.chaser.type === 'drone') {
+          drawPixelDrone(ctx, state.chaser.x, state.chaser.y);
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠️ 폭주 방역 드론', state.chaser.x + 16, state.chaser.y - 8);
+        } else {
+          drawPixelMutant(ctx, state.chaser.x, state.chaser.y, 1, false);
+          ctx.fillStyle = '#ef4444';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠️ 추격 변이체', state.chaser.x + 16, state.chaser.y - 8);
+        }
+      }
+
+      // 6. STAGE 7: 백신 살포 방어전 UI 및 변이체 렌더링 (연구소 실버/화이트/레드 톤)
+      if (state.currentStageIdx === 6 && state.defense.active) {
+        const secLeft = Math.ceil(state.defense.remainingFrames / 60);
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.06)';
+        ctx.fillRect(0, 0, 800, 215);
+
+        // 중앙 백신 살포 코어 (x=400, y=215)
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(382, 165, 36, 50);
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(384, 167, 32, 48);
+        ctx.fillStyle = '#f4f4f5';
+        ctx.fillRect(390, 175, 20, 22);
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.35)';
+        ctx.fillRect(375, 148 - (state.frameCount % 16), 50, 8);
+
+        // 상단 카운트다운 배너
+        ctx.fillStyle = 'rgba(20, 20, 23, 0.92)';
+        ctx.fillRect(245, 12, 310, 34);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(245, 12, 310, 34);
+        ctx.fillStyle = '#fafafa';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🧪 백신 살포 중! 남은 시간: ${secLeft}초 ([Z] 중화 파동)`, 400, 34);
+
+        // 살포 타워 양옆 직관적 방어 방향 안내 마커
+        const pulseAlpha = 0.55 + Math.sin(state.frameCount * 0.15) * 0.35;
+        ctx.fillStyle = `rgba(15, 23, 42, ${pulseAlpha})`;
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText('◀ [Z] 방어선', 325, 195);
+        ctx.fillText('[Z] 방어선 ▶', 475, 195);
+
+        // 양쪽에서 다가오는 변이체들
+        state.defense.mutants.forEach(m => {
+          drawPixelMutant(ctx, m.x, m.y, m.dir, m.hitFlash > 0);
+        });
+      }
+
+      // 7. 초음파 중화 파동 투사체 그리기 (고밀도 화이트/실버 파동)
+      state.defense.pulses.forEach(pulse => {
+        ctx.fillStyle = '#d4d4d8';
+        ctx.fillRect(pulse.x, pulse.y, 16, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pulse.x + 2, pulse.y + 1, 12, 2);
+      });
+
+      // 8. STAGE 3 클리어 후 동생 팔로워 렌더링
+      if (state.hasSibling) {
+        const sibX = state.player.x - state.player.facing * 26;
+        const sibY = state.player.y + 4;
+        drawPixelCharacter(ctx, sibX, sibY, state.player.facing, true);
+      }
+
+      // 9. 대시 잔상 및 주인공 연구원 도트 스프라이트 렌더링
+      state.player.trail.forEach(tr => {
+        ctx.fillStyle = `rgba(244, 244, 245, ${tr.alpha * 0.35})`;
+        ctx.fillRect(tr.x + 6, tr.y + 4, 20, 34);
+      });
+
+      if (state.player.invulnTimer <= 0 || Math.floor(state.player.invulnTimer / 4) % 2 === 0) {
+        drawPixelCharacter(ctx, state.player.x, state.player.y, state.player.facing, false);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 주인공 연구원(안경 제거) 및 동생 도트 스프라이트 렌더러
+     */
+    function drawPixelCharacter(ctx, x, y, facing, isSibling) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+
+      // 발밑 그림자
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(6, 38, 20, 3);
+
+      // 좌우 방향 반전 처리
+      if (facing === -1) {
+        ctx.translate(32, 0);
+        ctx.scale(-1, 1);
+      }
+
+      const isMoving = Math.abs(state.player.vx) > 0.3 && state.player.onGround;
+      const walkStep = isMoving ? Math.floor(state.frameCount / 6) % 4 : 0;
+      const bob = (walkStep === 1 || walkStep === 3) ? -1 : 0;
+
+      if (isSibling) {
+        // 동생 스프라이트
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(8, 4 + bob, 16, 12);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(9, 5 + bob, 14, 5);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(10, 10 + bob, 12, 6);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(18, 12 + bob, 2, 2);
+        // 방호 조끼
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(8, 16 + bob, 16, 13);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(9, 17 + bob, 14, 11);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(10, 18 + bob, 12, 4);
+        // 다리
+        ctx.fillStyle = '#1e293b';
+        const lOff = walkStep === 1 ? -2 : (walkStep === 3 ? 2 : 0);
+        ctx.fillRect(10 + lOff, 29, 4, 9);
+        ctx.fillRect(17 - lOff, 29, 4, 9);
+      } else {
+        // 주인공 연구원 스프라이트 (안경 제거, 결연한 눈매와 눈썹)
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(7, 1 + bob, 18, 14);
+        // 짙은 갈색 헤어 & 하이라이트
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(8, 2 + bob, 16, 6);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(10, 3 + bob, 8, 2);
+        // 얼굴 피부 및 눈썹/눈매
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(9, 8 + bob, 14, 7);
+        ctx.fillStyle = '#fdba74';
+        ctx.fillRect(9, 13 + bob, 14, 2);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(17, 9 + bob, 4, 1);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(18, 10 + bob, 2, 2);
+        // 연구원 방호복 & ID 배지
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(6, 15 + bob, 20, 14);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(7, 16 + bob, 18, 12);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(7, 16 + bob, 4, 12);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(19, 18 + bob, 4, 3);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(7, 25 + bob, 18, 3);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(16, 25 + bob, 3, 3);
+        // 다리 & 부츠
+        ctx.fillStyle = '#1e293b';
+        const lOff = walkStep === 1 ? -3 : (walkStep === 3 ? 3 : 0);
+        ctx.fillRect(9 + lOff, 29, 5, 10);
+        ctx.fillRect(17 - lOff, 29, 5, 10);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(9 + lOff, 37, 6, 3);
+        ctx.fillRect(17 - lOff, 37, 6, 3);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 면역 안정화 전 변이체 도트 스프라이트 (추격전 & 옥상 방어전)
+     */
+    function drawPixelMutant(ctx, x, y, dir, isFlashing) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      if (dir === -1) {
+        ctx.translate(32, 0);
+        ctx.scale(-1, 1);
+      }
+      const step = Math.floor(state.frameCount / 7) % 2;
+      const bob = step === 1 ? -2 : 0;
+
+      ctx.fillStyle = isFlashing ? '#ffffff' : '#090d16';
+      ctx.fillRect(7, 3 + bob, 18, 12);
+      ctx.fillStyle = isFlashing ? '#38bdf8' : '#581c87';
+      ctx.fillRect(8, 4 + bob, 16, 10);
+      // 붉은 눈빛
+      ctx.fillStyle = isFlashing ? '#39ff14' : '#ff2a6d';
+      ctx.fillRect(18, 7 + bob, 4, 2);
+
+      // 상체 및 팔
+      ctx.fillStyle = isFlashing ? '#38bdf8' : '#6b21a8';
+      ctx.fillRect(6, 15 + bob, 20, 14);
+      ctx.fillStyle = isFlashing ? '#bae6fd' : '#7e22ce';
+      ctx.fillRect(20, 17 + bob, 7, 4);
+
+      // 다리
+      ctx.fillStyle = '#1e1b4b';
+      const lOff = step === 1 ? 2 : -2;
+      ctx.fillRect(9 + lOff, 29, 5, 11);
+      ctx.fillRect(17 - lOff, 29, 5, 11);
+      ctx.restore();
+    }
+
+    /**
+     * 폭주 방역 드론 도트 스프라이트 (STAGE 4 추격전)
+     */
+    function drawPixelDrone(ctx, x, y) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      const hover = Math.sin(state.frameCount * 0.2) * 3;
+      const bladeW = (Math.floor(state.frameCount / 2) % 2 === 0) ? 28 : 14;
+
+      // 상단 프로펠러
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(16 - bladeW / 2, 2 + hover, bladeW, 2);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(14, 4 + hover, 4, 4);
+
+      // 드론 본체 장갑
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(4, 8 + hover, 24, 16);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(6, 10 + hover, 20, 12);
+
+      // 적색 스캐너 센서 눈
+      ctx.fillStyle = '#ff2a6d';
+      ctx.fillRect(18, 13 + hover, 7, 4);
+      ctx.fillStyle = '#fecdd3';
+      ctx.fillRect(21, 14 + hover, 2, 2);
+
+      // 하단 서치라이트 광선
+      ctx.fillStyle = 'rgba(255, 42, 109, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(22, 22 + hover);
+      ctx.lineTo(42, 48 + hover);
+      ctx.lineTo(14, 48 + hover);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * 스테이지 내 상호작용 장치(보안 문, 동생, 수석 연구원, 배양기, 코어, 살포 타워)
+     */
+    function drawPixelStageObject(ctx, pz, isCurrentTarget, isSolved) {
+      const ox = Math.round(pz.x - 18);
+      const oy = Math.round(pz.y - 52);
+
+      ctx.save();
+      // 장치 외곽 프레임
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(ox - 2, oy - 2, 40, 54);
+      ctx.fillStyle = isSolved ? '#27272a' : (isCurrentTarget ? '#3f3f46' : '#18181b');
+      ctx.fillRect(ox, oy, 36, 52);
+
+      // 상태 LED (해독 완료: 클린 화이트 / 활성 목표: 경고 적색 / 대기: 그레이)
+      ctx.fillStyle = isSolved ? '#f4f4f5' : (isCurrentTarget ? '#ef4444' : '#71717a');
+      ctx.fillRect(ox + 4, oy + 4, 28, 4);
+
+      if (pz.id === 'rescue_sibling') {
+        // 통제실 유리벽 안쪽 동생
+        drawPixelCharacter(ctx, ox + 2, oy + 14, -1, true);
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.16)';
+        ctx.fillRect(ox + 2, oy + 10, 32, 40);
+      } else if (pz.id === 'mentor_farewell') {
+        // 격리 방호벽 안쪽 수석 연구원(스승)
+        drawPixelMentor(ctx, ox + 2, oy + 12);
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.16)';
+        ctx.fillRect(ox + 2, oy + 10, 32, 40);
+      } else if (pz.id === 'vaccine_synth') {
+        // 유전 배양기 DNA 실린더
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(ox + 8, oy + 12, 20, 34);
+        ctx.fillStyle = '#f4f4f5';
+        ctx.fillRect(ox + 12, oy + 18 + (Math.floor(state.frameCount / 8) % 6), 12, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(ox + 12, oy + 32 - (Math.floor(state.frameCount / 8) % 6), 12, 4);
+      } else {
+        // 강철 보안 문 / 단말기 셔터
+        ctx.fillStyle = isSolved ? '#d4d4d8' : '#52525b';
+        const shutterHeight = isSolved ? 10 : 38;
+        ctx.fillRect(ox + 4, oy + 11, 28, shutterHeight);
+        ctx.fillStyle = '#a1a1aa';
+        for (let sy = oy + 14; sy < oy + 11 + shutterHeight - 3; sy += 7) {
+          ctx.fillRect(ox + 6, sy, 24, 2);
+        }
+      }
+
+      // 활성 목표 표시 화살표 (화이트 & 레드 연구소 인디케이터)
+      if (isCurrentTarget && !state.defense.active) {
+        const bounce = Math.sin(state.frameCount * 0.12) * 3;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('▼ [E]', pz.x, oy - 8 + bounce);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * 수석 연구원(스승) 도트 스프라이트
+     */
+    function drawPixelMentor(ctx, x, y) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      // 백발 헤어
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(7, 2, 18, 13);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(8, 3, 16, 6);
+      // 온화한 얼굴
+      ctx.fillStyle = '#fed7aa';
+      ctx.fillRect(9, 8, 14, 7);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(11, 10, 2, 2);
+      // 연구원 가운 및 넥타이
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(7, 15, 18, 14);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(14, 16, 3, 9);
+      // 바지
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(9, 29, 5, 10);
+      ctx.fillRect(17, 29, 5, 10);
+      ctx.restore();
+    }
+
+    /**
+     * 시네마틱 컷신 전용 도트 애니메이션 렌더링 (고밀도 픽셀 풍경 적용)
+     */
+    function renderCutsceneCanvas() {
+      if (!state.isCutscene) return;
+      state.cutsceneFrame++;
+      const f = state.cutsceneFrame;
+      const ctx = els.csCtx;
+      const W = 510;
+      const H = 132;
+      const groundY = 102;
+      const stepData = state.cutsceneQueue[state.cutsceneStep];
+      const type = stepData ? stepData.sceneType : 'stage1_dash';
+
+      ctx.clearRect(0, 0, W, H);
+
+      // 컷신 장면별 고밀도 배경 테마 매핑
+      let bgTheme = 'corridor';
+      if (type === 'stage2_reunion' || type === 'stage5_hack' || type === 'prologue_radio') bgTheme = 'control';
+      else if (type === 'stage3_vaccine' || type === 'stage5_mentor_farewell') bgTheme = 'lab';
+      else if (type === 'stage3_alarm' || type === 'stage5_chase_shutter' || type === 'stage4_drone_chase_intro' || type === 'stage4_drone_blocked') bgTheme = 'alert';
+      else if (type === 'stage4_escape') bgTheme = 'sunset';
+
+      drawDetailedPixelBackdrop(ctx, W, H, groundY, bgTheme, f);
+
+      // 컷신 바닥 금속 타일 (클린 화이트 연구소 시뮬레이션 톤 통일)
+      if (bgTheme !== 'sunset') {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, groundY, W, H - groundY);
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(0, groundY + 3, W, H - groundY - 3);
+        ctx.fillStyle = '#e4e4e7';
+        ctx.fillRect(0, groundY, W, 2);
+        for (let tx = 8; tx < W; tx += 28) {
+          ctx.fillStyle = '#18181b';
+          ctx.fillRect(tx, groundY + 4, 2, H - groundY - 4);
+        }
+      }
+
+      if (type === 'prologue_radio') {
+        // 중앙 무전 파형 (고대비 크림슨/다크슬레이트 무전 파동)
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 140; x < 370; x += 6) {
+          const y = 52 + Math.sin((x + f * 5) * 0.1) * 14;
+          if (x === 140) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        drawPixelSprite(ctx, 100, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 390, 67, 'sibling', f, false);
+      } else if (type === 'stage1_dash' || type === 'stage1_doors') {
+        for (let dx = 160; dx <= 340; dx += 90) {
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(dx - 2, 23, 22, 79);
+          ctx.fillStyle = '#3f3f46';
+          ctx.fillRect(dx, 25, 18, 77);
+          ctx.fillStyle = '#f4f4f5';
+          ctx.fillRect(dx + 5, 32, 8, 6);
+        }
+        const rx = 80 + (f * 3) % 340;
+        drawPixelSprite(ctx, rx, 65, 'researcher', f, true);
+      } else if (type === 'stage2_reunion') {
+        // 중앙 스포트라이트 (화이트 천장 조명)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(255, 0);
+        ctx.lineTo(175, 102);
+        ctx.lineTo(335, 102);
+        ctx.closePath();
+        ctx.fill();
+        // 미세 입자
+        ctx.fillStyle = '#475569';
+        for (let i = 0; i < 10; i++) {
+          const px = 205 + ((i * 19 + f) % 100);
+          const py = 95 - ((f * 0.8 + i * 13) % 75);
+          ctx.fillRect(px, py, 2, 2);
+        }
+        const lx = Math.min(224, 150 + f * 1.2);
+        drawPixelSprite(ctx, lx, 65, 'researcher', f, lx < 224);
+        drawPixelSprite(ctx, 256, 67, 'sibling', f, false);
+      } else if (type === 'stage4_drone_chase_intro' || type === 'stage4_drone_blocked') {
+        // 폭주 방역 드론과 함께 달리는 형제 컷신
+        const droneX = Math.min(180, 100 + f * 1.3);
+        drawPixelDrone(ctx, droneX, 48);
+
+        if (type === 'stage4_drone_blocked') {
+          const shutterH = Math.min(84, f * 4.5);
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(234, 16, 26, shutterH + 2);
+          ctx.fillStyle = '#52525b';
+          ctx.fillRect(236, 18, 22, shutterH);
+          if (shutterH >= 84) {
+            ctx.fillStyle = '#f4f4f5';
+            ctx.fillRect(243, 52, 8, 6);
+          }
+        }
+        drawPixelSprite(ctx, 290, 65, 'researcher', f, type === 'stage4_drone_chase_intro');
+        drawPixelSprite(ctx, 326, 67, 'sibling', f, type === 'stage4_drone_chase_intro');
+      } else if (type === 'stage5_mentor_farewell') {
+        // 스승과의 감동적인 작별 컷신 (강화 격리 유리벽)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.fillRect(246, 18, 12, 84);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(250, 18, 4, 84);
+
+        ctx.fillStyle = '#0f172a';
+        for (let i = 0; i < 8; i++) {
+          const px = 215 + ((i * 13 + f) % 75);
+          const py = 96 - ((f * 0.6 + i * 11) % 70);
+          ctx.fillRect(px, py, 2, 2);
+        }
+
+        drawPixelSprite(ctx, 185, 67, 'sibling', f, false);
+        drawPixelSprite(ctx, 220, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 266, 65, 'mentor', f, false);
+      } else if (type === 'stage3_vaccine' || type === 'stage3_alarm') {
+        // 중앙 배양기
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(236, 34, 38, 68);
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(238, 36, 34, 66);
+        ctx.fillStyle = '#f4f4f5';
+        ctx.fillRect(245, 55, 20, 24);
+        drawPixelSprite(ctx, 185, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 295, 67, 'sibling', f, false);
+      } else if (type === 'stage5_chase_shutter') {
+        const mutantX = Math.min(185, 110 + f * 1.4);
+        drawPixelSprite(ctx, mutantX, 65, 'mutant', f, true);
+
+        const shutterH = Math.min(84, f * 4.5);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(234, 16, 26, shutterH + 2);
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(236, 18, 22, shutterH);
+        ctx.fillStyle = '#a1a1aa';
+        for (let sy = 22; sy < 18 + shutterH - 4; sy += 8) {
+          ctx.fillRect(238, sy, 18, 3);
+        }
+        if (shutterH >= 84) {
+          ctx.fillStyle = '#f4f4f5';
+          ctx.fillRect(243, 52, 8, 6);
+        }
+
+        drawPixelSprite(ctx, 290, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 326, 67, 'sibling', f, false);
+      } else if (type === 'stage5_hack') {
+        drawPixelSprite(ctx, 210, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 250, 67, 'sibling', f, false);
+      } else if (type === 'stage6_vaccine_mist') {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(240, 46, 30, 56);
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(242, 48, 26, 54);
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+        const wave = 40 + (f * 3) % 190;
+        ctx.fillRect(255 - wave, 30, wave * 2, 72);
+
+        drawPixelSprite(ctx, 135, 67, 'sibling', f, false);
+        drawPixelSprite(ctx, 195, 65, 'researcher', f, false);
+        drawPixelSprite(ctx, 315, 65, 'mentor', f, false);
+      } else {
+        // stage4_escape (아침 노을 엔딩 컷신 — 주인공, 동생, 스승님 함께 탈출)
+        const walkX = 175 + (f * 1.1) % 195;
+        drawPixelSprite(ctx, walkX, 65, 'researcher', f, true);
+        drawPixelSprite(ctx, walkX - 30, 67, 'sibling', f, true);
+        drawPixelSprite(ctx, walkX - 62, 65, 'mentor', f, true);
+      }
+    }
+
+    function drawPixelSprite(ctx, x, y, type, frame, isWalking) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      const bob = isWalking && (Math.floor(frame / 6) % 2 === 1) ? -2 : 0;
+
+      if (type === 'researcher') {
+        // 안경 제거된 주인공 연구원 컷신 도트
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(5, 2 + bob, 14, 5);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(6, 7 + bob, 12, 7);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(14, 9 + bob, 2, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(4, 14 + bob, 16, 13);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(14, 16 + bob, 3, 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(6, 27, 5, 10);
+        ctx.fillRect(13, 27, 5, 10);
+      } else if (type === 'sibling') {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(6, 4 + bob, 11, 4);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(6, 8 + bob, 10, 6);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(13, 10 + bob, 2, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(6, 14 + bob, 10, 12);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(7, 14 + bob, 8, 3);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(6, 26, 4, 9);
+        ctx.fillRect(12, 26, 4, 9);
+      } else if (type === 'mentor') {
+        // 수석 연구원(스승) 컷신 도트
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(5, 2 + bob, 14, 5);
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(6, 7 + bob, 12, 7);
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(8, 9 + bob, 2, 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(4, 14 + bob, 16, 13);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(11, 15 + bob, 3, 8);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(6, 27, 5, 10);
+        ctx.fillRect(13, 27, 5, 10);
+      } else if (type === 'mutant') {
+        ctx.fillStyle = '#581c87';
+        ctx.fillRect(5, 2 + bob, 12, 10);
+        ctx.fillStyle = '#ff2a6d';
+        ctx.fillRect(12, 5 + bob, 4, 2);
+        ctx.fillStyle = '#6b21a8';
+        ctx.fillRect(4, 12 + bob, 14, 14);
+        ctx.fillRect(16, 14 + bob, 6, 4);
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(6, 26, 4, 9);
+        ctx.fillRect(12, 26, 4, 9);
+      }
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       10. 메인 애니메이션 루프 및 초기화 실행
+       ========================================================================= */
+    function gameLoop() {
+      if (state.isRunning) {
+        state.frameCount++;
+        if (state.endingAnime.active) {
+          renderEndingAnime();
+        } else {
+          if (!state.isCutscene && !state.activePuzzle) {
+            updatePhysics();
+          }
+          renderCanvas();
+          if (state.isCutscene) {
+            renderCutsceneCanvas();
+          }
+        }
+      }
+      state.animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    bindControls();
+  </script>
+</body>
+</html>

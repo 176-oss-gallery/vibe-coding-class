@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>지구의 온도를 낮춰라</title>
+  <style>
+    /* =========================================
+       1. 기본 초기화 및 전체 레이아웃 (800px 최적화)
+       ========================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif;
+      background: linear-gradient(135deg, #d4f1f9 0%, #c8f7dc 50%, #e0f7fa 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      color: #2c3e50;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 800px;
+      background-color: #ffffff;
+      border-radius: 28px;
+      box-shadow: 0 14px 35px rgba(46, 204, 113, 0.2), 0 6px 15px rgba(52, 152, 219, 0.15);
+      border: 4px solid #7bed9f;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* =========================================
+       2. 상단 상태바 (HUD) & 온도 변화 시스템
+       ========================================= */
+    .hud-header {
+      background: linear-gradient(90deg, #e3f6fd 0%, #e6f9ed 100%);
+      padding: 12px 18px;
+      border-bottom: 3px dashed #a3e4d7;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-badge {
+      background: #ffffff;
+      padding: 7px 13px;
+      border-radius: 18px;
+      font-weight: 800;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 2px solid #b8e994;
+    }
+
+    .temp-box {
+      border-color: #ff7979;
+      transition: all 0.4s ease;
+    }
+
+    .temp-box.cool {
+      border-color: #2ecc71;
+      background-color: #f0fff4;
+    }
+
+    .temp-bar-wrap {
+      width: 100px;
+      height: 12px;
+      background: #ecf0f1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #bdc3c7;
+    }
+
+    .temp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2ecc71, #f1c40f, #e74c3c);
+      transition: width 0.5s ease, background 0.5s ease;
+    }
+
+    .sound-btn {
+      background: #ffffff;
+      border: 2px solid #70a1ff;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s;
+    }
+
+    .sound-btn:hover {
+      transform: scale(1.1);
+    }
+
+    /* =========================================
+       3. 귀여운 CSS 지구 캐릭터 아바타
+       ========================================= */
+    .earth-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px 6px;
+      position: relative;
+      transition: background 0.6s ease;
+    }
+
+    .earth-wrapper {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: floatEarth 3.2s ease-in-out infinite;
+    }
+
+    @keyframes floatEarth {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .earth-globe {
+      width: 102px;
+      height: 102px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ff7675, #d63031);
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset -10px -10px 20px rgba(0, 0, 0, 0.2), 0 0 22px rgba(231, 76, 60, 0.55);
+      transition: background 0.8s ease, box-shadow 0.8s ease;
+      border: 4px solid #ffffff;
+    }
+
+    .earth-globe.warm {
+      background: radial-gradient(circle at 35% 30%, #74b9ff, #e17055);
+      box-shadow: inset -10px -10px 20px rgba(0, 0, 0, 0.18), 0 0 20px rgba(243, 156, 18, 0.45);
+    }
+
+    .earth-globe.better {
+      background: radial-gradient(circle at 35% 30%, #54a0ff, #2e86de);
+      box-shadow: inset -10px -10px 20px rgba(0, 0, 0, 0.15), 0 0 22px rgba(52, 152, 219, 0.5);
+    }
+
+    .earth-globe.healthy {
+      background: radial-gradient(circle at 35% 30%, #48dbfb, #0abde3);
+      box-shadow: inset -10px -10px 20px rgba(0, 0, 0, 0.12), 0 0 28px rgba(46, 204, 113, 0.65);
+    }
+
+    .continent {
+      position: absolute;
+      background-color: #b8e994;
+      border-radius: 40% 60% 55% 45%;
+      transition: background-color 0.8s ease;
+    }
+
+    .earth-globe.healthy .continent,
+    .earth-globe.better .continent {
+      background-color: #2ecc71;
+    }
+
+    .c1 { width: 38px; height: 30px; top: 12px; left: 10px; transform: rotate(-15deg); }
+    .c2 { width: 42px; height: 34px; bottom: 12px; right: 8px; transform: rotate(20deg); }
+    .c3 { width: 24px; height: 20px; top: 20px; right: 14px; }
+
+    .earth-face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    .eyes {
+      display: flex;
+      gap: 22px;
+      margin-top: 8px;
+    }
+
+    .eye {
+      width: 11px;
+      height: 11px;
+      background: #2c3e50;
+      border-radius: 50%;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+
+    .eye::after {
+      content: '';
+      width: 4px;
+      height: 4px;
+      background: #ffffff;
+      border-radius: 50%;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+    }
+
+    .earth-globe.hot .eye {
+      height: 5px;
+      border-radius: 4px;
+      transform: rotate(12deg);
+    }
+    .earth-globe.hot .eye:last-child {
+      transform: rotate(-12deg);
+    }
+
+    .cheeks {
+      display: flex;
+      gap: 34px;
+      margin-top: 3px;
+    }
+
+    .cheek {
+      width: 13px;
+      height: 7px;
+      background: rgba(255, 107, 129, 0.7);
+      border-radius: 50%;
+    }
+
+    .mouth {
+      width: 20px;
+      height: 10px;
+      border-bottom: 4px solid #2c3e50;
+      border-radius: 0 0 20px 20px;
+      margin-top: 2px;
+      transition: all 0.3s ease;
+    }
+
+    .earth-globe.hot .mouth {
+      width: 16px;
+      height: 11px;
+      background: #ff4757;
+      border: 2px solid #2c3e50;
+      border-radius: 10px;
+    }
+
+    .earth-deco {
+      position: absolute;
+      font-size: 1.3rem;
+      transition: all 0.5s ease;
+    }
+    .deco-tl { top: 2px; left: 2px; }
+    .deco-tr { top: 2px; right: 2px; }
+    .deco-bl { bottom: 2px; left: 4px; }
+    .deco-br { bottom: 2px; right: 4px; }
+
+    .earth-status-bubble {
+      margin-top: 6px;
+      background: #f1f9fe;
+      border: 2px solid #74b9ff;
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #2980b9;
+      text-align: center;
+    }
+
+    /* =========================================
+       4. 메인 화면 콘텐츠 영역 & 버튼 스타일
+       ========================================= */
+    .screen-area {
+      padding: 14px 22px 24px;
+      min-height: 375px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .game-title {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #1e8449;
+      text-align: center;
+      margin-bottom: 8px;
+      text-shadow: 2px 2px 0px #a3e4d7;
+    }
+
+    .game-subtitle {
+      font-size: 0.98rem;
+      color: #34495e;
+      text-align: center;
+      line-height: 1.55;
+      max-width: 630px;
+      margin: 0 auto 16px;
+      background: #f8fffa;
+      padding: 14px 18px;
+      border-radius: 18px;
+      border: 2px solid #d5f5e3;
+    }
+
+    .carbon-tag {
+      display: inline-block;
+      background: #2c3e50;
+      color: #ffffff;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #2ecc71 0%, #27ae60 100%);
+      color: #ffffff;
+      border: none;
+      padding: 13px 30px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #1e8449, 0 8px 18px rgba(39, 174, 96, 0.3);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #1e8449, 0 11px 20px rgba(39, 174, 96, 0.35);
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #1e8449;
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #3498db 0%, #2980b9 100%);
+      box-shadow: 0 5px 0 #1f618d, 0 8px 18px rgba(41, 128, 185, 0.3);
+    }
+    .btn-blue:hover {
+      box-shadow: 0 7px 0 #1f618d, 0 11px 20px rgba(41, 128, 185, 0.35);
+    }
+    .btn-blue:active {
+      box-shadow: 0 2px 0 #1f618d;
+    }
+
+    /* =========================================
+       5. 미션 허브 / 스테이지 안내 카드
+       ========================================= */
+    .stage-card {
+      width: 100%;
+      background: linear-gradient(135deg, #f4fbf7 0%, #eef8fe 100%);
+      border: 3px solid #82e0aa;
+      border-radius: 22px;
+      padding: 18px 20px;
+      text-align: center;
+    }
+
+    .stage-badge {
+      display: inline-block;
+      background: #3498db;
+      color: white;
+      font-weight: 800;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+
+    .stage-title {
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #1e8449;
+      margin-bottom: 8px;
+    }
+
+    .science-tip-box {
+      background: #ffffff;
+      border-left: 5px solid #2ecc71;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin: 10px auto 16px;
+      text-align: left;
+      font-size: 0.93rem;
+      line-height: 1.55;
+      color: #2c3e50;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    /* =========================================
+       6. 미션 1: 고난이도 쓰레기 분리배출 (5개 분류함 + 함정 품목)
+       ========================================= */
+    .mission-header {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      background: #eafaf1;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .trash-spawn-area {
+      width: 100%;
+      min-height: 112px;
+      background: #f8f9fa;
+      border: 3px dashed #aed6f1;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .current-trash-item {
+      font-size: 3rem;
+      animation: popIn 0.25s ease;
+    }
+
+    .current-trash-name {
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: #2c3e50;
+      margin-top: 2px;
+    }
+
+    .current-trash-hint {
+      font-size: 0.84rem;
+      color: #7f8c8d;
+      margin-top: 2px;
+      font-weight: 700;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .bins-grid-5 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .bin-btn {
+      background: #ffffff;
+      border: 3px solid #bdc3c7;
+      border-radius: 16px;
+      padding: 10px 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .bin-btn:hover {
+      transform: translateY(-4px);
+    }
+
+    .bin-plastic { border-color: #3498db; background: #ebf5fb; }
+    .bin-vinyl { border-color: #9b59b6; background: #f5eef8; }
+    .bin-can { border-color: #95a5a6; background: #f4f6f7; }
+    .bin-paper { border-color: #2ecc71; background: #eafaf1; }
+    .bin-food { border-color: #f39c12; background: #fef9e7; }
+    .bin-general { border-color: #e74c3c; background: #fdedec; }
+
+    .bin-icon { font-size: 1.75rem; }
+    .bin-label { font-size: 0.84rem; font-weight: 800; color: #2c3e50; text-align: center; }
+
+    /* =========================================
+       7. 미션 2: 에너지 믹스 전력 & 탄소 한도 전략 퍼즐
+       ========================================= */
+    .energy-dashboard {
+      width: 100%;
+      background: #f4f9fd;
+      border: 2px solid #85c1e9;
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .meter-box {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 8px 12px;
+      border: 2px solid #d6eaf8;
+    }
+
+    .meter-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: #ecf0f1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .plants-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .plant-card {
+      background: #ffffff;
+      border: 3px solid #d5dbdb;
+      border-radius: 16px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .plant-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .plant-card.active {
+      background: #eafaf1;
+      border-color: #2ecc71;
+      box-shadow: 0 4px 12px rgba(46, 204, 113, 0.25);
+    }
+
+    .plant-card.active.high-carbon {
+      background: #fef5e7;
+      border-color: #e67e22;
+      box-shadow: 0 4px 12px rgba(230, 126, 34, 0.25);
+    }
+
+    .plant-emoji { font-size: 2rem; display: block; }
+    .plant-name { font-weight: 900; font-size: 0.9rem; margin: 3px 0; }
+    .plant-specs {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #566573;
+      line-height: 1.35;
+    }
+
+    .plant-badge {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #bdc3c7;
+      color: #ffffff;
+    }
+
+    .plant-card.active .plant-badge {
+      background: #27ae60;
+    }
+
+    .plant-card.active.high-carbon .plant-badge {
+      background: #e67e22;
+    }
+
+    /* =========================================
+       8. 미션 3: 생태 조건 제어 & 나무 가꾸기 시뮬레이션
+       ========================================= */
+    .tool-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tool-btn {
+      background: #ffffff;
+      border: 3px solid #aed6f1;
+      border-radius: 14px;
+      padding: 8px 6px;
+      font-weight: 800;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
+    }
+
+    .tool-btn.selected {
+      background: #d6eaf8;
+      border-color: #2980b9;
+      transform: scale(1.04);
+      box-shadow: 0 4px 10px rgba(41, 128, 185, 0.25);
+    }
+
+    .garden-grid-6 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tree-slot {
+      background: #f9ebea;
+      border: 3px solid #e6b0aa;
+      border-radius: 16px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.3s, border-color 0.3s;
+      min-height: 104px;
+    }
+
+    .tree-slot:hover {
+      transform: scale(1.03);
+    }
+
+    .tree-slot.healthy-tree {
+      background: #d5f5e3;
+      border-color: #27ae60;
+    }
+
+    .slot-visual {
+      font-size: 2.1rem;
+      margin-bottom: 3px;
+    }
+
+    .slot-need-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #c0392b;
+      border: 1px solid #f5b7b1;
+      text-align: center;
+    }
+
+    .tree-slot.healthy-tree .slot-need-tag {
+      color: #1e8449;
+      border-color: #82e0aa;
+    }
+
+    /* =========================================
+       9. 과학 퀴즈 화면
+       ========================================= */
+    .quiz-box {
+      width: 100%;
+      background: #f4faff;
+      border: 3px solid #85c1e9;
+      border-radius: 22px;
+      padding: 18px 20px;
+    }
+
+    .quiz-category {
+      display: inline-block;
+      background: #2980b9;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+
+    .quiz-question {
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: #1b4f72;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .quiz-opt-btn {
+      background: #ffffff;
+      border: 2px solid #aed6f1;
+      border-radius: 14px;
+      padding: 11px 15px;
+      text-align: left;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #2c3e50;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .quiz-opt-btn:hover:not(:disabled) {
+      background: #ebf5fb;
+      border-color: #3498db;
+      transform: translateX(4px);
+    }
+
+    .quiz-opt-btn.correct {
+      background: #d5f5e3;
+      border-color: #2ecc71;
+      color: #145a32;
+    }
+
+    .quiz-opt-btn.wrong {
+      background: #fadbd8;
+      border-color: #e74c3c;
+      color: #78281f;
+    }
+
+    .quiz-explanation {
+      margin-top: 12px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 2px solid #2ecc71;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: #2c3e50;
+    }
+
+    /* =========================================
+       10. 피드백 메시지 & 최종 결과 화면
+       ========================================= */
+    .feedback-msg {
+      min-height: 26px;
+      margin-top: 8px;
+      font-weight: 800;
+      font-size: 0.94rem;
+      color: #27ae60;
+      text-align: center;
+    }
+
+    .feedback-msg.error {
+      color: #e74c3c;
+    }
+
+    .result-summary-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    .result-stat {
+      background: #f0fff4;
+      border: 2px solid #82e0aa;
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .result-stat-label {
+      font-size: 0.84rem;
+      color: #566573;
+      font-weight: 700;
+    }
+
+    .result-stat-value {
+      font-size: 1.28rem;
+      font-weight: 900;
+      color: #1e8449;
+      margin-top: 4px;
+    }
+
+    .carbon-summary-card {
+      width: 100%;
+      background: #eef9fd;
+      border: 2px solid #7fb3d5;
+      border-radius: 18px;
+      padding: 13px 16px;
+      text-align: left;
+      font-size: 0.9rem;
+      line-height: 1.58;
+      margin-bottom: 16px;
+    }
+
+    .carbon-summary-card h4 {
+      color: #1f618d;
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .bins-grid-5 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .plants-grid, .garden-grid-6, .result-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .energy-dashboard {
+        grid-template-columns: 1fr;
+      }
+      .game-title {
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <!-- 상단 상태바 (HUD) -->
+    <header class="hud-header">
+      <div class="hud-badge temp-box" id="tempBox">
+        <span>🌡️ 지구 온도 상승:</span>
+        <span id="tempText" style="color: #e74c3c;">+1.5°C</span>
+        <div class="temp-bar-wrap">
+          <div class="temp-bar-fill" id="tempBarFill"></div>
+        </div>
+      </div>
+
+      <div class="hud-badge">
+        <span>🌱 환경 점수:</span>
+        <span id="scoreText" style="color: #27ae60;">0점</span>
+      </div>
+
+      <div class="hud-badge">
+        <span>🚩 진행도:</span>
+        <span id="progressText" style="color: #2980b9;">준비 중</span>
+      </div>
+
+      <button class="sound-btn" id="soundToggleBtn" title="효과음 켜기/끄기" aria-label="효과음 켜기 또는 끄기">🔊</button>
+    </header>
+
+    <!-- 중앙 지구 캐릭터 영역 -->
+    <section class="earth-stage" id="earthStage">
+      <div class="earth-wrapper">
+        <span class="earth-deco deco-tl" id="decoTL">💦</span>
+        <span class="earth-deco deco-tr" id="decoTR">🔥</span>
+        <div class="earth-globe hot" id="earthGlobe">
+          <div class="continent c1"></div>
+          <div class="continent c2"></div>
+          <div class="continent c3"></div>
+          <div class="earth-face">
+            <div class="eyes">
+              <div class="eye"></div>
+              <div class="eye"></div>
+            </div>
+            <div class="cheeks">
+              <div class="cheek"></div>
+              <div class="cheek"></div>
+            </div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <span class="earth-deco deco-bl" id="decoBL">💨</span>
+        <span class="earth-deco deco-br" id="decoBR">🥵</span>
+      </div>
+      <div class="earth-status-bubble" id="earthStatusBubble">
+        으앙, 대기 중 이산화탄소(CO₂)가 너무 많아서 지구가 뜨거워지고 있어!
+      </div>
+    </section>
+
+    <!-- 메인 인터랙티브 화면 전환 영역 -->
+    <main class="screen-area">
+      <!-- 1. 시작 화면 -->
+      <div id="startScreen" style="text-align: center; width: 100%;">
+        <h1 class="game-title">🌍 지구의 온도를 낮춰라!</h1>
+        <div class="game-subtitle">
+          안녕, 지구 친구들! 지금 지구는 화석 연료 사용과 잘못된 자원 순환으로 
+          <span class="carbon-tag">원소기호 C (탄소)</span>가 포함된 온실가스(CO₂, CH₄)가 늘어나 열이 나고 있어요.<br><br>
+          <strong>매번 달라지는 고난이도 환경 미션 3가지</strong>와 <strong>심화 탄소 과학 퀴즈 3문제</strong>를 해결해 
+          지구 평균 온도 상승폭을 <strong>+1.5°C에서 0.0°C</strong>로 낮추고 건강한 지구를 되찾아 주세요!
+        </div>
+        <button class="btn-primary" id="startGameBtn">🚀 도전 시작하기</button>
+      </div>
+
+      <!-- 2. 미션/퀴즈 안내 스테이지 카드 -->
+      <div id="stageIntroScreen" class="stage-card hidden">
+        <span class="stage-badge" id="stageBadge">STAGE 1 / 6</span>
+        <h2 class="stage-title" id="stageTitle">미션 제목</h2>
+        <div class="science-tip-box" id="stageScienceTip">
+          과학 원리 설명이 여기에 표시됩니다.
+        </div>
+        <button class="btn-primary btn-blue" id="enterStageBtn">미션 돌입!</button>
+      </div>
+
+      <!-- 3. 미션 1: 정밀 쓰레기 분리배출 (5개 분류함 & 함정 품목) -->
+      <div id="missionRecycleScreen" class="hidden" style="width: 100%;">
+        <div class="mission-header">
+          <span>♻️ 정밀 분리배출 (<span id="recycleCount">0</span>/10)</span>
+          <span>⚠️ 실수 시 온도 +0.05°C 상승!</span>
+          <span>⏱️ <span id="recycleTimer">30</span>초</span>
+        </div>
+        <div class="trash-spawn-area">
+          <div class="current-trash-item" id="trashEmoji">🧴</div>
+          <div class="current-trash-name" id="trashName">품목 이름</div>
+          <div class="current-trash-hint" id="trashHint">상태 힌트</div>
+        </div>
+        <div class="bins-grid-5">
+          <button class="bin-btn bin-plastic" data-bin="plastic">
+            <span class="bin-icon">🧴</span>
+            <span class="bin-label">플라스틱</span>
+          </button>
+          <button class="bin-btn bin-vinyl" data-bin="vinyl">
+            <span class="bin-icon">🛍️</span>
+            <span class="bin-label">비닐류</span>
+          </button>
+          <button class="bin-btn bin-can" data-bin="can">
+            <span class="bin-icon">🥫</span>
+            <span class="bin-label">캔·고철</span>
+          </button>
+          <button class="bin-btn bin-paper" data-bin="paper">
+            <span class="bin-icon">📦</span>
+            <span class="bin-label">종이류</span>
+          </button>
+          <button class="bin-btn bin-food" data-bin="food">
+            <span class="bin-icon">🍌</span>
+            <span class="bin-label">음식물</span>
+          </button>
+          <button class="bin-btn bin-general" data-bin="general">
+            <span class="bin-icon">🗑️</span>
+            <span class="bin-label">일반쓰레기<br>(오염·복합)</span>
+          </button>
+        </div>
+        <div class="feedback-msg" id="recycleFeedback">재질과 오염 여부를 잘 확인해서 분류하세요!</div>
+      </div>
+
+      <!-- 4. 미션 2: 에너지 믹스 전력 수급 & 탄소 배출 한도 퍼즐 -->
+      <div id="missionEnergyScreen" class="hidden" style="width: 100%;">
+        <div class="mission-header">
+          <span>⚡ 단계: <span id="energyRoundNum">1</span> / 2 라운드</span>
+          <span id="energyGoalText">목표 전력: 100MW 이상 / 탄소 한도: 30톤 이하</span>
+          <span>⏱️ <span id="energyTimer">35</span>초</span>
+        </div>
+        <div class="energy-dashboard">
+          <div class="meter-box">
+            <div class="meter-label">
+              <span>⚡ 현재 생산 전력</span>
+              <span id="powerStatusText" style="color: #2980b9;">0 / 100 MW</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="powerBarFill" style="background: #3498db;"></div>
+            </div>
+          </div>
+          <div class="meter-box">
+            <div class="meter-label">
+              <span>☁️ 탄소(CO₂) 배출량</span>
+              <span id="carbonStatusText" style="color: #27ae60;">0 / 30 톤</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="carbonBarFill" style="background: #2ecc71;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="plants-grid" id="plantsGrid">
+          <!-- JS로 6개 발전소 카드 랜덤 생성 -->
+        </div>
+        <div style="text-align: center;">
+          <button class="btn-primary btn-blue" id="submitEnergyMixBtn" style="padding: 10px 26px; font-size: 1rem;">✅ 전력망 가동 확정하기</button>
+        </div>
+        <div class="feedback-msg" id="energyFeedback">발전소를 클릭해 켜고 끄면서 목표 전력과 탄소 한도를 모두 맞추세요!</div>
+      </div>
+
+      <!-- 5. 미션 3: 광합성 조건 제어 & 생태 관리 시뮬레이션 -->
+      <div id="missionTreeScreen" class="hidden" style="width: 100%;">
+        <div class="mission-header">
+          <span>🌳 건강한 숲 조성 (<span id="treeCount">0</span>/6)</span>
+          <span>⚠️ 잘못된 처방 시 묘목 스트레스!</span>
+          <span>⏱️ <span id="treeTimer">35</span>초</span>
+        </div>
+        <div class="tool-bar" id="toolBar">
+          <button class="tool-btn selected" data-tool="water">
+            <span>💧</span>
+            <span>물 주기 (수분)</span>
+          </button>
+          <button class="tool-btn" data-tool="sun">
+            <span>☀️</span>
+            <span>햇빛 쬐기 (광합성)</span>
+          </button>
+          <button class="tool-btn" data-tool="bug">
+            <span>🐞</span>
+            <span>천적 방제 (해충)</span>
+          </button>
+          <button class="tool-btn" data-tool="soil">
+            <span>🌱</span>
+            <span>천연 비료 (영양)</span>
+          </button>
+        </div>
+        <div class="garden-grid-6" id="gardenGrid">
+          <!-- JS로 6개 나무 구역 생성 -->
+        </div>
+        <div class="feedback-msg" id="treeFeedback">위에서 알맞은 관리 도구를 먼저 선택한 뒤, 도움이 필요한 나무를 클릭하세요!</div>
+      </div>
+
+      <!-- 6. 과학 퀴즈 화면 -->
+      <div id="quizScreen" class="hidden" style="width: 100%;">
+        <div class="quiz-box">
+          <span class="quiz-category" id="quizCategory">탄소 화학 & 원소</span>
+          <div class="quiz-question" id="quizQuestion">질문 내용</div>
+          <div class="quiz-options" id="quizOptions"></div>
+          <div class="quiz-explanation hidden" id="quizExplanation"></div>
+        </div>
+        <div style="text-align: center; margin-top: 12px;">
+          <button class="btn-primary hidden" id="nextAfterQuizBtn">다음 단계로 👉</button>
+        </div>
+      </div>
+
+      <!-- 7. 최종 결과 화면 -->
+      <div id="resultScreen" class="hidden" style="width: 100%; text-align: center;">
+        <h2 class="game-title" id="resultTitle">🎉 지구의 온도를 낮추는 데 성공했어요!</h2>
+        <div class="result-summary-grid">
+          <div class="result-stat">
+            <div class="result-stat-label">최종 환경 점수</div>
+            <div class="result-stat-value" id="finalScoreVal">0점</div>
+          </div>
+          <div class="result-stat">
+            <div class="result-stat-label">달성한 지구 온도</div>
+            <div class="result-stat-value" id="finalTempVal">0.0°C</div>
+          </div>
+          <div class="result-stat">
+            <div class="result-stat-label">지구 건강 등급</div>
+            <div class="result-stat-value" id="finalGradeVal">최우수 지구지킴이</div>
+          </div>
+        </div>
+        <div class="carbon-summary-card">
+          <h4>🔬 오늘 탐구한 탄소(C) 과학 핵심 정리</h4>
+          <p>
+            • <strong>탄소(원소기호 C, 원자번호 6):</strong> 모든 유기물과 생명체의 뼈대를 이루며, 다이아몬드와 흑연 같은 다양한 동소체로 존재해요.<br>
+            • <strong>온실효과의 원리:</strong> 이산화탄소(CO₂)와 메탄(CH₄)은 태양의 가시광선은 통과시키지만, 지표가 방출하는 <strong>적외선(열)</strong>을 흡수해 대기를 따뜻하게 유지해요. 하지만 농도가 지나치면 지구 온난화가 심해져요.<br>
+            • <strong>탄소 순환과 탄소 중립:</strong> 화석 연료 연소를 줄이고, 식물의 <strong>광합성(6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂)</strong>을 통해 대기 중 탄소를 흡수해야 지구가 건강해져요!
+          </p>
+        </div>
+        <button class="btn-primary" id="restartGameBtn">🔄 새로운 문제로 다시 도전하기</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    /* ============================================================
+       1. Web Audio API 효과음 시스템 (사용자 클릭 후에만 작동)
+       ============================================================ */
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, duration, delay = 0) {
+      if (isMuted) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+      gain.gain.setValueAtTime(0.13, audioCtx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(audioCtx.currentTime + delay);
+      osc.stop(audioCtx.currentTime + delay + duration);
+    }
+
+    function playSound(kind) {
+      if (kind === 'click') {
+        playTone(523.25, 'sine', 0.11);
+      } else if (kind === 'success') {
+        playTone(523.25, 'triangle', 0.14, 0);
+        playTone(659.25, 'triangle', 0.14, 0.1);
+        playTone(783.99, 'triangle', 0.22, 0.2);
+      } else if (kind === 'error') {
+        playTone(210, 'sawtooth', 0.18, 0);
+        playTone(175, 'sawtooth', 0.22, 0.12);
+      } else if (kind === 'fanfare') {
+        playTone(523.25, 'triangle', 0.15, 0);
+        playTone(659.25, 'triangle', 0.15, 0.12);
+        playTone(783.99, 'triangle', 0.15, 0.24);
+        playTone(1046.5, 'triangle', 0.35, 0.36);
+      }
+    }
+
+    /* 배열 무작위 셔플 유틸리티 (매 판 새로운 문제 출제용) */
+    function shuffleArray(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /* ============================================================
+       2. 심화 탄소 과학 퀴즈 은행 (12문제 중 매 판 무작위 3문제 출제)
+       ============================================================ */
+    const quizBank = [
+      {
+        category: '원소기호와 탄소의 성질',
+        question: '탄소(원소기호 C, 원자번호 6)에 대한 과학적 설명으로 옳은 것은 무엇인가요?',
+        options: [
+          '원자가전자가 4개여서 다른 원자들과 다양한 공유 결합을 이루어 생명체의 유기물을 구성한다.',
+          '상온에서 항상 기체 상태로만 존재하며 물에 매우 잘 녹는 금속 원소이다.',
+          '지구 대기 중의 약 78%를 차지하는 가장 흔한 기체 원소이다.',
+          '다이아몬드와 흑연은 서로 다른 원소로 이루어져 있어 성질이 다르다.'
+        ],
+        correctIndex: 0,
+        explanation: '탄소(C)는 원자가전자가 4개로 사슬, 가지, 고리 모양 등 무수히 많은 화합물을 만들 수 있어 생명체 구성의 핵심이 됩니다. 다이아몬드와 흑연은 모두 탄소 원자로만 이루어진 동소체입니다.'
+      },
+      {
+        category: '온실효과의 물리적 원리',
+        question: '이산화탄소(CO₂)와 메탄(CH₄)이 지구 온난화를 일으키는 과학적 메커니즘으로 가장 정확한 것은?',
+        options: [
+          '태양에서 오는 짧은 파장의 가시광선은 대부분 통과시키지만, 지구가 방출하는 긴 파장의 적외선을 흡수해 재방출한다.',
+          '대기권 상층부에서 오존층을 파괴하여 태양의 자외선이 지표를 직접 가열하게 만든다.',
+          '바닷물과 반응하여 강한 발열 반응을 일으켜 해수 온도를 직접 높인다.',
+          '태양 빛을 모두 반사해 우주로 돌려보내어 지구의 열 순환을 막는다.'
+        ],
+        correctIndex: 0,
+        explanation: '온실가스는 태양 복사 에너지(가시광선)는 통과시키고, 지표면이 식으면서 내보내는 지구 복사 에너지(적외선)를 흡수해 다시 지표로 방출함으로써 대기를 보온합니다.'
+      },
+      {
+        category: '식물의 광합성과 탄소 흡수',
+        question: '식물의 엽록체에서 일어나는 광합성 과정을 화학 반응의 관점에서 바르게 설명한 것은?',
+        options: [
+          '빛에너지를 이용해 이산화탄소(CO₂)와 물(H₂O)을 반응시켜 포도당(C₆H₁₂O₆)과 산소(O₂)를 만든다.',
+          '산소(O₂)와 포도당을 분해하여 대기 중으로 이산화탄소(CO₂)를 내보내는 과정이다.',
+          '뿌리로 흡수한 질소(N₂)를 직접 탄소(C) 원자로 변환하여 줄기를 키운다.',
+          '밤에 빛이 없을 때만 일어나며 대기 중의 메탄(CH₄)을 흡수해 산소를 만든다.'
+        ],
+        correctIndex: 0,
+        explanation: '광합성 반응식은 6CO₂ + 6H₂O + 빛에너지 → C₆H₁₂O₆ + 6O₂입니다. 대기 중의 무기 탄소(CO₂)를 유기물(포도당) 형태로 고정하는 핵심 과정입니다.'
+      },
+      {
+        category: '탄소 순환과 화석 연료',
+        question: '수억 년 동안 땅속에 저장되어 있던 탄소가 최근 150년 사이 대기 중으로 급격히 늘어난 가장 큰 원인은?',
+        options: [
+          '석탄, 석유, 천연가스 같은 화석 연료를 대량으로 채굴해 연소시켰기 때문이다.',
+          '지구 내부의 화산 활동이 갑자기 100배 이상 폭발적으로 증가했기 때문이다.',
+          '전 세계의 바다가 이산화탄소를 흡수하지 않고 모두 내뿜기 시작했기 때문이다.',
+          '동물들의 호흡량이 늘어나 산소가 모두 이산화탄소로 바뀌었기 때문이다.'
+        ],
+        correctIndex: 0,
+        explanation: '지질 시대에 땅속에 격리되었던 탄소(화석 연료)를 인간이 짧은 기간에 태우면서 자연적인 탄소 순환의 균형이 깨지고 대기 중 CO₂ 농도가 급증했습니다.'
+      },
+      {
+        category: '온실가스의 종류와 특성',
+        question: '다음 온실가스 중 음식물 쓰레기 매립지, 습지, 가축의 소화 과정 등에서 주로 발생하며 이산화탄소보다 온난화 지수가 훨씬 높은 기체는?',
+        options: [
+          '메탄 (CH₄)',
+          '질소 (N₂)',
+          '아르곤 (Ar)',
+          '수소 (H₂)'
+        ],
+        correctIndex: 0,
+        explanation: '메탄(CH₄)은 탄소 1개와 수소 4개로 이루어진 탄화수소로, 대기 중 체류 기간은 CO₂보다 짧지만 100년 기준 온실효과(지구온난화지수)가 이산화탄소의 약 28배에 달합니다.'
+      },
+      {
+        category: '탄소의 동소체',
+        question: '같은 탄소(C) 원자로만 이루어져 있지만, 원자 배열 구조가 달라 투명하고 단단한 보석과 전기가 통하는 연필심으로 나뉘는 두 물질은?',
+        options: [
+          '다이아몬드와 흑연',
+          '석영과 석회석',
+          '규소와 게르마늄',
+          '철과 알루미늄'
+        ],
+        correctIndex: 0,
+        explanation: '다이아몬드는 탄소 원자가 정사면체 그물 구조로 4개의 공유 결합을 하여 매우 단단하고, 흑연은 육각형 층상 구조로 자유 전자가 이동할 수 있어 전기가 잘 통합니다.'
+      },
+      {
+        category: '탄소 중립(Net-Zero)의 의미',
+        question: '국제 사회가 목표로 하는 "탄소 중립(Carbon Neutrality)"의 정확한 정의는 무엇인가요?',
+        options: [
+          '배출하는 이산화탄소량과 숲·해양·기술 등으로 흡수·제거하는 양을 같게 만들어 순배출량을 "0"으로 만드는 것',
+          '지구상의 모든 탄소 원자를 없애서 공기 중에 이산화탄소가 0%가 되도록 만드는 것',
+          '모든 공장과 자동차의 운행을 법으로 완전히 금지해 전기를 쓰지 않는 것',
+          '이산화탄소 대신 메탄가스를 배출하도록 연료를 바꾸는 것'
+        ],
+        correctIndex: 0,
+        explanation: '탄소 중립(Net-Zero)은 인간의 활동에 의한 온실가스 배출을 최대한 줄이고, 남은 온실가스는 산림 흡수원이나 탄소 포집 기술로 제거하여 실질적인 순배출량을 0으로 맞추는 것입니다.'
+      },
+      {
+        category: '해양 산성화와 탄소',
+        question: '대기 중 이산화탄소(CO₂) 농도가 높아지면 바다에도 큰 변화가 생깁니다. 다음 중 바닷물에 CO₂가 많이 녹아들 때 일어나는 현상은?',
+        options: [
+          '탄산이 생성되어 바닷물의 pH가 낮아지는 "해양 산성화"가 일어나 산호와 조개류의 껍데기 형성이 어려워진다.',
+          '바닷물이 강한 염기성으로 변해 모든 물고기가 육지로 올라오게 된다.',
+          '바닷물의 소금기가 모두 사라져 민물로 변하게 된다.',
+          '바다가 얼어붙어 빙하기가 즉시 찾아온다.'
+        ],
+        correctIndex: 0,
+        explanation: '이산화탄소가 물에 녹으면 탄산(H₂CO₃)이 되어 수소 이온 농도가 높아집니다(해양 산성화). 이로 인해 탄산칼슘(CaCO₃)으로 껍데기를 만드는 산호, 조개, 플랑크톤이 큰 피해를 입습니다.'
+      },
+      {
+        category: '블루카본(Blue Carbon)',
+        question: '육지의 숲(그린카본)보다 탄소 흡수 속도가 최대 50배 빠르다고 알려진, 갯벌·맹그로브 숲·염습지 등 해양 생태계가 흡수하는 탄소를 무엇이라 부르나요?',
+        options: [
+          '블루카본 (Blue Carbon)',
+          '블랙카본 (Black Carbon)',
+          '화이트카본 (White Carbon)',
+          '레드카본 (Red Carbon)'
+        ],
+        correctIndex: 0,
+        explanation: '블루카본(Blue Carbon)은 갯벌, 잘피림, 맹그로브 등 연안 해양 생태계가 흡수하고 퇴적층에 저장하는 탄소를 말하며, 우리나라의 갯벌도 매우 뛰어난 블루카본 흡수원입니다.'
+      },
+      {
+        category: '신재생 에너지와 탄소 감축',
+        question: '태양광 발전과 풍력 발전이 화력 발전에 비해 지구 온난화 방지에 유리한 가장 핵심적인 이유는?',
+        options: [
+          '전기를 생산하는 과정에서 화석 연료를 태우지 않아 이산화탄소(CO₂)를 직접 배출하지 않기 때문이다.',
+          '발전기가 돌아갈 때 대기 중의 이산화탄소를 빨아들여 석탄으로 바꾸기 때문이다.',
+          '밤에도 낮과 똑같은 양의 전기를 항상 일정하게 생산할 수 있기 때문이다.',
+          '발전소를 지을 때 금속이나 플라스틱이 전혀 필요하지 않기 때문이다.'
+        ],
+        correctIndex: 0,
+        explanation: '화력 발전은 석탄·석유·가스를 연소시켜 터빈을 돌리므로 다량의 CO₂가 발생하지만, 태양광·풍력은 자연 에너지를 직접 전기로 변환해 발전 중 탄소 배출이 없습니다.'
+      },
+      {
+        category: '빙하 감소와 알베도(반사율) 효과',
+        question: '지구 온난화로 북극의 하얀 빙하가 녹아 어두운 바닷물이 드러나면 온난화가 더욱 빨라지는 이유는 무엇인가요?',
+        options: [
+          '어두운 바닷물은 하얀 빙하보다 태양 빛 반사율(알베도)이 낮아 태양 에너지를 더 많이 흡수하기 때문이다.',
+          '빙하가 녹으면서 그 속에 갇혀 있던 용암이 분출하기 때문이다.',
+          '바닷물의 양이 늘어나 지구와 태양 사이의 거리가 가까워지기 때문이다.',
+          '빙하가 녹으면 구름이 전혀 만들어지지 않기 때문이다.'
+        ],
+        correctIndex: 0,
+        explanation: '하얀 눈과 얼음은 태양 빛의 80~90%를 반사하지만, 어두운 바닷물은 태양 에너지의 대부분을 흡수해 수온이 더 빠르게 올라가는 양의 되먹임 현상이 일어납니다.'
+      },
+      {
+        category: '일상 속 탄소 발자국',
+        question: '제품의 생산부터 수송, 사용, 폐기까지 전 과정에서 발생하는 온실가스 총량을 이산화탄소 배출량으로 환산해 나타낸 지표를 무엇이라 하나요?',
+        options: [
+          '탄소 발자국 (Carbon Footprint)',
+          '오존 지수 (Ozone Index)',
+          '산성비 농도 (Acid Rain Level)',
+          '대기압 편차 (Pressure Anomaly)'
+        ],
+        correctIndex: 0,
+        explanation: '탄소 발자국은 우리가 일상에서 소비하는 물건과 에너지가 남기는 온실가스 흔적을 무게(g, kg) 단위로 표시해 친환경 소비를 돕는 지표입니다.'
+      }
+    ];
+
+    /* ============================================================
+       3. 게임 전역 상태 및 스테이지 구성 (매 판 랜덤 퀴즈 배정)
+       ============================================================ */
+    const state = {
+      tempAnomaly: 1.5,
+      score: 0,
+      currentStepIndex: 0,
+      activeTimer: null,
+      selectedQuizzes: []
+    };
+
+    const stageTemplates = [
+      {
+        type: 'recycle',
+        badge: 'STAGE 1 / 6 · 고난이도 자원 순환 미션 ①',
+        title: '♻️ 정밀 쓰레기 분리배출 (함정 품목 주의!)',
+        tip: '<strong>과학 원리:</strong> 깨끗한 재활용품은 다시 자원이 되지만, <strong>음식물이나 기름이 묻은 종이·플라스틱</strong>은 재활용할 수 없어 소각(CO₂ 발생) 또는 매립 처리해야 해요! 재질과 오염 상태를 꼼꼼히 확인해 10개를 분류하세요.'
+      },
+      {
+        type: 'quiz',
+        quizSlot: 0,
+        badge: 'STAGE 2 / 6 · 탄소 심화 퀴즈 ①',
+        title: '🧪 랜덤 탄소 과학 퀴즈 1탄',
+        tip: '<strong>도전 안내:</strong> 매 게임마다 12개의 심화 문제 은행에서 새로운 문제가 출제됩니다. 보기 순서도 매번 바뀌니 과학적 원리를 차근차근 생각해 보세요!'
+      },
+      {
+        type: 'energy',
+        badge: 'STAGE 3 / 6 · 전략 에너지 믹스 퍼즐 ②',
+        title: '⚡ 전력 수급 & 탄소 배출 한도 맞추기',
+        tip: '<strong>과학 원리:</strong> 화력 발전소는 전기를 많이 만들지만 <strong>탄소(CO₂)</strong>를 많이 배출하고, 재생에너지는 탄소 배출이 적지만 발전량이 작아요. 2개의 라운드 동안 발전소를 조합해 <strong>목표 전력을 채우면서 탄소 한도를 넘지 않도록</strong> 전력망을 설계하세요!'
+      },
+      {
+        type: 'quiz',
+        quizSlot: 1,
+        badge: 'STAGE 4 / 6 · 탄소 심화 퀴즈 ②',
+        title: '🌡️ 랜덤 탄소 과학 퀴즈 2탄',
+        tip: '<strong>도전 안내:</strong> 온실효과, 탄소 순환, 해양 산성화 등 지구 시스템과 탄소의 관계를 묻는 두 번째 심화 퀴즈입니다!'
+      },
+      {
+        type: 'tree',
+        badge: 'STAGE 5 / 6 · 생태 조건 제어 시뮬레이션 ③',
+        title: '🌳 맞춤형 숲 가꾸기 & 광합성 극대화',
+        tip: '<strong>과학 원리:</strong> 식물이 광합성(6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂)을 활발히 하려면 수분, 빛, 영양분이 균형을 이루어야 해요. 6그루의 묘목마다 각기 다른 <strong>부족한 조건</strong>을 진단하고 알맞은 도구를 선택해 처방하세요!'
+      },
+      {
+        type: 'quiz',
+        quizSlot: 2,
+        badge: 'STAGE 6 / 6 · 탄소 심화 퀴즈 ③',
+        title: '🌱 랜덤 탄소 과학 퀴즈 3탄',
+        tip: '<strong>도전 안내:</strong> 마지막 관문입니다! 탄소 중립과 지구 온난화 해결책을 다룬 최종 퀴즈를 맞히고 지구의 온도를 0.0°C로 되돌려 주세요!'
+      }
+    ];
+
+    /* ============================================================
+       4. DOM 요소 참조 및 공통 유틸리티
+       ============================================================ */
+    const screens = {
+      start: document.getElementById('startScreen'),
+      intro: document.getElementById('stageIntroScreen'),
+      recycle: document.getElementById('missionRecycleScreen'),
+      energy: document.getElementById('missionEnergyScreen'),
+      tree: document.getElementById('missionTreeScreen'),
+      quiz: document.getElementById('quizScreen'),
+      result: document.getElementById('resultScreen')
+    };
+
+    function showScreen(screenKey) {
+      Object.values(screens).forEach(el => el.classList.add('hidden'));
+      screens[screenKey].classList.remove('hidden');
+    }
+
+    function clearTimers() {
+      if (state.activeTimer) {
+        clearInterval(state.activeTimer);
+        state.activeTimer = null;
+      }
+    }
+
+    // 실수/오답 시 온도 상승(+0.05°C) 페널티 적용 함수
+    function applyPenalty(tempIncrease = 0.05, scoreDeduct = 10) {
+      state.tempAnomaly = Math.min(1.8, +(state.tempAnomaly + tempIncrease).toFixed(2));
+      state.score = Math.max(0, state.score - scoreDeduct);
+      updateHUDAndEarth();
+    }
+
+    /* ============================================================
+       5. 온도 변화 및 귀여운 지구 캐릭터 상태 업데이트
+       ============================================================ */
+    function updateHUDAndEarth() {
+      const tempVal = Math.max(0, state.tempAnomaly).toFixed(2);
+      const displayTemp = tempVal === '0.00' ? '0.0°C' : `+${Number(tempVal).toFixed(2)}°C`;
+      document.getElementById('tempText').textContent = displayTemp;
+      document.getElementById('scoreText').textContent = `${state.score}점`;
+
+      const progressEl = document.getElementById('progressText');
+      if (state.currentStepIndex === 0 && !screens.start.classList.contains('hidden')) {
+        progressEl.textContent = '준비 중';
+      } else if (state.currentStepIndex >= stageTemplates.length) {
+        progressEl.textContent = '6 / 6 완료!';
+      } else {
+        progressEl.textContent = `${state.currentStepIndex + 1} / ${stageTemplates.length} 단계`;
+      }
+
+      const ratio = Math.min(100, Math.max(8, Math.round((state.tempAnomaly / 1.5) * 100)));
+      const barFill = document.getElementById('tempBarFill');
+      barFill.style.width = `${ratio}%`;
+
+      const tempBox = document.getElementById('tempBox');
+      const tempText = document.getElementById('tempText');
+      const globe = document.getElementById('earthGlobe');
+      const bubble = document.getElementById('earthStatusBubble');
+      const decoTL = document.getElementById('decoTL');
+      const decoTR = document.getElementById('decoTR');
+      const decoBL = document.getElementById('decoBL');
+      const decoBR = document.getElementById('decoBR');
+
+      globe.classList.remove('hot', 'warm', 'better', 'healthy');
+
+      if (state.tempAnomaly > 1.1) {
+        globe.classList.add('hot');
+        tempBox.classList.remove('cool');
+        tempText.style.color = '#e74c3c';
+        decoTL.textContent = '💦';
+        decoTR.textContent = '🔥';
+        decoBL.textContent = '💨';
+        decoBR.textContent = '🥵';
+        bubble.textContent = '으앙, 이산화탄소(CO₂)가 너무 많아서 지구가 뜨거워지고 있어!';
+      } else if (state.tempAnomaly > 0.6) {
+        globe.classList.add('warm');
+        tempBox.classList.remove('cool');
+        tempText.style.color = '#e67e22';
+        decoTL.textContent = '💧';
+        decoTR.textContent = '🌤️';
+        decoBL.textContent = '🌱';
+        decoBR.textContent = '😮‍💨';
+        bubble.textContent = '조금씩 시원해지고 있어! 실수하지 말고 끝까지 힘내자!';
+      } else if (state.tempAnomaly > 0.15) {
+        globe.classList.add('better');
+        tempBox.classList.add('cool');
+        tempText.style.color = '#2980b9';
+        decoTL.textContent = '☁️';
+        decoTR.textContent = '🌿';
+        decoBL.textContent = '🦋';
+        decoBR.textContent = '😊';
+        bubble.textContent = '와아! 파란 하늘과 초록 숲이 돌아오고 있어! 고마워!';
+      } else {
+        globe.classList.add('healthy');
+        tempBox.classList.add('cool');
+        tempText.style.color = '#27ae60';
+        decoTL.textContent = '✨';
+        decoTR.textContent = '🌸';
+        decoBL.textContent = '🌳';
+        decoBR.textContent = '🥰';
+        bubble.textContent = '만세! 지구가 건강하고 시원해졌어! 최고의 탄소 박사야!';
+      }
+    }
+
+    function completeStageSuccess(bonusScore) {
+      clearTimers();
+      playSound('success');
+      state.score += bonusScore;
+      // 남은 단계 수에 맞춰 0.0°C에 도달하도록 온도 차감
+      const remainingSteps = stageTemplates.length - (state.currentStepIndex + 1);
+      if (remainingSteps <= 0) {
+        state.tempAnomaly = 0.0;
+      } else {
+        state.tempAnomaly = Math.max(0.25, +(state.tempAnomaly - 0.25).toFixed(2));
+      }
+      state.currentStepIndex++;
+      updateHUDAndEarth();
+
+      if (state.currentStepIndex < stageTemplates.length) {
+        loadStageIntro(state.currentStepIndex);
+      } else {
+        showFinalResult();
+      }
+    }
+
+    function loadStageIntro(index) {
+      const stage = stageTemplates[index];
+      document.getElementById('stageBadge').textContent = stage.badge;
+      document.getElementById('stageTitle').textContent = stage.title;
+      document.getElementById('stageScienceTip').innerHTML = stage.tip;
+      updateHUDAndEarth();
+      showScreen('intro');
+    }
+
+    /* ============================================================
+       6. 미션 1: 정밀 쓰레기 분리배출 (16종 랜덤 출제 & 함정 품목)
+       ============================================================ */
+    const trashPool = [
+      { emoji: '🧴', name: '라벨 뗀 투명 페트병', hint: '깨끗이 헹군 단일 플라스틱 용기 재질', bin: 'plastic' },
+      { emoji: '🥤', name: '깨끗한 일회용 플라스틱 컵', hint: '내용물을 비우고 헹군 단단한 플라스틱', bin: 'plastic' },
+      { emoji: '🛍️', name: '깨끗한 일회용 비닐봉지', hint: '이물질이 묻지 않은 얇은 합성수지 필름류', bin: 'vinyl' },
+      { emoji: '🍜', name: '깨끗이 턴 라면·과자 봉지', hint: '스프나 부스러기를 털어낸 비닐 포장재', bin: 'vinyl' },
+      { emoji: '🫧', name: '택배 완충재(뽁뽁이)', hint: '테이프를 제거한 투명 비닐 완충재', bin: 'vinyl' },
+      { emoji: '🥫', name: '알루미늄 음료수 캔', hint: '내용물을 비우고 압착한 금속 캔', bin: 'can' },
+      { emoji: '🔩', name: '철제 통조림 캔', hint: '플라스틱 뚜껑을 제거한 고철·캔류', bin: 'can' },
+      { emoji: '📦', name: '테이프 뗀 택배 종이 상자', hint: '이물질이 묻지 않은 순수 골판지', bin: 'paper' },
+      { emoji: '📰', name: '다 읽은 신문지·공책', hint: '스프링이나 비닐 코팅이 없는 종이', bin: 'paper' },
+      { emoji: '🍌', name: '바나나 껍질', hint: '부드러워 사료·퇴비화가 가능한 식물성 잔재', bin: 'food' },
+      { emoji: '🍎', name: '먹다 남은 사과 과육', hint: '수분이 많고 분해가 잘 되는 음식물', bin: 'food' },
+      // 함정 품목 (일반쓰레기 분류)
+      { emoji: '🍝', name: '빨간 양념이 잔뜩 묻은 비닐봉지', hint: '주의! 씻어도 지워지지 않는 오염된 비닐은 재활용 불가!', bin: 'general' },
+      { emoji: '🍕', name: '기름과 치즈가 잔뜩 묻은 피자 상자', hint: '주의! 기름에 오염된 종이는 재활용 불가!', bin: 'general' },
+      { emoji: '🧾', name: '감열지 영수증', hint: '주의! 특수 화학 코팅이 된 혼합 재질 종이!', bin: 'general' },
+      { emoji: '🦴', name: '단단한 닭 뼈와 소갈비 뼈', hint: '주의! 동물이 먹을 수 없어 음식물 쓰레기 아님!', bin: 'general' },
+      { emoji: '🥚', name: '딱딱한 달걀 껍데기', hint: '주의! 석회질 성분이라 퇴비화가 안 됨!', bin: 'general' },
+      { emoji: '🪥', name: '다 쓴 플라스틱 칫솔', hint: '주의! 여러 재질이 섞인 복합 재질 용품!', bin: 'general' },
+      { emoji: '☕', name: '음료가 묻은 일회용 종이컵(소량 오염)', hint: '주의! 안쪽 폴리에틸렌 코팅 + 이물질 오염!', bin: 'general' },
+      { emoji: '🥜', name: '딱딱한 호두·밤 껍데기', hint: '주의! 분쇄기 고장을 일으키는 딱딱한 껍데기!', bin: 'general' }
+    ];
+
+    let recycleQueue = [];
+    let recycleSorted = 0;
+    let currentTrash = null;
+
+    function startRecycleMission() {
+      recycleSorted = 0;
+      // 19종 중 무작위로 10개를 중복 없이 뽑아 출제
+      recycleQueue = shuffleArray(trashPool).slice(0, 10);
+      let timeLeft = 35;
+
+      document.getElementById('recycleCount').textContent = '0';
+      document.getElementById('recycleTimer').textContent = timeLeft;
+      const feedback = document.getElementById('recycleFeedback');
+      feedback.textContent = '오염 여부와 재질을 확인해 6개 분류함 중 알맞은 곳을 고르세요!';
+      feedback.className = 'feedback-msg';
+
+      nextTrashItem();
+      showScreen('recycle');
+
+      state.activeTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('recycleTimer').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearTimers();
+          feedback.textContent = '시간 초과! 새로운 품목 조합으로 다시 도전합니다!';
+          feedback.className = 'feedback-msg error';
+          playSound('error');
+          applyPenalty(0.05, 10);
+          setTimeout(() => startRecycleMission(), 1300);
+        }
+      }, 1000);
+    }
+
+    function nextTrashItem() {
+      currentTrash = recycleQueue[recycleSorted];
+      const emojiEl = document.getElementById('trashEmoji');
+      emojiEl.textContent = currentTrash.emoji;
+      emojiEl.style.animation = 'none';
+      void emojiEl.offsetWidth;
+      emojiEl.style.animation = 'popIn 0.25s ease';
+      document.getElementById('trashName').textContent = currentTrash.name;
+      document.getElementById('trashHint').textContent = `💡 힌트: ${currentTrash.hint}`;
+    }
+
+    document.querySelectorAll('.bin-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!currentTrash) return;
+        const chosenBin = btn.getAttribute('data-bin');
+        const feedback = document.getElementById('recycleFeedback');
+
+        if (chosenBin === currentTrash.bin) {
+          playSound('click');
+          recycleSorted++;
+          state.score += 18;
+          document.getElementById('recycleCount').textContent = recycleSorted;
+          updateHUDAndEarth();
+          feedback.textContent = `⭕ 정확한 분류! [${currentTrash.name}] 완료 (+18점)`;
+          feedback.className = 'feedback-msg';
+
+          if (recycleSorted >= 10) {
+            feedback.textContent = '완벽해요! 오염물 소각과 메탄 발생을 정확히 막았어요!';
+            setTimeout(() => completeStageSuccess(60), 700);
+          } else {
+            nextTrashItem();
+          }
+        } else {
+          playSound('error');
+          applyPenalty(0.05, 8);
+          feedback.textContent = `❌ 오분류! 재활용 선별 효율이 떨어져 온도가 +0.05°C 올랐어요! (${currentTrash.hint})`;
+          feedback.className = 'feedback-msg error';
+        }
+      });
+    });
+
+    /* ============================================================
+       7. 미션 2: 에너지 믹스 전력 수급 & 탄소 배출 한도 전략 퍼즐
+       ============================================================ */
+    const powerPlantCatalog = [
+      { name: '석탄 화력', emoji: '🏭', mw: 60, co2: 35, highCarbon: true },
+      { name: '천연가스(LNG)', emoji: '🔥', mw: 45, co2: 18, highCarbon: true },
+      { name: '석유 발전', emoji: '🛢️', mw: 50, co2: 28, highCarbon: true },
+      { name: '태양광 단지', emoji: '☀️', mw: 25, co2: 2, highCarbon: false },
+      { name: '해상 풍력', emoji: '🌬️', mw: 30, co2: 2, highCarbon: false },
+      { name: '수력 발전', emoji: '🌊', mw: 35, co2: 3, highCarbon: false },
+      { name: '지열 발전', emoji: '🌋', mw: 20, co2: 1, highCarbon: false },
+      { name: '바이오매스', emoji: '🌿', mw: 25, co2: 6, highCarbon: false }
+    ];
+
+    let energyRound = 1;
+    let currentPlants = [];
+    let targetMW = 100;
+    let maxCO2 = 25;
+
+    function startEnergyMission() {
+      energyRound = 1;
+      let timeLeft = 45;
+      document.getElementById('energyTimer').textContent = timeLeft;
+      setupEnergyRound(1);
+      showScreen('energy');
+
+      state.activeTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('energyTimer').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearTimers();
+          const feedback = document.getElementById('energyFeedback');
+          feedback.textContent = '시간 초과! 새로운 전력 수급 조건으로 다시 도전합니다!';
+          feedback.className = 'feedback-msg error';
+          playSound('error');
+          applyPenalty(0.05, 10);
+          setTimeout(() => startEnergyMission(), 1300);
+        }
+      }, 1000);
+    }
+
+    function setupEnergyRound(roundNum) {
+      document.getElementById('energyRoundNum').textContent = roundNum;
+      // 매번 다른 발전소 6개 조합과 달성 가능한 목표 수치 생성
+      const shuffled = shuffleArray(powerPlantCatalog);
+      // 최소 4개의 저탄소 발전소 + 2개의 화석연료 발전소가 섞이도록 구성해 해답 보장
+      const lowCarbon = shuffled.filter(p => !p.highCarbon).slice(0, 4);
+      const highCarbon = shuffled.filter(p => p.highCarbon).slice(0, 2);
+      currentPlants = shuffleArray([...lowCarbon, ...highCarbon]).map((p, idx) => ({
+        ...p,
+        id: idx,
+        active: false
+      }));
+
+      // 저탄소 4개 합산 전력 계산 후, 라운드별 적정 목표 설정
+      const cleanTotalMW = lowCarbon.reduce((acc, p) => acc + p.mw, 0);
+      const cleanTotalCO2 = lowCarbon.reduce((acc, p) => acc + p.co2, 0);
+
+      if (roundNum === 1) {
+        targetMW = Math.max(85, cleanTotalMW - 15);
+        maxCO2 = cleanTotalCO2 + 12;
+      } else {
+        targetMW = cleanTotalMW;
+        maxCO2 = cleanTotalCO2 + 2;
+      }
+
+      document.getElementById('energyGoalText').textContent = `목표 전력: ${targetMW}MW 이상 / 탄소 한도: ${maxCO2}톤 이하`;
+      const feedback = document.getElementById('energyFeedback');
+      feedback.textContent = roundNum === 1
+        ? '1라운드: 발전소를 켜고 꺼서 목표 전력 이상을 생산하되 탄소 한도를 넘지 마세요!'
+        : '2라운드(심화): 전력 수요가 더 커졌어요! 화석 연료를 줄이고 재생에너지를 조합하세요!';
+      feedback.className = 'feedback-msg';
+
+      renderPlantsGrid();
+      updateEnergyMeters();
+    }
+
+    function renderPlantsGrid() {
+      const grid = document.getElementById('plantsGrid');
+      grid.innerHTML = '';
+      currentPlants.forEach(plant => {
+        const card = document.createElement('div');
+        card.className = `plant-card ${plant.active ? 'active' : ''} ${plant.highCarbon ? 'high-carbon' : ''}`;
+        card.innerHTML = `
+          <span class="plant-emoji">${plant.emoji}</span>
+          <div class="plant-name">${plant.name}</div>
+          <div class="plant-specs">⚡ +${plant.mw} MW<br>☁️ CO₂ +${plant.co2} 톤</div>
+          <span class="plant-badge">${plant.active ? '가동 중 (ON)' : '정지 (OFF)'}</span>
+        `;
+        card.addEventListener('click', () => {
+          playSound('click');
+          plant.active = !plant.active;
+          renderPlantsGrid();
+          updateEnergyMeters();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function updateEnergyMeters() {
+      const activeList = currentPlants.filter(p => p.active);
+      const totalMW = activeList.reduce((sum, p) => sum + p.mw, 0);
+      const totalCO2 = activeList.reduce((sum, p) => sum + p.co2, 0);
+
+      const powerText = document.getElementById('powerStatusText');
+      const carbonText = document.getElementById('carbonStatusText');
+      const powerFill = document.getElementById('powerBarFill');
+      const carbonFill = document.getElementById('carbonBarFill');
+
+      powerText.textContent = `${totalMW} / ${targetMW} MW`;
+      powerText.style.color = totalMW >= targetMW ? '#27ae60' : '#2980b9';
+      powerFill.style.width = `${Math.min(100, Math.round((totalMW / targetMW) * 100))}%`;
+      powerFill.style.background = totalMW >= targetMW ? '#2ecc71' : '#3498db';
+
+      carbonText.textContent = `${totalCO2} / ${maxCO2} 톤`;
+      carbonText.style.color = totalCO2 <= maxCO2 ? '#27ae60' : '#e74c3c';
+      carbonFill.style.width = `${Math.min(100, Math.round((totalCO2 / maxCO2) * 100))}%`;
+      carbonFill.style.background = totalCO2 <= maxCO2 ? '#2ecc71' : '#e74c3c';
+    }
+
+    document.getElementById('submitEnergyMixBtn').addEventListener('click', () => {
+      const activeList = currentPlants.filter(p => p.active);
+      const totalMW = activeList.reduce((sum, p) => sum + p.mw, 0);
+      const totalCO2 = activeList.reduce((sum, p) => sum + p.co2, 0);
+      const feedback = document.getElementById('energyFeedback');
+
+      if (totalMW < targetMW) {
+        playSound('error');
+        feedback.textContent = `⚡ 전력이 부족해요! (${totalMW}MW / 목표 ${targetMW}MW 이상 필요)`;
+        feedback.className = 'feedback-msg error';
+        return;
+      }
+
+      if (totalCO2 > maxCO2) {
+        playSound('error');
+        applyPenalty(0.05, 10);
+        feedback.textContent = `☁️ 탄소 배출 한도 초과! (${totalCO2}톤 / 한도 ${maxCO2}톤 이하) 화석 연료 발전소를 끄고 재생에너지를 켜세요!`;
+        feedback.className = 'feedback-msg error';
+        return;
+      }
+
+      // 라운드 성공!
+      playSound('success');
+      state.score += 55;
+      updateHUDAndEarth();
+
+      if (energyRound === 1) {
+        energyRound = 2;
+        feedback.textContent = '⭕ 1라운드 성공! 이제 더 까다로운 2라운드 전력망을 설계합니다!';
+        feedback.className = 'feedback-msg';
+        setTimeout(() => setupEnergyRound(2), 900);
+      } else {
+        feedback.textContent = '🎉 완벽한 친환경 에너지 믹스 달성! 발전소 탄소 배출을 획기적으로 줄였어요!';
+        feedback.className = 'feedback-msg';
+        setTimeout(() => completeStageSuccess(60), 750);
+      }
+    });
+
+    /* ============================================================
+       8. 미션 3: 광합성 조건 제어 & 생태 관리 시뮬레이션
+       ============================================================ */
+    const treeNeedsCatalog = [
+      { need: 'water', visual: '🥀', label: '잎이 시듦 (수분 부족)', fixMsg: '수분 공급 완료! 기공이 열려 CO₂를 흡수해요!' },
+      { need: 'sun', visual: '🌥️', label: '그늘에 가림 (빛 부족)', fixMsg: '햇빛 확보 완료! 엽록체 광합성이 활발해졌어요!' },
+      { need: 'bug', visual: '🐛', label: '잎벌레 발생 (해충 피해)', fixMsg: '천적 방제 완료! 잎이 건강하게 회복되었어요!' },
+      { need: 'soil', visual: '🍂', label: '잎이 누렇게 변함 (영양 부족)', fixMsg: '천연 비료 공급 완료! 엽록소가 푸르게 자라요!' }
+    ];
+
+    let selectedTool = 'water';
+    let forestSlots = [];
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playSound('click');
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedTool = btn.getAttribute('data-tool');
+      });
+    });
+
+    function startTreeMission() {
+      let timeLeft = 35;
+      document.getElementById('treeCount').textContent = '0';
+      document.getElementById('treeTimer').textContent = timeLeft;
+      const feedback = document.getElementById('treeFeedback');
+      feedback.textContent = '위에서 알맞은 관리 도구를 먼저 선택한 뒤, 상태가 안 좋은 묘목을 클릭해 치료하세요!';
+      feedback.className = 'feedback-msg';
+
+      // 6그루 묘목에 매번 무작위 증상 배정
+      forestSlots = Array.from({ length: 6 }, (_, idx) => {
+        const randomCond = treeNeedsCatalog[Math.floor(Math.random() * treeNeedsCatalog.length)];
+        return {
+          id: idx,
+          solved: false,
+          ...randomCond
+        };
+      });
+
+      renderForestGrid();
+      showScreen('tree');
+
+      state.activeTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('treeTimer').textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearTimers();
+          feedback.textContent = '시간 초과! 새로운 숲 구역에서 다시 도전합니다!';
+          feedback.className = 'feedback-msg error';
+          playSound('error');
+          applyPenalty(0.05, 10);
+          setTimeout(() => startTreeMission(), 1300);
+        }
+      }, 1000);
+    }
+
+    function renderForestGrid() {
+      const grid = document.getElementById('gardenGrid');
+      grid.innerHTML = '';
+      forestSlots.forEach(slot => {
+        const el = document.createElement('div');
+        el.className = `tree-slot ${slot.solved ? 'healthy-tree' : ''}`;
+        el.innerHTML = `
+          <div class="slot-visual">${slot.solved ? '🌳' : slot.visual}</div>
+          <div class="slot-need-tag">${slot.solved ? '✨ 광합성 활발 (CO₂ 흡수!)' : slot.label}</div>
+        `;
+        el.addEventListener('click', () => handleTreeSlotClick(slot.id));
+        grid.appendChild(el);
+      });
+    }
+
+    function handleTreeSlotClick(id) {
+      const slot = forestSlots.find(s => s.id === id);
+      const feedback = document.getElementById('treeFeedback');
+      if (!slot || slot.solved) return;
+
+      if (slot.need === selectedTool) {
+        playSound('click');
+        slot.solved = true;
+        state.score += 20;
+        updateHUDAndEarth();
+        renderForestGrid();
+
+        const healthyCount = forestSlots.filter(s => s.solved).length;
+        document.getElementById('treeCount').textContent = healthyCount;
+        feedback.textContent = `⭕ ${slot.fixMsg} (+20점)`;
+        feedback.className = 'feedback-msg';
+
+        if (healthyCount >= 6) {
+          feedback.textContent = '🎉 6그루 모두 건강한 탄소 흡수원 나무로 자랐어요!';
+          setTimeout(() => completeStageSuccess(60), 750);
+        }
+      } else {
+        playSound('error');
+        applyPenalty(0.04, 8);
+        feedback.textContent = `❌ 처방 오류! [${slot.label}]에는 다른 관리 도구가 필요해요! (온도 +0.04°C)`;
+        feedback.className = 'feedback-msg error';
+      }
+    }
+
+    /* ============================================================
+       9. 과학 퀴즈 화면 로직 (보기 순서도 매번 랜덤 셔플)
+       ============================================================ */
+    function startQuizStage(quizSlotIndex) {
+      const rawQuiz = state.selectedQuizzes[quizSlotIndex];
+      const qCatEl = document.getElementById('quizCategory');
+      const qEl = document.getElementById('quizQuestion');
+      const optsEl = document.getElementById('quizOptions');
+      const expEl = document.getElementById('quizExplanation');
+      const nextBtn = document.getElementById('nextAfterQuizBtn');
+
+      qCatEl.textContent = `🔬 분야: ${rawQuiz.category}`;
+      qEl.textContent = `Q${quizSlotIndex + 1}. ${rawQuiz.question}`;
+      optsEl.innerHTML = '';
+      expEl.classList.add('hidden');
+      nextBtn.classList.add('hidden');
+
+      // 보기를 객체 배열로 만든 뒤 무작위로 섞음
+      const optionObjs = rawQuiz.options.map((text, idx) => ({
+        text,
+        isCorrect: idx === rawQuiz.correctIndex
+      }));
+      const shuffledOptions = shuffleArray(optionObjs);
+      const circleNums = ['①', '②', '③', '④'];
+
+      let answered = false;
+
+      shuffledOptions.forEach((optObj, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn';
+        btn.textContent = `${circleNums[idx]} ${optObj.text}`;
+
+        btn.addEventListener('click', () => {
+          if (answered) return;
+          answered = true;
+
+          const allBtns = optsEl.querySelectorAll('.quiz-opt-btn');
+          allBtns.forEach(b => b.disabled = true);
+
+          if (optObj.isCorrect) {
+            btn.classList.add('correct');
+            playSound('success');
+            state.score += 100;
+            expEl.innerHTML = `<strong>⭕ 정답입니다! (+100점)</strong><br>${rawQuiz.explanation}`;
+          } else {
+            btn.classList.add('wrong');
+            shuffledOptions.forEach((o, i) => {
+              if (o.isCorrect) allBtns[i].classList.add('correct');
+            });
+            playSound('error');
+            applyPenalty(0.05, 15);
+            expEl.innerHTML = `<strong>❌ 아쉽지만 오답이에요! (온도 +0.05°C 상승)</strong><br>${rawQuiz.explanation}`;
+          }
+
+          updateHUDAndEarth();
+          expEl.classList.remove('hidden');
+          nextBtn.classList.remove('hidden');
+        });
+
+        optsEl.appendChild(btn);
+      });
+
+      showScreen('quiz');
+    }
+
+    /* ============================================================
+       10. 게임 초기화, 최종 결과 화면 및 이벤트 바인딩
+       ============================================================ */
+    function initNewGameSession() {
+      clearTimers();
+      state.tempAnomaly = 1.5;
+      state.score = 0;
+      state.currentStepIndex = 0;
+      // 12개 심화 퀴즈 중 3개를 무작위로 추출
+      state.selectedQuizzes = shuffleArray(quizBank).slice(0, 3);
+      updateHUDAndEarth();
+    }
+
+    function showFinalResult() {
+      playSound('fanfare');
+      state.tempAnomaly = 0.0;
+      updateHUDAndEarth();
+
+      document.getElementById('finalScoreVal').textContent = `${state.score}점`;
+      document.getElementById('finalTempVal').textContent = '0.0°C (완전 회복!)';
+      document.getElementById('finalGradeVal').textContent = state.score >= 700 ? '🏆 전설의 탄소 과학자' : '🌟 우수 지구 수호대';
+
+      showScreen('result');
+    }
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      isMuted = !isMuted;
+      document.getElementById('soundToggleBtn').textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) playSound('click');
+    });
+
+    document.getElementById('startGameBtn').addEventListener('click', () => {
+      playSound('click');
+      initNewGameSession();
+      loadStageIntro(0);
+    });
+
+    document.getElementById('enterStageBtn').addEventListener('click', () => {
+      playSound('click');
+      const currentStage = stageTemplates[state.currentStepIndex];
+      if (currentStage.type === 'recycle') {
+        startRecycleMission();
+      } else if (currentStage.type === 'energy') {
+        startEnergyMission();
+      } else if (currentStage.type === 'tree') {
+        startTreeMission();
+      } else if (currentStage.type === 'quiz') {
+        startQuizStage(currentStage.quizSlot);
+      }
+    });
+
+    document.getElementById('nextAfterQuizBtn').addEventListener('click', () => {
+      playSound('click');
+      completeStageSuccess(0);
+    });
+
+    document.getElementById('restartGameBtn').addEventListener('click', () => {
+      playSound('click');
+      initNewGameSession();
+      showScreen('start');
+    });
+
+    // 초기 화면 세팅
+    updateHUDAndEarth();
+  </script>
+</body>
+</html>
