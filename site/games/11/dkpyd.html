@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원자의 전자 배치 사이버-랩 (CHEM-LAB IDE v2.0)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for Sci-Fi / Lab Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    },
+                    colors: {
+                        labDark: '#070b14',
+                        labPanel: '#0f172a',
+                        labBorder: '#1e293b',
+                        neonCyan: '#06b6d4',
+                        neonEmerald: '#10b981',
+                        neonAmber: '#f59e0b',
+                        neonRose: '#f43f5e'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070b14;
+            color: #e2e8f0;
+            font-family: 'Noto Sans KR', sans-serif;
+            background-image: 
+                linear-gradient(to right, rgba(6, 182, 212, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
+            background-size: 28px 28px;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar for Terminal Feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4;
+        }
+
+        /* Glow Effects */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.35);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
+        }
+        .glow-amber {
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+        }
+
+        /* Element Card Hover & Selection */
+        .element-card {
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: grab;
+        }
+        .element-card:active {
+            cursor: grabbing;
+        }
+        .element-card.selected {
+            border-color: #f59e0b !important;
+            background-color: rgba(245, 158, 11, 0.2) !important;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.6);
+            transform: scale(1.06);
+        }
+
+        /* Periodic Table Drop Slot */
+        .pt-slot {
+            transition: all 0.15s ease;
+        }
+        .pt-slot.drag-over {
+            border-color: #06b6d4 !important;
+            background-color: rgba(6, 182, 212, 0.2) !important;
+            transform: scale(1.05);
+        }
+
+        /* Terminal Blinking Cursor */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .cursor-blink {
+            animation: blink 1s infinite;
+        }
+
+        /* Wrong Periodic Table Slot Shake & Red Pulse */
+        @keyframes errorShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            40% { transform: translateX(5px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+        .pt-slot-error {
+            border-color: #ef4444 !important;
+            background-color: rgba(127, 29, 29, 0.75) !important;
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.65), inset 0 0 10px rgba(239, 68, 68, 0.35);
+            animation: errorShake 0.45s ease-in-out;
+        }
+
+        /* Canvas Container */
+        #bohr-canvas {
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- ==================== GLOBAL SYSTEM NOTIFICATION TOAST ==================== -->
+    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-lg px-4"></div>
+
+    <!-- ==================== PAGE 1: PERIODIC TABLE (1~20) ==================== -->
+    <div id="page-1" class="flex-1 flex flex-col justify-between max-w-[1440px] w-full mx-auto p-3 sm:p-5 gap-4">
+        
+        <!-- Top Bar (타이머 왼쪽: 완성 / 중앙: 타이머 / 타이머 오른쪽: 시작) -->
+        <header class="bg-labPanel/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center gap-2.5">
+                <div class="flex gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                    <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                </div>
+                <span class="mono-num text-xs sm:text-sm text-cyan-400 font-bold tracking-wider">CHEM-LAB://STAGE_01_PERIODIC_TABLE</span>
+            </div>
+
+            <!-- Center Controls: [완성] - [타이머] - [시작] -->
+            <div class="flex items-center justify-center gap-3 sm:gap-5 mx-auto">
+                <button id="p1-complete-btn" onclick="completeStage1()" disabled
+                    class="px-4 sm:px-6 py-2 rounded-lg font-bold text-sm sm:text-base bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 opacity-50 cursor-not-allowed transition-all hover:bg-emerald-500 hover:text-slate-950">
+                    ✓ 완성
+                </button>
+
+                <div class="bg-slate-950 border border-cyan-500/50 rounded-xl px-5 py-2 flex items-center gap-2.5 glow-cyan">
+                    <span class="text-xs text-cyan-400 mono-num uppercase">TIMER</span>
+                    <span id="p1-timer" class="mono-num text-xl sm:text-2xl font-bold text-white tracking-widest">00:00</span>
+                </div>
+
+                <button id="p1-start-btn" onclick="startStage1()"
+                    class="px-4 sm:px-6 py-2 rounded-lg font-bold text-sm sm:text-base bg-cyan-500 text-slate-950 border border-cyan-300 glow-cyan transition-all hover:bg-cyan-400 active:scale-95">
+                    ▶ 시작
+                </button>
+            </div>
+
+            <div class="hidden lg:flex items-center gap-2 text-xs mono-num text-slate-400">
+                <span class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-amber-400">STATUS: <span id="p1-status-text">WAITING_START</span></span>
+            </div>
+        </header>
+
+        <!-- Terminal Guide Banner -->
+        <div class="bg-slate-900/90 border-l-4 border-cyan-400 rounded-r-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+            <div class="mono-num text-cyan-300">
+                <span class="text-emerald-400 font-bold">[SYSTEM_GUIDE]</span> 
+                상단의 <span class="text-cyan-400 font-bold underline">[시작]</span> 버튼을 누른 후, 좌·우측 벽의 원소 기호를 드래그하거나 클릭하여 중앙 주기율표(1~20번) 빈칸에 배치하세요!
+            </div>
+            <div class="mono-num text-slate-400 shrink-0">
+                배치 현황: <span id="p1-placed-count" class="text-amber-400 font-bold">0</span> / 20
+            </div>
+        </div>
+
+        <!-- Main Workspace: Left Wall (1~10) | Center Periodic Table (1~20) | Right Wall (11~20) -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            
+            <!-- Left Wall: Elements 1~10 -->
+            <section class="lg:col-span-2 bg-labPanel/90 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between shadow-lg">
+                <div>
+                    <div class="border-b border-slate-700 pb-2 mb-3 flex items-center justify-between">
+                        <h2 class="mono-num text-xs font-bold text-cyan-400">LEFT_RACK [1~10]</h2>
+                        <span class="text-[11px] text-slate-400">원소 기호</span>
+                    </div>
+                    <div id="left-element-bank" class="grid grid-cols-5 lg:grid-cols-2 gap-2">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+                <div class="mt-3 pt-2 border-t border-slate-800 text-[11px] text-slate-400 mono-num leading-relaxed">
+                    * 카드 클릭 후 빈칸 클릭 또는 드래그 앤 드롭 지원
+                </div>
+            </section>
+
+            <!-- Center: Periodic Table Grid (1~20) -->
+            <section class="lg:col-span-8 bg-labPanel/95 border border-cyan-500/30 rounded-xl p-3 sm:p-5 flex flex-col justify-center shadow-2xl relative overflow-x-auto">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <span class="mono-num text-xs text-slate-400">PERIODIC_TABLE_MATRIX // Z = 1 to 20 (1~4주기)</span>
+                    <button onclick="resetStage1Board()" id="p1-reset-btn" disabled class="text-xs mono-num text-rose-400 hover:text-rose-300 disabled:opacity-40 underline">
+                        [배치 초기화]
+                    </button>
+                </div>
+
+                <!-- 8-Column Main Group Periodic Table Layout -->
+                <div class="min-w-[540px] grid grid-cols-8 gap-2 sm:gap-2.5">
+                    <!-- Group Headers -->
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">1족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">2족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">13족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">14족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">15족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">16족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">17족</div>
+                    <div class="text-center mono-num text-[11px] text-slate-500 font-bold">18족</div>
+
+                    <!-- Period 1: Z=1 (Col 1), Z=2 (Col 8) -->
+                    <div id="pt-slot-1" data-z="1" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div class="col-span-6 flex items-center justify-center">
+                        <div class="px-3 py-1 rounded-full bg-slate-800/60 border border-slate-700/60 text-[11px] mono-num text-slate-400">
+                            1주기 (K 껍질)
+                        </div>
+                    </div>
+                    <div id="pt-slot-2" data-z="2" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+
+                    <!-- Period 2: Z=3..10 -->
+                    <div id="pt-slot-3" data-z="3" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-4" data-z="4" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-5" data-z="5" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-6" data-z="6" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-7" data-z="7" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-8" data-z="8" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-9" data-z="9" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-10" data-z="10" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+
+                    <!-- Period 3: Z=11..18 -->
+                    <div id="pt-slot-11" data-z="11" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-12" data-z="12" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-13" data-z="13" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-14" data-z="14" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-15" data-z="15" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-16" data-z="16" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-17" data-z="17" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-18" data-z="18" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+
+                    <!-- Period 4: Z=19, Z=20 -->
+                    <div id="pt-slot-19" data-z="19" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div id="pt-slot-20" data-z="20" class="pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer"></div>
+                    <div class="col-span-6 flex items-center justify-center">
+                        <div class="px-3 py-1 rounded-full bg-slate-800/60 border border-slate-700/60 text-[11px] mono-num text-slate-400">
+                            4주기 (N 껍질 시작: 19번 K, 20번 Ca)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 1 Feedback Box -->
+                <div id="p1-feedback-box" class="hidden mt-4 p-3 rounded-xl bg-slate-950 border border-emerald-500/40 text-xs sm:text-sm mono-num"></div>
+            </section>
+
+            <!-- Right Wall: Elements 11~20 -->
+            <section class="lg:col-span-2 bg-labPanel/90 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between shadow-lg">
+                <div>
+                    <div class="border-b border-slate-700 pb-2 mb-3 flex items-center justify-between">
+                        <h2 class="mono-num text-xs font-bold text-amber-400">RIGHT_RACK [11~20]</h2>
+                        <span class="text-[11px] text-slate-400">원소 기호</span>
+                    </div>
+                    <div id="right-element-bank" class="grid grid-cols-5 lg:grid-cols-2 gap-2">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+                <div class="mt-3 pt-2 border-t border-slate-800 text-[11px] text-slate-400 mono-num leading-relaxed">
+                    * 배치된 칸을 클릭하면 원소 회수 가능
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Center Navigation -->
+        <footer class="flex justify-center py-2">
+            <button id="p1-next-page-btn" onclick="goToStage2()"
+                class="px-8 py-3.5 rounded-xl font-bold text-base sm:text-lg bg-gradient-to-r from-cyan-600 to-emerald-600 text-white border border-cyan-300/50 shadow-lg hover:from-cyan-500 hover:to-emerald-500 active:scale-95 transition-all flex items-center gap-2">
+                <span>다음 페이지로 이동 (보어 모형 개념 안내)</span>
+                <span class="mono-num">→</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- ==================== BRIEFING PAGE: BOHR ATOM MODEL CONCEPT ==================== -->
+    <div id="page-briefing" class="hidden flex-1 flex flex-col justify-between max-w-[1280px] w-full mx-auto p-3 sm:p-6 gap-5">
+        
+        <!-- Briefing Top Header -->
+        <header class="bg-labPanel/90 backdrop-blur-md border border-cyan-500/40 rounded-xl p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-lg glow-cyan">
+            <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></span>
+                <span class="mono-num text-xs sm:text-sm text-cyan-400 font-bold tracking-wider">CHEM-LAB://BRIEFING_BOHR_MODEL</span>
+            </div>
+            <div class="mono-num text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-lg">
+                PRE-LAB CONCEPT GUIDE // 보어의 원자 모형 핵심 원리
+            </div>
+        </header>
+
+        <!-- Main Briefing Content -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            
+            <!-- Left 7 Columns: 3 Core Rules of Bohr's Atomic Model -->
+            <section class="lg:col-span-7 bg-labPanel/95 border border-slate-700/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-xl">
+                <div>
+                    <div class="border-b border-slate-700/80 pb-3 mb-4">
+                        <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+                            <span class="text-cyan-400">⚛️</span>
+                            <span>보어의 원자 모형(Bohr Model) 핵심 개념</span>
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                            2단계 실험실에 입장하기 전, 원자의 전자 배치를 조립하기 위한 3가지 핵심 규칙을 확인하세요!
+                        </p>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <!-- Concept 1 -->
+                        <div class="bg-slate-900/90 border-l-4 border-rose-500 rounded-r-xl p-4 shadow-md">
+                            <h2 class="text-sm sm:text-base font-bold text-rose-300 flex items-center gap-2 mb-1">
+                                <span class="mono-num px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs">RULE 01</span>
+                                <span>중심의 원자핵(+)과 총 전자 수</span>
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                원자의 정중앙에는 <strong class="text-rose-400">원자번호만큼의 양전하(+)</strong>를 띠는 원자핵이 위치합니다. 전기적으로 중성인 원자는 원자핵의 (+)전하량과 같은 수의 <strong class="text-amber-300">전자(e⁻)</strong>를 가집니다.
+                                <span class="block mt-1 mono-num text-xs text-cyan-300">👉 총 전자 수 = 원자번호 (예: 8번 산소 O → 전자 8개)</span>
+                            </p>
+                        </div>
+
+                        <!-- Concept 2 -->
+                        <div class="bg-slate-900/90 border-l-4 border-cyan-400 rounded-r-xl p-4 shadow-md">
+                            <h2 class="text-sm sm:text-base font-bold text-cyan-300 flex items-center gap-2 mb-1">
+                                <span class="mono-num px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-xs">RULE 02</span>
+                                <span>전자껍질 (K, L, M, N 껍질)</span>
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                전자는 원자핵 주위의 아무 곳에나 떠다니지 않고, 특정한 에너지를 가진 동심원 궤도인 <strong class="text-cyan-300">전자껍질</strong> 위에서만 운동합니다. 안쪽부터 차례대로 <strong class="text-white mono-num">K(1번째) → L(2번째) → M(3번째) → N(4번째)</strong> 껍질이라 부릅니다.
+                                <span class="block mt-1 mono-num text-xs text-emerald-300">👉 주기율표의 '주기' 번호 = 필요한 전자껍질 수!</span>
+                            </p>
+                        </div>
+
+                        <!-- Concept 3 -->
+                        <div class="bg-slate-900/90 border-l-4 border-emerald-400 rounded-r-xl p-4 shadow-md">
+                            <h2 class="text-sm sm:text-base font-bold text-emerald-300 flex items-center gap-2 mb-1">
+                                <span class="mono-num px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs">RULE 03</span>
+                                <span>안쪽 껍질부터 채우기 & 최대 수용 전자 수</span>
+                            </h2>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                전자는 에너지가 낮은 <strong class="text-emerald-300">가장 안쪽(K) 껍질부터 순서대로</strong> 가득 채운 뒤 다음 바깥 껍질로 넘어갑니다. (원자번호 1~20번 기준 각 껍질의 최대 전자 수)
+                            </p>
+                            <div class="grid grid-cols-4 gap-2 mt-2.5 mono-num text-center text-xs">
+                                <div class="bg-slate-950 border border-cyan-500/40 rounded-lg p-2">
+                                    <div class="text-slate-400">K (1껍질)</div>
+                                    <div class="text-cyan-300 font-bold text-sm mt-0.5">최대 2개</div>
+                                </div>
+                                <div class="bg-slate-950 border border-cyan-500/40 rounded-lg p-2">
+                                    <div class="text-slate-400">L (2껍질)</div>
+                                    <div class="text-cyan-300 font-bold text-sm mt-0.5">최대 8개</div>
+                                </div>
+                                <div class="bg-slate-950 border border-cyan-500/40 rounded-lg p-2">
+                                    <div class="text-slate-400">M (3껍질)</div>
+                                    <div class="text-cyan-300 font-bold text-sm mt-0.5">최대 8개</div>
+                                </div>
+                                <div class="bg-slate-950 border border-amber-500/40 rounded-lg p-2">
+                                    <div class="text-slate-400">N (4껍질)</div>
+                                    <div class="text-amber-300 font-bold text-sm mt-0.5">1~2개 (K,Ca)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-cyan-950/30 border border-cyan-500/30 rounded-xl p-3 text-xs text-cyan-200 flex items-center justify-between gap-2">
+                    <span>💡 <strong>조작 방법 요약:</strong> 왼쪽 제어판에서 [껍질 수]와 [전자 수]를 입력해 생성한 뒤, 노란색 전자를 드래그하여 껍질 선 위에 올려놓으세요!</span>
+                </div>
+            </section>
+
+            <!-- Right 5 Columns: Visual Example Diagram (Oxygen Z=8) -->
+            <section class="lg:col-span-5 bg-slate-950 border border-cyan-500/40 rounded-2xl p-5 flex flex-col justify-between items-center shadow-2xl relative">
+                <div class="w-full flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <span class="mono-num text-xs font-bold text-amber-400">EXAMPLE_VISUAL // 조립 예시</span>
+                    <span class="mono-num text-xs px-2.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">8번 산소 (O)</span>
+                </div>
+
+                <!-- SVG Bohr Model Diagram for Oxygen (Z=8: K=2, L=6) -->
+                <div class="my-3 flex flex-col items-center justify-center w-full">
+                    <svg viewBox="0 0 300 300" class="w-full max-w-[270px] h-auto drop-shadow-[0_0_15px_rgba(6,182,212,0.25)]">
+                        <!-- L Shell (n=2, radius 112) -->
+                        <circle cx="150" cy="150" r="112" fill="none" stroke="#06b6d4" stroke-width="2.2" stroke-dasharray="5 3" opacity="0.85" />
+                        <text x="150" y="30" fill="#22d3ee" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">L 껍질 (n=2) : 6개</text>
+
+                        <!-- K Shell (n=1, radius 64) -->
+                        <circle cx="150" cy="150" r="64" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+                        <text x="150" y="78" fill="#7dd3fc" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">K 껍질 (n=1) : 2개</text>
+
+                        <!-- Central Nucleus (+8 O) -->
+                        <defs>
+                            <radialGradient id="nucGrad" cx="35%" cy="35%" r="65%">
+                                <stop offset="0%" stop-color="#fb7185" />
+                                <stop offset="70%" stop-color="#e11d48" />
+                                <stop offset="100%" stop-color="#881337" />
+                            </radialGradient>
+                        </defs>
+                        <circle cx="150" cy="150" r="26" fill="url(#nucGrad)" stroke="#fda4af" stroke-width="2" />
+                        <text x="150" y="146" fill="#ffffff" font-size="12" font-family="monospace" font-weight="bold" text-anchor="middle">+8</text>
+                        <text x="150" y="161" fill="#ffe4e6" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">O</text>
+
+                        <!-- K Shell Electrons (2 electrons: top & bottom) -->
+                        <g transform="translate(150, 86)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(150, 214)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+
+                        <!-- L Shell Electrons (6 electrons distributed around r=112) -->
+                        <g transform="translate(150, 38)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(247, 94)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(247, 206)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(150, 262)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(53, 206)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                        <g transform="translate(53, 94)">
+                            <circle r="9" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+                            <text y="3" fill="#070b14" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">e⁻</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Step-by-step Walkthrough for Oxygen -->
+                <div class="w-full bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 text-xs space-y-1.5 mono-num">
+                    <div class="text-emerald-400 font-bold">[산소(O, 원자번호 8번) 조립 순서]</div>
+                    <div class="text-slate-300">1. 원자번호가 8번(2주기)이므로 <span class="text-cyan-300 font-bold">전자껍질 2개</span> 생성</div>
+                    <div class="text-slate-300">2. 중성 원자이므로 <span class="text-amber-300 font-bold">총 전자 8개</span> 생성</div>
+                    <div class="text-slate-300">3. 안쪽 <span class="text-cyan-300">K 껍질에 2개</span>를 먼저 채우고, 남은 <span class="text-cyan-300">6개를 바깥 L 껍질</span>에 배치!</div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Action Bar -->
+        <footer class="flex flex-col sm:flex-row items-center justify-center gap-3 py-2">
+            <button id="briefing-start-lab-btn" onclick="enterStage2FromBriefing()"
+                class="px-8 py-4 rounded-xl font-bold text-base sm:text-lg bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 text-slate-950 border border-emerald-200 glow-emerald shadow-xl hover:brightness-110 active:scale-95 transition-all flex items-center gap-2.5">
+                <span id="briefing-btn-label">실험실 입장: 보어의 원자 모형 제작 시작 (랜덤 5문항)</span>
+                <span class="mono-num font-black">→</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- ==================== PAGE 2: BOHR ATOM ELECTRON CONFIGURATION (RANDOM 5 STEPS) ==================== -->
+    <div id="page-2" class="hidden flex-1 flex flex-col justify-between max-w-[1440px] w-full mx-auto p-3 sm:p-5 gap-3">
+        
+        <!-- Top Bar: Timer & Final Scoreboard on Left/Center, [시작] & [종료] on Right -->
+        <header class="bg-labPanel/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="mono-num text-xs sm:text-sm text-emerald-400 font-bold">CHEM-LAB://STAGE_02_BOHR_MODEL</span>
+                <span id="p2-progress-badge" class="ml-2 px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 mono-num text-xs font-bold">
+                    원소 1 / 5
+                </span>
+                <button onclick="openBriefingReview()"
+                    class="ml-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 text-xs font-bold transition-all active:scale-95">
+                    📖 개념 다시보기
+                </button>
+            </div>
+
+            <!-- Timer & Scoreboard + Start/End Buttons on Right -->
+            <div class="flex flex-wrap items-center gap-3 sm:gap-4 ml-auto">
+                <!-- Timer Display -->
+                <div class="bg-slate-950 border border-cyan-500/50 rounded-xl px-4 py-1.5 flex items-center gap-2 glow-cyan">
+                    <span class="text-[11px] text-cyan-400 mono-num">TIME</span>
+                    <span id="p2-timer" class="mono-num text-lg sm:text-xl font-bold text-white">00:00</span>
+                </div>
+
+                <!-- Scoreboard Display -->
+                <div class="bg-slate-950 border border-emerald-500/50 rounded-xl px-4 py-1.5 flex items-center gap-2 glow-emerald">
+                    <span class="text-[11px] text-emerald-400 mono-num">SCORE_BOARD</span>
+                    <span id="p2-scoreboard" class="mono-num text-lg sm:text-xl font-bold text-emerald-400">5 / ?</span>
+                </div>
+
+                <!-- Start & End Buttons -->
+                <div class="flex items-center gap-2">
+                    <button id="p2-start-btn" onclick="startStage2Timer()"
+                        class="px-4 py-2 rounded-lg font-bold text-sm bg-cyan-500 text-slate-950 border border-cyan-300 glow-cyan hover:bg-cyan-400 active:scale-95 transition-all">
+                        ▶ 시작
+                    </button>
+                    <button id="p2-end-btn" onclick="finishStage2Game()"
+                        class="px-4 py-2 rounded-lg font-bold text-sm bg-rose-600 text-white border border-rose-400 hover:bg-rose-500 active:scale-95 transition-all">
+                        ■ 종료
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Current Target Element Info Bar -->
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <span class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 mono-num text-xs font-bold">
+                    STEP <span id="p2-step-num">1</span> / <span id="p2-step-total">5</span>
+                </span>
+                <p class="text-sm sm:text-base font-bold text-white">
+                    <span id="p2-mode-prefix">1단계에서</span> <span id="p2-slot-index-text" class="text-cyan-400 mono-num">1번</span> 자리에 배치한 원소: 
+                    <span id="p2-target-symbol" class="text-xl text-amber-400 mono-num underline ml-1">H</span>
+                    <span id="p2-target-name" class="text-xs text-slate-400 ml-1">(수소)</span>
+                </p>
+            </div>
+            <div class="mono-num text-xs text-slate-400">
+                * 먼저 <span class="text-cyan-400 font-bold">[시작]</span>을 누른 뒤 전자껍질과 전자를 생성·배치하세요!
+            </div>
+        </div>
+
+        <!-- Main Bohr Lab Workspace: Left Control Wall + Center Bohr Atom Canvas -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            
+            <!-- Left Wall: Shell & Electron Generator Controls -->
+            <aside class="lg:col-span-4 bg-labPanel/95 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between gap-4 shadow-xl">
+                <div class="space-y-4">
+                    <div class="border-b border-slate-700 pb-2 flex items-center justify-between">
+                        <h2 class="mono-num text-sm font-bold text-cyan-400">PARTICLE_GENERATOR // 제어판</h2>
+                        <button onclick="resetCurrentBohrAtom()" class="text-xs mono-num text-rose-400 hover:text-rose-300 underline">
+                            [현재 원자 초기화]
+                        </button>
+                    </div>
+
+                    <!-- 1. Electron Shell Input & Spawn -->
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label for="shell-count-input" class="text-sm font-bold text-cyan-300 flex items-center gap-1.5">
+                                <span>① 필요한 전자껍질 수</span>
+                            </label>
+                            <span class="mono-num text-[11px] text-slate-400">(1 ~ 4개)</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="shell-count-input" type="number" min="0" max="5" value="1"
+                                class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 mono-num text-white font-bold focus:outline-none focus:border-cyan-400">
+                            <button onclick="generateShellsFromInput()"
+                                class="shrink-0 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm transition-all active:scale-95">
+                                껍질 생성
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] text-slate-400">생성된 껍질: <strong id="current-shell-count" class="text-cyan-400 mono-num">0</strong>개 (원자핵 중심 고정)</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Electron Count Input & Spawn -->
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label for="electron-count-input" class="text-sm font-bold text-amber-300 flex items-center gap-1.5">
+                                <span>② 필요한 전자(e⁻) 수</span>
+                            </label>
+                            <span class="mono-num text-[11px] text-slate-400">(1 ~ 25개)</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="electron-count-input" type="number" min="0" max="25" value="1"
+                                class="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 mono-num text-white font-bold focus:outline-none focus:border-amber-400">
+                            <button onclick="generateElectronsFromInput()"
+                                class="shrink-0 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition-all active:scale-95">
+                                전자 생성
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            * 입력한 수만큼 왼쪽 대기실에 전자가 생성됩니다. 각 전자를 마우스/터치로 드래그하여 원하는 <strong class="text-cyan-300">전자껍질 위</strong>로 이동시켜 배치하세요!
+                        </p>
+                    </div>
+
+                    <!-- Real-time Shell Telemetry (Terminal Output) -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs space-y-1.5">
+                        <div class="text-slate-400 flex items-center justify-between border-b border-slate-800 pb-1">
+                            <span>SHELL_TELEMETRY (실시간 감지)</span>
+                            <span class="text-emerald-400">LIVE</span>
+                        </div>
+                        <div id="telemetry-readout" class="text-slate-300 space-y-1 pt-1">
+                            <div>- 생성된 전자껍질: <span class="text-cyan-400">0개</span></div>
+                            <div>- 총 생성된 전자: <span class="text-amber-400">0개</span></div>
+                            <div>- 껍질 위 배치된 전자: <span class="text-emerald-400">0개</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Lab Tip -->
+                <div class="bg-cyan-950/30 border border-cyan-500/20 rounded-lg p-2.5 text-[11px] text-cyan-200/80 leading-relaxed">
+                    💡 <strong>실험 팁 (마우스 & 터치 지원):</strong> 생성된 전자껍질은 원자핵을 중심으로 단단히 고정됩니다. 왼쪽의 노란색 전자(e⁻)를 손가락이나 마우스로 드래그하여 원하는 껍질 선 위에 올려놓으면 자석처럼 깔끔하게 배치됩니다.
+                </div>
+            </aside>
+
+            <!-- Center Workspace: Bohr Atom Interactive Canvas -->
+            <section class="lg:col-span-8 bg-slate-950 border border-cyan-500/40 rounded-xl relative flex flex-col overflow-hidden shadow-2xl min-h-[430px] sm:min-h-[500px]">
+                <!-- Canvas Header Overlay -->
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+                    <div class="bg-slate-900/85 backdrop-blur border border-slate-700 px-3 py-1 rounded-lg mono-num text-xs text-slate-300">
+                        <span class="text-amber-400 font-bold">◀ 전자 대기 구역</span> | <span class="text-cyan-400 font-bold">보어의 원자 모형 조립 구역 ▶</span>
+                    </div>
+                    <div class="bg-slate-900/85 backdrop-blur border border-slate-700 px-3 py-1 rounded-lg mono-num text-xs text-emerald-400">
+                        NUCLEUS: <span id="canvas-nucleus-label">+1 H</span>
+                    </div>
+                </div>
+
+                <!-- Interactive HTML5 Canvas -->
+                <div id="canvas-wrapper" class="flex-1 w-full h-full relative">
+                    <canvas id="bohr-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation: Next Page Button -->
+        <footer class="flex items-center justify-between gap-4 py-1">
+            <div class="mono-num text-xs text-slate-400 hidden sm:block">
+                * 완성 후 [다음 페이지로 이동]을 누르면 현재 원자의 배치가 저장되고 다음 원소로 넘어갑니다.
+            </div>
+            <button id="p2-next-btn" onclick="goToNextBohrElement()"
+                class="mx-auto sm:mx-0 sm:ml-auto px-8 py-3.5 rounded-xl font-bold text-base sm:text-lg bg-gradient-to-r from-cyan-600 to-emerald-600 text-white border border-cyan-300/50 shadow-lg hover:from-cyan-500 hover:to-emerald-500 active:scale-95 transition-all flex items-center gap-2">
+                <span id="p2-next-btn-text">다음 페이지로 이동 (2 / 5)</span>
+                <span class="mono-num">→</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- ==================== PAGE 3: FINAL SCORE & DETAILED ERROR ANALYSIS ==================== -->
+    <div id="page-3" class="hidden flex-1 flex flex-col max-w-[1300px] w-full mx-auto p-4 sm:p-6 gap-6">
+        
+        <!-- Result Header Card -->
+        <div class="bg-labPanel border-2 border-emerald-500/50 rounded-2xl p-6 sm:p-8 text-center shadow-2xl relative overflow-hidden">
+            <div class="mono-num text-xs text-cyan-400 tracking-widest uppercase mb-2">
+                CHEM-LAB://FINAL_EVALUATION_REPORT
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-white mb-4">
+                원자의 전자 배치 실험 결과 보고서
+            </h1>
+
+            <!-- Big Green Score Display: 5 / 맞은개수 -->
+            <div class="inline-flex flex-col items-center bg-slate-950 border-2 border-emerald-400/70 rounded-2xl px-8 py-5 glow-emerald my-2">
+                <span id="final-score-subtitle" class="text-xs mono-num text-emerald-300 mb-1">최종 정답 개수 (랜덤 5문항 중 맞힌 개수)</span>
+                <div id="final-green-score" class="mono-num text-5xl sm:text-6xl font-black text-emerald-400 tracking-tight">
+                    5 / 0
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-sm mono-num text-slate-300">
+                    <span>획득 점수: <strong id="final-points-text" class="text-emerald-400">+0점</strong></span>
+                    <span>|</span>
+                    <span>2단계 총 소요 시간: <strong id="final-time-text" class="text-cyan-400">00:00</strong></span>
+                </div>
+            </div>
+
+            <p id="final-summary-comment" class="mt-4 text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
+                수고하셨습니다! 아래에서 무작위로 출제된 5개 원소별 전자 배치 결과와 틀린 원인을 확인해 보세요.
+            </p>
+        </div>
+
+        <!-- Mini Periodic Table Error Map (1단계 주기율표 정오표 시각화) -->
+        <div class="bg-labPanel/95 border border-slate-700/80 rounded-2xl p-4 sm:p-6 shadow-xl overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-slate-700/80 pb-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <span class="text-cyan-400 mono-num">[PERIODIC_TABLE_DIAGNOSIS]</span>
+                        <span>1단계 주기율표 배치 정오표 한눈에 보기</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        틀리게 배치된 칸은 <span class="text-rose-400 font-bold">빨간색 경고 카드</span>로 표시되며, 2단계에 무작위 출제된 원소는 <span class="text-amber-300 font-bold">★출제</span>로 표시됩니다.
+                    </p>
+                </div>
+                <div id="mini-pt-summary-badge" class="mono-num text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+                    주기율표 정확도: 0 / 20
+                </div>
+            </div>
+
+            <!-- 8-Column Mini Periodic Table Grid -->
+            <div id="final-mini-pt-grid" class="min-w-[560px] grid grid-cols-8 gap-2">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+
+        <!-- Filter Tabs & Retry Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <button onclick="filterResults('all')" id="filter-all-btn" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950">
+                    전체 보기 (5)
+                </button>
+                <button onclick="filterResults('wrong')" id="filter-wrong-btn" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 text-rose-400 border border-rose-500/40 hover:bg-slate-700">
+                    틀린 원소만 보기
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button id="retry-wrong-btn" onclick="retryWrongQuestionsOnly()"
+                    class="hidden px-5 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-white border border-amber-300/60 shadow-lg transition-all active:scale-95">
+                    🎯 틀린 문제만 다시 풀기 (<span id="retry-wrong-count">0</span>문제)
+                </button>
+                <button onclick="restartWholeGame()"
+                    class="px-5 py-2.5 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg transition-all active:scale-95">
+                    ↻ 처음부터 다시 도전하기
+                </button>
+            </div>
+        </div>
+
+        <!-- Detailed Random Questions Analysis List -->
+        <div id="results-detail-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10">
+            <!-- Populated via JS -->
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. SCIENTIFIC DATA: ELEMENTS 1 TO 20 (원자번호, 기호, 이름, 전자배치)
+           ========================================================================== */
+        const ELEMENTS_DATA = [
+            { z: 1,  symbol: 'H',  name: '수소',     shells: [1] },
+            { z: 2,  symbol: 'He', name: '헬륨',     shells: [2] },
+            { z: 3,  symbol: 'Li', name: '리튬',     shells: [2, 1] },
+            { z: 4,  symbol: 'Be', name: '베릴륨',   shells: [2, 2] },
+            { z: 5,  symbol: 'B',  name: '붕소',     shells: [2, 3] },
+            { z: 6,  symbol: 'C',  name: '탄소',     shells: [2, 4] },
+            { z: 7,  symbol: 'N',  name: '질소',     shells: [2, 5] },
+            { z: 8,  symbol: 'O',  name: '산소',     shells: [2, 6] },
+            { z: 9,  symbol: 'F',  name: '플루오린', shells: [2, 7] },
+            { z: 10, symbol: 'Ne', name: '네온',     shells: [2, 8] },
+            { z: 11, symbol: 'Na', name: '나트륨',   shells: [2, 8, 1] },
+            { z: 12, symbol: 'Mg', name: '마그네슘', shells: [2, 8, 2] },
+            { z: 13, symbol: 'Al', name: '알루미늄', shells: [2, 8, 3] },
+            { z: 14, symbol: 'Si', name: '규소',     shells: [2, 8, 4] },
+            { z: 15, symbol: 'P',  name: '인',       shells: [2, 8, 5] },
+            { z: 16, symbol: 'S',  name: '황',       shells: [2, 8, 6] },
+            { z: 17, symbol: 'Cl', name: '염소',     shells: [2, 8, 7] },
+            { z: 18, symbol: 'Ar', name: '아르곤',   shells: [2, 8, 8] },
+            { z: 19, symbol: 'K',  name: '칼륨',     shells: [2, 8, 8, 1] },
+            { z: 20, symbol: 'Ca', name: '칼슘',     shells: [2, 8, 8, 2] }
+        ];
+
+        const STAGE2_QUESTION_COUNT = 5; // 보어 원자 모형 출제 문항 수 (1~20번 중 랜덤 5개)
+        const SHELL_NAMES = ['K(1번째)', 'L(2번째)', 'M(3번째)', 'N(4번째)', 'O(5번째)'];
+
+        /* ==========================================================================
+           2. SOUND EFFECTS (Tone.js Synthesizer - No external audio files)
+           ========================================================================== */
+        let synth = null;
+        function playLabSound(type) {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -12;
+                }
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (type === 'click') synth.triggerAttackRelease('C5', '32n');
+                else if (type === 'place') synth.triggerAttackRelease('E5', '16n');
+                else if (type === 'spawn') synth.triggerAttackRelease(['G4', 'C5'], '16n');
+                else if (type === 'success') synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+                else if (type === 'error') synth.triggerAttackRelease(['A3', 'Eb3'], '8n');
+            } catch (e) {
+                // Ignore audio context restrictions if not interacted yet
+            }
+        }
+
+        /* ==========================================================================
+           3. CUSTOM TOAST MESSAGE BOX (No alert/confirm allowed)
+           ========================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900/95 border-cyan-400 text-cyan-200',
+                success: 'bg-emerald-950/95 border-emerald-400 text-emerald-200',
+                warn: 'bg-amber-950/95 border-amber-400 text-amber-200',
+                error: 'bg-rose-950/95 border-rose-400 text-rose-200'
+            };
+            toast.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium backdrop-blur-md transition-all duration-300 transform translate-y-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function formatTime(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const secs = (totalSeconds % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        /* ==========================================================================
+           4. STAGE 1 STATE & LOGIC: PERIODIC TABLE (1~20)
+           ========================================================================== */
+        let stage1State = {
+            started: false,
+            completed: false,
+            seconds: 0,
+            timerInterval: null,
+            selectedSymbol: null,
+            // Map slot Z (1..20) -> placed element symbol (e.g., 'H')
+            placements: {}
+        };
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function initStage1UI() {
+            const leftBank = document.getElementById('left-element-bank');
+            const rightBank = document.getElementById('right-element-bank');
+            leftBank.innerHTML = '';
+            rightBank.innerHTML = '';
+
+            // Left wall: 1~10 shuffled
+            const leftElements = shuffleArray(ELEMENTS_DATA.slice(0, 10));
+            // Right wall: 11~20 shuffled
+            const rightElements = shuffleArray(ELEMENTS_DATA.slice(10, 20));
+
+            leftElements.forEach(el => leftBank.appendChild(createElementCard(el, 'cyan')));
+            rightElements.forEach(el => rightBank.appendChild(createElementCard(el, 'amber')));
+
+            // Setup 20 Periodic Table Slots
+            for (let z = 1; z <= 20; z++) {
+                const slot = document.getElementById(`pt-slot-${z}`);
+                renderSlotContent(slot, z);
+
+                // Click to place selected card or remove placed card
+                slot.onclick = () => handleSlotClick(z);
+
+                // Drag & Drop handlers
+                slot.ondragover = (e) => {
+                    e.preventDefault();
+                    if (stage1State.started && !stage1State.completed) {
+                        slot.classList.add('drag-over');
+                    }
+                };
+                slot.ondragleave = () => slot.classList.remove('drag-over');
+                slot.ondrop = (e) => {
+                    e.preventDefault();
+                    slot.classList.remove('drag-over');
+                    if (!stage1State.started) {
+                        showToast('먼저 상단의 [시작] 버튼을 눌러주세요!', 'warn');
+                        return;
+                    }
+                    if (stage1State.completed) return;
+                    const sym = e.dataTransfer.getData('text/plain');
+                    if (sym) placeSymbolInSlot(z, sym);
+                };
+            }
+        }
+
+        function createElementCard(el, theme) {
+            const btn = document.createElement('button');
+            btn.id = `bank-card-${el.symbol}`;
+            btn.draggable = true;
+            const borderCol = theme === 'cyan' ? 'border-cyan-500/40 hover:border-cyan-400' : 'border-amber-500/40 hover:border-amber-400';
+            btn.className = `element-card bg-slate-900 ${borderCol} border-2 rounded-xl py-2.5 px-2 flex flex-col items-center justify-center shadow-md`;
+            btn.innerHTML = `
+                <span class="mono-num text-base sm:text-lg font-black text-white">${el.symbol}</span>
+            `;
+
+            btn.onclick = () => {
+                if (!stage1State.started) {
+                    showToast('먼저 상단의 [시작] 버튼을 눌러 게임을 시작하세요!', 'warn');
+                    return;
+                }
+                if (stage1State.completed) return;
+                playLabSound('click');
+                selectBankCard(el.symbol);
+            };
+
+            btn.ondragstart = (e) => {
+                if (!stage1State.started || stage1State.completed) {
+                    e.preventDefault();
+                    showToast('먼저 [시작] 버튼을 눌러주세요!', 'warn');
+                    return;
+                }
+                selectBankCard(el.symbol);
+                e.dataTransfer.setData('text/plain', el.symbol);
+            };
+
+            return btn;
+        }
+
+        function selectBankCard(symbol) {
+            document.querySelectorAll('.element-card').forEach(c => c.classList.remove('selected'));
+            if (stage1State.selectedSymbol === symbol) {
+                stage1State.selectedSymbol = null;
+                return;
+            }
+            stage1State.selectedSymbol = symbol;
+            const card = document.getElementById(`bank-card-${symbol}`);
+            if (card) card.classList.add('selected');
+        }
+
+        function placeSymbolInSlot(z, symbol) {
+            // If symbol was already placed elsewhere, remove it from old slot
+            for (const key in stage1State.placements) {
+                if (stage1State.placements[key] === symbol) {
+                    delete stage1State.placements[key];
+                    renderSlotContent(document.getElementById(`pt-slot-${key}`), Number(key));
+                }
+            }
+            // If slot z already had another symbol, return that old symbol to bank
+            if (stage1State.placements[z]) {
+                const oldSym = stage1State.placements[z];
+                setBankCardUsed(oldSym, false);
+            }
+
+            stage1State.placements[z] = symbol;
+            setBankCardUsed(symbol, true);
+            stage1State.selectedSymbol = null;
+            document.querySelectorAll('.element-card').forEach(c => c.classList.remove('selected'));
+
+            renderSlotContent(document.getElementById(`pt-slot-${z}`), z);
+            updateStage1Count();
+            playLabSound('place');
+        }
+
+        function handleSlotClick(z) {
+            if (!stage1State.started) {
+                showToast('먼저 상단의 [시작] 버튼을 눌러주세요!', 'warn');
+                return;
+            }
+            if (stage1State.completed) return;
+
+            if (stage1State.selectedSymbol) {
+                placeSymbolInSlot(z, stage1State.selectedSymbol);
+            } else if (stage1State.placements[z]) {
+                // Return placed symbol back to bank
+                const sym = stage1State.placements[z];
+                delete stage1State.placements[z];
+                setBankCardUsed(sym, false);
+                renderSlotContent(document.getElementById(`pt-slot-${z}`), z);
+                updateStage1Count();
+                playLabSound('click');
+            }
+        }
+
+        function setBankCardUsed(symbol, used) {
+            const card = document.getElementById(`bank-card-${symbol}`);
+            if (!card) return;
+            if (used) {
+                card.classList.add('opacity-25', 'pointer-events-none', 'scale-95');
+            } else {
+                card.classList.remove('opacity-25', 'pointer-events-none', 'scale-95');
+            }
+        }
+
+        function renderSlotContent(slotEl, z) {
+            const sym = stage1State.placements[z];
+            if (!sym) {
+                slotEl.className = 'pt-slot h-16 sm:h-20 rounded-xl border-2 border-dashed border-slate-600 bg-slate-900/80 flex flex-col items-center justify-center relative cursor-pointer hover:border-cyan-500/60';
+                slotEl.innerHTML = `
+                    <span class="absolute top-1 left-2 mono-num text-[11px] text-slate-500 font-bold">${z}</span>
+                    <span class="mono-num text-xs text-slate-600">EMPTY</span>
+                `;
+            } else {
+                slotEl.className = 'pt-slot h-16 sm:h-20 rounded-xl border-2 border-cyan-400 bg-cyan-950/50 flex flex-col items-center justify-center relative cursor-pointer shadow-md';
+                slotEl.innerHTML = `
+                    <span class="absolute top-1 left-2 mono-num text-[11px] text-cyan-300 font-bold">${z}</span>
+                    <span class="mono-num text-lg sm:text-xl font-black text-white">${sym}</span>
+                `;
+            }
+        }
+
+        function updateStage1Count() {
+            const count = Object.keys(stage1State.placements).length;
+            document.getElementById('p1-placed-count').textContent = count;
+        }
+
+        function startStage1() {
+            if (stage1State.started) return;
+            stage1State.started = true;
+            playLabSound('spawn');
+
+            const startBtn = document.getElementById('p1-start-btn');
+            startBtn.disabled = true;
+            startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const compBtn = document.getElementById('p1-complete-btn');
+            compBtn.disabled = false;
+            compBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-emerald-600/30', 'text-emerald-300');
+            compBtn.classList.add('bg-emerald-500', 'text-slate-950', 'glow-emerald');
+
+            document.getElementById('p1-reset-btn').disabled = false;
+            document.getElementById('p1-status-text').textContent = 'RUNNING...';
+            document.getElementById('p1-status-text').className = 'text-emerald-400 font-bold';
+
+            stage1State.timerInterval = setInterval(() => {
+                stage1State.seconds++;
+                document.getElementById('p1-timer').textContent = formatTime(stage1State.seconds);
+            }, 1000);
+
+            showToast('1단계 주기율표 배치가 시작되었습니다! 1~20번 원소를 배치하세요.', 'success');
+        }
+
+        function resetStage1Board() {
+            if (!stage1State.started || stage1State.completed) return;
+            stage1State.placements = {};
+            stage1State.selectedSymbol = null;
+            ELEMENTS_DATA.forEach(el => setBankCardUsed(el.symbol, false));
+            for (let z = 1; z <= 20; z++) {
+                renderSlotContent(document.getElementById(`pt-slot-${z}`), z);
+            }
+            updateStage1Count();
+            playLabSound('click');
+        }
+
+        function completeStage1() {
+            if (!stage1State.started || stage1State.completed) return;
+            const placedCount = Object.keys(stage1State.placements).length;
+            if (placedCount < 20) {
+                // Highlight empty slots in red temporarily so player sees where is missing
+                for (let z = 1; z <= 20; z++) {
+                    const slot = document.getElementById(`pt-slot-${z}`);
+                    slot.classList.remove('pt-slot-error');
+                    if (!stage1State.placements[z]) {
+                        void slot.offsetWidth; // trigger reflow for shake animation
+                        slot.classList.add('pt-slot-error');
+                        slot.innerHTML = `
+                            <span class="absolute top-1 left-2 mono-num text-[11px] text-rose-300 font-bold">${z}</span>
+                            <span class="mono-num text-[11px] font-bold text-rose-300">미배치!</span>
+                        `;
+                    }
+                }
+                playLabSound('error');
+                showToast(`빨간색으로 표시된 ${20 - placedCount}개의 빈칸이 남아있습니다! 20칸을 모두 채운 후 [완성]을 눌러주세요.`, 'error');
+                return;
+            }
+
+            stage1State.completed = true;
+            clearInterval(stage1State.timerInterval);
+
+            const compBtn = document.getElementById('p1-complete-btn');
+            compBtn.disabled = true;
+            compBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            document.getElementById('p1-reset-btn').disabled = true;
+            document.getElementById('p1-status-text').textContent = 'COMPLETED';
+
+            // Highlight correct (green) and incorrect (vivid red + shake + answer badge) visually on the table
+            let correctCount = 0;
+            let wrongSlotsInfo = [];
+
+            for (let z = 1; z <= 20; z++) {
+                const slot = document.getElementById(`pt-slot-${z}`);
+                const placedSym = stage1State.placements[z];
+                const trueEl = ELEMENTS_DATA[z - 1];
+                slot.classList.remove('pt-slot-error');
+
+                if (placedSym === trueEl.symbol) {
+                    correctCount++;
+                    slot.className = 'pt-slot h-16 sm:h-20 rounded-xl border-2 border-emerald-400 bg-emerald-950/70 flex flex-col items-center justify-center relative shadow-md';
+                    slot.innerHTML = `
+                        <span class="absolute top-1 left-2 mono-num text-[11px] text-emerald-300 font-bold">${z}</span>
+                        <span class="absolute top-1 right-1.5 mono-num text-[10px] text-emerald-400 font-bold">✓</span>
+                        <span class="mono-num text-lg sm:text-xl font-black text-emerald-200">${placedSym}</span>
+                    `;
+                } else {
+                    wrongSlotsInfo.push(`${z}번 칸(입력:${placedSym || '없음'} → 정답:${trueEl.symbol})`);
+                    slot.className = 'pt-slot pt-slot-error h-16 sm:h-20 rounded-xl border-2 border-red-500 bg-red-950/80 flex flex-col items-center justify-center relative shadow-lg';
+                    slot.innerHTML = `
+                        <span class="absolute top-1 left-2 mono-num text-[11px] text-red-300 font-bold">${z}</span>
+                        <span class="absolute top-1 right-1.5 mono-num text-[10px] text-red-400 font-black">✕</span>
+                        <span class="mono-num text-base sm:text-lg font-black text-red-200 line-through decoration-red-400">${placedSym || '빈칸'}</span>
+                        <span class="mono-num text-[10px] font-bold text-amber-300 bg-red-900/90 px-1.5 rounded mt-0.5">정답:${trueEl.symbol}</span>
+                    `;
+                }
+            }
+
+            if (correctCount === 20) {
+                playLabSound('success');
+            } else {
+                playLabSound('error');
+            }
+
+            const fbBox = document.getElementById('p1-feedback-box');
+            fbBox.classList.remove('hidden');
+            if (wrongSlotsInfo.length > 0) {
+                fbBox.className = 'mt-4 p-3.5 rounded-xl bg-red-950/60 border-2 border-red-500/70 text-xs sm:text-sm mono-num space-y-1.5';
+                fbBox.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-red-300 font-bold">[주기율표 오답 감지] 소요 시간: ${formatTime(stage1State.seconds)} | 정확한 자리 배치: ${correctCount} / 20개</span>
+                        <span class="text-amber-300 font-bold">빨간색으로 표시된 칸이 틀린 위치입니다!</span>
+                    </div>
+                    <div class="text-xs text-red-200 leading-relaxed">
+                        • 틀린 위치 상세: <span class="text-white font-semibold">${wrongSlotsInfo.join(', ')}</span>
+                    </div>
+                    <div class="text-xs text-cyan-300 pt-0.5">
+                        * 아래의 [다음 페이지로 이동] 버튼을 누르면 배치한 20개 원소 중 무작위로 뽑힌 5개 원소로 2단계 전자 배치 실험이 진행됩니다.
+                    </div>
+                `;
+                showToast(`주기율표에서 ${wrongSlotsInfo.length}곳이 틀려 빨간색으로 표시되었습니다! 확인 후 다음 페이지로 이동하세요.`, 'error');
+            } else {
+                fbBox.className = 'mt-4 p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-xs sm:text-sm mono-num';
+                fbBox.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-emerald-400 font-bold">[주기율표 완벽 완성!] 소요 시간: ${formatTime(stage1State.seconds)} | 20 / 20 전체 정답!</span>
+                        <span class="text-cyan-300">아래의 [다음 페이지로 이동] 버튼을 눌러 랜덤 5문항 전자 배치 게임을 시작하세요!</span>
+                    </div>
+                `;
+                showToast(`완벽합니다! 20개 원소를 모두 정확한 자리에 배치했습니다.`, 'success');
+            }
+        }
+
+        function goToStage2() {
+            const placedCount = Object.keys(stage1State.placements).length;
+            if (placedCount === 0) {
+                // Highlight all empty slots in red
+                for (let z = 1; z <= 20; z++) {
+                    const slot = document.getElementById(`pt-slot-${z}`);
+                    slot.classList.remove('pt-slot-error');
+                    void slot.offsetWidth;
+                    slot.classList.add('pt-slot-error');
+                }
+                playLabSound('error');
+                showToast('먼저 1단계에서 주기율표 원소들을 배치해주세요! (빨간색 빈칸 확인)', 'error');
+                return;
+            }
+            if (!stage1State.completed) {
+                if (placedCount < 20) {
+                    // Highlight remaining empty slots in red
+                    for (let z = 1; z <= 20; z++) {
+                        const slot = document.getElementById(`pt-slot-${z}`);
+                        slot.classList.remove('pt-slot-error');
+                        if (!stage1State.placements[z]) {
+                            void slot.offsetWidth;
+                            slot.classList.add('pt-slot-error');
+                        }
+                    }
+                    playLabSound('error');
+                    showToast(`빨간색으로 표시된 ${20 - placedCount}개의 빈칸을 모두 채운 뒤 이동할 수 있습니다!`, 'error');
+                    return;
+                }
+                completeStage1();
+            }
+
+            // Prepare Stage 2 Sequence: Randomly select 5 unique elements from the 20 placed elements
+            initStage2Data();
+            stage2State.isReviewingBriefing = false;
+            document.getElementById('briefing-btn-label').textContent = `실험실 입장: 보어의 원자 모형 제작 시작 (랜덤 ${STAGE2_QUESTION_COUNT}문항)`;
+            document.getElementById('page-1').classList.add('hidden');
+            document.getElementById('page-briefing').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            playLabSound('spawn');
+            showToast('보어의 원자 모형 핵심 개념을 확인한 뒤 실험실에 입장하세요!', 'info');
+        }
+
+        function enterStage2FromBriefing() {
+            document.getElementById('page-briefing').classList.add('hidden');
+            document.getElementById('page-2').classList.remove('hidden');
+            resizeBohrCanvas();
+            if (!stage2State.isReviewingBriefing) {
+                loadBohrStep(0);
+                showToast(`1~20번 원소 중 무작위로 ${STAGE2_QUESTION_COUNT}문제가 출제되었습니다! 우측 상단 [시작] 버튼을 눌러주세요.`, 'info');
+            } else {
+                drawBohrScene();
+            }
+            stage2State.isReviewingBriefing = false;
+            playLabSound('spawn');
+        }
+
+        function openBriefingReview() {
+            stage2State.isReviewingBriefing = true;
+            document.getElementById('briefing-btn-label').textContent = '실험실로 돌아가기 (진행 중인 문제 계속하기)';
+            document.getElementById('page-2').classList.add('hidden');
+            document.getElementById('page-briefing').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            playLabSound('click');
+        }
+
+        /* ==========================================================================
+           5. STAGE 2 STATE & INTERACTIVE BOHR ATOM CANVAS ENGINE
+           ========================================================================== */
+        let stage2State = {
+            timerRunning: false,
+            timerFinished: false,
+            isReviewingBriefing: false,
+            isRetryMode: false,
+            seconds: 0,
+            timerInterval: null,
+            currentStepIndex: 0, // 0 to sequence.length - 1
+            allTwentyItems: [],  // Full 20 items from Stage 1 for periodic table diagnosis
+            sequence: [],        // Randomly selected 5 items (or wrong items in retry mode)
+            userResponses: [],   // Stores evaluated results for each step
+            // Active interactive canvas objects for current step:
+            shells: [],          // { id, radius, x, y }
+            electrons: [],       // { id, x, y, attachedShellId }
+            draggingItem: null   // { type: 'electron' | 'shell', index, offsetX, offsetY }
+        };
+
+        let canvas, ctx;
+        let nucleusPos = { x: 0, y: 0 };
+
+        function initStage2Data() {
+            stage2State.allTwentyItems = [];
+            for (let z = 1; z <= 20; z++) {
+                const placedSym = stage1State.placements[z] || ELEMENTS_DATA[z - 1].symbol;
+                const elObj = ELEMENTS_DATA.find(e => e.symbol === placedSym) || ELEMENTS_DATA[z - 1];
+                stage2State.allTwentyItems.push({
+                    slotZ: z,
+                    expectedElement: ELEMENTS_DATA[z - 1],
+                    placedElement: elObj,
+                    isPeriodicPlacementCorrect: placedSym === ELEMENTS_DATA[z - 1].symbol
+                });
+            }
+            // Draw 5 random items without duplicates from the 20 elements placed in Stage 1
+            const shuffledPool = shuffleArray(stage2State.allTwentyItems);
+            stage2State.sequence = shuffledPool.slice(0, STAGE2_QUESTION_COUNT);
+            stage2State.isRetryMode = false;
+
+            stage2State.userResponses = new Array(stage2State.sequence.length).fill(null);
+            stage2State.currentStepIndex = 0;
+
+            canvas = document.getElementById('bohr-canvas');
+            if (canvas) {
+                ctx = canvas.getContext('2d');
+                setupCanvasEvents();
+            }
+        }
+
+        function resizeBohrCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper || !canvas) return;
+            const rect = wrapper.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            // Nucleus stays at the center-right area of the canvas
+            const oldNx = nucleusPos.x || canvas.width * 0.58;
+            const oldNy = nucleusPos.y || canvas.height * 0.52;
+            nucleusPos.x = Math.max(220, canvas.width * 0.58);
+            nucleusPos.y = canvas.height * 0.52;
+
+            // Shift existing shells & attached electrons if resized
+            const dx = nucleusPos.x - oldNx;
+            const dy = nucleusPos.y - oldNy;
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                stage2State.shells.forEach(s => {
+                    s.x += dx;
+                    s.y += dy;
+                });
+                stage2State.electrons.forEach(e => {
+                    if (e.attachedShellId !== null) {
+                        e.x += dx;
+                        e.y += dy;
+                    }
+                });
+            }
+            drawBohrScene();
+        }
+
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('page-2').classList.contains('hidden')) {
+                resizeBohrCanvas();
+            }
+        });
+
+        function startStage2Timer() {
+            if (stage2State.timerRunning) return;
+            stage2State.timerRunning = true;
+            playLabSound('spawn');
+
+            const startBtn = document.getElementById('p2-start-btn');
+            startBtn.disabled = true;
+            startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            stage2State.timerInterval = setInterval(() => {
+                stage2State.seconds++;
+                document.getElementById('p2-timer').textContent = formatTime(stage2State.seconds);
+            }, 1000);
+
+            const modeMsg = stage2State.isRetryMode
+                ? `오답 재도전 타이머가 시작되었습니다! 틀린 ${stage2State.sequence.length}개 원소를 다시 배치하세요.`
+                : `2단계 타이머가 시작되었습니다! 랜덤 출제된 ${stage2State.sequence.length}개 원소의 전자 배치를 진행하세요.`;
+            showToast(modeMsg, 'success');
+        }
+
+        function loadBohrStep(stepIdx) {
+            stage2State.currentStepIndex = stepIdx;
+            const totalQ = stage2State.sequence.length;
+            const item = stage2State.sequence[stepIdx];
+            const el = item.placedElement;
+
+            // Update UI Headers (1 to totalQ)
+            document.getElementById('p2-progress-badge').textContent = stage2State.isRetryMode
+                ? `오답 재도전 ${stepIdx + 1} / ${totalQ}`
+                : `원소 ${stepIdx + 1} / ${totalQ}`;
+            document.getElementById('p2-step-num').textContent = stepIdx + 1;
+            document.getElementById('p2-step-total').textContent = totalQ;
+            document.getElementById('p2-mode-prefix').textContent = stage2State.isRetryMode
+                ? '[오답 재도전] 1단계에서'
+                : '1단계에서';
+            document.getElementById('p2-slot-index-text').textContent = `${item.slotZ}번`;
+            document.getElementById('p2-target-symbol').textContent = el.symbol;
+            document.getElementById('p2-target-name').textContent = `(${el.name} · 원자번호 ${el.z}번)`;
+            document.getElementById('canvas-nucleus-label').textContent = `+${el.z} ${el.symbol}`;
+
+            // Update Next Button Text
+            const nextBtnText = document.getElementById('p2-next-btn-text');
+            if (stepIdx < totalQ - 1) {
+                nextBtnText.textContent = `다음 페이지로 이동 (${stepIdx + 2} / ${totalQ})`;
+                document.getElementById('p2-next-btn').classList.remove('opacity-50');
+            } else {
+                nextBtnText.textContent = `${totalQ}번째 원소 완료 (우측 상단 [종료] 클릭)`;
+            }
+
+            // Reset Canvas Objects for New Element (Only Nucleus exists initially!)
+            stage2State.shells = [];
+            stage2State.electrons = [];
+            document.getElementById('shell-count-input').value = 1;
+            document.getElementById('electron-count-input').value = 1;
+            updateTelemetry();
+            drawBohrScene();
+        }
+
+        function resetCurrentBohrAtom() {
+            stage2State.shells = [];
+            stage2State.electrons = [];
+            updateTelemetry();
+            drawBohrScene();
+            playLabSound('click');
+        }
+
+        function generateShellsFromInput() {
+            if (!stage2State.timerRunning) {
+                showToast('먼저 상단 오른쪽의 [시작] 버튼을 눌러주세요!', 'warn');
+                return;
+            }
+            const count = parseInt(document.getElementById('shell-count-input').value, 10);
+            if (isNaN(count) || count < 1 || count > 5) {
+                showToast('전자껍질 수는 1에서 5 사이의 숫자를 입력하세요.', 'warn');
+                return;
+            }
+
+            // Generate concentric shells around the nucleus
+            const maxRadius = Math.min(canvas.width * 0.34, canvas.height * 0.42);
+            const minRadius = 56;
+            const stepR = count === 1 ? 0 : (maxRadius - minRadius) / Math.max(count - 1, 1);
+
+            stage2State.shells = [];
+            for (let i = 0; i < count; i++) {
+                stage2State.shells.push({
+                    id: i,
+                    radius: count === 1 ? 85 : Math.round(minRadius + i * stepR),
+                    x: nucleusPos.x,
+                    y: nucleusPos.y
+                });
+            }
+
+            // Re-evaluate existing electrons attachment to new shells
+            stage2State.electrons.forEach(e => {
+                e.attachedShellId = findNearestShellId(e.x, e.y);
+            });
+
+            updateTelemetry();
+            drawBohrScene();
+            playLabSound('spawn');
+        }
+
+        function centerAllShells() {
+            stage2State.shells.forEach(s => {
+                const dx = nucleusPos.x - s.x;
+                const dy = nucleusPos.y - s.y;
+                s.x = nucleusPos.x;
+                s.y = nucleusPos.y;
+                // Move electrons attached to this shell along with it
+                stage2State.electrons.forEach(e => {
+                    if (e.attachedShellId === s.id) {
+                        e.x += dx;
+                        e.y += dy;
+                    }
+                });
+            });
+            drawBohrScene();
+            playLabSound('click');
+        }
+
+        function generateElectronsFromInput() {
+            if (!stage2State.timerRunning) {
+                showToast('먼저 상단 오른쪽의 [시작] 버튼을 눌러주세요!', 'warn');
+                return;
+            }
+            const count = parseInt(document.getElementById('electron-count-input').value, 10);
+            if (isNaN(count) || count < 1 || count > 25) {
+                showToast('전자 수는 1에서 25 사이의 숫자를 입력하세요.', 'warn');
+                return;
+            }
+
+            // Spawn electrons in the left staging dock of the canvas so player can drag each one
+            stage2State.electrons = [];
+            const cols = 2;
+            const startX = 48;
+            const startY = 75;
+            const gapX = 42;
+            const gapY = 34;
+
+            for (let i = 0; i < count; i++) {
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+                stage2State.electrons.push({
+                    id: i,
+                    x: startX + col * gapX,
+                    y: startY + row * gapY,
+                    attachedShellId: null
+                });
+            }
+
+            updateTelemetry();
+            drawBohrScene();
+            playLabSound('spawn');
+        }
+
+        function findNearestShellId(ex, ey) {
+            let bestId = null;
+            let bestDiff = 26; // Snap tolerance in pixels
+            stage2State.shells.forEach(shell => {
+                const dist = Math.hypot(ex - shell.x, ey - shell.y);
+                const diff = Math.abs(dist - shell.radius);
+                if (diff <= bestDiff) {
+                    bestDiff = diff;
+                    bestId = shell.id;
+                }
+            });
+            return bestId;
+        }
+
+        function snapElectronToShell(electron, shell) {
+            const angle = Math.atan2(electron.y - shell.y, electron.x - shell.x);
+            electron.x = shell.x + Math.cos(angle) * shell.radius;
+            electron.y = shell.y + Math.sin(angle) * shell.radius;
+            electron.attachedShellId = shell.id;
+        }
+
+        function updateTelemetry() {
+            const shellCount = stage2State.shells.length;
+            const totalElectrons = stage2State.electrons.length;
+            const placedElectrons = stage2State.electrons.filter(e => e.attachedShellId !== null).length;
+
+            document.getElementById('current-shell-count').textContent = shellCount;
+
+            // Sort shells from inner (smallest radius) to outer
+            const sortedShells = [...stage2State.shells].sort((a, b) => a.radius - b.radius);
+            let perShellText = '';
+            sortedShells.forEach((s, idx) => {
+                const cnt = stage2State.electrons.filter(e => e.attachedShellId === s.id).length;
+                perShellText += `<span class="inline-block mr-2 px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">${SHELL_NAMES[idx] || (idx+1)+'껍질'}: <strong>${cnt}개</strong></span>`;
+            });
+
+            document.getElementById('telemetry-readout').innerHTML = `
+                <div>- 생성된 전자껍질: <span class="text-cyan-400 font-bold">${shellCount}개</span></div>
+                <div>- 총 생성된 전자: <span class="text-amber-400 font-bold">${totalElectrons}개</span></div>
+                <div>- 껍질 위 배치된 전자: <span class="text-emerald-400 font-bold">${placedElectrons}개</span></div>
+                ${perShellText ? `<div class="pt-1 flex flex-wrap gap-1">${perShellText}</div>` : ''}
+            `;
+        }
+
+        /* ==========================================================================
+           6. CANVAS RENDERING & POINTER (MOUSE + TOUCH) DRAG INTERACTION
+           ========================================================================== */
+        function drawBohrScene() {
+            if (!ctx || !canvas) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Left Staging Zone Divider
+            const dividerX = 135;
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.fillRect(0, 0, dividerX, canvas.height);
+
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.25)';
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(dividerX, 0);
+            ctx.lineTo(dividerX, canvas.height);
+            ctx.stroke();
+            ctx.restore();
+
+            // 2. Draw Electron Shells (Sorted largest to smallest for clean hit/visuals)
+            const sortedShells = [...stage2State.shells].sort((a, b) => a.radius - b.radius);
+            sortedShells.forEach((shell, idx) => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(shell.x, shell.y, shell.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(6, 182, 212, 0.75)';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = 'rgba(6, 182, 212, 0.4)';
+                ctx.shadowBlur = 10;
+                ctx.stroke();
+
+                // Shell label (K, L, M, N)
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.85)';
+                ctx.font = 'bold 11px "JetBrains Mono", monospace';
+                ctx.fillText(`n=${idx + 1}`, shell.x - 10, shell.y - shell.radius - 6);
+                ctx.restore();
+            });
+
+            // 3. Draw Central Nucleus (Always present in center)
+            const currentEl = stage2State.sequence[stage2State.currentStepIndex]?.placedElement || ELEMENTS_DATA[0];
+            ctx.save();
+            const grad = ctx.createRadialGradient(nucleusPos.x - 6, nucleusPos.y - 6, 4, nucleusPos.x, nucleusPos.y, 28);
+            grad.addColorStop(0, '#fb7185');
+            grad.addColorStop(0.6, '#e11d48');
+            grad.addColorStop(1, '#881337');
+
+            ctx.beginPath();
+            ctx.arc(nucleusPos.x, nucleusPos.y, 26, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.shadowColor = 'rgba(244, 63, 94, 0.7)';
+            ctx.shadowBlur = 18;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#fda4af';
+            ctx.stroke();
+
+            // Nucleus Charge & Symbol Text
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 13px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`+${currentEl.z}`, nucleusPos.x, nucleusPos.y - 5);
+            ctx.font = 'bold 11px "JetBrains Mono", monospace';
+            ctx.fillText(currentEl.symbol, nucleusPos.x, nucleusPos.y + 8);
+            ctx.restore();
+
+            // 4. Draw Electrons
+            stage2State.electrons.forEach(e => {
+                ctx.save();
+                const isAttached = e.attachedShellId !== null;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, 10, 0, Math.PI * 2);
+                ctx.fillStyle = isAttached ? '#10b981' : '#f59e0b';
+                ctx.shadowColor = isAttached ? 'rgba(16, 185, 129, 0.8)' : 'rgba(245, 158, 11, 0.8)';
+                ctx.shadowBlur = 12;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                ctx.fillStyle = '#070b14';
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('e⁻', e.x, e.y);
+                ctx.restore();
+            });
+        }
+
+        function getPointerPos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (evt.touches && evt.touches.length > 0) {
+                clientX = evt.touches[0].clientX;
+                clientY = evt.touches[0].clientY;
+            } else if (evt.changedTouches && evt.changedTouches.length > 0) {
+                clientX = evt.changedTouches[0].clientX;
+                clientY = evt.changedTouches[0].clientY;
+            } else {
+                clientX = evt.clientX;
+                clientY = evt.clientY;
+            }
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function setupCanvasEvents() {
+            const onStart = (evt) => {
+                if (!stage2State.timerRunning) return;
+                const isTouch = evt.type.startsWith('touch');
+                const pos = getPointerPos(evt);
+                // 터치 환경에서는 손가락 크기를 고려해 인식 반경을 넓힘
+                const electronHitRadius = isTouch ? 26 : 16;
+
+                // 전자(e⁻)만 선택 및 이동 가능 (전자껍질은 원자핵 중심에 고정됨)
+                let closestElectronIdx = -1;
+                let minElectronDist = electronHitRadius;
+                for (let i = stage2State.electrons.length - 1; i >= 0; i--) {
+                    const e = stage2State.electrons[i];
+                    const d = Math.hypot(pos.x - e.x, pos.y - e.y);
+                    if (d <= minElectronDist) {
+                        minElectronDist = d;
+                        closestElectronIdx = i;
+                    }
+                }
+                if (closestElectronIdx !== -1) {
+                    const e = stage2State.electrons[closestElectronIdx];
+                    stage2State.draggingItem = {
+                        type: 'electron',
+                        index: closestElectronIdx,
+                        offsetX: pos.x - e.x,
+                        offsetY: pos.y - e.y
+                    };
+                    if (evt.cancelable) evt.preventDefault();
+                    return;
+                }
+            };
+
+            const onMove = (evt) => {
+                if (!stage2State.draggingItem) return;
+                if (evt.cancelable) evt.preventDefault();
+                const pos = getPointerPos(evt);
+
+                if (stage2State.draggingItem.type === 'electron') {
+                    const e = stage2State.electrons[stage2State.draggingItem.index];
+                    e.x = Math.max(14, Math.min(canvas.width - 14, pos.x - stage2State.draggingItem.offsetX));
+                    e.y = Math.max(14, Math.min(canvas.height - 14, pos.y - stage2State.draggingItem.offsetY));
+
+                    // Preview snap detection
+                    const nearShellId = findNearestShellId(e.x, e.y);
+                    e.attachedShellId = nearShellId;
+                    updateTelemetry();
+                    drawBohrScene();
+                }
+            };
+
+            const onEnd = () => {
+                if (!stage2State.draggingItem) return;
+                if (stage2State.draggingItem.type === 'electron') {
+                    const e = stage2State.electrons[stage2State.draggingItem.index];
+                    const nearShellId = findNearestShellId(e.x, e.y);
+                    if (nearShellId !== null) {
+                        const shell = stage2State.shells.find(s => s.id === nearShellId);
+                        if (shell) snapElectronToShell(e, shell);
+                        playLabSound('place');
+                    } else {
+                        e.attachedShellId = null;
+                    }
+                    updateTelemetry();
+                    drawBohrScene();
+                }
+                stage2State.draggingItem = null;
+            };
+
+            // 중복 등록 방지를 위해 기존 리스너 정리 후 등록
+            if (canvas._boundHandlers) {
+                canvas.removeEventListener('mousedown', canvas._boundHandlers.onStart);
+                window.removeEventListener('mousemove', canvas._boundHandlers.onMove);
+                window.removeEventListener('mouseup', canvas._boundHandlers.onEnd);
+                canvas.removeEventListener('touchstart', canvas._boundHandlers.onStart);
+                window.removeEventListener('touchmove', canvas._boundHandlers.onMove);
+                window.removeEventListener('touchend', canvas._boundHandlers.onEnd);
+                window.removeEventListener('touchcancel', canvas._boundHandlers.onEnd);
+            }
+
+            canvas._boundHandlers = { onStart, onMove, onEnd };
+
+            canvas.addEventListener('mousedown', onStart);
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onEnd);
+
+            // 터치 스크롤 방지를 위해 passive: false 옵션으로 등록
+            canvas.addEventListener('touchstart', onStart, { passive: false });
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onEnd);
+            window.addEventListener('touchcancel', onEnd);
+        }
+
+        /* ==========================================================================
+           7. EVALUATION LOGIC & STEP NAVIGATION
+           ========================================================================== */
+        function evaluateCurrentBohrStep() {
+            const idx = stage2State.currentStepIndex;
+            const seqItem = stage2State.sequence[idx];
+            const targetEl = seqItem.placedElement; // Element shown on this page
+            const expectedShells = targetEl.shells; // e.g., [2, 8, 1]
+
+            // Sort user shells from innermost (smallest radius) to outermost
+            const sortedShells = [...stage2State.shells].sort((a, b) => a.radius - b.radius);
+            const userShellCount = sortedShells.length;
+            const totalSpawnedElectrons = stage2State.electrons.length;
+            const unattachedCount = stage2State.electrons.filter(e => e.attachedShellId === null).length;
+
+            // Count electrons per shell (inner to outer)
+            const userShellCounts = sortedShells.map(s =>
+                stage2State.electrons.filter(e => e.attachedShellId === s.id).length
+            );
+
+            // Check if shells are reasonably centered near nucleus (within 45px)
+            const offCenterShells = sortedShells.filter(s => Math.hypot(s.x - nucleusPos.x, s.y - nucleusPos.y) > 45);
+
+            // Build detailed scientific teacher feedback if anything is wrong
+            let reasons = [];
+
+            if (!seqItem.isPeriodicPlacementCorrect) {
+                reasons.push(`① [1단계 주기율표 오배치] 원래 ${seqItem.slotZ}번 자리는 '${seqItem.expectedElement.symbol}(${seqItem.expectedElement.name})'인데 '${targetEl.symbol}(${targetEl.name})'을(를) 배치했습니다.`);
+            }
+
+            if (userShellCount !== expectedShells.length) {
+                reasons.push(`② [전자껍질 수 오류] ${targetEl.symbol}(원자번호 ${targetEl.z}번)은 전자껍질이 ${expectedShells.length}개(${expectedShells.map((_, i) => SHELL_NAMES[i]).join(', ')}) 필요하지만, ${userShellCount}개를 생성했습니다.`);
+            }
+
+            if (offCenterShells.length > 0) {
+                reasons.push(`③ [전자껍질 위치 오류] 전자껍질이 가운데 원자핵을 중심으로 동심원을 이루도록 배치되지 않았습니다.`);
+            }
+
+            if (totalSpawnedElectrons !== targetEl.z) {
+                reasons.push(`④ [총 전자 수 오류] 중성 원자 ${targetEl.symbol}(원자번호 ${targetEl.z}번)의 총 전자 수는 ${targetEl.z}개여야 하는데, ${totalSpawnedElectrons}개를 생성했습니다.`);
+            }
+
+            if (unattachedCount > 0) {
+                reasons.push(`⑤ [미배치 전자 존재] 생성한 전자 중 ${unattachedCount}개가 전자껍질 위에 배치되지 않고 바깥(대기실)에 남아있습니다.`);
+            }
+
+            // Compare shell-by-shell distribution
+            if (userShellCount === expectedShells.length && unattachedCount === 0) {
+                for (let k = 0; k < expectedShells.length; k++) {
+                    if (userShellCounts[k] !== expectedShells[k]) {
+                        const maxCap = k === 0 ? 2 : 8;
+                        let extraHint = '';
+                        if (userShellCounts[k] > maxCap) {
+                            extraHint = ` (${SHELL_NAMES[k]} 껍질에는 최대 ${maxCap}개까지만 채울 수 있습니다!)`;
+                        } else if (k < expectedShells.length - 1 && userShellCounts[k] < expectedShells[k]) {
+                            extraHint = ` (안쪽 ${SHELL_NAMES[k]} 껍질을 먼저 ${expectedShells[k]}개로 가득 채운 뒤 바깥 껍질로 넘어가야 합니다!)`;
+                        }
+                        reasons.push(`⑥ [${SHELL_NAMES[k]} 껍질 전자 수 오류] ${expectedShells[k]}개가 배치되어야 하는데 ${userShellCounts[k]}개를 배치했습니다.${extraHint}`);
+                    }
+                }
+            }
+
+            const isCorrect = reasons.length === 0;
+
+            stage2State.userResponses[idx] = {
+                stepNum: idx + 1,
+                slotZ: seqItem.slotZ,
+                expectedElement: seqItem.expectedElement,
+                placedElement: targetEl,
+                isPeriodicPlacementCorrect: seqItem.isPeriodicPlacementCorrect,
+                userShellCount,
+                userShellCounts,
+                expectedShells,
+                isCorrect,
+                reasons
+            };
+        }
+
+        function goToNextBohrElement() {
+            if (!stage2State.timerRunning) {
+                showToast('먼저 상단 오른쪽의 [시작] 버튼을 눌러 타이머를 시작해주세요!', 'warn');
+                return;
+            }
+
+            const totalQ = stage2State.sequence.length;
+            // Save & evaluate current element
+            evaluateCurrentBohrStep();
+            playLabSound('click');
+
+            if (stage2State.currentStepIndex < totalQ - 1) {
+                loadBohrStep(stage2State.currentStepIndex + 1);
+            } else {
+                showToast(`${totalQ}번째 원소까지 모두 작성했습니다! 상단 오른쪽의 [종료] 버튼을 눌러 채점 결과를 확인하세요.`, 'success');
+            }
+        }
+
+        function finishStage2Game() {
+            if (!stage2State.timerRunning && stage2State.seconds === 0) {
+                showToast('먼저 [시작] 버튼을 눌러 게임을 진행한 후 [종료]를 눌러주세요!', 'warn');
+                return;
+            }
+
+            const totalQ = stage2State.sequence.length;
+            // Save current active step before ending
+            evaluateCurrentBohrStep();
+
+            // Fill any skipped steps as unanswered/wrong
+            for (let i = 0; i < totalQ; i++) {
+                if (!stage2State.userResponses[i]) {
+                    const seqItem = stage2State.sequence[i];
+                    stage2State.userResponses[i] = {
+                        stepNum: i + 1,
+                        slotZ: seqItem.slotZ,
+                        expectedElement: seqItem.expectedElement,
+                        placedElement: seqItem.placedElement,
+                        isPeriodicPlacementCorrect: seqItem.isPeriodicPlacementCorrect,
+                        userShellCount: 0,
+                        userShellCounts: [],
+                        expectedShells: seqItem.placedElement.shells,
+                        isCorrect: false,
+                        reasons: ['[미완료] 해당 원소의 전자 배치를 완료하지 않고 게임을 종료했습니다.']
+                    };
+                }
+            }
+
+            // Stop Timer
+            clearInterval(stage2State.timerInterval);
+            stage2State.timerRunning = false;
+            stage2State.timerFinished = true;
+            playLabSound('success');
+
+            // Calculate Total Correct Count (+1 point each)
+            const correctTotal = stage2State.userResponses.filter(r => r.isCorrect).length;
+
+            // Update Stage 2 Scoreboard & Render Stage 3 Report
+            document.getElementById('p2-scoreboard').textContent = `${totalQ} / ${correctTotal}`;
+            renderFinalReport(correctTotal);
+
+            document.getElementById('page-2').classList.add('hidden');
+            document.getElementById('page-3').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* ==========================================================================
+           8. FINAL REPORT & DETAILED ERROR DIAGNOSIS RENDERER
+           ========================================================================== */
+        function renderFinalReport(correctTotal) {
+            const totalQ = stage2State.sequence.length;
+            const wrongCount = totalQ - correctTotal;
+
+            // Big green score display: totalQ / 맞은개수
+            document.getElementById('final-score-subtitle').textContent = stage2State.isRetryMode
+                ? `오답 재도전 정답 개수 (총 ${totalQ}문항 중 맞힌 개수)`
+                : `최종 정답 개수 (랜덤 ${totalQ}문항 중 맞힌 개수)`;
+            document.getElementById('final-green-score').textContent = `${totalQ} / ${correctTotal}`;
+            document.getElementById('final-points-text').textContent = `+${correctTotal}점`;
+            document.getElementById('final-time-text').textContent = formatTime(stage2State.seconds);
+            document.getElementById('filter-all-btn').textContent = `전체 보기 (${totalQ})`;
+
+            // Show or hide "틀린 문제만 다시 풀기" button
+            const retryBtn = document.getElementById('retry-wrong-btn');
+            if (wrongCount > 0) {
+                retryBtn.classList.remove('hidden');
+                document.getElementById('retry-wrong-count').textContent = wrongCount;
+            } else {
+                retryBtn.classList.add('hidden');
+            }
+
+            const commentEl = document.getElementById('final-summary-comment');
+            if (correctTotal === totalQ) {
+                commentEl.innerHTML = `<span class="text-emerald-400 font-bold">완벽합니다!</span> 출제된 ${totalQ}개 원소의 주기율표 위치와 보어의 원자 모형 전자 배치를 모두 정확하게 맞혔습니다!`;
+            } else if (correctTotal >= Math.ceil(totalQ * 0.6)) {
+                commentEl.innerHTML = `아주 훌륭한 실력입니다! 틀린 <strong class="text-rose-400">${wrongCount}개</strong>의 원소를 아래 오답 노트에서 점검한 뒤 <strong>[틀린 문제만 다시 풀기]</strong>로 완벽하게 마스터해 보세요.`;
+            } else {
+                commentEl.innerHTML = `좋은 시도입니다! 각 전자껍질에 들어가는 최대 전자 수(<strong class="text-cyan-400">K:2개, L:8개, M:8개, N:2개</strong>) 규칙을 확인한 뒤 <strong>[틀린 문제만 다시 풀기]</strong> 버튼으로 재도전해 보세요.`;
+            }
+
+            renderMiniPeriodicTableReport();
+            renderResultCards('all');
+        }
+
+        function retryWrongQuestionsOnly() {
+            const wrongIndices = [];
+            stage2State.userResponses.forEach((res, idx) => {
+                if (!res || !res.isCorrect) {
+                    wrongIndices.push(idx);
+                }
+            });
+
+            if (wrongIndices.length === 0) {
+                showToast('틀린 문제가 없습니다! 모든 문제를 맞혔습니다.', 'success');
+                return;
+            }
+
+            // Build new sequence containing ONLY the wrong items
+            const wrongSequence = wrongIndices.map(idx => stage2State.sequence[idx]);
+
+            clearInterval(stage2State.timerInterval);
+            stage2State.timerRunning = false;
+            stage2State.timerFinished = false;
+            stage2State.isReviewingBriefing = false;
+            stage2State.isRetryMode = true;
+            stage2State.seconds = 0;
+            stage2State.currentStepIndex = 0;
+            stage2State.sequence = wrongSequence;
+            stage2State.userResponses = new Array(wrongSequence.length).fill(null);
+            stage2State.shells = [];
+            stage2State.electrons = [];
+            stage2State.draggingItem = null;
+
+            // Reset Stage 2 Top Bar UI
+            document.getElementById('p2-timer').textContent = '00:00';
+            document.getElementById('p2-scoreboard').textContent = `${wrongSequence.length} / ?`;
+            const p2Start = document.getElementById('p2-start-btn');
+            p2Start.disabled = false;
+            p2Start.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // Navigate to Stage 2
+            document.getElementById('page-3').classList.add('hidden');
+            document.getElementById('page-2').classList.remove('hidden');
+            resizeBohrCanvas();
+            loadBohrStep(0);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            playLabSound('spawn');
+            showToast(`틀린 ${wrongSequence.length}개 문제만 다시 출제되었습니다! 상단의 [시작] 버튼을 눌러 재도전하세요.`, 'warn');
+        }
+
+        function renderMiniPeriodicTableReport() {
+            const grid = document.getElementById('final-mini-pt-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            let ptCorrectCount = 0;
+            stage2State.allTwentyItems.forEach(item => {
+                if (item.isPeriodicPlacementCorrect) ptCorrectCount++;
+            });
+
+            // Set of slotZ values that were randomly selected for Stage 2
+            const selectedSlots = new Set(stage2State.sequence.map(s => s.slotZ));
+
+            const badge = document.getElementById('mini-pt-summary-badge');
+            if (badge) {
+                badge.innerHTML = ptCorrectCount === 20
+                    ? `<span class="text-emerald-400 font-bold">주기율표 정확도: 20 / 20 (완벽)</span>`
+                    : `<span class="text-rose-400 font-bold">주기율표 정확도: ${ptCorrectCount} / 20 (오답 ${20 - ptCorrectCount}칸 빨간색 표시)</span>`;
+            }
+
+            // Helper to build a single mini slot cell
+            const createMiniCell = (z) => {
+                const seqItem = stage2State.allTwentyItems[z - 1];
+                const isOk = seqItem.isPeriodicPlacementCorrect;
+                const isTestedInStage2 = selectedSlots.has(z);
+                const cell = document.createElement('div');
+                const quizDot = isTestedInStage2
+                    ? `<span class="absolute bottom-0.5 right-1 mono-num text-[9px] text-amber-300 font-bold" title="2단계 출제 원소">★출제</span>`
+                    : '';
+
+                if (isOk) {
+                    cell.className = 'h-16 rounded-xl border border-emerald-500/60 bg-emerald-950/40 flex flex-col items-center justify-center relative p-1';
+                    cell.innerHTML = `
+                        <span class="absolute top-1 left-1.5 mono-num text-[10px] text-emerald-300 font-bold">${z}</span>
+                        <span class="absolute top-1 right-1.5 mono-num text-[10px] text-emerald-400">✓</span>
+                        <span class="mono-num text-sm sm:text-base font-black text-emerald-200">${seqItem.placedElement.symbol}</span>
+                        <span class="text-[10px] text-emerald-400/80">${seqItem.placedElement.name}</span>
+                        ${quizDot}
+                    `;
+                } else {
+                    cell.className = 'h-16 rounded-xl border-2 border-red-500 bg-red-950/80 flex flex-col items-center justify-center relative p-1 shadow-md';
+                    cell.innerHTML = `
+                        <span class="absolute top-1 left-1.5 mono-num text-[10px] text-red-300 font-bold">${z}</span>
+                        <span class="absolute top-1 right-1.5 mono-num text-[10px] text-red-400 font-black">✕</span>
+                        <span class="mono-num text-xs sm:text-sm font-black text-red-300 line-through">${seqItem.placedElement.symbol}</span>
+                        <span class="mono-num text-[10px] font-bold text-amber-300 bg-red-900/90 px-1 rounded">정답:${seqItem.expectedElement.symbol}</span>
+                        ${quizDot}
+                    `;
+                }
+                return cell;
+            };
+
+            // Group Headers (8 columns)
+            ['1족', '2족', '13족', '14족', '15족', '16족', '17족', '18족'].forEach(g => {
+                const h = document.createElement('div');
+                h.className = 'text-center mono-num text-[10px] text-slate-500 font-bold';
+                h.textContent = g;
+                grid.appendChild(h);
+            });
+
+            // Period 1: Z=1, spacer(6 cols), Z=2
+            grid.appendChild(createMiniCell(1));
+            const p1Spacer = document.createElement('div');
+            p1Spacer.className = 'col-span-6 flex items-center justify-center text-[11px] mono-num text-slate-500';
+            p1Spacer.textContent = '1주기 ~ 4주기 배치 결과 (★출제 = 이번 라운드 출제 원소)';
+            grid.appendChild(p1Spacer);
+            grid.appendChild(createMiniCell(2));
+
+            // Period 2: Z=3..10
+            for (let z = 3; z <= 10; z++) grid.appendChild(createMiniCell(z));
+
+            // Period 3: Z=11..18
+            for (let z = 11; z <= 18; z++) grid.appendChild(createMiniCell(z));
+
+            // Period 4: Z=19, Z=20, spacer(6 cols)
+            grid.appendChild(createMiniCell(19));
+            grid.appendChild(createMiniCell(20));
+            const p4Spacer = document.createElement('div');
+            p4Spacer.className = 'col-span-6';
+            grid.appendChild(p4Spacer);
+        }
+
+        function filterResults(mode) {
+            const allBtn = document.getElementById('filter-all-btn');
+            const wrongBtn = document.getElementById('filter-wrong-btn');
+            if (mode === 'all') {
+                allBtn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950';
+                wrongBtn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 text-rose-400 border border-rose-500/40 hover:bg-slate-700';
+            } else {
+                wrongBtn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-rose-500 text-white';
+                allBtn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 text-cyan-400 border border-cyan-500/40 hover:bg-slate-700';
+            }
+            renderResultCards(mode);
+        }
+
+        function renderResultCards(mode) {
+            const listEl = document.getElementById('results-detail-list');
+            listEl.innerHTML = '';
+
+            const items = mode === 'wrong'
+                ? stage2State.userResponses.filter(r => !r.isCorrect)
+                : stage2State.userResponses;
+
+            if (items.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-8 text-center text-emerald-300 font-bold">
+                        🎉 틀린 문제가 하나도 없습니다! 출제된 ${stage2State.sequence.length}개 원소를 모두 정확히 배치했습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            items.forEach(res => {
+                const card = document.createElement('div');
+                const borderStyle = res.isCorrect
+                    ? 'border-emerald-500/50 bg-slate-900/90'
+                    : 'border-rose-500/60 bg-rose-950/20';
+
+                const userDistStr = res.userShellCounts.length > 0
+                    ? res.userShellCounts.map((c, i) => `${['K','L','M','N','O'][i] || (i+1)+'껍질'}:${c}`).join(', ')
+                    : '배치 안 됨';
+
+                const expectedDistStr = res.expectedShells
+                    .map((c, i) => `${['K','L','M','N'][i]}:${c}`)
+                    .join(', ');
+
+                card.className = `rounded-2xl border-2 ${borderStyle} p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-lg`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="mono-num text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                                    문제 ${res.stepNum}
+                                </span>
+                                <span class="mono-num text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                                    주기율표 ${res.slotZ}번 칸
+                                </span>
+                                <span class="mono-num text-lg font-black text-white">
+                                    ${res.placedElement.symbol} <span class="text-xs font-normal text-slate-400">(${res.placedElement.name})</span>
+                                </span>
+                            </div>
+                            ${res.isCorrect
+                                ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 mono-num text-xs font-bold">O 정답 (+1점)</span>`
+                                : `<span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400 text-rose-300 mono-num text-xs font-bold">X 오답</span>`
+                            }
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 text-xs mono-num bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                            <div>
+                                <div class="text-slate-400 mb-0.5">내 전자 배치</div>
+                                <div class="${res.isCorrect ? 'text-emerald-400' : 'text-amber-300'} font-bold">
+                                    껍질 ${res.userShellCount}개 (${userDistStr})
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-slate-400 mb-0.5">정답 전자 배치 (${res.placedElement.symbol})</div>
+                                <div class="text-cyan-400 font-bold">
+                                    껍질 ${res.expectedShells.length}개 (${expectedDistStr})
+                                </div>
+                            </div>
+                        </div>
+
+                        ${!res.isCorrect ? `
+                            <div class="mt-3 bg-rose-950/50 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-200 space-y-1.5 leading-relaxed">
+                                <div class="font-bold text-rose-300 flex items-center gap-1">
+                                    <span>🔬 선생님 오답 원인 분석:</span>
+                                </div>
+                                ${res.reasons.map(reason => `<p>• ${reason}</p>`).join('')}
+                            </div>
+                        ` : `
+                            <div class="mt-3 text-xs text-emerald-400/90 mono-num">
+                                ✓ 원자핵(+${res.placedElement.z}), 전자껍질(${res.expectedShells.length}개), 각 껍질별 전자 배치가 모두 정확합니다!
+                            </div>
+                        `}
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function restartWholeGame() {
+            // Reset Stage 1
+            clearInterval(stage1State.timerInterval);
+            stage1State = {
+                started: false,
+                completed: false,
+                seconds: 0,
+                timerInterval: null,
+                selectedSymbol: null,
+                placements: {}
+            };
+            document.getElementById('p1-timer').textContent = '00:00';
+            document.getElementById('p1-placed-count').textContent = '0';
+            document.getElementById('p1-status-text').textContent = 'WAITING_START';
+            document.getElementById('p1-status-text').className = 'text-amber-400';
+            document.getElementById('p1-feedback-box').classList.add('hidden');
+
+            const p1Start = document.getElementById('p1-start-btn');
+            p1Start.disabled = false;
+            p1Start.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            const p1Comp = document.getElementById('p1-complete-btn');
+            p1Comp.disabled = true;
+            p1Comp.className = 'px-4 sm:px-6 py-2 rounded-lg font-bold text-sm sm:text-base bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 opacity-50 cursor-not-allowed transition-all hover:bg-emerald-500 hover:text-slate-950';
+
+            // Reset Stage 2
+            clearInterval(stage2State.timerInterval);
+            stage2State = {
+                timerRunning: false,
+                timerFinished: false,
+                isReviewingBriefing: false,
+                isRetryMode: false,
+                seconds: 0,
+                timerInterval: null,
+                currentStepIndex: 0,
+                allTwentyItems: [],
+                sequence: [],
+                userResponses: [],
+                shells: [],
+                electrons: [],
+                draggingItem: null
+            };
+            document.getElementById('p2-timer').textContent = '00:00';
+            document.getElementById('p2-scoreboard').textContent = `${STAGE2_QUESTION_COUNT} / ?`;
+            const p2Start = document.getElementById('p2-start-btn');
+            p2Start.disabled = false;
+            p2Start.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // Switch back to Page 1
+            document.getElementById('page-3').classList.add('hidden');
+            document.getElementById('page-2').classList.add('hidden');
+            document.getElementById('page-briefing').classList.add('hidden');
+            document.getElementById('page-1').classList.remove('hidden');
+            initStage1UI();
+            playLabSound('spawn');
+        }
+
+        // Initialize on window load
+        window.onload = function() {
+            initStage1UI();
+        };
+    </script>
+</body>
+</html>

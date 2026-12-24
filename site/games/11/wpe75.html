@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>감수분열 랜덤 맞추기</title>
+    <style>
+        /* 전체 기본 스타일 및 반응형 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        }
+    
+
+        body {
+            background-color: #f0f4f8;
+            color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* 메인 게임 컨테이너 (가로 800px 기준 최적화) */
+        #game-container {
+            width: 100%;
+            max-width: 820px;
+            min-height: 580px;
+            background-color: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+            border: 3px solid #cbd5e1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+        }
+
+        /* 화면 전환용 공통 클래스 */
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-grow: 1;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ================= 1. 시작 화면 ================= */
+        .title-badge {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            font-weight: bold;
+            padding: 6px 16px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+            margin-bottom: 12px;
+            border: 1px solid #bae6fd;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #0f172a;
+            margin-bottom: 16px;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #475569;
+            margin-bottom: 28px;
+            line-height: 1.6;
+            max-width: 560px;
+        }
+
+        .rule-box {
+            background-color: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 18px 24px;
+            margin-bottom: 32px;
+            text-align: left;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .rule-box h3 {
+            font-size: 1.05rem;
+            color: #334155;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rule-box ul {
+            list-style: none;
+            font-size: 0.95rem;
+            color: #475569;
+            line-height: 1.7;
+        }
+
+        .rule-box li::before {
+            content: "🔬 ";
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 16px 44px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        /* ================= 2. 게임 플레이 화면 ================= */
+        #play-screen {
+            justify-content: space-between;
+        }
+
+        /* 가장자리 상단 HUD (타이머 & 점수) */
+        .top-hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .hud-card {
+            background-color: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 10px 20px;
+            min-width: 140px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+        }
+
+        .hud-label {
+            font-size: 0.85rem;
+            color: #64748b;
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+
+        .hud-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        #timer-display.urgent {
+            color: #dc2626;
+            animation: pulse 0.8s infinite;
+        }
+
+        #score-display.positive {
+            color: #16a34a;
+        }
+
+        #score-display.negative {
+            color: #dc2626;
+        }
+
+        /* 상단 중앙 타이머 게이지 바 */
+        .timer-bar-wrapper {
+            flex-grow: 1;
+            max-width: 360px;
+            margin-top: 12px;
+        }
+
+        .timer-bar-bg {
+            width: 100%;
+            height: 14px;
+            background-color: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+
+        #timer-bar-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+            transition: width 0.2s linear, background-color 0.3s;
+        }
+
+        .combo-badge {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #d97706;
+            background-color: #fef3c7;
+            padding: 2px 10px;
+            border-radius: 999px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .combo-badge.visible {
+            opacity: 1;
+        }
+
+        /* 중앙 문제 영역 (세포 관찰 스테이지) */
+        .center-stage {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 12px 0;
+            position: relative;
+        }
+
+        .question-prompt {
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 12px;
+            background-color: #f1f5f9;
+            padding: 8px 20px;
+            border-radius: 12px;
+        }
+
+        /* 세포 그래픽 캔버스 컨테이너 */
+        .cell-viewer {
+            width: 440px;
+            height: 230px;
+            background: radial-gradient(circle at center, #ffffff 0%, #f1f5f9 100%);
+            border: 3px solid #94a3b8;
+            border-radius: 24px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+        }
+
+        /* 정답/오답 피드백 오버레이 */
+        #feedback-banner {
+            position: absolute;
+            top: 12px;
+            padding: 6px 18px;
+            border-radius: 999px;
+            font-weight: bold;
+            font-size: 1rem;
+            z-index: 20;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.2s ease;
+            pointer-events: none;
+        }
+
+        #feedback-banner.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #feedback-banner.correct {
+            background-color: #dcfce7;
+            color: #15803d;
+            border: 2px solid #86efac;
+        }
+
+        #feedback-banner.wrong {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            border: 2px solid #fca5a5;
+        }
+
+        /* 과학적 힌트/설명 캡션 (문제 풀이 직후 잠깐 표시) */
+        #science-hint {
+            font-size: 0.9rem;
+            color: #334155;
+            min-height: 24px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        /* 가장자리 하단 보기 버튼 영역 */
+        .options-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .option-btn {
+            background-color: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 14px 16px;
+            font-size: 1.05rem;
+            font-weight: bold;
+            color: #1e293b;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 3px 0 #cbd5e1;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background-color: #eff6ff;
+            border-color: #3b82f6;
+            color: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        .option-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #cbd5e1;
+        }
+
+        .option-btn:disabled {
+            cursor: default;
+            opacity: 0.85;
+        }
+
+        .option-btn.correct-choice {
+            background-color: #22c55e !important;
+            border-color: #16a34a !important;
+            color: white !important;
+            box-shadow: 0 3px 0 #15803d !important;
+        }
+
+        .option-btn.wrong-choice {
+            background-color: #ef4444 !important;
+            border-color: #dc2626 !important;
+            color: white !important;
+            box-shadow: 0 3px 0 #b91c1c !important;
+        }
+
+        /* ================= 3. 결과 화면 ================= */
+        .result-score-box {
+            background: linear-gradient(135deg, #eff6ff, #dbeafe);
+            border: 3px solid #93c5fd;
+            border-radius: 20px;
+            padding: 24px 48px;
+            margin: 20px 0;
+        }
+
+        .result-score-label {
+            font-size: 1rem;
+            color: #1e40af;
+            font-weight: bold;
+        }
+
+        .result-score-number {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #1d4ed8;
+            margin: 4px 0;
+        }
+
+        .result-stats {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 24px;
+            font-size: 1rem;
+            color: #475569;
+        }
+
+        .result-comment {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #0f172a;
+            margin-bottom: 28px;
+            background-color: #f8fafc;
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* ================= CSS 세포 및 염색체 그래픽 스타일 ================= */
+        /* 모세포 (1개) */
+        .cell-membrane {
+            width: 220px;
+            height: 170px;
+            border: 4px solid #ec4899;
+            background-color: #fdf2f8;
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 말기 및 2분열용 세포 2개 배치 */
+        .dual-cells {
+            display: flex;
+            gap: 28px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cell-membrane.small {
+            width: 175px;
+            height: 155px;
+        }
+
+        /* 4개 딸세포 (감수 2분열 말기) */
+        .quad-cells {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .cell-membrane.mini {
+            width: 130px;
+            height: 92px;
+        }
+
+        /* 핵막 (점선) */
+        .nuclear-envelope {
+            border: 2.5px dashed #8b5cf6;
+            border-radius: 50%;
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 방추사 (얇은 선) */
+        .spindle-fibers {
+            position: absolute;
+            inset: 10px;
+            border-left: 3px dotted #94a3b8;
+            border-right: 3px dotted #94a3b8;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* 염색체 기본 구조 (X자형 염색분체 2개) */
+        .chromosome-x {
+            position: relative;
+            width: 16px;
+            height: 36px;
+            display: inline-block;
+        }
+
+        .chromosome-x::before,
+        .chromosome-x::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 5px;
+            width: 6px;
+            height: 36px;
+            border-radius: 4px;
+            background-color: currentColor;
+        }
+
+        .chromosome-x::before {
+            transform: rotate(22deg);
+        }
+
+        .chromosome-x::after {
+            transform: rotate(-22deg);
+        }
+
+        /* 동원체 점 */
+        .chromosome-x .centromere {
+            position: absolute;
+            top: 15px;
+            left: 5px;
+            width: 6px;
+            height: 6px;
+            background-color: #ffffff;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        /* 단일 염색분체 (I자형 / V자형) */
+        .chromatid-single {
+            width: 6px;
+            height: 30px;
+            border-radius: 4px;
+            background-color: currentColor;
+            display: inline-block;
+        }
+
+        /* 염색체 크기 및 색상 클래스 (2n = 4 기준: 큰 쌍 1, 작은 쌍 1) */
+        .chr-large { transform: scale(1.15); }
+        .chr-small { transform: scale(0.78); }
+        .chr-blue { color: #2563eb; }  /* 부계 유래 상동염색체 */
+        .chr-red { color: #e11d48; }   /* 모계 유래 상동염색체 */
+
+        /* 2가 염색체 (상동염색체 접합) */
+        .bivalent {
+            display: flex;
+            align-items: center;
+            gap: 1px;
+            padding: 2px;
+            border-radius: 8px;
+        }
+
+        /* 애니메이션 */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        .shake-anim {
+            animation: shake 0.3s ease;
+        }
+
+        /* 모바일 대응 */
+        @media (max-width: 640px) {
+            .cell-viewer {
+                width: 100%;
+                height: 210px;
+            }
+            .options-grid {
+                grid-template-columns: 1fr;
+            }
+            h1 {
+                font-size: 1.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- ================= 1. 시작 화면 ================= -->
+    <div id="start-screen" class="screen active">
+        <div class="title-badge">중·고등 생명과학 개념 학습 게임</div>
+        <h1>🧬 감수분열 랜덤 맞추기</h1>
+        <p class="subtitle">
+            세포 속 염색체의 모양과 배열을 관찰하고,<br>
+            <strong>감수 1분열</strong>과 <strong>감수 2분열</strong>의 어느 시기인지 정확히 맞혀보세요!
+        </p>
+
+        <div class="rule-box">
+            <h3>게임 규칙 안내 (체세포 염색체 수 2n = 4 기준)</h3>
+            <ul>
+                <li>제한 시간 <strong>30초</strong> 동안 무작위로 출제되는 세포 분열 그림을 맞힙니다.</li>
+                <li>정답을 맞히면 <strong>+10점</strong>, 틀리면 <strong>-10점</strong>이 적용됩니다.</li>
+                <li><strong>2가 염색체(상동염색체 접합)</strong> 유무와 <strong>염색분체 분리</strong> 여부에 주목하세요!</li>
+            </ul>
+        </div>
+
+        <button id="start-btn" class="btn-primary">게임 시작하기 ▶</button>
+    </div>
+
+    <!-- ================= 2. 플레이 화면 ================= -->
+    <div id="play-screen" class="screen">
+        <!-- 가장자리 상단 HUD: 좌측 타이머, 중앙 게이지, 우측 점수 -->
+        <div class="top-hud">
+            <div class="hud-card" style="text-align: left;">
+                <div class="hud-label">⏱️ 남은 시간</div>
+                <div id="timer-display" class="hud-value">30초</div>
+            </div>
+
+            <div class="timer-bar-wrapper">
+                <div class="timer-bar-bg">
+                    <div id="timer-bar-fill"></div>
+                </div>
+                <div id="combo-badge" class="combo-badge">🔥 2연속 정답!</div>
+            </div>
+
+            <div class="hud-card" style="text-align: right;">
+                <div class="hud-label">🏆 현재 점수</div>
+                <div id="score-display" class="hud-value">0점</div>
+            </div>
+        </div>
+
+        <!-- 중앙 문제 영역 -->
+        <div class="center-stage">
+            <div class="question-prompt">현재 세포가 속한 감수분열 단계는 무엇일까요?</div>
+            
+            <div id="cell-viewer" class="cell-viewer">
+                <div id="feedback-banner">정답! +10점</div>
+                <div id="cell-canvas">
+                    <!-- 자바스크립트로 과학적 세포 모형 렌더링 -->
+                </div>
+            </div>
+
+            <div id="science-hint">염색체의 크기(상동염색체)와 배열 위치를 잘 살펴보세요.</div>
+        </div>
+
+        <!-- 가장자리 하단 보기 버튼 (4지선다) -->
+        <div id="options-grid" class="options-grid">
+            <button class="option-btn" data-index="0">보기 1</button>
+            <button class="option-btn" data-index="1">보기 2</button>
+            <button class="option-btn" data-index="2">보기 3</button>
+            <button class="option-btn" data-index="3">보기 4</button>
+        </div>
+    </div>
+
+    <!-- ================= 3. 결과 화면 ================= -->
+    <div id="result-screen" class="screen">
+        <div class="title-badge">⏰ 제한 시간 종료!</div>
+        <h1>학습 결과 리포트</h1>
+
+        <div class="result-score-box">
+            <div class="result-score-label">최종 획득 점수</div>
+            <div id="final-score" class="result-score-number">0점</div>
+        </div>
+
+        <div class="result-stats">
+            <span>✅ 정답 수: <strong id="correct-count">0</strong>개</span>
+            <span>❌ 오답 수: <strong id="wrong-count">0</strong>개</span>
+            <span>🎯 정답률: <strong id="accuracy-rate">0</strong>%</span>
+        </div>
+
+        <div id="result-comment" class="result-comment">
+            수고하셨습니다! 감수분열의 핵심 원리를 다시 복습해 볼까요?
+        </div>
+
+        <button id="restart-btn" class="btn-primary">다시 도전하기 ↻</button>
+    </div>
+</div>
+
+<script>
+    /**
+     * 과학적으로 정확한 감수분열(제1분열, 제2분열) 문제 데이터베이스
+     * 기준: 2n = 4 (큰 상동염색체 쌍 1개[파랑/빨강], 작은 상동염색체 쌍 1개[파랑/빨강])
+     */
+    const MEIOSIS_STAGES = [
+        {
+            id: "M1_PRO",
+            name: "감수 1분열 전기",
+            hint: "핵막이 사라지고 상동염색체가 접합하여 2가 염색체를 형성합니다.",
+            renderHTML: () => `
+                <div class="cell-membrane">
+                    <div class="nuclear-envelope" style="width: 145px; height: 115px; opacity: 0.5;"></div>
+                    <div style="display: flex; gap: 18px; align-items: center; z-index: 2;">
+                        <div class="bivalent" style="transform: rotate(-15deg);">
+                            <div class="chromosome-x chr-large chr-blue"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-large chr-red"><span class="centromere"></span></div>
+                        </div>
+                        <div class="bivalent" style="transform: rotate(20deg);">
+                            <div class="chromosome-x chr-small chr-blue"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-red"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M1_META",
+            name: "감수 1분열 중기",
+            hint: "2가 염색체(상동염색체 쌍)가 세포 중앙(적도판)에 2줄로 배열됩니다.",
+            renderHTML: () => `
+                <div class="cell-membrane">
+                    <div class="spindle-fibers"></div>
+                    <div style="display: flex; flex-direction: column; gap: 16px; align-items: center; z-index: 2;">
+                        <div class="bivalent">
+                            <div class="chromosome-x chr-large chr-blue"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-large chr-red"><span class="centromere"></span></div>
+                        </div>
+                        <div class="bivalent">
+                            <div class="chromosome-x chr-small chr-red"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-blue"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M1_ANA",
+            name: "감수 1분열 후기",
+            hint: "상동염색체가 분리되어 양극으로 이동하며 염색체 수가 반감(2n → n)됩니다.",
+            renderHTML: () => `
+                <div class="cell-membrane" style="width: 250px; border-radius: 90px;">
+                    <div class="spindle-fibers"></div>
+                    <div style="display: flex; justify-content: space-between; width: 170px; z-index: 2;">
+                        <!-- 왼쪽 극으로 이동 -->
+                        <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+                            <div class="chromosome-x chr-large chr-blue" style="transform: scale(1.15) rotate(-25deg);"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-red" style="transform: scale(0.78) rotate(-20deg);"><span class="centromere"></span></div>
+                        </div>
+                        <!-- 오른쪽 극으로 이동 -->
+                        <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+                            <div class="chromosome-x chr-large chr-red" style="transform: scale(1.15) rotate(25deg);"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-blue" style="transform: scale(0.78) rotate(20deg);"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M1_TELO",
+            name: "감수 1분열 말기",
+            hint: "세포질 분열이 일어나 핵상이 n인 2개의 딸세포가 형성됩니다(염색분체 2가닥 유지).",
+            renderHTML: () => `
+                <div class="dual-cells">
+                    <div class="cell-membrane small">
+                        <div class="nuclear-envelope" style="width: 115px; height: 100px;"></div>
+                        <div style="display: flex; gap: 10px; align-items: center; z-index: 2;">
+                            <div class="chromosome-x chr-large chr-blue"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-red"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane small">
+                        <div class="nuclear-envelope" style="width: 115px; height: 100px;"></div>
+                        <div style="display: flex; gap: 10px; align-items: center; z-index: 2;">
+                            <div class="chromosome-x chr-large chr-red"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-blue"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M2_META",
+            name: "감수 2분열 중기",
+            hint: "2개의 딸세포 각각에서 상동염색체 없이 염색체가 중앙에 1줄로 배열됩니다.",
+            renderHTML: () => `
+                <div class="dual-cells">
+                    <div class="cell-membrane small">
+                        <div class="spindle-fibers"></div>
+                        <div style="display: flex; flex-direction: column; gap: 12px; align-items: center; z-index: 2;">
+                            <div class="chromosome-x chr-large chr-blue"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-red"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane small">
+                        <div class="spindle-fibers"></div>
+                        <div style="display: flex; flex-direction: column; gap: 12px; align-items: center; z-index: 2;">
+                            <div class="chromosome-x chr-large chr-red"><span class="centromere"></span></div>
+                            <div class="chromosome-x chr-small chr-blue"><span class="centromere"></span></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M2_ANA",
+            name: "감수 2분열 후기",
+            hint: "각 염색체의 염색분체가 분리되어 양극으로 이동합니다.",
+            renderHTML: () => `
+                <div class="dual-cells">
+                    <div class="cell-membrane small" style="width: 185px; border-radius: 75px;">
+                        <div class="spindle-fibers"></div>
+                        <div style="display: flex; justify-content: space-between; width: 110px; z-index: 2;">
+                            <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+                                <div class="chromatid-single chr-blue" style="height: 32px; transform: rotate(-15deg);"></div>
+                                <div class="chromatid-single chr-red" style="height: 20px; transform: rotate(-15deg);"></div>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+                                <div class="chromatid-single chr-blue" style="height: 32px; transform: rotate(15deg);"></div>
+                                <div class="chromatid-single chr-red" style="height: 20px; transform: rotate(15deg);"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane small" style="width: 185px; border-radius: 75px;">
+                        <div class="spindle-fibers"></div>
+                        <div style="display: flex; justify-content: space-between; width: 110px; z-index: 2;">
+                            <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+                                <div class="chromatid-single chr-red" style="height: 32px; transform: rotate(-15deg);"></div>
+                                <div class="chromatid-single chr-blue" style="height: 20px; transform: rotate(-15deg);"></div>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
+                                <div class="chromatid-single chr-red" style="height: 32px; transform: rotate(15deg);"></div>
+                                <div class="chromatid-single chr-blue" style="height: 20px; transform: rotate(15deg);"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: "M2_TELO",
+            name: "감수 2분열 말기",
+            hint: "염색분체가 풀리고 핵막이 다시 나타나며 핵상이 n인 4개의 생식세포가 완성됩니다.",
+            renderHTML: () => `
+                <div class="quad-cells">
+                    <div class="cell-membrane mini">
+                        <div class="nuclear-envelope" style="width: 85px; height: 62px;"></div>
+                        <div style="display: flex; gap: 8px; align-items: center; z-index: 2;">
+                            <div class="chromatid-single chr-blue" style="height: 26px;"></div>
+                            <div class="chromatid-single chr-red" style="height: 16px;"></div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane mini">
+                        <div class="nuclear-envelope" style="width: 85px; height: 62px;"></div>
+                        <div style="display: flex; gap: 8px; align-items: center; z-index: 2;">
+                            <div class="chromatid-single chr-blue" style="height: 26px;"></div>
+                            <div class="chromatid-single chr-red" style="height: 16px;"></div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane mini">
+                        <div class="nuclear-envelope" style="width: 85px; height: 62px;"></div>
+                        <div style="display: flex; gap: 8px; align-items: center; z-index: 2;">
+                            <div class="chromatid-single chr-red" style="height: 26px;"></div>
+                            <div class="chromatid-single chr-blue" style="height: 16px;"></div>
+                        </div>
+                    </div>
+                    <div class="cell-membrane mini">
+                        <div class="nuclear-envelope" style="width: 85px; height: 62px;"></div>
+                        <div style="display: flex; gap: 8px; align-items: center; z-index: 2;">
+                            <div class="chromatid-single chr-red" style="height: 26px;"></div>
+                            <div class="chromatid-single chr-blue" style="height: 16px;"></div>
+                        </div>
+                    </div>
+                </div>
+            `
+        }
+    ];
+
+    /* ================= Web Audio API 효과음 (버튼 클릭 후 작동) ================= */
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                audioCtx = new AudioContext();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'start') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(660, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // 도
+                osc.frequency.setValueAtTime(659.25, now + 0.08); // 미
+                osc.frequency.setValueAtTime(783.99, now + 0.16); // 솔
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.linearRampToValueAtTime(130, now + 0.22);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'end') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(587.33, now);
+                osc.frequency.setValueAtTime(440, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+        } catch (e) {
+            // 오디오 재생 오류 무시
+        }
+    }
+
+    /* ================= 게임 상태 변수 ================= */
+    const GAME_DURATION = 30; // 30초 제한
+    let timeLeft = GAME_DURATION;
+    let score = 0;
+    let combo = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let timerInterval = null;
+    let currentQuestion = null;
+    let lastStageId = null;
+    let isTransitioning = false;
+
+    /* ================= DOM 요소 참조 ================= */
+    const startScreen = document.getElementById('start-screen');
+    const playScreen = document.getElementById('play-screen');
+    const resultScreen = document.getElementById('result-screen');
+
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    const timerDisplay = document.getElementById('timer-display');
+    const timerBarFill = document.getElementById('timer-bar-fill');
+    const scoreDisplay = document.getElementById('score-display');
+    const comboBadge = document.getElementById('combo-badge');
+
+    const cellViewer = document.getElementById('cell-viewer');
+    const cellCanvas = document.getElementById('cell-canvas');
+    const feedbackBanner = document.getElementById('feedback-banner');
+    const scienceHint = document.getElementById('science-hint');
+    const optionBtns = document.querySelectorAll('.option-btn');
+
+    const finalScoreEl = document.getElementById('final-score');
+    const correctCountEl = document.getElementById('correct-count');
+    const wrongCountEl = document.getElementById('wrong-count');
+    const accuracyRateEl = document.getElementById('accuracy-rate');
+    const resultCommentEl = document.getElementById('result-comment');
+
+    /* ================= 유틸리티 함수 ================= */
+    function switchScreen(targetScreen) {
+        [startScreen, playScreen, resultScreen].forEach(s => s.classList.remove('active'));
+        targetScreen.classList.add('active');
+    }
+
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    /* ================= 게임 핵심 로직 ================= */
+    function startGame() {
+        initAudio();
+        playSound('start');
+
+        // 상태 초기화
+        timeLeft = GAME_DURATION;
+        score = 0;
+        combo = 0;
+        correctCount = 0;
+        wrongCount = 0;
+        lastStageId = null;
+        isTransitioning = false;
+
+        updateScoreUI();
+        updateTimerUI();
+        comboBadge.classList.remove('visible');
+
+        switchScreen(playScreen);
+        loadNextQuestion();
+
+        // 타이머 시작 (0.1초 단위로 부드러운 게이지 업데이트)
+        if (timerInterval) clearInterval(timerInterval);
+        const startTime = Date.now();
+        timerInterval = setInterval(() => {
+            const elapsed = (Date.now() - startTime) / 1000;
+            timeLeft = Math.max(0, GAME_DURATION - elapsed);
+            updateTimerUI();
+
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }, 100);
+    }
+
+    function updateTimerUI() {
+        const ceilTime = Math.ceil(timeLeft);
+        timerDisplay.textContent = `${ceilTime}초`;
+
+        const percentage = (timeLeft / GAME_DURATION) * 100;
+        timerBarFill.style.width = `${percentage}%`;
+
+        if (ceilTime <= 7) {
+            timerDisplay.classList.add('urgent');
+            timerBarFill.style.background = '#ef4444';
+        } else {
+            timerDisplay.classList.remove('urgent');
+            timerBarFill.style.background = 'linear-gradient(90deg, #10b981, #3b82f6)';
+        }
+    }
+
+    function updateScoreUI() {
+        scoreDisplay.textContent = `${score}점`;
+        scoreDisplay.classList.remove('positive', 'negative');
+        if (score > 0) scoreDisplay.classList.add('positive');
+        if (score < 0) scoreDisplay.classList.add('negative');
+
+        if (combo >= 2) {
+            comboBadge.textContent = `🔥 ${combo}연속 정답!`;
+            comboBadge.classList.add('visible');
+        } else {
+            comboBadge.classList.remove('visible');
+        }
+    }
+
+    function loadNextQuestion() {
+        isTransitioning = false;
+        feedbackBanner.className = '';
+        cellViewer.classList.remove('shake-anim');
+
+        // 직전 문제와 겹치지 않도록 무작위 출제
+        const candidates = MEIOSIS_STAGES.filter(stage => stage.id !== lastStageId);
+        currentQuestion = candidates[Math.floor(Math.random() * candidates.length)];
+        lastStageId = currentQuestion.id;
+
+        // 중앙 세포 그림 렌더링
+        cellCanvas.innerHTML = currentQuestion.renderHTML();
+        scienceHint.textContent = "상동염색체(크기가 같은 쌍)의 접합 및 분리 상태를 관찰하세요.";
+
+        // 오답 보기 3개 무작위 추출 후 정답과 섞기
+        const distractors = shuffleArray(
+            MEIOSIS_STAGES.filter(stage => stage.id !== currentQuestion.id)
+        ).slice(0, 3);
+
+        const options = shuffleArray([currentQuestion, ...distractors]);
+
+        optionBtns.forEach((btn, idx) => {
+            const optionData = options[idx];
+            btn.textContent = optionData.name;
+            btn.dataset.stageId = optionData.id;
+            btn.className = 'option-btn';
+            btn.disabled = false;
+        });
+    }
+
+    function handleAnswer(selectedBtn) {
+        if (isTransitioning || timeLeft <= 0) return;
+        isTransitioning = true;
+
+        const selectedId = selectedBtn.dataset.stageId;
+        const isCorrect = selectedId === currentQuestion.id;
+
+        // 모든 버튼 비활성화 및 정답 표시
+        optionBtns.forEach(btn => {
+            btn.disabled = true;
+            if (btn.dataset.stageId === currentQuestion.id) {
+                btn.classList.add('correct-choice');
+            }
+        });
+
+        if (isCorrect) {
+            score += 10;
+            combo += 1;
+            correctCount += 1;
+            playSound('correct');
+
+            feedbackBanner.textContent = "정답! +10점";
+            feedbackBanner.className = "show correct";
+        } else {
+            score -= 10;
+            combo = 0;
+            wrongCount += 1;
+            playSound('wrong');
+
+            selectedBtn.classList.add('wrong-choice');
+            cellViewer.classList.add('shake-anim');
+            feedbackBanner.textContent = "오답! -10점";
+            feedbackBanner.className = "show wrong";
+        }
+
+        // 과학 개념 핵심 해설 표시
+        scienceHint.textContent = `💡 ${currentQuestion.name}: ${currentQuestion.hint}`;
+        updateScoreUI();
+
+        // 짧은 피드백 확인 후 다음 문제 출제
+        setTimeout(() => {
+            if (timeLeft > 0) {
+                loadNextQuestion();
+            }
+        }, 750);
+    }
+
+    function endGame() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        playSound('end');
+
+        const totalAttempts = correctCount + wrongCount;
+        const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
+
+        finalScoreEl.textContent = `${score}점`;
+        correctCountEl.textContent = correctCount;
+        wrongCountEl.textContent = wrongCount;
+        accuracyRateEl.textContent = accuracy;
+
+        if (score >= 80) {
+            resultCommentEl.textContent = "🌟 대단해요! 감수 1분열과 2분열의 차이를 완벽하게 이해하고 있네요!";
+        } else if (score >= 40) {
+            resultCommentEl.textContent = "👍 훌륭합니다! 2가 염색체와 염색분체 분리를 조금만 더 연습하면 만점이에요!";
+        } else {
+            resultCommentEl.textContent = "📚 좋은 시작이에요! 감수 1분열은 '상동염색체 분리', 2분열은 '염색분체 분리'를 기억해 보세요!";
+        }
+
+        switchScreen(resultScreen);
+    }
+
+    /* ================= 이벤트 리스너 등록 ================= */
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
+    optionBtns.forEach(btn => {
+        btn.addEventListener('click', () => handleAnswer(btn));
+    });
+</script>
+</body>
+</html>

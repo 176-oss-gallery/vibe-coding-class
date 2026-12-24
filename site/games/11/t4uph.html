@@ -1,0 +1,3468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>별 강화하기 - 항성 진화 시뮬레이터</title>
+    <style>
+        /* ==================== 1. 기본 리셋 및 우주 테마 ==================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+        }
+
+        body {
+            background: radial-gradient(ellipse at bottom, #0f1c3f 0%, #040610 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #starfield {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-star {
+            position: absolute;
+            background: #ffffff;
+            border-radius: 50%;
+            animation: twinkle var(--dur, 3s) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 0.95; transform: scale(1.25); }
+        }
+
+        /* 메인 프레임 */
+        .app-frame {
+            width: 100%;
+            max-width: 960px;
+            min-height: 680px;
+            background: rgba(11, 14, 23, 0.96);
+            border: 1.5px solid #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 0 38px rgba(255, 255, 255, 0.16);
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 공용 흰색 테두리 버튼 */
+        .btn-white {
+            background: rgba(17, 25, 48, 0.96);
+            color: #ffffff;
+            border: 1.5px solid #ffffff;
+            border-radius: 9px;
+            padding: 6px 11px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .btn-white:hover:not(:disabled) {
+            background: #ffffff;
+            color: #0b0e17;
+            transform: translateY(-1px);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.72);
+        }
+
+        .btn-white:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-white:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .btn-white.active-tab {
+            background: #ffffff;
+            color: #0b0e17;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.65);
+        }
+
+        .badge-count {
+            background: #e11d48;
+            color: #ffffff;
+            border: 1.5px solid #ffffff;
+            border-radius: 9px;
+            padding: 0 5px;
+            font-size: 0.72rem;
+            font-weight: 900;
+        }
+
+        /* ==================== 2. 첫 화면 (타이틀 & 온보딩) ==================== */
+        #title-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 32px 24px;
+            text-align: center;
+            gap: 18px;
+        }
+
+        .course-tag {
+            border: 1.5px solid #ffffff;
+            border-radius: 20px;
+            padding: 5px 16px;
+            font-size: 0.84rem;
+            font-weight: bold;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .main-title {
+            font-size: 2.35rem;
+            font-weight: 900;
+            line-height: 1.25;
+            text-shadow: 0 0 24px rgba(255, 213, 79, 0.7);
+        }
+
+        .main-subtitle {
+            font-size: 1.05rem;
+            color: #93c5fd;
+            font-weight: 700;
+        }
+
+        .intro-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid #ffffff;
+            border-radius: 12px;
+            padding: 16px 22px;
+            max-width: 800px;
+            text-align: left;
+            font-size: 0.88rem;
+            line-height: 1.62;
+        }
+
+        .intro-card h3 {
+            color: #fde047;
+            margin-bottom: 6px;
+            font-size: 1rem;
+        }
+
+        .intro-card ul {
+            padding-left: 18px;
+        }
+
+        .start-btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 4px;
+        }
+
+        .start-tut-btn {
+            font-size: 1.12rem;
+            font-weight: 800;
+            padding: 13px 28px;
+            background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            border: 1.5px solid #ffffff;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 0 22px rgba(59, 130, 246, 0.75);
+            transition: all 0.2s ease;
+        }
+
+        .start-tut-btn:hover {
+            transform: scale(1.04);
+            background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        }
+
+        .start-sim-btn {
+            font-size: 1.12rem;
+            font-weight: 800;
+            padding: 13px 32px;
+            background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+            color: #ffffff;
+            border: 1.5px solid #ffffff;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 0 22px rgba(225, 29, 72, 0.78);
+            transition: all 0.2s ease;
+        }
+
+        .start-sim-btn:hover {
+            transform: scale(1.04);
+            background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+        }
+
+        /* ==================== 3. 메인 게임 화면 ==================== */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            padding: 11px;
+            gap: 8px;
+        }
+
+        .top-header {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 9px 11px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid #ffffff;
+            border-radius: 11px;
+        }
+
+        .status-pills-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .status-left-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .status-pill {
+            border: 1.5px solid #ffffff;
+            background: rgba(11, 14, 23, 0.96);
+            padding: 4px 9px;
+            border-radius: 8px;
+            font-size: 0.81rem;
+            font-weight: bold;
+        }
+
+        .menu-icons-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .active-tags-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: center;
+            min-height: 22px;
+            font-size: 0.76rem;
+        }
+
+        .info-tag {
+            border: 1.5px solid #ffffff;
+            padding: 1px 8px;
+            border-radius: 11px;
+            background: rgba(30, 58, 138, 0.55);
+            color: #e0f2fe;
+        }
+
+        .info-tag.trait {
+            background: linear-gradient(90deg, rgba(190, 18, 60, 0.78), rgba(88, 28, 135, 0.78));
+            color: #fde047;
+            font-weight: bold;
+        }
+
+        .info-tag.research {
+            background: rgba(88, 28, 135, 0.58);
+            color: #f3e8ff;
+        }
+
+        .info-tag.rep {
+            background: rgba(180, 83, 9, 0.58);
+            color: #fef3c7;
+        }
+
+        /* 중앙 무대 */
+        .main-stage {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            align-items: center;
+            padding: 12px;
+            border: 1.5px solid #ffffff;
+            border-radius: 12px;
+            background: radial-gradient(circle at 26% 50%, rgba(30, 48, 92, 0.45) 0%, rgba(11, 14, 23, 0.95) 78%);
+            position: relative;
+        }
+
+        @media (max-width: 740px) {
+            .main-stage {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .star-display-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 225px;
+            position: relative;
+            border-radius: 10px;
+            padding: 6px;
+        }
+
+        .celestial-container {
+            width: 216px;
+            height: 216px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .shake-star {
+            animation: starShake 0.4s ease-in-out;
+        }
+
+        @keyframes starShake {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            20% { transform: translate(-8px, 4px) scale(1.07); }
+            40% { transform: translate(8px, -4px) scale(0.95); }
+            60% { transform: translate(-6px, -3px) scale(1.05); }
+            80% { transform: translate(6px, 3px) scale(0.98); }
+        }
+
+        .blast-ring {
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffffff 0%, #f43f5e 45%, transparent 75%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .blast-active {
+            animation: blastAnim 0.8s ease-out forwards;
+        }
+
+        @keyframes blastAnim {
+            0% { opacity: 1; transform: scale(0.2); }
+            50% { opacity: 0.95; transform: scale(1.38); }
+            100% { opacity: 0; transform: scale(1.9); }
+        }
+
+        /* ==================== 4. 특수 천체 외형 오라 ==================== */
+        .special-aura {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 4;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .aura-binary {
+            display: flex;
+            animation: orbitSpin 4.5s linear infinite;
+        }
+        .aura-binary::before {
+            content: '';
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 60%, #0369a1 100%);
+            box-shadow: 0 0 15px 5px rgba(56, 189, 248, 0.9);
+            transform: translateX(92px);
+        }
+
+        .aura-exoplanet {
+            display: flex;
+        }
+        .aura-exoplanet::before {
+            content: '';
+            position: absolute;
+            width: 196px;
+            height: 70px;
+            border: 1.5px dashed rgba(125, 211, 252, 0.68);
+            border-radius: 50%;
+            transform: rotate(22deg);
+        }
+        .aura-exoplanet::after {
+            content: '';
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #86efac, #15803d);
+            box-shadow: 0 0 10px #4ade80;
+            animation: exoOrbit 5s linear infinite;
+        }
+
+        @keyframes exoOrbit {
+            0% { transform: rotate(22deg) translateX(96px) scale(1); }
+            50% { transform: rotate(202deg) translateX(96px) scale(0.75); }
+            100% { transform: rotate(382deg) translateX(96px) scale(1); }
+        }
+
+        .aura-nebula {
+            display: flex;
+            width: 208px;
+            height: 208px;
+            border-radius: 50%;
+            background: radial-gradient(circle, transparent 48%, rgba(217, 70, 239, 0.32) 68%, rgba(34, 211, 238, 0.25) 82%, transparent 100%);
+            animation: nebulaPulse 4s ease-in-out infinite alternate;
+        }
+
+        @keyframes nebulaPulse {
+            0% { transform: scale(0.95) rotate(0deg); opacity: 0.75; }
+            100% { transform: scale(1.06) rotate(45deg); opacity: 1; }
+        }
+
+        .aura-remnant {
+            display: flex;
+        }
+        .aura-remnant::before {
+            content: '';
+            position: absolute;
+            width: 184px;
+            height: 184px;
+            border-radius: 50%;
+            border: 2px dotted rgba(253, 224, 71, 0.85);
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.55), inset 0 0 18px rgba(244, 63, 94, 0.45);
+            animation: orbitSpin 12s linear infinite reverse;
+        }
+
+        @keyframes orbitSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* ==================== 5. 5강 단위 11단계 천체 진화 외형 (+0강 ~ +50강) ==================== */
+        .celestial-orb {
+            border-radius: 50%;
+            position: relative;
+            transition: all 0.45s ease;
+            z-index: 2;
+        }
+
+        .stage-0 {
+            width: 68px;
+            height: 68px;
+            background: radial-gradient(circle at 35% 35%, #fed7aa, #ea580c 65%, #431407 100%);
+            box-shadow: 0 0 26px 9px rgba(251, 146, 60, 0.55), inset 0 0 12px rgba(0, 0, 0, 0.7);
+            animation: pulseSoft 2.8s infinite ease-in-out;
+        }
+        .stage-0::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 156px; height: 40px;
+            border: 2.5px dashed rgba(253, 186, 116, 0.78);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) rotate(-18deg);
+            box-shadow: 0 0 14px rgba(251, 146, 60, 0.45);
+            animation: diskSpin 8s linear infinite;
+        }
+
+        .stage-5 {
+            width: 84px;
+            height: 84px;
+            background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 60%, #450a0a 100%);
+            box-shadow: 0 0 36px 14px rgba(220, 38, 38, 0.82);
+            animation: pulseSoft 2.3s infinite ease-in-out;
+        }
+        .stage-5::before {
+            content: '';
+            position: absolute;
+            top: 25%; left: 52%;
+            width: 15px; height: 11px;
+            background: rgba(69, 10, 10, 0.72);
+            border-radius: 50%;
+            box-shadow: -20px 24px 0 -2px rgba(69, 10, 10, 0.6);
+        }
+        .stage-5::after {
+            content: '';
+            position: absolute;
+            top: -9px; left: 14px;
+            width: 30px; height: 26px;
+            border-radius: 50%;
+            border-top: 3.5px solid #f87171;
+            border-left: 3px solid #fca5a5;
+            transform: rotate(-20deg);
+        }
+
+        .stage-10 {
+            width: 102px;
+            height: 102px;
+            background: radial-gradient(circle at 35% 35%, #ffffff, #fef08a 45%, #eab308 78%, #a16207 100%);
+            box-shadow: 0 0 42px 17px rgba(250, 204, 21, 0.85), 0 0 78px 26px rgba(245, 158, 11, 0.45);
+            animation: coronaGlow 2s infinite alternate;
+        }
+        .stage-10::before {
+            content: '';
+            position: absolute;
+            top: -10px; right: -8px;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border-top: 4px solid #f59e0b;
+            border-right: 4px solid #fef08a;
+            transform: rotate(25deg);
+            opacity: 0.92;
+        }
+
+        .stage-15 {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle at 35% 35%, #ffffff, #bae6fd 42%, #0284c7 82%, #0c4a6e 100%);
+            box-shadow: 0 0 52px 20px rgba(56, 189, 248, 0.92), 0 0 98px 34px rgba(2, 132, 199, 0.55);
+            animation: bluePulse 1.7s infinite alternate;
+        }
+        .stage-15::before {
+            content: '';
+            position: absolute;
+            inset: -17px;
+            border-radius: 50%;
+            border: 2px dashed rgba(125, 211, 252, 0.85);
+            animation: orbitSpin 7s linear infinite;
+        }
+
+        .stage-20 {
+            width: 158px;
+            height: 158px;
+            background: radial-gradient(circle at 38% 38%, #fed7aa 0%, #ea580c 45%, #991b1b 84%, #450a0a 100%);
+            box-shadow: 0 0 58px 22px rgba(234, 88, 12, 0.88), inset 0 0 28px rgba(253, 186, 116, 0.6);
+            animation: giantExpand 2.8s infinite ease-in-out;
+        }
+        .stage-20::before {
+            content: '';
+            position: absolute;
+            inset: -13px;
+            border-radius: 48% 52% 51% 49% / 52% 48% 52% 48%;
+            border: 3px dashed rgba(251, 146, 60, 0.78);
+            animation: orbitSpin 10s linear infinite;
+        }
+
+        .stage-25 {
+            width: 48px;
+            height: 48px;
+            background: radial-gradient(circle, #ffffff 35%, #67e8f9 75%, #0891b2 100%);
+            box-shadow: 0 0 38px 15px rgba(103, 232, 249, 0.95), 0 0 74px 26px rgba(6, 182, 212, 0.65);
+        }
+        .stage-25::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 210px; height: 11px;
+            background: linear-gradient(90deg, transparent 0%, rgba(103, 232, 249, 0.95) 44%, #ffffff 50%, rgba(103, 232, 249, 0.95) 56%, transparent 100%);
+            transform: translate(-50%, -50%) rotate(0deg);
+            border-radius: 50%;
+            animation: pulsarBeam 0.95s linear infinite;
+        }
+        .stage-25::after {
+            content: '';
+            position: absolute;
+            inset: -34px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(103, 232, 249, 0.55);
+        }
+
+        .stage-30 {
+            width: 72px;
+            height: 72px;
+            background: #000000;
+            border: 2.5px solid #fde68a;
+            box-shadow: 0 0 28px 10px rgba(245, 158, 11, 0.95), 0 0 60px 20px rgba(217, 119, 6, 0.72);
+        }
+        .stage-30::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 198px; height: 48px;
+            border-radius: 50%;
+            border: 6px solid rgba(251, 191, 36, 0.95);
+            box-shadow: 0 0 24px #f59e0b, inset 0 0 14px #ea580c;
+            transform: translate(-50%, -50%) rotate(-15deg);
+            animation: accretionWave 3.2s linear infinite;
+        }
+        .stage-30::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 11px; height: 192px;
+            background: linear-gradient(180deg, transparent 0%, rgba(147, 197, 253, 0.9) 45%, #ffffff 50%, rgba(147, 197, 253, 0.9) 55%, transparent 100%);
+            transform: translate(-50%, -50%) rotate(-15deg);
+            border-radius: 50%;
+        }
+
+        .stage-35 {
+            width: 86px;
+            height: 86px;
+            background: #000000;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 38px 14px rgba(34, 211, 238, 0.95), 0 0 85px 30px rgba(37, 99, 235, 0.8);
+        }
+        .stage-35::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 214px; height: 58px;
+            border-radius: 50%;
+            border: 7px double #7dd3fc;
+            box-shadow: 0 0 28px #22d3ee, inset 0 0 20px #ffffff;
+            transform: translate(-50%, -50%) rotate(-12deg);
+        }
+        .stage-35::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 18px; height: 214px;
+            background: linear-gradient(180deg, transparent 0%, #22d3ee 35%, #ffffff 50%, #22d3ee 65%, transparent 100%);
+            transform: translate(-50%, -50%) rotate(-12deg);
+            border-radius: 50%;
+            box-shadow: 0 0 22px #22d3ee;
+        }
+
+        .stage-40 {
+            width: 62px;
+            height: 62px;
+            background: radial-gradient(circle, #ffffff 40%, #f472b6 75%, #831843 100%);
+            box-shadow: 0 0 42px 16px rgba(244, 114, 182, 0.95), 0 0 88px 32px rgba(190, 24, 93, 0.8);
+        }
+        .stage-40::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 216px; height: 13px;
+            background: linear-gradient(90deg, transparent, #f9a8d4, #ffffff, #f9a8d4, transparent);
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            box-shadow: 0 0 18px #ec4899;
+            animation: pulsarBeam 1.6s linear infinite;
+        }
+        .stage-40::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 13px; height: 216px;
+            background: linear-gradient(180deg, transparent, #7dd3fc, #ffffff, #7dd3fc, transparent);
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            box-shadow: 0 0 18px #06b6d4;
+            animation: pulsarBeam 1.6s linear infinite;
+        }
+
+        .stage-45 {
+            width: 96px;
+            height: 96px;
+            background: radial-gradient(circle, #ffffff 55%, #fef9c3 78%, #facc15 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 48px 20px #ffffff, 0 0 98px 38px rgba(250, 204, 21, 0.95), 0 0 135px 52px rgba(34, 211, 238, 0.7);
+            animation: whiteHolePulse 1.5s infinite alternate;
+        }
+        .stage-45::before {
+            content: '';
+            position: absolute;
+            inset: -24px;
+            border-radius: 50%;
+            border: 3.5px double #facc15;
+            box-shadow: 0 0 26px #ffffff, inset 0 0 20px #facc15;
+            animation: orbitSpin 4s linear infinite;
+        }
+        .stage-45::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 214px; height: 60px;
+            border-radius: 50%;
+            border: 3.5px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 0 24px #facc15;
+            transform: translate(-50%, -50%) rotate(-20deg);
+            animation: orbitSpin 5s linear infinite reverse;
+        }
+
+        .stage-50 {
+            width: 108px;
+            height: 108px;
+            background: radial-gradient(circle, #ffffff 42%, #e9d5ff 65%, #7c3aed 88%, #06b6d4 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 58px 24px #ffffff, 0 0 115px 46px rgba(124, 58, 237, 0.95), 0 0 155px 62px rgba(250, 204, 21, 0.85);
+            animation: whiteHolePulse 1.2s infinite alternate;
+        }
+        .stage-50::before {
+            content: '';
+            position: absolute;
+            inset: -32px;
+            border-radius: 50%;
+            border: 4px dashed #facc15;
+            box-shadow: 0 0 32px #22d3ee, inset 0 0 28px #d946ef;
+            animation: orbitSpin 3s linear infinite;
+        }
+        .stage-50::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 218px; height: 218px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, transparent, rgba(250, 204, 21, 0.45), transparent, rgba(34, 211, 238, 0.45), transparent, rgba(217, 70, 239, 0.45), transparent);
+            transform: translate(-50%, -50%);
+            animation: omegaSwirl 2.5s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes omegaSwirl {
+            0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.95); }
+            50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.05); }
+            100% { transform: translate(-50%, -50%) rotate(360deg) scale(0.95); }
+        }
+        @keyframes whiteHolePulse {
+            0% { transform: scale(0.96); filter: brightness(1); }
+            100% { transform: scale(1.05); filter: brightness(1.25); }
+        }
+        @keyframes diskSpin {
+            0% { transform: translate(-50%, -50%) rotate(-18deg) scaleX(1); }
+            50% { transform: translate(-50%, -50%) rotate(-12deg) scaleX(1.06); }
+            100% { transform: translate(-50%, -50%) rotate(-18deg) scaleX(1); }
+        }
+        @keyframes coronaGlow {
+            0% { box-shadow: 0 0 36px 14px rgba(250, 204, 21, 0.75), 0 0 68px 20px rgba(245, 158, 11, 0.35); }
+            100% { box-shadow: 0 0 50px 20px rgba(254, 240, 138, 0.95), 0 0 90px 32px rgba(245, 158, 11, 0.55); }
+        }
+        @keyframes bluePulse {
+            0% { transform: scale(0.98); filter: brightness(1); }
+            100% { transform: scale(1.03); filter: brightness(1.18); }
+        }
+        @keyframes giantExpand {
+            0%, 100% { transform: scale(0.96); }
+            50% { transform: scale(1.04); }
+        }
+        @keyframes pulsarBeam {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        @keyframes accretionWave {
+            0%, 100% { transform: translate(-50%, -50%) rotate(-15deg) scaleX(1); }
+            50% { transform: translate(-50%, -50%) rotate(-15deg) scaleX(1.06); }
+        }
+        @keyframes pulseSoft {
+            0%, 100% { transform: scale(0.97); }
+            50% { transform: scale(1.03); }
+        }
+
+        .star-title-pill {
+            margin-top: 8px;
+            padding: 4px 14px;
+            border: 1.5px solid #ffffff;
+            border-radius: 18px;
+            background: rgba(11, 14, 23, 0.92);
+            font-weight: 800;
+            font-size: 0.94rem;
+            z-index: 5;
+            text-align: center;
+        }
+
+        /* 우측 과학 데이터 패널 */
+        .science-panel {
+            background: rgba(15, 22, 42, 0.94);
+            border: 1.5px solid #ffffff;
+            border-radius: 11px;
+            padding: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .sci-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.4);
+            padding-bottom: 5px;
+            gap: 6px;
+        }
+
+        .sci-header h3 {
+            color: #fde047;
+            font-size: 0.98rem;
+        }
+
+        .sci-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+
+        .sci-cell {
+            border: 1.5px solid rgba(255, 255, 255, 0.45);
+            border-radius: 7px;
+            padding: 5px 7px;
+            background: rgba(255, 255, 255, 0.05);
+            font-size: 0.81rem;
+        }
+
+        .sci-cell span {
+            display: block;
+            font-size: 0.72rem;
+            color: #93c5fd;
+            margin-bottom: 1px;
+        }
+
+        .sci-explanation {
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            border-radius: 7px;
+            padding: 7px 9px;
+            background: rgba(0, 0, 0, 0.44);
+            font-size: 0.81rem;
+            line-height: 1.44;
+            color: #f1f5f9;
+        }
+
+        /* 하단 강화 버튼 및 로그 영역 */
+        .bottom-zone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            padding: 4px;
+            border-radius: 10px;
+        }
+
+        .prob-strip {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.81rem;
+        }
+
+        .prob-chip {
+            border: 1.5px solid #ffffff;
+            border-radius: 7px;
+            padding: 3px 9px;
+            background: rgba(255, 255, 255, 0.07);
+            font-weight: bold;
+        }
+
+        .enhance-controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .red-enhance-btn {
+            flex: 1;
+            min-width: 280px;
+            max-width: 480px;
+            padding: 11px 18px;
+            background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+            color: #ffffff;
+            border: 1.5px solid #ffffff;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(225, 29, 72, 0.75);
+            transition: all 0.14s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .red-enhance-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(244, 63, 94, 0.95);
+        }
+
+        .red-enhance-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .red-enhance-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .cost-subtext {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #fef08a;
+        }
+
+        .stab-toggle-btn {
+            padding: 11px 13px;
+            border: 1.5px solid #ffffff;
+            border-radius: 11px;
+            background: rgba(17, 25, 48, 0.95);
+            color: #ffffff;
+            font-size: 0.82rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+
+        .stab-toggle-btn.armed {
+            background: #0284c7;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+        }
+
+        .stab-toggle-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .console-log {
+            width: 100%;
+            height: 62px;
+            border: 1.5px solid #ffffff;
+            border-radius: 9px;
+            background: rgba(11, 14, 23, 0.96);
+            padding: 6px 10px;
+            overflow-y: auto;
+            font-size: 0.81rem;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .log-line { line-height: 1.32; }
+        .c-success { color: #4ade80; }
+        .c-warn { color: #fde047; }
+        .c-danger { color: #fb7185; font-weight: bold; }
+        .c-info { color: #bae6fd; }
+
+        /* ==================== 6. 모달 시스템 ==================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            z-index: 100;
+        }
+
+        .modal-window {
+            width: 100%;
+            max-width: 750px;
+            max-height: 89vh;
+            background: #0b0e17;
+            border: 1.5px solid #ffffff;
+            border-radius: 13px;
+            box-shadow: 0 0 36px rgba(255, 255, 255, 0.28);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-top {
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.08);
+            border-bottom: 1.5px solid #ffffff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-top h2 {
+            font-size: 1.08rem;
+            color: #ffffff;
+        }
+
+        .modal-content {
+            padding: 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.87rem;
+        }
+
+        .modal-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.35);
+            padding-bottom: 9px;
+        }
+
+        .modal-tabs .btn-white {
+            flex: 1;
+        }
+
+        .card-box {
+            border: 1.5px solid #ffffff;
+            border-radius: 10px;
+            padding: 11px;
+            background: rgba(255, 255, 255, 0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .card-box-info h4 {
+            color: #fde047;
+            margin-bottom: 3px;
+            font-size: 0.94rem;
+        }
+
+        .card-box-info p {
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            line-height: 1.42;
+        }
+
+        .section-divider {
+            font-size: 0.88rem;
+            font-weight: bold;
+            color: #7dd3fc;
+            border-bottom: 1.5px dashed rgba(255, 255, 255, 0.45);
+            padding-bottom: 4px;
+            margin-top: 2px;
+        }
+
+        /* 흥정 UI */
+        .haggle-panel {
+            border: 1.5px solid #ffffff;
+            border-radius: 11px;
+            padding: 13px;
+            background: rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .haggle-speech {
+            border: 1.5px solid rgba(255, 255, 255, 0.45);
+            background: rgba(0, 0, 0, 0.48);
+            border-radius: 8px;
+            padding: 9px 11px;
+            line-height: 1.42;
+            font-size: 0.86rem;
+        }
+
+        .haggle-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        @media (max-width: 520px) {
+            .haggle-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 경매장 UI */
+        .auction-tier-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+        }
+
+        @media (max-width: 620px) {
+            .auction-tier-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .tier-card {
+            border: 1.5px solid #ffffff;
+            border-radius: 9px;
+            padding: 9px;
+            background: rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .tier-card h5 {
+            color: #fde047;
+            font-size: 0.88rem;
+        }
+
+        .tier-card p {
+            font-size: 0.77rem;
+            color: #cbd5e1;
+            line-height: 1.35;
+        }
+
+        .slot-card {
+            border: 1.5px solid #ffffff;
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: rgba(16, 26, 52, 0.88);
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .slot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+            padding-bottom: 5px;
+        }
+
+        .slot-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .slot-actions .btn-white {
+            flex: 1;
+            min-width: 112px;
+            font-size: 0.78rem;
+            padding: 5px 7px;
+        }
+
+        /* 도감 테이블 및 미니 프리뷰 */
+        .codex-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.79rem;
+            margin-bottom: 6px;
+        }
+
+        .codex-table th, .codex-table td {
+            border: 1.5px solid #ffffff;
+            padding: 6px 7px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        .codex-table th {
+            background: rgba(255, 255, 255, 0.12);
+            color: #fde047;
+        }
+
+        .codex-preview-box {
+            width: 54px;
+            height: 54px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+            overflow: visible;
+        }
+
+        .codex-preview-scale {
+            transform: scale(0.3);
+            transform-origin: center;
+        }
+
+        /* ==================== 7. 9단계 인터랙티브 스포트라이트 튜토리얼 ==================== */
+        #tutorial-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 4, 12, 0.74);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+            padding: 18px;
+        }
+
+        .tutorial-spotlight-active {
+            position: relative !important;
+            z-index: 210 !important;
+            box-shadow: 0 0 0 4px #fde047, 0 0 28px 8px rgba(253, 224, 71, 0.92) !important;
+            background-color: #131c36 !important;
+            transition: box-shadow 0.2s ease;
+        }
+
+        .tutorial-card {
+            width: 100%;
+            max-width: 680px;
+            background: #0b0e17;
+            border: 2px solid #fde047;
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 0 38px rgba(0, 0, 0, 0.95), 0 0 22px rgba(253, 224, 71, 0.45);
+            z-index: 220;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tut-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tut-step-badge {
+            background: #fde047;
+            color: #0b0e17;
+            font-weight: 900;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+        }
+
+        .tut-title {
+            font-size: 1.08rem;
+            font-weight: 900;
+            color: #fde047;
+        }
+
+        .tut-body {
+            font-size: 0.87rem;
+            line-height: 1.56;
+            color: #f1f5f9;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 9px;
+            padding: 10px 12px;
+        }
+
+        .tut-body ul {
+            padding-left: 18px;
+            margin-top: 4px;
+        }
+
+        .tut-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* 백과사전 카드 스타일 */
+        .ency-card {
+            border: 1.5px solid #ffffff;
+            border-radius: 10px;
+            padding: 11px 13px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .ency-card h4 {
+            color: #fde047;
+            font-size: 0.96rem;
+            margin-bottom: 5px;
+        }
+
+        .ency-card p, .ency-card li {
+            font-size: 0.83rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+        }
+
+        .ency-card ul {
+            padding-left: 18px;
+            margin-top: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 반짝이는 우주 배경 -->
+    <div id="starfield"></div>
+
+    <!-- 메인 프레임 -->
+    <div class="app-frame">
+
+        <!-- ==================== 1. 첫 화면 ==================== -->
+        <div id="title-screen">
+            <div class="course-tag">🔭 학교 과학 수업용 · 천체 물리학 탐구 시뮬레이터</div>
+            <div>
+                <h1 class="main-title">별 강화하기 - 항성 진화 시뮬레이터</h1>
+                <div class="main-subtitle" style="margin-top:6px;">원시성 성운에서 빅뱅 특이점까지 — 천체물리학·경제·연구 시뮬레이션</div>
+            </div>
+
+            <div class="intro-card">
+                <h3>🌌 과학 수업 탐구 안내 및 핵심 시스템</h3>
+                <ul>
+                    <li><strong>매 5강마다 변화하는 11단계 천체 진화 (+0강 ~ +50강):</strong> 원시성(+0강)에서 시작해 매 5강마다 외형과 표면 온도, 질량, 핵융합 및 시공간의 물리 원리가 과학적으로 진화합니다. (+45강 백색홀과 +50강 빅뱅 특이점은 현대 이론물리학의 이론적 모델임을 명시합니다.)</li>
+                    <li><strong>강화와 초신성 폭발 리스크:</strong> 강화 실패 시 확률에 따라 초신성 폭발로 파괴되며 기본 <strong>8%</strong>(연구 시 최대 20%)의 잔해 보상만 회수됩니다. <strong>자기장 보호막(🛡️)</strong>과 <strong>중력 안정제(🧪)</strong>로 위험을 관리하세요.</li>
+                    <li><strong>학술 평판(🏅) · 바이어 흥정(💰) · 정거장 거래(🤝) · 양방향 경매(🔨):</strong> 관측 장비 거래와 경매 낙찰로 <strong>학술 평판(🏅)</strong>을 높이면 흥정 성공률, 판매 보너스, 경매 입찰가가 대폭 상승합니다.</li>
+                    <li><strong>항성 관측 연구소(🔬) & 우주 메가스트럭처(🛒):</strong> 다이슨 스웜으로 초당 자동 자금(<code>+G/s</code>)을 생산하고, 연구소에서 새 별의 시작 강화 단계를 최대 <strong>+25강</strong>까지 영구 상승시키세요.</li>
+                </ul>
+            </div>
+
+            <div class="start-btn-group">
+                <button id="start-tut-btn" class="start-tut-btn">📘 튜토리얼과 함께 시작</button>
+                <button id="start-btn" class="start-sim-btn">🚀 바로 관측 시작</button>
+            </div>
+        </div>
+
+        <!-- ==================== 2. 메인 게임 화면 ==================== -->
+        <div id="game-screen">
+            <!-- 상단 헤더 -->
+            <div class="top-header">
+                <div class="status-pills-row">
+                    <div class="status-left-group">
+                        <div class="status-pill" style="color:#fde047;">💰 자금: <span id="ui-gold">1,500</span> G</div>
+                        <div class="status-pill" style="color:#5eead4;">⚡ 패시브: +<span id="ui-passive">0</span> G/s</div>
+                        <div class="status-pill" id="stat-rep-box" style="color:#fdba74;" title="평판 5pt당 흥정확률 +1%(최대 +25%), 1pt당 판매가 +0.4%, 경매 입찰가 +0.5%">
+                            🏅 평판: <span id="ui-rep">0</span>pt (<span id="ui-rep-rank">견습 관측원</span>)
+                        </div>
+                        <div class="status-pill" style="color:#d8b4fe;">🔬 관측 데이터: <span id="ui-data">15</span></div>
+                    </div>
+                    <button class="btn-white" id="btn-mute" title="효과음 켜기/끄기">🔊 소리 ON</button>
+                </div>
+
+                <div class="menu-icons-row">
+                    <div class="nav-buttons">
+                        <button class="btn-white" id="btn-shop">🛒 상점</button>
+                        <button class="btn-white" id="btn-sell">💰 판매</button>
+                        <button class="btn-white" id="btn-trade">🤝 거래</button>
+                        <button class="btn-white" id="btn-auction">🔨 경매 <span class="badge-count" id="nav-auc-badge">0/5</span></button>
+                        <button class="btn-white" id="btn-research">🔬 연구</button>
+                        <button class="btn-white" id="btn-codex">📖 도감</button>
+                        <button class="btn-white" id="btn-guide" style="border-color:#fde047; color:#fde047;">❓ 가이드</button>
+                    </div>
+                    <div style="font-size:0.8rem; color:#93c5fd; font-weight:bold;">
+                        🛡️ 보호막: <span id="ui-shield-top" style="color:#fff;">1</span>개 · 🧪 안정제: <span id="ui-stab-top" style="color:#fff;">0</span>개
+                    </div>
+                </div>
+            </div>
+
+            <!-- 활성 특성·평판·장비 태그 바 -->
+            <div class="active-tags-bar" id="active-tags-bar"></div>
+
+            <!-- 중앙 무대 -->
+            <div class="main-stage">
+                <div class="star-display-area" id="stage-celestial">
+                    <div class="celestial-container" id="celestial-container">
+                        <div class="blast-ring" id="blast-ring"></div>
+                        <div class="special-aura" id="special-aura"></div>
+                        <div class="celestial-orb stage-0" id="celestial-orb"></div>
+                    </div>
+                    <div class="star-title-pill" id="star-badge">+0강 원시성 (Protostar)</div>
+                </div>
+
+                <div class="science-panel">
+                    <div class="sci-header">
+                        <h3 id="sci-stage-name">원시성 (Protostar)</h3>
+                        <span id="sci-spectral" style="font-size:0.76rem; color:#7dd3fc;">분광형: 원시 성운형</span>
+                    </div>
+                    <div class="sci-grid">
+                        <div class="sci-cell">
+                            <span>표면 온도 (K)</span>
+                            <strong id="sci-temp">약 2,500 K</strong>
+                        </div>
+                        <div class="sci-cell">
+                            <span>질량 (태양 질량 M☉)</span>
+                            <strong id="sci-mass">0.3 M☉</strong>
+                        </div>
+                        <div class="sci-cell">
+                            <span>핵융합 · 물리 원리</span>
+                            <strong id="sci-fusion">중력 수축 단계</strong>
+                        </div>
+                        <div class="sci-cell">
+                            <span>예상 기본 가치</span>
+                            <strong id="sci-value" style="color:#fde047;">85 G</strong>
+                        </div>
+                    </div>
+                    <div class="sci-explanation" id="sci-desc">
+                        성간 구름의 가스와 먼지가 자체 중력으로 수축하면서 중심부 온도가 서서히 상승하는 별의 탄생 단계입니다. 주변에 회전하는 원시 행성계 강착 원반과 먼지 고리가 형성됩니다.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단: 확률 표시 + 빨간 강화 버튼 + 실시간 로그 -->
+            <div class="bottom-zone" id="enhance-panel">
+                <div class="prob-strip">
+                    <div class="prob-chip" style="color:#4ade80;">✅ 성공: <span id="prob-succ">95%</span></div>
+                    <div class="prob-chip" style="color:#fde047;">⚠️ 단계 유지: <span id="prob-keep">5%</span></div>
+                    <div class="prob-chip" style="color:#fb7185;">💥 초신성 파괴: <span id="prob-boom">0%</span></div>
+                    <div class="prob-chip" style="color:#bae6fd;">♻️ 파괴 시 회수: <span id="prob-recov">8%</span></div>
+                </div>
+
+                <div class="enhance-controls-row">
+                    <button id="enhance-btn" class="red-enhance-btn">
+                        <span>⚡ 항성 강화하기 (핵융합 에너지 주입)</span>
+                        <span class="cost-subtext" id="enhance-cost-line">비용: 35 G</span>
+                    </button>
+                    <button id="toggle-stab-btn" class="stab-toggle-btn" title="다음 1회 강화 성공 확률 +15%">
+                        🧪 중력 안정제 OFF (0개)
+                    </button>
+                </div>
+
+                <div class="console-log" id="console-log">
+                    <div class="log-line c-info">🔭 관측 시작: 성간 분자운 속에서 +0강 원시성이 중력 수축을 시작했습니다. (상단 '❓ 가이드'에서 9단계 튜토리얼과 기능 백과를 확인할 수 있습니다)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 공용 모달 창 ==================== -->
+    <div class="modal-backdrop" id="modal-backdrop">
+        <div class="modal-window">
+            <div class="modal-top">
+                <h2 id="modal-title">창 제목</h2>
+                <button class="btn-white" id="modal-close" style="padding:4px 10px;">✕ 닫기</button>
+            </div>
+            <div class="modal-content" id="modal-content"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 9단계 스포트라이트 튜토리얼 오버레이 ==================== -->
+    <div id="tutorial-overlay">
+        <div class="tutorial-card">
+            <div class="tut-top-row">
+                <span class="tut-step-badge" id="tut-step-badge">1 / 9 단계</span>
+                <button class="btn-white" id="tut-skip-btn" style="padding:3px 9px; font-size:0.78rem;">✕ 튜토리얼 종료</button>
+            </div>
+            <div class="tut-title" id="tut-title">단계 제목</div>
+            <div class="tut-body" id="tut-body">단계 설명</div>
+            <div class="tut-footer">
+                <button class="btn-white" id="tut-prev-btn">◀ 이전 단계</button>
+                <div style="font-size:0.78rem; color:#fde047; font-weight:bold;" id="tut-reward-hint">🎁 9단계 완료 시 보너스: +600 G & 🔬 +25</div>
+                <button class="btn-white" id="tut-next-btn" style="background:#2563eb;">다음 단계 ▶</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==================== 1. Web Audio API 합성 효과음 엔진 ==================== */
+        let audioCtx = null;
+        let isMuted = false;
+
+        function ensureAudio() {
+            if (isMuted) return null;
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSfx(type) {
+            try {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+
+                if (type === 'click') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(540, now);
+                    osc.frequency.exponentialRampToValueAtTime(840, now + 0.07);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.07);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } else if (type === 'success') {
+                    [523.25, 659.25, 783.99].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+                        gain.gain.setValueAtTime(0.13, now + i * 0.055);
+                        gain.gain.exponentialRampToValueAtTime(0.005, now + i * 0.055 + 0.24);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.055);
+                        osc.stop(now + i * 0.055 + 0.24);
+                    });
+                } else if (type === 'evolve') {
+                    [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                        gain.gain.setValueAtTime(0.15, now + i * 0.07);
+                        gain.gain.exponentialRampToValueAtTime(0.005, now + i * 0.07 + 0.42);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.07);
+                        osc.stop(now + i * 0.07 + 0.42);
+                    });
+                } else if (type === 'keep') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.linearRampToValueAtTime(155, now + 0.22);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.22);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'boom') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(155, now);
+                    osc.frequency.exponentialRampToValueAtTime(26, now + 0.65);
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.65);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.65);
+                } else if (type === 'coin') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(987.77, now);
+                    osc.frequency.setValueAtTime(1318.51, now + 0.08);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'bid') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(680, now);
+                    osc.frequency.setValueAtTime(900, now + 0.06);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                }
+            } catch (e) {
+                // 오디오 제한 환경 무시
+            }
+        }
+
+        /* ==================== 2. 과학 데이터: 매 5강마다 변화하는 11단계 (+0강 ~ +50강) ==================== */
+        const STAGES = [
+            {
+                min: 0, max: 4,
+                name: "갈색왜성 / 원시성 (Protostar)",
+                css: "stage-0",
+                spectral: "원시 성운형",
+                temp: "약 2,500 K",
+                mass: "0.3 M☉",
+                fusion: "중력 수축 및 중수소 연소",
+                theoretical: false,
+                desc: "성간 구름의 가스와 먼지가 자체 중력으로 수축하면서 중심부 온도가 서서히 상승하는 별의 탄생 단계입니다. 주변에 회전하는 원시 행성계 강착 원반과 먼지 고리가 형성됩니다."
+            },
+            {
+                min: 5, max: 9,
+                name: "적색왜성 (M형 주계열성)",
+                css: "stage-5",
+                spectral: "M형 주계열성",
+                temp: "약 3,200 K",
+                mass: "0.4 M☉",
+                fusion: "느린 수소 핵융합",
+                theoretical: false,
+                desc: "중심부 온도가 1,000만 K에 도달해 느린 수소 핵융합을 시작한 붉은 별입니다. 내부 전체가 대류층이어서 흑점과 붉은 자기 플레어 루프가 활발하며 수명이 수천억 년에 달합니다."
+            },
+            {
+                min: 10, max: 14,
+                name: "황색왜성 (G형 · 태양급)",
+                css: "stage-10",
+                spectral: "G형 주계열성",
+                temp: "약 5,778 K",
+                mass: "1.0 M☉",
+                fusion: "양성자-양성자 연쇄반응",
+                theoretical: false,
+                desc: "우리 태양과 같은 G형 주계열성입니다. 중심핵의 양성자-양성자(PP) 연쇄반응 복사압과 중력이 정역학 평형을 이루며 밝은 황금 코로나 광환과 홍염을 방출합니다."
+            },
+            {
+                min: 15, max: 19,
+                name: "청백색 B형 거성",
+                css: "stage-15",
+                spectral: "B형 주계열·거성",
+                temp: "약 18,000 K",
+                mass: "8.0 M☉",
+                fusion: "CNO 순환 수소 핵융합",
+                theoretical: false,
+                desc: "중심 온도가 1,800만 K를 넘어 탄소·질소·산소를 촉매로 하는 CNO 순환 반응이 우세한 고온 천체입니다. 강력한 복사압으로 항성풍 궤도 입자와 청백색 플라즈마 후광을 뿜어냅니다."
+            },
+            {
+                min: 20, max: 24,
+                name: "적색 초거성 (베텔게우스급)",
+                css: "stage-20",
+                spectral: "M형 초거성 (Iab)",
+                temp: "약 3,600 K",
+                mass: "20.0 M☉",
+                fusion: "헬륨·탄소·철 다층 핵융합",
+                theoretical: false,
+                desc: "중심핵에서 헬륨·탄소·규소·철까지 양파 껍질처럼 다층 핵융합을 진행하며 외피가 태양 반지름의 수백 배로 팽창해 맥동하는 거대 초거성입니다."
+            },
+            {
+                min: 25, max: 29,
+                name: "중성자별 / 밀리초 펄서",
+                css: "stage-25",
+                spectral: "초고밀도 축퇴 천체",
+                temp: "약 600,000 K",
+                mass: "1.8 M☉ (반지름 ~10km)",
+                fusion: "중성자 축퇴압 & 쌍극자 펄스",
+                theoretical: false,
+                desc: "초신성 폭발 후 남은 중심핵이 극한 중력 붕괴를 일으켜 중성자 축퇴압으로 지탱되는 초고밀도 잔해입니다. 초당 수백 회 회전하며 양극 자기축으로 쌍극자 펄스 빔을 방출합니다."
+            },
+            {
+                min: 30, max: 34,
+                name: "항성질량 커(Kerr) 블랙홀",
+                css: "stage-30",
+                spectral: "회전 시공간 특이점",
+                temp: "강착원반 수백만 K",
+                mass: "35.0 M☉",
+                fusion: "중력 렌즈 광자 고리 & 제트",
+                theoretical: false,
+                desc: "빠르게 회전하는 항성질량 블랙홀입니다. 빛조차 탈출하지 못하는 사건의 지평선 주위로 중력 렌즈 광자 고리, 도플러 비대칭 강착 원반, 상대론적 제트가 형성됩니다."
+            },
+            {
+                min: 35, max: 39,
+                name: "초대질량 블랙홀 / 퀘이사",
+                css: "stage-35",
+                spectral: "활동은하핵 (AGN / Quasar)",
+                temp: "은하핵 원반 10⁸ K+",
+                mass: "10억 M☉+",
+                fusion: "초고광도 강착원반 & 은하 제트",
+                theoretical: false,
+                desc: "은하 중심에서 막대한 성간 물질을 집어삼키며 은하 전체보다 수천 배 밝은 빛을 내뿜는 활동은하핵(퀘이사)입니다. 이중 광자 링과 초대형 상대론적 제트 빔을 분출합니다."
+            },
+            {
+                min: 40, max: 44,
+                name: "하이퍼 마그네타 / 감마선 폭발원",
+                css: "stage-40",
+                spectral: "극초자성 중성자별 (GRB)",
+                temp: "감마선 플라즈마 10¹⁰ K",
+                mass: "2.2 M☉ (자기장 10¹⁵ G)",
+                fusion: "초강력 자기장 재연결 폭발",
+                theoretical: false,
+                desc: "지구 자기장의 1,000조 배에 달하는 초강력 자기장을 지닌 극한 천체입니다. 지각 균열과 자기장 재연결로 우주에서 가장 강력한 전자기파인 감마선 폭발(GRB)을 일으킵니다."
+            },
+            {
+                min: 45, max: 49,
+                name: "백색홀 / 시공간 화이트 특이점",
+                css: "stage-45",
+                spectral: "이론적 시공간 해 (White Hole)",
+                temp: "플랑크 에너지 스케일",
+                mass: "이론적 에너지 방출 특이점",
+                fusion: "시공간 팽창 & 다중 차원 중력파",
+                theoretical: true,
+                desc: "[과학적 주석: 현대 일반상대성 이론의 시간 역전 해에서 유도된 이론적 천체 모델로, 실제 관측 여부는 확정되지 않았습니다.] 외부에서 물질이 들어갈 수 없고 빛과 중력파가 폭발적으로 방출됩니다."
+            },
+            {
+                min: 50, max: 999,
+                name: "우주 태초의 빅뱅 특이점",
+                css: "stage-50",
+                spectral: "대통일 우주론 특이점 (Omega)",
+                temp: "플랑크 온도 (1.4×10³² K)",
+                mass: "관측 가능한 우주 전체 질량",
+                fusion: "4대 기본 상호작용 통합 & 급팽창",
+                theoretical: true,
+                desc: "[과학적 주석: 현대 표준 빅뱅 우주론의 초기 특이점 이론 모델입니다.] 중력·전자기력·강력·약력이 하나로 통합된 초고밀도·초고온 상태에서 시공간 급팽창(인플레이션)이 일어나는 궁극의 단계입니다."
+            }
+        ];
+
+        /* ==================== 3. 경매 낙찰 특수 천체 특성 & 외형 오라 ==================== */
+        const SPECIAL_TRAITS = [
+            {
+                id: "cost_cut",
+                name: "고효율 중수소 핵융합체",
+                aura: "aura-binary",
+                summary: "강화 비용 -15% · 동반성 공전 오라"
+            },
+            {
+                id: "value_up",
+                name: "황금 원반 외계 행성계",
+                aura: "aura-exoplanet",
+                summary: "판매/경매가 +30% · 외계 행성 궤도 오라"
+            },
+            {
+                id: "prob_up",
+                name: "성운 공명 안정핵",
+                aura: "aura-nebula",
+                summary: "강화 성공 확률 +4% · 성운 후광 오라"
+            },
+            {
+                id: "data_up",
+                name: "초신성 중원소 잔해핵",
+                aura: "aura-remnant",
+                summary: "관측 데이터 +40% · 초신성 잔해 고리"
+            },
+            {
+                id: "boom_guard",
+                name: "자기장 축퇴 방어코어",
+                aura: "aura-binary",
+                summary: "초신성 방어 내성 +10% · 동반성 공전 오라"
+            }
+        ];
+
+        /* ==================== 4. 게임 상태 (메모리 전용, localStorage 미사용) ==================== */
+        const state = {
+            gold: 1500,
+            level: 0,
+            obsData: 15,
+            reputation: 0,
+            maxUnlockedStage: 0,
+            activeTrait: null,
+
+            // 상점 소모품 & 관측 장비
+            shields: 1,
+            stabilizers: 0,
+            stabilizerArmed: false,
+            spectroEquip: 0,
+            windEquip: 0,
+            gravEquip: 0,
+            vipPass: false,
+
+            // 거래 영구 보너스
+            tradePermBonus: 0,
+
+            // 상점 메가스트럭처 영구 시설
+            facilities: {
+                dyson: 0,
+                interferometer: 0,
+                gravRing: 0
+            },
+
+            // 연구소 4대 업그레이드
+            research: {
+                startMass: 0,       // ① 초기 원시성 질량 증폭 (최대 25 -> 시작 +25강)
+                quantumCost: 0,     // ② 양자 터널링 효율화 (최대 12 -> 비용 -36%)
+                plasmaControl: 0,   // ③ 자기장 플라즈마 제어 (최대 12 -> 성공 +14.4%)
+                debrisRecovery: 0   // ④ 초신성 잔해 회수 프로토콜 (최대 12 -> 회수율 8% -> 20%)
+            },
+            donateCount: 0,
+
+            // 양방향 경매장
+            myAuctionSlots: [],
+            marketListings: [],
+
+            // 튜토리얼 수료 여부
+            tutorialCompleted: false
+        };
+
+        const RESEARCH_ITEMS = [
+            {
+                key: "startMass",
+                title: "① 초기 원시성 질량 증폭 (시작 강화 단계 상승)",
+                maxLv: 25,
+                baseCost: 14,
+                costStep: 10,
+                getEffectText: (lv) => `새 별 생성 시 시작 단계: +${lv}강 (다음: +${Math.min(25, lv + 1)}강)`,
+                desc: "초기 성운의 질량 밀도를 증폭시켜 판매·거래·경매·파괴 후 새로 생성되는 별이 +0강이 아닌 더 높은 단계부터 즉시 시작합니다."
+            },
+            {
+                key: "quantumCost",
+                title: "② 양자 터널링 효율화 (강화 비용 영구 할인)",
+                maxLv: 12,
+                baseCost: 12,
+                costStep: 9,
+                getEffectText: (lv) => `모든 강화 비용 -${lv * 3}% 할인 (다음: -${Math.min(36, (lv + 1) * 3)}%)`,
+                desc: "핵융합 반응의 양자 터널링 효율을 높여 모든 강화 단계에서 소모되는 연구 자금(G)을 영구 할인합니다."
+            },
+            {
+                key: "plasmaControl",
+                title: "③ 자기장 플라즈마 제어 (기본 성공 확률 증가)",
+                maxLv: 12,
+                baseCost: 14,
+                costStep: 11,
+                getEffectText: (lv) => `기본 성공 확률 +${(lv * 1.2).toFixed(1)}% (다음: +${Math.min(14.4, (lv + 1) * 1.2).toFixed(1)}%)`,
+                desc: "중심핵의 정역학 평형 제어를 정밀화하여 모든 강화 구간의 기본 성공 확률을 영구적으로 높여줍니다."
+            },
+            {
+                key: "debrisRecovery",
+                title: "④ 초신성 잔해 회수 프로토콜 (파괴 시 환급률 8% → 20%)",
+                maxLv: 12,
+                baseCost: 12,
+                costStep: 9,
+                getEffectText: (lv) => `파괴 시 기본가 환급률 ${8 + lv}% (다음: ${8 + Math.min(12, lv + 1)}%)`,
+                desc: "초신성 폭발로 별이 파괴될 때 방출되는 성간 잔해를 회수하여 돌려받는 자금 비율을 8%에서 최대 20%까지 높입니다."
+            }
+        ];
+
+        const TRADE_CONTRACTS = [
+            {
+                id: 1,
+                agency: "🪐 달 기지 천문관측소",
+                title: "항성 대기 흡수선 스펙트럼 정밀 분석",
+                minLv: 5,
+                equipKey: "spectroEquip",
+                equipName: "다중파장 분광 분석기",
+                goldReward: 1100,
+                repReward: 8,
+                dataReward: 18,
+                probReward: 0.3,
+                desc: "적색왜성(+5강 이상)의 스펙트럼 데이터를 분석합니다. '다중파장 분광 분석기' 내구도 1회가 소모됩니다."
+            },
+            {
+                id: 2,
+                agency: "🛰️ 태양계 외곽 우주정거장",
+                title: "코로나 플라즈마 입자 및 항성풍 채집",
+                minLv: 10,
+                equipKey: "windEquip",
+                equipName: "항성풍 입자 포집기",
+                goldReward: 4800,
+                repReward: 13,
+                dataReward: 34,
+                probReward: 0.5,
+                desc: "황색왜성(+10강 이상)에서 방출되는 항성풍 플라즈마를 채집합니다. '항성풍 입자 포집기' 내구도 1회가 소모됩니다."
+            },
+            {
+                id: 3,
+                agency: "🌌 은하 중심부 천체물리학회",
+                title: "초거성·중성자별 중력파 파동 간섭 측정",
+                minLv: 20,
+                equipKey: "gravEquip",
+                equipName: "레이저 간섭계 중력파 검출기",
+                goldReward: 36000,
+                repReward: 20,
+                dataReward: 70,
+                probReward: 0.8,
+                desc: "고질량 천체(+20강 이상)의 시공간 파동을 관측합니다. '레이저 간섭계 중력파 검출기' 내구도 1회가 소모됩니다."
+            }
+        ];
+
+        const BUYERS = [
+            {
+                name: "🏛️ 학구적 연구원 (은하 천문원)",
+                trait: "학구적",
+                desc: "학술 가치 어필을 높게 평가하며, 논리적인 +10% 완만한 인상 제안에 호의적입니다.",
+                initMult: 1.02,
+                hardFailBase: 0.45
+            },
+            {
+                name: "💼 공격적 컬렉터 (성간 재단)",
+                trait: "공격적",
+                desc: "초기 제시가가 높고 대담한 +25% 강경 흥정에도 잘 응하지만, 실패 시 인내심이 깎입니다.",
+                initMult: 1.09,
+                hardFailBase: 0.34
+            },
+            {
+                name: "🛰️ 보수적 재단 (궤도 관측 연합)",
+                trait: "보수적",
+                desc: "안정적인 +10% 완만한 인상 제안은 잘 수락하지만, 무리한 +25% 강경 제시에는 보수적입니다.",
+                initMult: 0.99,
+                hardFailBase: 0.55
+            }
+        ];
+
+        const AUCTION_TIERS = [
+            {
+                id: 1,
+                name: "① 로컬 궤도 경매장",
+                minLv: 10,
+                minRep: 0,
+                needVip: false,
+                startMult: 1.4,
+                maxMult: 4.0,
+                stepMin: 0.04,
+                stepMax: 0.09,
+                bidders: ["🛰️ 궤도 관측 조합", "🔭 지구 천문 재단", "🚀 소행성 채굴 길드"]
+            },
+            {
+                id: 2,
+                name: "② 은하 중심부 VIP 경매장",
+                minLv: 15,
+                minRep: 30,
+                needVip: true,
+                startMult: 2.2,
+                maxMult: 7.5,
+                stepMin: 0.07,
+                stepMax: 0.15,
+                bidders: ["🏛️ 은하 과학 아카데미", "👽 외계 문명 연구단", "🏢 성간 에너지 콘소시엄"]
+            },
+            {
+                id: 3,
+                name: "③ 초시공 우주 박물관 특별전",
+                minLv: 22,
+                minRep: 70,
+                needVip: true,
+                startMult: 3.5,
+                maxMult: 12.0,
+                stepMin: 0.12,
+                stepMax: 0.26,
+                bidders: ["🌌 초시공 우주 박물관", "👑 안드로메다 왕립 학회", "💠 차원 물리학 연구소"]
+            }
+        ];
+
+        /* ==================== 5. 9단계 스포트라이트 튜토리얼 데이터 ==================== */
+        const TUTORIAL_STEPS = [
+            {
+                targetId: "stage-celestial",
+                title: "1단계: 천체 진화 목표 (+0강 ~ +50강, 매 5강마다 변화)",
+                body: `
+                    중앙 관측 뷰어에서 현재 별의 모습과 천체물리학 정보를 실시간으로 확인할 수 있습니다.
+                    <ul>
+                        <li><strong>5강 단위 11단계 진화:</strong> +0강 원시성 → +5강 적색왜성 → +10강 황색왜성 → +15강 청백색 거성 → +20강 적색 초거성 → +25강 중성자별 → +30강 커 블랙홀 → +35강 퀘이사 → +40강 마그네타 → +45강 백색홀 → <strong>+50강 빅뱅 특이점</strong>까지 5강마다 외형이 바뀝니다.</li>
+                        <li>우측 패널의 <strong>표면 온도(K), 태양 질량(M☉), 핵심 핵융합 원리</strong> 변화를 함께 관찰해 보세요!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "enhance-panel",
+                title: "2단계: 항성 강화하는 법 & 초신성 파괴 · 보호막 전략",
+                body: `
+                    하단의 빨간색 <strong>[⚡ 항성 강화하기]</strong> 버튼을 눌러 핵융합 에너지를 주입합니다.
+                    <ul>
+                        <li><strong>3가지 결과:</strong> <code>성공(+1강)</code>, <code>단계 유지</code>, 그리고 고강화 구간에서 발생하는 <strong><code>💥 초신성 파괴</code></strong>가 있습니다.</li>
+                        <li><strong>긴장감과 방어:</strong> 파괴 시 별 가치의 <strong>8%</strong>(연구 시 최대 20%)만 잔해로 회수되므로, 고강화 도전 전 <strong>🛡️ 자기장 보호막</strong>(파괴 1회 방어)과 <strong>🧪 중력 안정제</strong>(+15% 성공 확률)를 전략적으로 활용하세요!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-sell",
+                title: "3단계: 판매와 바이어 가격 흥정 미니게임 (💰)",
+                body: `
+                    키운 별을 연구 자금(G)으로 판매할 때는 단순 매각이 아니라 <strong>바이어와의 가격 흥정 협상</strong>이 진행됩니다.
+                    <ul>
+                        <li>바이어(학구적·공격적·보수적)의 <strong>인내심(❤️❤️❤️)</strong>이 모두 소진되기 전에 <code>+10% 완만한 인상</code>, <code>+25% 강경 제시</code>, <code>🎓 학술 가치 어필</code>을 선택해 판매가를 최대 1.85배까지 끌어올릴 수 있습니다!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-shop",
+                title: "4단계: 상점 관측 장비 구매 & 우주 메가스트럭처 건설 (🛒)",
+                body: `
+                    상점은 2개의 탭으로 구성되어 있습니다.
+                    <ul>
+                        <li><strong>소모품 & 관측 장비:</strong> 파괴 방어용 <code>자기장 보호막</code>, 확률 보정 <code>중력 안정제</code>, 정거장 거래에 필요한 <code>분광 분석기 · 항성풍 포집기 · 중력파 검출기</code>를 구매합니다.</li>
+                        <li><strong>우주 메가스트럭처 건설:</strong> <code>🛰️ 다이슨 스웜</code>을 건설하면 매초 자동으로 연구 자금(<code>+G/s</code>)이 생산됩니다!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-trade",
+                title: "5단계: 관측 장비 정거장 거래 (🤝)",
+                body: `
+                    상점에서 구매한 특수 관측 장비의 <strong>내구도(1회)</strong>를 소모해 우주 정거장의 학술 의뢰를 완수할 수 있습니다.
+                    <ul>
+                        <li>정거장 의뢰를 완료하면 막대한 자금과 함께 <strong>영구 강화 성공 확률 보너스</strong>, 그리고 가장 중요한 <strong>🏅 학술 평판</strong>을 대량으로 획득합니다!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "stat-rep-box",
+                title: "6단계: 학술 평판(🏅)의 위력과 등급 혜택 (중요!)",
+                body: `
+                    상단의 <strong>🏅 학술 평판</strong>은 정거장 거래, 경매 낙찰, 아카데미 기부를 통해 오르며 <strong>3가지 강력한 경제 혜택</strong>을 제공합니다.
+                    <ul>
+                        <li><strong>① 판매 흥정 성공률 상승:</strong> 평판 <code>5pt</code>마다 모든 흥정 성공 확률 <strong>+1% (최대 +25%)</strong></li>
+                        <li><strong>② 최종 판매가 명성 보너스:</strong> 평판 <code>1pt</code>마다 최종 합의 금액에 <strong>+0.4%</strong> 추가 지급</li>
+                        <li><strong>③ 경매 입찰가 증폭 & 등급 해금:</strong> 평판 <code>1pt</code>마다 경매 입찰가 <strong>+0.5%</strong> 상승 + <code>30pt</code> 달성 시 <strong>VIP 경매장</strong>, <code>70pt</code> 달성 시 <strong>초시공 우주 박물관</strong> 해금!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-auction",
+                title: "7단계: 양방향 실시간 경매장 (🔨 — 출품 & 희귀 천체 구매)",
+                body: `
+                    경매장에서는 <strong>내 별 출품</strong>과 <strong>희귀 천체 입찰 구매</strong>가 모두 가능합니다.
+                    <ul>
+                        <li><strong>📤 내 별 출품 (최대 5슬롯):</strong> 키운 별을 최대 5개까지 동시에 올려두고 본체에서는 새 별을 계속 키우세요! 시간이 지날수록 입찰가가 오르며 <code>브리핑</code>, <code>경쟁 부추기기</code>, <code>전역 광고</code>로 가격을 폭등시킨 뒤 원하는 타이밍에 낙찰할 수 있습니다.</li>
+                        <li><strong>🛒 희귀 천체 입찰 구매:</strong> AI와 경쟁 입찰해 특수 패시브 효과와 외형 오라가 붙은 고강화 천체를 직접 영입할 수 있습니다!</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-research",
+                title: "8단계: 항성 관측 연구소 (🔬 — 시작 단계 상승 & 기금 변환)",
+                body: `
+                    별을 판매·거래·경매·파괴할 때 쌓이는 <strong>관측 데이터(🔬)</strong>로 영구 연구를 진행하는 핵심 시설입니다.
+                    <ul>
+                        <li><strong>🚀 초기 원시성 질량 증폭:</strong> 이 연구를 올리면 새로 생성되는 별이 +0강이 아닌 <strong>최대 +25강부터 즉시 시작</strong>합니다!</li>
+                        <li><strong>💸 연구 기금 출연 (G → 🔬):</strong> 연구소 상단 버튼으로 남는 자금(500G)을 즉시 관측 데이터(+25 🔬)로 환전하여 연구 속도를 크게 높일 수 있습니다.</li>
+                    </ul>
+                `
+            },
+            {
+                targetId: "btn-codex",
+                title: "9단계: 항성 진화 도감 (📖) & 튜토리얼 수료 보너스!",
+                body: `
+                    도감(📖)에서는 지금까지 도달한 5강 단위 천체 진화 단계와 과학 원리를 언제든 복습할 수 있습니다.<br><br>
+                    <strong>🎉 모든 9단계 가이드를 마쳤습니다!</strong> 아래 <strong>[튜토리얼 완료]</strong> 버튼을 누르면 초기 연구 지원금 <strong>+600 G & 🔬 +25</strong>가 즉시 지급됩니다!
+                `
+            }
+        ];
+
+        /* ==================== 6. 핵심 계산 공식 ==================== */
+        function getStageInfo(lv) {
+            for (let i = 0; i < STAGES.length; i++) {
+                if (lv >= STAGES[i].min && lv <= STAGES[i].max) {
+                    return { info: STAGES[i], index: i };
+                }
+            }
+            return { info: STAGES[STAGES.length - 1], index: STAGES.length - 1 };
+        }
+
+        function getEnhanceCost(lv) {
+            let factor = 1 - (state.research.quantumCost * 0.03);
+            if (state.activeTrait && state.activeTrait.id === 'cost_cut') {
+                factor *= 0.85;
+            }
+            return Math.max(10, Math.floor(35 * Math.pow(1.23, lv) * factor));
+        }
+
+        function getBaseStarValue(lv) {
+            let val = 85 * Math.pow(1.35, lv);
+            if (state.activeTrait && state.activeTrait.id === 'value_up') {
+                val *= 1.30;
+            }
+            return Math.floor(val);
+        }
+
+        function getPassiveIncomePerSec() {
+            const lv = state.facilities.dyson;
+            if (lv <= 0) return 0;
+            return Math.floor(40 * Math.pow(1.55, lv - 1));
+        }
+
+        function getRecoveryRate() {
+            return (8 + state.research.debrisRecovery) / 100;
+        }
+
+        function getShieldPrice() {
+            return Math.max(240, Math.floor(240 + getBaseStarValue(state.level) * 0.20));
+        }
+
+        function getStabilizerPrice() {
+            return Math.max(180, Math.floor(180 + getBaseStarValue(state.level) * 0.15));
+        }
+
+        function getRepBenefits() {
+            const rep = state.reputation;
+            let rank = "견습 관측원";
+            if (rep >= 150) rank = "우주 과학의 전설";
+            else if (rep >= 70) rank = "은하 수석 연구관";
+            else if (rep >= 30) rank = "공인 천체물리학자";
+
+            const haggleProbBonus = Math.min(25, Math.floor(rep / 5));
+            const sellPriceBonusPct = Number((rep * 0.4).toFixed(1));
+            const auctionBoostPct = Number((rep * 0.5).toFixed(1));
+
+            return { rank, haggleProbBonus, sellPriceBonusPct, auctionBoostPct };
+        }
+
+        function getEnhanceProbs(lv) {
+            const researchBonus = state.research.plasmaControl * 1.2;
+            const facilityBonus = state.facilities.gravRing * 1.5;
+            const traitProbBonus = (state.activeTrait && state.activeTrait.id === 'prob_up') ? 4.0 : 0;
+            const stabBonus = (state.stabilizers > 0 && state.stabilizerArmed) ? 15.0 : 0;
+
+            const permBonus = researchBonus + facilityBonus + state.tradePermBonus + traitProbBonus;
+            const rawSucc = (95 - lv * 1.65) + permBonus + stabBonus;
+            const succ = Math.min(98, Math.max(28, Math.round(rawSucc)));
+
+            let boom = 0;
+            if (lv >= 5) {
+                boom = Math.min(34, Math.round((lv - 4) * 1.0));
+                if (state.activeTrait && state.activeTrait.id === 'boom_guard') {
+                    boom = Math.max(0, boom - 10);
+                }
+            }
+
+            let keep = Math.max(0, 100 - succ - boom);
+            if (succ + keep + boom > 100) {
+                boom = 100 - succ - keep;
+            }
+            return { succ, keep, boom, permBonus };
+        }
+
+        function calcObsDataGain(lv, isDestruction = false) {
+            const base = Math.max(5, Math.floor(6 + lv * 2.4));
+            const facMult = 1 + (state.facilities.interferometer * 0.20);
+            const traitMult = (state.activeTrait && state.activeTrait.id === 'data_up') ? 1.40 : 1.0;
+            const total = Math.floor(base * facMult * traitMult);
+            return isDestruction ? Math.max(3, Math.floor(total * 0.45)) : total;
+        }
+
+        function spawnNewStar() {
+            state.level = state.research.startMass;
+            state.activeTrait = null;
+            const { index } = getStageInfo(state.level);
+            if (index > state.maxUnlockedStage) {
+                state.maxUnlockedStage = index;
+            }
+        }
+
+        /* ==================== 7. UI 갱신 & 로그 ==================== */
+        let activeModalMode = null;
+        let shopSubTab = 'consumables';
+        let auctionSubTab = 'sell_slots';
+        let guideSubTab = 'encyclopedia';
+        let currentTutorialIdx = 0;
+
+        function addLog(text, cls = 'c-info') {
+            const box = document.getElementById('console-log');
+            const line = document.createElement('div');
+            line.className = `log-line ${cls}`;
+            line.textContent = text;
+            box.appendChild(line);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function updateUI() {
+            const { info, index } = getStageInfo(state.level);
+            if (index > state.maxUnlockedStage) {
+                state.maxUnlockedStage = index;
+            }
+
+            if (state.stabilizers <= 0) {
+                state.stabilizerArmed = false;
+            }
+
+            const repInfo = getRepBenefits();
+            const probs = getEnhanceProbs(state.level);
+            const cost = getEnhanceCost(state.level);
+            const recovPct = Math.round(getRecoveryRate() * 100);
+            const passiveG = getPassiveIncomePerSec();
+
+            // 상단 수치
+            document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
+            document.getElementById('ui-passive').textContent = passiveG.toLocaleString();
+            document.getElementById('ui-rep').textContent = state.reputation;
+            document.getElementById('ui-rep-rank').textContent = repInfo.rank;
+            document.getElementById('ui-data').textContent = state.obsData;
+            document.getElementById('ui-shield-top').textContent = state.shields;
+            document.getElementById('ui-stab-top').textContent = state.stabilizers;
+            document.getElementById('nav-auc-badge').textContent = `${state.myAuctionSlots.length}/5`;
+
+            // 활성 태그 바
+            const tagBar = document.getElementById('active-tags-bar');
+            tagBar.innerHTML = '';
+            const pushTag = (txt, cls = '') => {
+                const el = document.createElement('span');
+                el.className = `info-tag ${cls}`;
+                el.textContent = txt;
+                tagBar.appendChild(el);
+            };
+
+            if (state.activeTrait) {
+                pushTag(`✨ 고유 특성: ${state.activeTrait.name} (${state.activeTrait.summary})`, 'trait');
+            }
+            if (state.reputation > 0) {
+                pushTag(`🏅 평판 보너스: 흥정 +${repInfo.haggleProbBonus}% · 판매가 +${repInfo.sellPriceBonusPct}% · 경매 +${repInfo.auctionBoostPct}%`, 'rep');
+            }
+            if (probs.permBonus > 0) {
+                pushTag(`🎯 영구 성공률 +${probs.permBonus.toFixed(1)}%`, 'research');
+            }
+            if (state.research.startMass > 0) {
+                pushTag(`🚀 시작 +${state.research.startMass}강`, 'research');
+            }
+            if (state.vipPass) pushTag(`🎟️ VIP 경매 패키지`);
+            if (state.spectroEquip > 0) pushTag(`🔭 분광기(${state.spectroEquip})`);
+            if (state.windEquip > 0) pushTag(`🛰️ 포집기(${state.windEquip})`);
+            if (state.gravEquip > 0) pushTag(`📡 검출기(${state.gravEquip})`);
+
+            if (tagBar.children.length === 0) {
+                tagBar.innerHTML = `<span style="color:#94a3b8;">💡 매 5강마다 별의 외형이 진화합니다! 처음이시라면 상단 [❓ 가이드]를 눌러 9단계 튜토리얼을 확인해 보세요.</span>`;
+            }
+
+            // 중앙 천체 그래픽 & 특수 오라
+            const orb = document.getElementById('celestial-orb');
+            orb.className = `celestial-orb ${info.css}`;
+
+            const auraEl = document.getElementById('special-aura');
+            if (state.activeTrait) {
+                auraEl.className = `special-aura ${state.activeTrait.aura}`;
+            } else {
+                auraEl.className = 'special-aura';
+            }
+
+            const traitSuffix = state.activeTrait ? ` ★` : '';
+            document.getElementById('star-badge').textContent = `+${state.level}강 ${info.name}${traitSuffix}`;
+
+            // 과학 패널
+            const theoTag = info.theoretical ? ` <span style="font-size:0.72rem; border:1px solid #fde047; color:#fde047; padding:1px 5px; border-radius:6px;">이론 모델</span>` : '';
+            document.getElementById('sci-stage-name').innerHTML = `${info.name}${theoTag}`;
+            document.getElementById('sci-spectral').textContent = `분광형: ${info.spectral}`;
+            document.getElementById('sci-temp').textContent = info.temp;
+            document.getElementById('sci-mass').textContent = info.mass;
+            document.getElementById('sci-fusion').textContent = info.fusion;
+            document.getElementById('sci-value').textContent = `${getBaseStarValue(state.level).toLocaleString()} G`;
+            document.getElementById('sci-desc').textContent = info.desc;
+
+            // 하단 확률 & 비용
+            const isStabOn = state.stabilizers > 0 && state.stabilizerArmed;
+            document.getElementById('prob-succ').textContent = `${probs.succ}%${isStabOn ? ' (🧪+15%)' : ''}`;
+            document.getElementById('prob-keep').textContent = `${probs.keep}%`;
+            document.getElementById('prob-boom').textContent = `${probs.boom}%`;
+            document.getElementById('prob-recov').textContent = `${recovPct}%`;
+
+            const statusNotes = [];
+            if (state.shields > 0) statusNotes.push(`🛡️ 보호막 대기`);
+            if (isStabOn) statusNotes.push(`🧪 안정제 적용`);
+            const noteStr = statusNotes.length > 0 ? ` [${statusNotes.join(' · ')}]` : '';
+            document.getElementById('enhance-cost-line').textContent = `비용: ${cost.toLocaleString()} G${noteStr}`;
+
+            document.getElementById('enhance-btn').disabled = state.gold < cost;
+
+            const stabBtn = document.getElementById('toggle-stab-btn');
+            stabBtn.disabled = state.stabilizers <= 0;
+            stabBtn.className = `stab-toggle-btn ${isStabOn ? 'armed' : ''}`;
+            stabBtn.textContent = `🧪 중력 안정제 ${isStabOn ? 'ON (+15%)' : 'OFF'} (${state.stabilizers}개)`;
+        }
+
+        /* ==================== 8. 강화하기 로직 ==================== */
+        function onEnhanceClick() {
+            const cost = getEnhanceCost(state.level);
+            if (state.gold < cost) {
+                playSfx('keep');
+                addLog("❌ 연구 자금이 부족합니다! 별을 판매하거나 경매 슬롯을 정산해 자금을 확보하세요.", "c-warn");
+                return;
+            }
+
+            const prevIdx = getStageInfo(state.level).index;
+            const probs = getEnhanceProbs(state.level);
+            state.gold -= cost;
+
+            if (state.stabilizers > 0 && state.stabilizerArmed) {
+                state.stabilizers--;
+                if (state.stabilizers <= 0) state.stabilizerArmed = false;
+            }
+
+            const container = document.getElementById('celestial-container');
+            container.classList.remove('shake-star');
+            void container.offsetWidth;
+            container.classList.add('shake-star');
+
+            const roll = Math.random() * 100;
+
+            if (roll < probs.succ) {
+                state.level++;
+                const nextStage = getStageInfo(state.level);
+
+                if (nextStage.index > prevIdx) {
+                    playSfx('evolve');
+                    addLog(`🌟 5강 진화 돌파! [+${state.level}강] '${nextStage.info.name}' 단계로 외형과 물리적 특성이 변화했습니다!`, "c-success");
+                } else {
+                    playSfx('success');
+                    addLog(`✨ 강화 성공! [+${state.level}강] 중심핵 에너지와 천체 가치가 상승했습니다.`, "c-success");
+                }
+            } else if (roll < probs.succ + probs.keep) {
+                playSfx('keep');
+                addLog(`⚠️ 정역학 평형 요동: 강화에 실패했으나 [+${state.level}강] 상태는 유지되었습니다.`, "c-warn");
+            } else {
+                if (state.shields > 0) {
+                    state.shields--;
+                    playSfx('keep');
+                    addLog(`🛡️ 자기장 보호막 발동! 초신성 폭발을 1회 방어하고 [+${state.level}강] 별을 지켜냈습니다!`, "c-success");
+                } else {
+                    playSfx('boom');
+                    const ring = document.getElementById('blast-ring');
+                    ring.classList.remove('blast-active');
+                    void ring.offsetWidth;
+                    ring.classList.add('blast-active');
+
+                    const destroyedLv = state.level;
+                    const recovRate = getRecoveryRate();
+                    const debrisGold = Math.max(25, Math.floor(getBaseStarValue(destroyedLv) * recovRate));
+                    const debrisData = calcObsDataGain(destroyedLv, true);
+
+                    state.gold += debrisGold;
+                    state.obsData += debrisData;
+                    spawnNewStar();
+
+                    addLog(`💥 초신성 폭발! [+${destroyedLv}강] 별이 파괴되어 잔해 회수(${Math.round(recovRate * 100)}%) +${debrisGold.toLocaleString()} G, 🔬 데이터 +${debrisData} 획득! (+${state.level}강 새 별 생성)`, "c-danger");
+                }
+            }
+
+            updateUI();
+        }
+
+        /* ==================== 9. 9단계 인터랙티브 스포트라이트 튜토리얼 ==================== */
+        function clearTutorialHighlight() {
+            document.querySelectorAll('.tutorial-spotlight-active').forEach(el => {
+                el.classList.remove('tutorial-spotlight-active');
+            });
+        }
+
+        function startSpotlightTutorial(stepIndex = 0) {
+            hideModal();
+            currentTutorialIdx = stepIndex;
+            document.getElementById('tutorial-overlay').style.display = 'flex';
+            renderTutorialStep();
+        }
+
+        function closeSpotlightTutorial() {
+            clearTutorialHighlight();
+            document.getElementById('tutorial-overlay').style.display = 'none';
+        }
+
+        function renderTutorialStep() {
+            clearTutorialHighlight();
+            const step = TUTORIAL_STEPS[currentTutorialIdx];
+            const target = document.getElementById(step.targetId);
+            if (target) {
+                target.classList.add('tutorial-spotlight-active');
+            }
+
+            document.getElementById('tut-step-badge').textContent = `${currentTutorialIdx + 1} / ${TUTORIAL_STEPS.length} 단계`;
+            document.getElementById('tut-title').textContent = step.title;
+            document.getElementById('tut-body').innerHTML = step.body;
+
+            document.getElementById('tut-prev-btn').disabled = currentTutorialIdx === 0;
+            const nextBtn = document.getElementById('tut-next-btn');
+            if (currentTutorialIdx === TUTORIAL_STEPS.length - 1) {
+                nextBtn.textContent = state.tutorialCompleted ? '✅ 튜토리얼 닫기' : '🎁 튜토리얼 완료 (+600G & 🔬+25)';
+                nextBtn.style.background = '#16a34a';
+            } else {
+                nextBtn.textContent = '다음 단계 ▶';
+                nextBtn.style.background = '#2563eb';
+            }
+        }
+
+        /* ==================== 10. 모달 제어 & 7대 메뉴 ==================== */
+        function showModal(title, bodyHtml) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-content').innerHTML = bodyHtml;
+            document.getElementById('modal-backdrop').style.display = 'flex';
+        }
+
+        function hideModal() {
+            activeModalMode = null;
+            document.getElementById('modal-backdrop').style.display = 'none';
+        }
+
+        // [0] ❓ 가이드 (9단계 튜토리얼 재시작 + 한눈에 보는 기능 백과)
+        function renderGuideModal() {
+            activeModalMode = 'guide';
+            const html = `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(37,99,235,0.22); border:1.5px solid #93c5fd; border-radius:10px; padding:10px 12px;">
+                    <div>
+                        <strong style="color:#fde047; font-size:0.96rem;">🎯 직접 화면을 보며 배우는 9단계 인터랙티브 튜토리얼</strong>
+                        <div style="font-size:0.8rem; color:#e0f2fe;">강화·판매·흥정·거래·학술 평판·경매·상점·연구소를 화면 하이라이트와 함께 안내합니다.</div>
+                    </div>
+                    <button class="btn-white" id="btn-launch-tut-from-guide" style="background:#2563eb;">📘 9단계 튜토리얼 시작</button>
+                </div>
+
+                <div class="section-divider">📖 한눈에 보는 기능 백과 (핵심 규칙 및 공략 요약)</div>
+
+                <div class="ency-card">
+                    <h4>⚡ 1. 항성 강화하기 & 초신성 파괴 · 보호막 전략</h4>
+                    <ul>
+                        <li><strong>매 5강마다 11단계 진화:</strong> +0강(원시성)부터 +50강(빅뱅 특이점)까지 5강 단위로 별의 외형과 표면 온도, 질량, 핵융합 원리가 진화합니다.</li>
+                        <li><strong>확률 구조:</strong> 강화 시 <code>성공</code>, <code>단계 유지</code>, <code>💥 초신성 파괴</code>(+5강부터 발생) 중 하나가 결정됩니다.</li>
+                        <li><strong>파괴 리스크 관리:</strong> 파괴되면 별 가치의 <strong>8%</strong>(연구 시 최대 20%)만 회수됩니다. 상점에서 <strong>🛡️ 자기장 보호막</strong>을 사두면 파괴를 1회 자동 방어하며, <strong>🧪 중력 안정제</strong>를 켜면 다음 1회 성공 확률이 +15% 상승합니다.</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>💰 2. 판매 & 바이어 가격 흥정 미니게임</h4>
+                    <ul>
+                        <li>바이어(학구적 연구원 / 공격적 컬렉터 / 보수적 재단)마다 선호하는 협상 방식이 다릅니다.</li>
+                        <li><strong>3번의 인내심(❤️❤️❤️)</strong> 안에 <code>+10% 완만한 인상</code>, <code>+25% 강경 제시</code>, <code>🎓 학술 가치 어필</code>을 선택해 판매가를 최대 1.85배까지 높여보세요. 인내심이 0이 되면 협상이 결렬되어 기본가의 80% 헐값에 처분됩니다.</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>🏅 3. 학술 평판 시스템 (획득처 & 3대 핵심 혜택)</h4>
+                    <ul>
+                        <li><strong>평판 획득 방법:</strong> ① 정거장 장비 거래 완수(<code>🤝</code>), ② 경매 낙찰 정산(<code>🔨</code>), ③ 상점 은하 아카데미 연구 기금 기부(<code>🛒</code>).</li>
+                        <li><strong>등급 칭호:</strong> 견습 관측원(0~29pt) → 공인 천체물리학자(30~69pt) → 은하 수석 연구관(70~149pt) → 우주 과학의 전설(150pt+).</li>
+                        <li><strong>3대 경제 혜택:</strong> ① <strong>흥정 성공률 +1%/5pt</strong> (최대 +25%), ② <strong>최종 판매가 +0.4%/1pt</strong> 명성 보너스, ③ <strong>경매 입찰가 +0.5%/1pt</strong> 증폭 및 고급 경매장(VIP 30pt, 초시공 박물관 70pt) 해금!</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>🤝 4. 관측 장비 정거장 거래</h4>
+                    <ul>
+                        <li>상점에서 구매한 <code>다중파장 분광 분석기(+5강)</code>, <code>항성풍 입자 포집기(+10강)</code>, <code>레이저 간섭계 중력파 검출기(+20강)</code>의 내구도를 1회 소모해 정거장 의뢰를 완료합니다.</li>
+                        <li>보상으로 자금, <strong>🏅 학술 평판</strong>, 그리고 <strong>영구 강화 성공 확률 보너스</strong>를 얻습니다.</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>🔨 5. 양방향 실시간 경매장 (5슬롯 출품 & 희귀 천체 입찰 구매)</h4>
+                    <ul>
+                        <li><strong>📤 내 별 경매 출품 (최대 5슬롯):</strong> 키운 별을 최대 5개까지 동시에 출품해 두고 본체에서는 새 별을 계속 키울 수 있습니다. 시간이 지날수록 입찰가가 오르며, <code>🎙️ 브리핑</code>, <code>🔥 경쟁 부추기기</code>, <code>📣 은하 전역 광고</code>로 시세를 폭등시킨 뒤 원하는 순간 <code>💰 낙찰 확정</code>을 눌러 자금과 <strong>관측 데이터(🔬) 2배</strong>를 획득합니다.</li>
+                        <li><strong>🛒 희귀 천체 입찰 구매:</strong> AI 라이벌들과 경쟁 입찰해 특수 패시브 능력(비용 -15%, 판매가 +30%, 확률 +4%, 데이터 +40%, 파괴 저항 +10%)과 외형 오라가 붙은 고강화 천체를 직접 인수할 수 있습니다.</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>🛒 6. 상점 소모품 & 우주 메가스트럭처 건설</h4>
+                    <ul>
+                        <li><strong>🛰️ 다이슨 스웜:</strong> 건설 시 매초 자동으로 패시브 연구 자금(<code>+G/s</code>)을 생산합니다.</li>
+                        <li><strong>🔭 궤도 초거대 간섭계:</strong> 모든 관측 데이터(🔬) 획득량을 레벨당 +20% 증폭합니다.</li>
+                        <li><strong>⚡ 중력파 가속 링:</strong> 모든 구간의 기본 강화 성공 확률을 영구적으로 +1.5%/Lv 높입니다.</li>
+                    </ul>
+                </div>
+
+                <div class="ency-card">
+                    <h4>🔬 7. 항성 관측 연구소 (시작 단계 상승 & 연구 기금 출연)</h4>
+                    <ul>
+                        <li><strong>💸 연구 기금 출연:</strong> 남는 자금(500G)을 연구소에 기부해 즉시 <strong>관측 데이터(+25 🔬)</strong>로 전환할 수 있습니다.</li>
+                        <li><strong>🚀 초기 원시성 질량 증폭:</strong> 업그레이드할 때마다 판매·거래·경매·파괴 후 새로 생성되는 별의 시작 단계가 <strong>+1강씩 상승하여 최대 +25강부터 즉시 시작</strong>합니다!</li>
+                    </ul>
+                </div>
+            `;
+            showModal("❓ 시뮬레이터 종합 가이드 & 기능 백과", html);
+
+            document.getElementById('btn-launch-tut-from-guide').addEventListener('click', () => {
+                playSfx('click');
+                startSpotlightTutorial(0);
+            });
+        }
+
+        // [1] 🛒 상점 (2탭)
+        function renderShopModal() {
+            activeModalMode = 'shop';
+            const shieldCost = getShieldPrice();
+            const stabCost = getStabilizerPrice();
+
+            const dysonLv = state.facilities.dyson;
+            const dysonCost = Math.floor(650 * Math.pow(1.75, dysonLv));
+            const nextDysonIncome = Math.floor(40 * Math.pow(1.55, dysonLv));
+
+            const interLv = state.facilities.interferometer;
+            const interCost = Math.floor(850 * Math.pow(1.85, interLv));
+
+            const ringLv = state.facilities.gravRing;
+            const ringCost = Math.floor(1250 * Math.pow(1.9, ringLv));
+
+            const fundCost = 1600 + state.reputation * 25;
+
+            let bodyHtml = `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; color:#93c5fd;">
+                    <span>보유 자금: <strong style="color:#fde047;">${state.gold.toLocaleString()} G</strong></span>
+                    <span>패시브 수익: <strong style="color:#5eead4;">+${getPassiveIncomePerSec().toLocaleString()} G/s</strong></span>
+                </div>
+                <div class="modal-tabs">
+                    <button class="btn-white ${shopSubTab === 'consumables' ? 'active-tab' : ''}" id="tab-shop-cons">🛡️ 소모품 & 관측 장비</button>
+                    <button class="btn-white ${shopSubTab === 'mega' ? 'active-tab' : ''}" id="tab-shop-mega">🏗️ 우주 메가스트럭처 건설</button>
+                </div>
+            `;
+
+            if (shopSubTab === 'consumables') {
+                bodyHtml += `
+                    <div class="section-divider">🛡️ 강화 보조 & 방어 소모품</div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🛡️ 자기장 보호막 (1회 파괴 방어 · 보유: ${state.shields}개)</h4>
+                            <p>초신성 폭발로 별이 파괴될 때 1회 방어하여 현재 강화 단계를 지켜냅니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-shield" ${state.gold < shieldCost ? 'disabled' : ''}>${shieldCost.toLocaleString()} G</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🧪 중력 안정제 (다음 강화 1회 확률 +15% · 보유: ${state.stabilizers}개)</h4>
+                            <p>하단 [🧪 중력 안정제] 버튼을 켜고 강화하면 다음 1회 성공 확률이 +15% 상승합니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-stab" ${state.gold < stabCost ? 'disabled' : ''}>${stabCost.toLocaleString()} G</button>
+                    </div>
+
+                    <div class="section-divider">🎟️ 경매장 & 정거장 거래 필수 장비</div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🎟️ VIP 경매 홍보 패키지 (${state.vipPass ? '보유 완료' : '미보유'})</h4>
+                            <p>② 은하 중심부 VIP 경매장 및 ③ 초시공 우주 박물관 특별전에 별을 출품하기 위한 영구 등록 패키지입니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-vip" ${state.vipPass || state.gold < 1800 ? 'disabled' : ''}>${state.vipPass ? '보유 중' : '1,800 G'}</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🔭 다중파장 분광 분석기 (내구도 +3 · 보유: ${state.spectroEquip}회)</h4>
+                            <p>달 기지 천문관측소 거래 의뢰(+5강 이상)에 필수인 관측 장비입니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-spectro" ${state.gold < 320 ? 'disabled' : ''}>320 G</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🛰️ 항성풍 입자 포집기 (내구도 +3 · 보유: ${state.windEquip}회)</h4>
+                            <p>태양계 외곽 우주정거장 거래 의뢰(+10강 이상)에 필수인 채집 장비입니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-wind" ${state.gold < 1150 ? 'disabled' : ''}>1,150 G</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>📡 레이저 간섭계 중력파 검출기 (내구도 +3 · 보유: ${state.gravEquip}회)</h4>
+                            <p>은하 중심부 천체물리학회 거래 의뢰(+20강 이상)에 필수인 검출 장비입니다.</p>
+                        </div>
+                        <button class="btn-white" id="buy-grav" ${state.gold < 4800 ? 'disabled' : ''}>4,800 G</button>
+                    </div>
+                `;
+            } else {
+                bodyHtml += `
+                    <div class="section-divider">🏗️ 영구 우주 시설 건설 (대규모 자금 투자처)</div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🛰️ 다이슨 스웜 (Lv.${dysonLv} · 현재 +${getPassiveIncomePerSec().toLocaleString()} G/s)</h4>
+                            <p>항성 주변에 태양광 발전 위성군을 건설해 매초 자동으로 연구 자금을 생산합니다. (다음 Lv: +${nextDysonIncome.toLocaleString()} G/s)</p>
+                        </div>
+                        <button class="btn-white" id="build-dyson" ${state.gold < dysonCost ? 'disabled' : ''}>${dysonCost.toLocaleString()} G</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🔭 궤도 초거대 간섭계 (Lv.${interLv} / 15 · 데이터 +${interLv * 20}%)</h4>
+                            <p>판매·거래·경매·파괴 시 획득하는 관측 데이터(🔬) 수량을 영구적으로 +20%/Lv 증폭합니다.</p>
+                        </div>
+                        <button class="btn-white" id="build-inter" ${interLv >= 15 || state.gold < interCost ? 'disabled' : ''}>${interLv >= 15 ? 'MAX' : interCost.toLocaleString() + ' G'}</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>⚡ 중력파 가속 링 (Lv.${ringLv} / 10 · 성공률 +${(ringLv * 1.5).toFixed(1)}%)</h4>
+                            <p>모든 강화 구간의 기본 성공 확률을 영구적으로 +1.5%/Lv 상승시킵니다.</p>
+                        </div>
+                        <button class="btn-white" id="build-ring" ${ringLv >= 10 || state.gold < ringCost ? 'disabled' : ''}>${ringLv >= 10 ? 'MAX' : ringCost.toLocaleString() + ' G'}</button>
+                    </div>
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>🏛️ 은하 아카데미 연구 기금 기부 (🏅 평판 +15pt 즉시 획득)</h4>
+                            <p>자금을 은하 과학계에 기부하여 학술 평판(🏅)을 즉시 높이고 흥정·판매·경매 보너스를 강화합니다.</p>
+                        </div>
+                        <button class="btn-white" id="build-fund" ${state.gold < fundCost ? 'disabled' : ''}>${fundCost.toLocaleString()} G</button>
+                    </div>
+                `;
+            }
+
+            showModal("🛒 우주 연구 장비 & 메가스트럭처 상점", bodyHtml);
+
+            document.getElementById('tab-shop-cons').addEventListener('click', () => {
+                playSfx('click'); shopSubTab = 'consumables'; renderShopModal();
+            });
+            document.getElementById('tab-shop-mega').addEventListener('click', () => {
+                playSfx('click'); shopSubTab = 'mega'; renderShopModal();
+            });
+
+            if (shopSubTab === 'consumables') {
+                document.getElementById('buy-shield')?.addEventListener('click', () => {
+                    const p = getShieldPrice();
+                    if (state.gold >= p) {
+                        state.gold -= p; state.shields++;
+                        playSfx('coin');
+                        addLog(`🛡️ 자기장 보호막 1개를 구매했습니다. (-${p.toLocaleString()} G)`, "c-info");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('buy-stab')?.addEventListener('click', () => {
+                    const p = getStabilizerPrice();
+                    if (state.gold >= p) {
+                        state.gold -= p; state.stabilizers++; state.stabilizerArmed = true;
+                        playSfx('coin');
+                        addLog(`🧪 중력 안정제 1개를 구매하여 자동 활성화했습니다. (-${p.toLocaleString()} G)`, "c-info");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('buy-vip')?.addEventListener('click', () => {
+                    if (!state.vipPass && state.gold >= 1800) {
+                        state.gold -= 1800; state.vipPass = true;
+                        playSfx('evolve');
+                        addLog("🎟️ VIP 경매 홍보 패키지를 취득했습니다!", "c-success");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('buy-spectro')?.addEventListener('click', () => {
+                    if (state.gold >= 320) {
+                        state.gold -= 320; state.spectroEquip += 3;
+                        playSfx('coin');
+                        addLog("🔭 다중파장 분광 분석기(내구도 +3)를 구매했습니다.", "c-info");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('buy-wind')?.addEventListener('click', () => {
+                    if (state.gold >= 1150) {
+                        state.gold -= 1150; state.windEquip += 3;
+                        playSfx('coin');
+                        addLog("🛰️ 항성풍 입자 포집기(내구도 +3)를 구매했습니다.", "c-info");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('buy-grav')?.addEventListener('click', () => {
+                    if (state.gold >= 4800) {
+                        state.gold -= 4800; state.gravEquip += 3;
+                        playSfx('coin');
+                        addLog("📡 레이저 간섭계 중력파 검출기(내구도 +3)를 구매했습니다.", "c-info");
+                        updateUI(); renderShopModal();
+                    }
+                });
+            } else {
+                document.getElementById('build-dyson')?.addEventListener('click', () => {
+                    if (state.gold >= dysonCost) {
+                        state.gold -= dysonCost; state.facilities.dyson++;
+                        playSfx('evolve');
+                        addLog(`🛰️ 다이슨 스웜 Lv.${state.facilities.dyson} 증설 완료! (+${getPassiveIncomePerSec().toLocaleString()} G/s)`, "c-success");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('build-inter')?.addEventListener('click', () => {
+                    if (state.facilities.interferometer < 15 && state.gold >= interCost) {
+                        state.gold -= interCost; state.facilities.interferometer++;
+                        playSfx('evolve');
+                        addLog(`🔭 궤도 초거대 간섭계 Lv.${state.facilities.interferometer} 완공! 관측 데이터 획득 +${state.facilities.interferometer * 20}%`, "c-success");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('build-ring')?.addEventListener('click', () => {
+                    if (state.facilities.gravRing < 10 && state.gold >= ringCost) {
+                        state.gold -= ringCost; state.facilities.gravRing++;
+                        playSfx('evolve');
+                        addLog(`⚡ 중력파 가속 링 Lv.${state.facilities.gravRing} 완공! 기본 강화 성공률 +${(state.facilities.gravRing * 1.5).toFixed(1)}%`, "c-success");
+                        updateUI(); renderShopModal();
+                    }
+                });
+                document.getElementById('build-fund')?.addEventListener('click', () => {
+                    if (state.gold >= fundCost) {
+                        state.gold -= fundCost; state.reputation += 15;
+                        playSfx('evolve');
+                        addLog(`🏛️ 은하 아카데미 기금 출연! 학술 평판 +15pt 상승 (현재 ${state.reputation}pt)`, "c-success");
+                        updateUI(); renderShopModal();
+                    }
+                });
+            }
+        }
+
+        // [2] 💰 판매 (바이어 가격 흥정 미니게임)
+        function openSellModal() {
+            playSfx('click');
+            activeModalMode = 'sell';
+
+            const { info } = getStageInfo(state.level);
+            const baseVal = getBaseStarValue(state.level);
+            const maxCap = Math.floor(baseVal * 1.85);
+            const buyer = BUYERS[Math.floor(Math.random() * BUYERS.length)];
+            const repInfo = getRepBenefits();
+
+            let patience = 3;
+            let offer = Math.floor(baseVal * buyer.initMult);
+            let bonusRepEarned = 0;
+            let speech = `"반갑습니다! [+${state.level}강 ${info.name}]의 관측 자료를 ${offer.toLocaleString()} G에 매입하고 싶습니다. 협상 조건을 제안해 주시겠습니까?"`;
+            let speechColor = "#e0f2fe";
+
+            const completeDeal = (rawGold, isFail, note) => {
+                const soldLv = state.level;
+                const repMult = isFail ? 1 : (1 + repInfo.sellPriceBonusPct / 100);
+                const finalGold = Math.floor(rawGold * repMult);
+                const gainedData = calcObsDataGain(soldLv, false);
+                const gainedRep = (isFail ? 1 : Math.max(2, Math.floor(2 + soldLv * 0.25))) + bonusRepEarned;
+
+                state.gold += finalGold;
+                state.obsData += gainedData;
+                state.reputation += gainedRep;
+                spawnNewStar();
+
+                playSfx('coin');
+                addLog(`💰 [${buyer.name}] ${note} [+${soldLv}강] 매각 +${finalGold.toLocaleString()} G, 🔬 +${gainedData}, 🏅 +${gainedRep}pt! (+${state.level}강 새 별 생성)`, "c-success");
+                updateUI();
+                hideModal();
+            };
+
+            const renderHaggle = () => {
+                const hearts = "❤️".repeat(patience) + "🖤".repeat(3 - patience);
+                const previewFinal = Math.floor(offer * (1 + repInfo.sellPriceBonusPct / 100));
+
+                const prob10 = Math.min(96, (buyer.trait === "보수적" ? 82 : 74) + repInfo.haggleProbBonus);
+                const prob25 = Math.min(92, Math.round((1 - buyer.hardFailBase) * 100) + repInfo.haggleProbBonus);
+                const probSci = Math.min(95, (buyer.trait === "학구적" ? 78 : 64) + repInfo.haggleProbBonus);
+
+                const html = `
+                    <div class="haggle-panel">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                            <div>
+                                <strong style="color:#fde047; font-size:0.98rem;">${buyer.name}</strong>
+                                <span style="border:1.5px solid #fff; border-radius:10px; padding:1px 8px; font-size:0.76rem; margin-left:6px;">성향: ${buyer.trait}</span>
+                            </div>
+                            <div style="font-size:1.02rem;">인내심: ${hearts}</div>
+                        </div>
+                        <p style="font-size:0.81rem; color:#cbd5e1;">${buyer.desc}</p>
+                        <div style="background:rgba(250,204,21,0.12); border:1px solid #fde047; border-radius:8px; padding:5px 9px; font-size:0.8rem; color:#fef08a;">
+                            🏅 학술 평판(${state.reputation}pt) 보너스: 흥정 성공률 <strong>+${repInfo.haggleProbBonus}%</strong> · 최종 판매가 <strong>+${repInfo.sellPriceBonusPct}%</strong>
+                        </div>
+                        <div style="text-align:center; padding:3px 0;">
+                            <div style="font-size:0.82rem; color:#93c5fd;">현재 제시가 (평판 보너스 포함 예상 수령액: <strong style="color:#4ade80;">${previewFinal.toLocaleString()} G</strong>)</div>
+                            <div style="font-size:1.5rem; font-weight:900; color:#fde047;">${offer.toLocaleString()} G</div>
+                        </div>
+                        <div class="haggle-speech" style="color:${speechColor};">${speech}</div>
+                        <div class="haggle-grid">
+                            <button class="btn-white" id="btn-hag-10">📈 +10% 완만한 인상 (성공 ${prob10}%)</button>
+                            <button class="btn-white" id="btn-hag-25">🔥 +25% 강경 제시 (성공 ${prob25}%)</button>
+                            <button class="btn-white" id="btn-hag-sci">🎓 학술 가치 어필 +18% & 🏅+2pt (성공 ${probSci}%)</button>
+                            <button class="btn-white" id="btn-hag-ok" style="background:#15803d;">🤝 즉시 합의 (${previewFinal.toLocaleString()} G)</button>
+                        </div>
+                    </div>
+                `;
+                showModal("💰 천체 데이터 가격 흥정 협상", html);
+
+                document.getElementById('btn-hag-10').addEventListener('click', () => {
+                    if (Math.random() * 100 < prob10) {
+                        offer = Math.min(maxCap, Math.floor(offer * 1.10));
+                        playSfx('success');
+                        speech = `"좋습니다. 합리적인 제안이니 예산을 조정해 ${offer.toLocaleString()} G까지 인상하겠습니다."`;
+                        speechColor = "#4ade80";
+                        renderHaggle();
+                    } else {
+                        patience--;
+                        playSfx('keep');
+                        if (patience <= 0) {
+                            completeDeal(Math.floor(baseVal * 0.8), true, "협상 결렬! 인내심 소진으로 기본가의 80% 헐값에 처분되었습니다.");
+                            return;
+                        }
+                        speech = `"예산 한도를 넘어서는 요구입니다. 신중하게 제안해 주세요." (인내심 -1)`;
+                        speechColor = "#fde047";
+                        renderHaggle();
+                    }
+                });
+
+                document.getElementById('btn-hag-25').addEventListener('click', () => {
+                    if (Math.random() * 100 < prob25) {
+                        offer = Math.min(maxCap, Math.floor(offer * 1.25));
+                        playSfx('evolve');
+                        speech = `"대담한 협상력이군요! 이 천체의 희귀성을 인정해 파격적으로 ${offer.toLocaleString()} G를 책정하겠습니다!"`;
+                        speechColor = "#4ade80";
+                        renderHaggle();
+                    } else {
+                        patience--;
+                        playSfx('keep');
+                        if (patience <= 0) {
+                            completeDeal(Math.floor(baseVal * 0.8), true, "강경 흥정 결렬! 바이어가 철수해 기본가의 80% 헐값에 매각되었습니다.");
+                            return;
+                        }
+                        speech = `"너무 무리한 요구입니다! 우리 기관을 과소평가하지 마십시오." (인내심 -1)`;
+                        speechColor = "#fb7185";
+                        renderHaggle();
+                    }
+                });
+
+                document.getElementById('btn-hag-sci').addEventListener('click', () => {
+                    if (Math.random() * 100 < probSci) {
+                        offer = Math.min(maxCap, Math.floor(offer * 1.18));
+                        bonusRepEarned += 2;
+                        playSfx('success');
+                        speech = `"표면 온도 ${info.temp}와 '${info.fusion}'의 정밀 분석 데이터라니! 학술 가치를 인정해 ${offer.toLocaleString()} G와 추가 평판(+2pt)을 드리겠습니다."`;
+                        speechColor = "#7dd3fc";
+                        renderHaggle();
+                    } else {
+                        patience--;
+                        playSfx('keep');
+                        if (patience <= 0) {
+                            completeDeal(Math.floor(baseVal * 0.8), true, "학술 검증 실패로 협상 결렬! 기본가의 80% 헐값에 처분되었습니다.");
+                            return;
+                        }
+                        speech = `"기존 관측 데이터와 큰 차별점을 찾지 못했습니다. 다른 조건을 제시해 보세요." (인내심 -1)`;
+                        speechColor = "#fde047";
+                        renderHaggle();
+                    }
+                });
+
+                document.getElementById('btn-hag-ok').addEventListener('click', () => {
+                    completeDeal(offer, false, "가격 흥정 합의 성공!");
+                });
+            };
+
+            renderHaggle();
+        }
+
+        // [3] 🤝 거래 (관측 장비 내구도 연동 정거장 의뢰)
+        function openTradeModal() {
+            playSfx('click');
+            activeModalMode = 'trade';
+
+            const { info } = getStageInfo(state.level);
+            let html = `
+                <div style="color:#93c5fd; font-size:0.84rem; line-height:1.45;">
+                    현재 보유 별: <strong>+${state.level}강 (${info.name})</strong><br>
+                    ※ 정거장 의뢰를 완수하려면 🛒 <strong>상점</strong>에서 해당 <strong>특수 관측 장비</strong>를 구매해야 하며, 내구도가 1회 소모됩니다.
+                </div>
+            `;
+
+            TRADE_CONTRACTS.forEach(c => {
+                const okLv = state.level >= c.minLv;
+                const eqCount = state[c.equipKey] || 0;
+                const okEq = eqCount > 0;
+                const ready = okLv && okEq;
+
+                let label = "🤝 관측 납품하기";
+                if (!okEq) label = `🔒 ${c.equipName} 필요`;
+                else if (!okLv) label = `🔒 +${c.minLv}강 이상 필요`;
+
+                html += `
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>${c.agency} · ${c.title}</h4>
+                            <p>${c.desc}</p>
+                            <p style="margin-top:4px; font-size:0.8rem;">
+                                <span style="color:${okLv ? '#4ade80' : '#fb7185'};">[+${c.minLv}강 이상]</span> · 
+                                <span style="color:${okEq ? '#4ade80' : '#fb7185'};">[${c.equipName}: ${eqCount}회]</span>
+                            </p>
+                            <p style="color:#fde047; margin-top:3px; font-weight:bold;">
+                                보상: ${c.goldReward.toLocaleString()} G + 🏅 평판 +${c.repReward}pt + 🎯 영구 성공 +${c.probReward}% + 🔬 +${c.dataReward}
+                            </p>
+                        </div>
+                        <button class="btn-white do-trade-btn" data-id="${c.id}" ${ready ? '' : 'disabled'}>${label}</button>
+                    </div>
+                `;
+            });
+
+            showModal("🤝 우주 정거장 특수 관측 거래", html);
+
+            document.querySelectorAll('.do-trade-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = Number(btn.getAttribute('data-id'));
+                    const contract = TRADE_CONTRACTS.find(item => item.id === id);
+                    if (contract && state.level >= contract.minLv && state[contract.equipKey] > 0) {
+                        state[contract.equipKey]--;
+                        state.gold += contract.goldReward;
+                        state.reputation += contract.repReward;
+                        state.obsData += contract.dataReward;
+                        state.tradePermBonus = Number((state.tradePermBonus + contract.probReward).toFixed(1));
+                        spawnNewStar();
+
+                        playSfx('evolve');
+                        addLog(`🤝 [${contract.agency}] 거래 완수! +${contract.goldReward.toLocaleString()} G, 🏅 평판 +${contract.repReward}pt, 🎯 영구 성공률 +${contract.probReward}% 획득! (+${state.level}강 새 별 생성)`, "c-success");
+                        updateUI();
+                        hideModal();
+                    }
+                });
+            });
+        }
+
+        // [4] 🔨 경매 (2개 탭: 내 별 5슬롯 출품 / 희귀 천체 입찰 구매)
+        function createRandomMarketItem(offsetSec = 0) {
+            const rivalNames = ["👽 외계 문명 수집가", "🏛️ 안드로메다 천문 재단", "🏢 성간 광업 콘소시엄", "🌌 차원 물리 연구회", "🔭 은하계 탐사 길드"];
+            const sampleLevels = [10, 15, 20, 25, 30, 35, 40, 45];
+            const lv = sampleLevels[Math.floor(Math.random() * sampleLevels.length)];
+            const { info } = getStageInfo(lv);
+            const trait = SPECIAL_TRAITS[Math.floor(Math.random() * SPECIAL_TRAITS.length)];
+            const baseVal = Math.floor(85 * Math.pow(1.35, lv));
+            const startBid = Math.floor(baseVal * 1.15);
+
+            return {
+                uid: Date.now() + Math.random() + offsetSec,
+                level: lv,
+                stageName: info.name,
+                trait: trait,
+                currentBid: startBid,
+                bidStep: Math.max(90, Math.floor(startBid * 0.12)),
+                timeLeft: 34 + offsetSec,
+                highestBidder: rivalNames[Math.floor(Math.random() * rivalNames.length)],
+                isUserTop: false
+            };
+        }
+
+        function generateMarketListings() {
+            state.marketListings = [
+                createRandomMarketItem(0),
+                createRandomMarketItem(10),
+                createRandomMarketItem(20)
+            ];
+        }
+
+        function registerToMyAuction(tierId) {
+            if (state.myAuctionSlots.length >= 5) return;
+            const tier = AUCTION_TIERS.find(t => t.id === tierId);
+            if (!tier || state.level < tier.minLv || state.reputation < tier.minRep) return;
+            if (tier.needVip && !state.vipPass) return;
+
+            const { info } = getStageInfo(state.level);
+            const repInfo = getRepBenefits();
+            const repMult = 1 + (repInfo.auctionBoostPct / 100);
+
+            const baseVal = getBaseStarValue(state.level);
+            const startPrice = Math.floor(baseVal * tier.startMult * repMult);
+            const maxPrice = Math.floor(baseVal * tier.maxMult * repMult);
+
+            state.myAuctionSlots.push({
+                uid: Date.now() + Math.random(),
+                level: state.level,
+                stageName: info.name,
+                tierId: tier.id,
+                tierName: tier.name,
+                startPrice: startPrice,
+                currentBid: startPrice,
+                maxPrice: maxPrice,
+                stepMin: tier.stepMin,
+                stepMax: tier.stepMax,
+                bidders: tier.bidders,
+                topBidder: tier.bidders[0],
+                secondsElapsed: 0,
+                stallSec: 0,
+                briefCd: 0,
+                hypeCd: 0
+            });
+
+            const regLv = state.level;
+            spawnNewStar();
+            playSfx('evolve');
+            addLog(`🔨 [${tier.name}] 슬롯에 [+${regLv}강 ${info.name}] 출품 완료! (시작가 ${startPrice.toLocaleString()} G · 본체 +${state.level}강 새 별 시작)`, "c-info");
+            updateUI();
+            if (activeModalMode === 'auction') renderAuctionModal();
+        }
+
+        function settleMyAuctionSlot(uid) {
+            const idx = state.myAuctionSlots.findIndex(s => s.uid === uid);
+            if (idx === -1) return;
+            const slot = state.myAuctionSlots[idx];
+            state.myAuctionSlots.splice(idx, 1);
+
+            const dataGain = calcObsDataGain(slot.level, false) * 2;
+            const repGain = Math.max(4, Math.floor(4 + slot.level * 0.35 + slot.tierId * 3));
+
+            state.gold += slot.currentBid;
+            state.obsData += dataGain;
+            state.reputation += repGain;
+
+            playSfx('coin');
+            addLog(`💰 경매 낙찰 확정! [+${slot.level}강 ${slot.stageName}] ${slot.currentBid.toLocaleString()} G 정산! (🔬 데이터 2배 +${dataGain}, 🏅 평판 +${repGain}pt)`, "c-success");
+            updateUI();
+            if (activeModalMode === 'auction') renderAuctionModal();
+        }
+
+        function actionMyAuctionSlot(uid, type) {
+            const slot = state.myAuctionSlots.find(s => s.uid === uid);
+            if (!slot) return;
+            const repInfo = getRepBenefits();
+            const repMult = 1 + (repInfo.auctionBoostPct / 100);
+
+            if (type === 'brief') {
+                if (slot.briefCd > 0) return;
+                slot.briefCd = 5;
+                const ratio = 0.12 + Math.random() * 0.06;
+                const addAmt = Math.max(50, Math.floor(slot.currentBid * ratio * repMult));
+                slot.currentBid = Math.min(slot.maxPrice, slot.currentBid + addAmt);
+                slot.topBidder = slot.bidders[Math.floor(Math.random() * slot.bidders.length)];
+                playSfx('success');
+                addLog(`🎙️ 브리핑 성공! [+${slot.level}강] 입찰가 +${addAmt.toLocaleString()} G 상승!`, "c-success");
+            } else if (type === 'hype') {
+                if (slot.hypeCd > 0) return;
+                slot.hypeCd = 7;
+                const chance = Math.min(92, 68 + repInfo.haggleProbBonus);
+                if (Math.random() * 100 < chance) {
+                    const addAmt = Math.max(100, Math.floor(slot.currentBid * 0.28 * repMult));
+                    slot.currentBid = Math.min(slot.maxPrice, slot.currentBid + addAmt);
+                    slot.topBidder = slot.bidders[Math.floor(Math.random() * slot.bidders.length)];
+                    playSfx('evolve');
+                    addLog(`🔥 연쇄 입찰 러시! [+${slot.level}강] 입찰가 +${addAmt.toLocaleString()} G 급등!`, "c-success");
+                } else {
+                    slot.stallSec = 4;
+                    playSfx('keep');
+                    addLog(`⚠️ 과열 견제: 입찰자들이 관망세로 돌아서 [+${slot.level}강] 입찰이 4초간 멈춥니다.`, "c-warn");
+                }
+            } else if (type === 'ad') {
+                const adCost = Math.max(150, Math.floor(slot.startPrice * 0.14));
+                if (state.gold < adCost) return;
+                state.gold -= adCost;
+                const ratio = 0.30 + Math.random() * 0.15;
+                const addAmt = Math.max(120, Math.floor(slot.currentBid * ratio * repMult));
+                slot.currentBid = Math.min(slot.maxPrice, slot.currentBid + addAmt);
+                slot.topBidder = "💎 은하 전역 광고 낙찰단";
+                playSfx('evolve');
+                addLog(`📣 은하 전역 광고 송출(-${adCost.toLocaleString()} G)! [+${slot.level}강] 입찰가 +${addAmt.toLocaleString()} G 폭등!`, "c-success");
+                updateUI();
+            }
+
+            if (activeModalMode === 'auction') renderAuctionModal();
+        }
+
+        function bidOnMarketListing(uid) {
+            const item = state.marketListings.find(m => m.uid === uid);
+            if (!item) return;
+            const nextPrice = item.isUserTop ? item.currentBid : (item.currentBid + item.bidStep);
+            if (item.isUserTop || state.gold < nextPrice) return;
+
+            state.gold -= nextPrice;
+            item.currentBid = nextPrice;
+            item.highestBidder = "🧑‍🚀 나 (관측소)";
+            item.isUserTop = true;
+            if (item.timeLeft < 8) item.timeLeft += 4;
+
+            playSfx('coin');
+            addLog(`💸 희귀 천체 [+${item.level}강 ${item.stageName}]에 ${nextPrice.toLocaleString()} G 입찰했습니다!`, "c-info");
+            updateUI();
+            if (activeModalMode === 'auction') renderAuctionModal();
+        }
+
+        function renderAuctionModal() {
+            activeModalMode = 'auction';
+            const { info } = getStageInfo(state.level);
+            const repInfo = getRepBenefits();
+
+            let html = `
+                <div class="modal-tabs">
+                    <button class="btn-white ${auctionSubTab === 'sell_slots' ? 'active-tab' : ''}" id="tab-auc-sell">📤 내 별 출품 & 보관 (${state.myAuctionSlots.length}/5)</button>
+                    <button class="btn-white ${auctionSubTab === 'buy_market' ? 'active-tab' : ''}" id="tab-auc-buy">🛒 희귀 천체 입찰 구매 (${state.marketListings.length})</button>
+                </div>
+            `;
+
+            if (auctionSubTab === 'sell_slots') {
+                let tierCards = '';
+                AUCTION_TIERS.forEach(t => {
+                    const okSlot = state.myAuctionSlots.length < 5;
+                    const okLv = state.level >= t.minLv;
+                    const okRep = state.reputation >= t.minRep;
+                    const okVip = !t.needVip || state.vipPass;
+                    const canReg = okSlot && okLv && okRep && okVip;
+
+                    let btnTxt = "📥 슬롯에 출품";
+                    if (!okSlot) btnTxt = "슬롯 가득 참 (5/5)";
+                    else if (!okVip) btnTxt = "🔒 VIP 패키지 필요";
+                    else if (!okLv) btnTxt = `🔒 +${t.minLv}강 이상 필요`;
+                    else if (!okRep) btnTxt = `🔒 평판 ${t.minRep}pt 필요`;
+
+                    tierCards += `
+                        <div class="tier-card">
+                            <div>
+                                <h5>${t.name}</h5>
+                                <p style="margin-top:3px;">조건: <strong>+${t.minLv}강</strong>${t.minRep > 0 ? ` · 평판 <strong>${t.minRep}pt</strong>` : ''}${t.needVip ? ` · <strong>VIP권</strong>` : ''}</p>
+                                <p>배율: <strong>${t.startMult}x ~ ${t.maxMult}x</strong> (+평판 ${repInfo.auctionBoostPct}%)</p>
+                            </div>
+                            <button class="btn-white reg-auc-btn" data-tier="${t.id}" style="width:100%; font-size:0.78rem; padding:5px;" ${canReg ? '' : 'disabled'}>${btnTxt}</button>
+                        </div>
+                    `;
+                });
+
+                let slotsHtml = '';
+                if (state.myAuctionSlots.length === 0) {
+                    slotsHtml = `
+                        <div style="border:1.5px dashed rgba(255,255,255,0.45); border-radius:9px; padding:14px; text-align:center; color:#94a3b8;">
+                            출품된 별이 없습니다. 현재 별(<strong>+${state.level}강 ${info.name}</strong>)을 출품하면 시간제한 없이 입찰가가 계속 상승합니다!
+                        </div>
+                    `;
+                } else {
+                    state.myAuctionSlots.forEach((s, idx) => {
+                        const roiPct = Math.round(((s.currentBid - s.startPrice) / s.startPrice) * 100);
+                        const isMaxed = s.currentBid >= s.maxPrice;
+                        const adCost = Math.max(150, Math.floor(s.startPrice * 0.14));
+                        const statusTxt = isMaxed
+                            ? `<span style="color:#fde047; font-weight:bold;">👑 상한가 도달!</span>`
+                            : (s.stallSec > 0 ? `<span style="color:#fb7185;">⏸️ 관망세 (${s.stallSec}초)</span>` : `<span style="color:#4ade80;">📈 시세 상승 중 (${s.secondsElapsed}초)</span>`);
+
+                        slotsHtml += `
+                            <div class="slot-card">
+                                <div class="slot-header">
+                                    <div>
+                                        <strong style="color:#fde047;">[슬롯 ${idx + 1}] +${s.level}강 ${s.stageName}</strong>
+                                        <span style="font-size:0.76rem; color:#7dd3fc; margin-left:5px;">(${s.tierName})</span>
+                                    </div>
+                                    <div style="font-size:0.79rem;">${statusTxt}</div>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                                    <div style="font-size:0.8rem; color:#cbd5e1;">
+                                        최고 입찰자: <strong style="color:#fff;">${s.topBidder}</strong><br>
+                                        시작가: ${s.startPrice.toLocaleString()} G (상한: ${s.maxPrice.toLocaleString()} G)
+                                    </div>
+                                    <div style="text-align:right;">
+                                        <div style="font-size:1.22rem; font-weight:900; color:#fde047;">${s.currentBid.toLocaleString()} G</div>
+                                        <div style="font-size:0.77rem; color:#4ade80;">수익률 +${roiPct}%</div>
+                                    </div>
+                                </div>
+                                <div class="slot-actions">
+                                    <button class="btn-white auc-act-btn" data-act="brief" data-uid="${s.uid}" ${s.briefCd > 0 || isMaxed ? 'disabled' : ''}>
+                                        ${s.briefCd > 0 ? `🎙️ 대기 (${s.briefCd}초)` : '🎙️ 브리핑 (+15%)'}
+                                    </button>
+                                    <button class="btn-white auc-act-btn" data-act="hype" data-uid="${s.uid}" ${s.hypeCd > 0 || isMaxed ? 'disabled' : ''}>
+                                        ${s.hypeCd > 0 ? `🔥 대기 (${s.hypeCd}초)` : '🔥 경쟁 부추기기'}
+                                    </button>
+                                    <button class="btn-white auc-act-btn" data-act="ad" data-uid="${s.uid}" ${state.gold < adCost || isMaxed ? 'disabled' : ''}>
+                                        📣 전역 광고 (+35% · ${adCost.toLocaleString()}G)
+                                    </button>
+                                    <button class="btn-white auc-settle-btn" data-uid="${s.uid}" style="background:#15803d;">
+                                        💰 낙찰 확정
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
+                html += `
+                    <div style="font-size:0.82rem; color:#bae6fd;">
+                        현재 보유 별: <strong style="color:#fde047;">+${state.level}강 ${info.name}</strong> · 낙찰 시 <strong>관측 데이터(🔬) 2배 + 추가 평판(🏅)</strong> 지급
+                    </div>
+                    <div class="auction-tier-grid">${tierCards}</div>
+                    <div class="section-divider">📡 실시간 입찰 진행 중인 내 경매 슬롯 (${state.myAuctionSlots.length}/5)</div>
+                    ${slotsHtml}
+                `;
+            } else {
+                html += `
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.82rem; color:#bae6fd;">
+                        <span>※ 특수 특성 & 고유 오라가 부여된 희귀 천체(+10강 ~ +45강)를 자금(<strong>${state.gold.toLocaleString()} G</strong>)으로 낙찰받으세요!</span>
+                        <button class="btn-white" id="refresh-market-btn" style="padding:4px 9px; font-size:0.77rem;">🔄 매물 새로고침 (200 G)</button>
+                    </div>
+                `;
+
+                state.marketListings.forEach(m => {
+                    const nextBid = m.isUserTop ? m.currentBid : (m.currentBid + m.bidStep);
+                    html += `
+                        <div class="slot-card" style="border-color:${m.isUserTop ? '#4ade80' : '#ffffff'};">
+                            <div class="slot-header">
+                                <div>
+                                    <strong style="color:#fde047; font-size:0.95rem;">+${m.level}강 ${m.stageName}</strong>
+                                    <span class="info-tag trait" style="margin-left:5px;">✨ ${m.trait.name}</span>
+                                </div>
+                                <div style="font-size:0.82rem; font-weight:bold; color:${m.timeLeft <= 8 ? '#fb7185' : '#7dd3fc'};">
+                                    ⏳ 남은 시간: ${m.timeLeft}초
+                                </div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <div style="font-size:0.81rem; color:#cbd5e1;">
+                                    특수 효과: <strong style="color:#4ade80;">${m.trait.summary}</strong><br>
+                                    현재 최고 입찰자: <strong style="color:${m.isUserTop ? '#4ade80' : '#ffffff'};">${m.highestBidder}</strong>
+                                </div>
+                                <div style="text-align:right;">
+                                    <div style="font-size:1.18rem; font-weight:900; color:#fde047;">${m.currentBid.toLocaleString()} G</div>
+                                    <button class="btn-white market-bid-btn" data-uid="${m.uid}" style="margin-top:4px; ${m.isUserTop ? 'background:#15803d;' : ''}" ${m.isUserTop || state.gold < nextBid ? 'disabled' : ''}>
+                                        ${m.isUserTop ? '✅ 최고 입찰 중 (대기)' : `💸 ${nextBid.toLocaleString()} G 입찰하기`}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            showModal("🔨 은하 양방향 실시간 경매장", html);
+
+            document.getElementById('tab-auc-sell').addEventListener('click', () => {
+                playSfx('click'); auctionSubTab = 'sell_slots'; renderAuctionModal();
+            });
+            document.getElementById('tab-auc-buy').addEventListener('click', () => {
+                playSfx('click'); auctionSubTab = 'buy_market'; renderAuctionModal();
+            });
+
+            if (auctionSubTab === 'sell_slots') {
+                document.querySelectorAll('.reg-auc-btn').forEach(btn => {
+                    btn.addEventListener('click', () => registerToMyAuction(Number(btn.getAttribute('data-tier'))));
+                });
+                document.querySelectorAll('.auc-act-btn').forEach(btn => {
+                    btn.addEventListener('click', () => actionMyAuctionSlot(Number(btn.getAttribute('data-uid')), btn.getAttribute('data-act')));
+                });
+                document.querySelectorAll('.auc-settle-btn').forEach(btn => {
+                    btn.addEventListener('click', () => settleMyAuctionSlot(Number(btn.getAttribute('data-uid'))));
+                });
+            } else {
+                document.getElementById('refresh-market-btn')?.addEventListener('click', () => {
+                    if (state.gold >= 200) {
+                        state.gold -= 200;
+                        generateMarketListings();
+                        playSfx('click');
+                        updateUI(); renderAuctionModal();
+                    }
+                });
+                document.querySelectorAll('.market-bid-btn').forEach(btn => {
+                    btn.addEventListener('click', () => bidOnMarketListing(Number(btn.getAttribute('data-uid'))));
+                });
+            }
+        }
+
+        // [5] 🔬 연구 (관측 데이터 업그레이드 + 연구 기금 출연 G → 🔬 변환)
+        function renderResearchModal() {
+            activeModalMode = 'research';
+            const donateGoldCost = 500 + state.donateCount * 100;
+            const donateDataGain = Math.floor(25 * (1 + state.facilities.interferometer * 0.20));
+
+            let html = `
+                <div style="border:1.5px solid #d8b4fe; background:rgba(88,28,135,0.3); padding:9px 11px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div>
+                        보유 관측 데이터: <strong style="color:#d8b4fe; font-size:1.05rem;">🔬 ${state.obsData}</strong>
+                        <div style="font-size:0.79rem; color:#f3e8ff;">판매·거래·경매·초신성 폭발 및 연구 기금 출연으로 획득</div>
+                    </div>
+                    <button class="btn-white" id="btn-donate-research" ${state.gold < donateGoldCost ? 'disabled' : ''}>
+                        💸 연구 기금 출연 (${donateGoldCost.toLocaleString()} G → 🔬 +${donateDataGain})
+                    </button>
+                </div>
+            `;
+
+            RESEARCH_ITEMS.forEach(item => {
+                const lv = state.research[item.key];
+                const isMax = lv >= item.maxLv;
+                const cost = item.baseCost + lv * item.costStep;
+                const canBuy = !isMax && state.obsData >= cost;
+
+                html += `
+                    <div class="card-box">
+                        <div class="card-box-info">
+                            <h4>${item.title} <span style="color:#7dd3fc;">(Lv.${lv} / ${item.maxLv})</span></h4>
+                            <p>${item.desc}</p>
+                            <p style="color:#4ade80; margin-top:4px; font-weight:bold;">${item.getEffectText(lv)}</p>
+                        </div>
+                        <button class="btn-white res-up-btn" data-key="${item.key}" ${canBuy ? '' : 'disabled'}>
+                            ${isMax ? 'MAX 달성' : `🔬 ${cost} 연구`}
+                        </button>
+                    </div>
+                `;
+            });
+
+            showModal("🔬 항성 관측 연구소 (영구 업그레이드)", html);
+
+            document.getElementById('btn-donate-research')?.addEventListener('click', () => {
+                if (state.gold >= donateGoldCost) {
+                    state.gold -= donateGoldCost;
+                    state.obsData += donateDataGain;
+                    state.donateCount++;
+                    playSfx('coin');
+                    addLog(`💸 연구소에 ${donateGoldCost.toLocaleString()} G를 출연하여 🔬 관측 데이터 +${donateDataGain}를 확보했습니다.`, "c-info");
+                    updateUI(); renderResearchModal();
+                }
+            });
+
+            document.querySelectorAll('.res-up-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-key');
+                    const item = RESEARCH_ITEMS.find(r => r.key === key);
+                    const lv = state.research[key];
+                    const cost = item.baseCost + lv * item.costStep;
+
+                    if (item && lv < item.maxLv && state.obsData >= cost) {
+                        state.obsData -= cost;
+                        state.research[key]++;
+                        if (key === 'startMass' && state.level < state.research.startMass) {
+                            state.level = state.research.startMass;
+                        }
+                        playSfx('evolve');
+                        addLog(`🔬 연구 완료! '${item.title}' Lv.${state.research[key]} 달성!`, "c-success");
+                        updateUI(); renderResearchModal();
+                    }
+                });
+            });
+        }
+
+        // [6] 📖 도감 (+0강 ~ +50강 매 5강 단위 11단계 외형 미리보기 및 천체물리학 설명)
+        function openCodexModal() {
+            playSfx('click');
+            activeModalMode = 'codex';
+
+            let html = `
+                <div style="font-size:0.84rem; color:#93c5fd;">
+                    +0강 원시성부터 +50강 우주 빅뱅 특이점까지 <strong>매 5강마다 변화하는 11단계 천체 진화 외형</strong>과 천체물리학 데이터입니다. (발견: ${state.maxUnlockedStage + 1} / ${STAGES.length})
+                </div>
+                <table class="codex-table">
+                    <thead>
+                        <tr>
+                            <th style="width:68px; text-align:center;">외형</th>
+                            <th>단계 & 천체명</th>
+                            <th>온도 / 질량 / 물리 원리</th>
+                            <th>천체물리학 설명</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            STAGES.forEach((st, idx) => {
+                const unlocked = idx <= state.maxUnlockedStage;
+                html += `
+                    <tr style="opacity:${unlocked ? 1 : 0.5};">
+                        <td>
+                            <div class="codex-preview-box">
+                                <div class="codex-preview-scale">
+                                    <div class="celestial-orb ${st.css}"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <strong>${unlocked ? '✅' : '🔒'} +${st.min}강~</strong><br>
+                            <span style="color:#fde047; font-weight:bold;">${st.name}</span><br>
+                            <span style="font-size:0.73rem; color:#7dd3fc;">${st.spectral}</span>
+                        </td>
+                        <td>
+                            🌡️ ${st.temp}<br>
+                            ⚖️ ${st.mass}<br>
+                            ⚛️ <span style="color:#4ade80;">${st.fusion}</span>
+                        </td>
+                        <td style="line-height:1.38;">${st.desc}</td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table>`;
+            showModal("📖 항성 진화 과학 도감 (5강 단위 11단계)", html);
+        }
+
+        /* ==================== 11. 1초 주기 백그라운드 틱 ==================== */
+        function globalGameTick() {
+            const passive = getPassiveIncomePerSec();
+            if (passive > 0) {
+                state.gold += passive;
+                document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
+                const cost = getEnhanceCost(state.level);
+                document.getElementById('enhance-btn').disabled = state.gold < cost;
+            }
+
+            const repInfo = getRepBenefits();
+            const repMult = 1 + (repInfo.auctionBoostPct / 100);
+            let bidSoundNeeded = false;
+
+            state.myAuctionSlots.forEach(s => {
+                s.secondsElapsed++;
+                if (s.briefCd > 0) s.briefCd--;
+                if (s.hypeCd > 0) s.hypeCd--;
+                if (s.stallSec > 0) {
+                    s.stallSec--;
+                    return;
+                }
+                if (s.currentBid < s.maxPrice && Math.random() < 0.72) {
+                    const ratio = s.stepMin + Math.random() * (s.stepMax - s.stepMin);
+                    const inc = Math.max(25, Math.floor(s.startPrice * ratio * repMult));
+                    s.currentBid = Math.min(s.maxPrice, s.currentBid + inc);
+                    s.topBidder = s.bidders[Math.floor(Math.random() * s.bidders.length)];
+                    if (activeModalMode === 'auction' && auctionSubTab === 'sell_slots') bidSoundNeeded = true;
+                }
+            });
+
+            const rivalNames = ["👽 외계 문명 수집가", "🏛️ 안드로메다 천문 재단", "🏢 성간 광업 콘소시엄", "🌌 차원 물리 연구회", "🔭 은하계 탐사 길드"];
+            for (let i = state.marketListings.length - 1; i >= 0; i--) {
+                const m = state.marketListings[i];
+                m.timeLeft--;
+
+                if (m.timeLeft > 2 && Math.random() < 0.24) {
+                    m.currentBid += m.bidStep;
+                    m.highestBidder = rivalNames[Math.floor(Math.random() * rivalNames.length)];
+                    m.isUserTop = false;
+                    if (activeModalMode === 'auction' && auctionSubTab === 'buy_market') bidSoundNeeded = true;
+                }
+
+                if (m.timeLeft <= 0) {
+                    if (m.isUserTop) {
+                        state.level = m.level;
+                        state.activeTrait = m.trait;
+                        const { index } = getStageInfo(state.level);
+                        if (index > state.maxUnlockedStage) state.maxUnlockedStage = index;
+
+                        playSfx('evolve');
+                        addLog(`🎉 희귀 천체 낙찰 성공! [+${m.level}강 ${m.stageName}] (✨ ${m.trait.name})을 인수하여 메인 천체로 배치했습니다!`, "c-success");
+                        updateUI();
+                    }
+                    state.marketListings.splice(i, 1);
+                }
+            }
+
+            while (state.marketListings.length < 3) {
+                state.marketListings.push(createRandomMarketItem(4));
+            }
+
+            if (bidSoundNeeded) playSfx('bid');
+            if (activeModalMode === 'auction') {
+                renderAuctionModal();
+            }
+        }
+
+        /* ==================== 12. 우주 배경 생성 및 이벤트 바인딩 ==================== */
+        function buildStarfield() {
+            const container = document.getElementById('starfield');
+            for (let i = 0; i < 100; i++) {
+                const s = document.createElement('div');
+                s.className = 'bg-star';
+                const sz = Math.random() * 2.5 + 1;
+                s.style.width = `${sz}px`;
+                s.style.height = `${sz}px`;
+                s.style.left = `${Math.random() * 100}%`;
+                s.style.top = `${Math.random() * 100}%`;
+                s.style.setProperty('--dur', `${Math.random() * 3 + 2}s`);
+                s.style.animationDelay = `${Math.random() * 3}s`;
+                container.appendChild(s);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            buildStarfield();
+            generateMarketListings();
+            setInterval(globalGameTick, 1000);
+
+            document.getElementById('start-btn').addEventListener('click', () => {
+                playSfx('evolve');
+                document.getElementById('title-screen').style.display = 'none';
+                document.getElementById('game-screen').style.display = 'flex';
+                updateUI();
+            });
+
+            document.getElementById('start-tut-btn').addEventListener('click', () => {
+                playSfx('evolve');
+                document.getElementById('title-screen').style.display = 'none';
+                document.getElementById('game-screen').style.display = 'flex';
+                updateUI();
+                startSpotlightTutorial(0);
+            });
+
+            document.getElementById('enhance-btn').addEventListener('click', onEnhanceClick);
+
+            document.getElementById('toggle-stab-btn').addEventListener('click', () => {
+                if (state.stabilizers > 0) {
+                    state.stabilizerArmed = !state.stabilizerArmed;
+                    playSfx('click');
+                    updateUI();
+                }
+            });
+
+            document.getElementById('btn-shop').addEventListener('click', () => { playSfx('click'); renderShopModal(); });
+            document.getElementById('btn-sell').addEventListener('click', openSellModal);
+            document.getElementById('btn-trade').addEventListener('click', openTradeModal);
+            document.getElementById('btn-auction').addEventListener('click', () => { playSfx('click'); renderAuctionModal(); });
+            document.getElementById('btn-research').addEventListener('click', () => { playSfx('click'); renderResearchModal(); });
+            document.getElementById('btn-codex').addEventListener('click', openCodexModal);
+            document.getElementById('btn-guide').addEventListener('click', () => { playSfx('click'); renderGuideModal(); });
+
+            // 튜토리얼 내비게이션
+            document.getElementById('tut-prev-btn').addEventListener('click', () => {
+                if (currentTutorialIdx > 0) {
+                    playSfx('click');
+                    currentTutorialIdx--;
+                    renderTutorialStep();
+                }
+            });
+
+            document.getElementById('tut-next-btn').addEventListener('click', () => {
+                if (currentTutorialIdx < TUTORIAL_STEPS.length - 1) {
+                    playSfx('click');
+                    currentTutorialIdx++;
+                    renderTutorialStep();
+                } else {
+                    if (!state.tutorialCompleted) {
+                        state.tutorialCompleted = true;
+                        state.gold += 600;
+                        state.obsData += 25;
+                        playSfx('evolve');
+                        addLog("🎉 9단계 튜토리얼 수료 완료! 초기 연구 지원금 +600 G 및 🔬 관측 데이터 +25가 지급되었습니다!", "c-success");
+                        updateUI();
+                    } else {
+                        playSfx('click');
+                    }
+                    closeSpotlightTutorial();
+                }
+            });
+
+            document.getElementById('tut-skip-btn').addEventListener('click', () => {
+                playSfx('click');
+                closeSpotlightTutorial();
+            });
+
+            document.getElementById('btn-mute').addEventListener('click', (e) => {
+                isMuted = !isMuted;
+                e.target.textContent = isMuted ? '🔇 소리 OFF' : '🔊 소리 ON';
+                if (!isMuted) playSfx('click');
+            });
+
+            document.getElementById('modal-close').addEventListener('click', () => {
+                playSfx('click');
+                hideModal();
+            });
+
+            document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+                if (e.target.id === 'modal-backdrop') hideModal();
+            });
+        });
+    </script>
+</body>
+</html>

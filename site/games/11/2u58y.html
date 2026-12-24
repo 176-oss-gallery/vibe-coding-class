@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>질량 보존의 저주: 틀린 만큼 다가온다</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 리셋 및 다크 호러 디자인 시스템
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    :root {
+      --bg-void: #030407;
+      --flashlight: #fff3b0;
+      --clue-cyan: #38bdf8;
+      --danger-red: #ef4444;
+      --safe-green: #22c55e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --horror-serif: "Gungsuh", "Batang", "Noto Serif KR", "AppleMyungjo", Georgia, serif;
+      --horror-mono: "Courier New", Consolas, monospace;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: "Batang", "AppleMyungjo", "Malgun Gothic", -apple-system, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. 공포 타이포그래피 & 애니메이션
+       ========================================================================== */
+    @keyframes bloodGlitch {
+      0%, 100% {
+        text-shadow: -3px 0 rgba(239, 68, 68, 0.9), 3px 0 rgba(56, 189, 248, 0.7), 0 0 26px rgba(220, 38, 38, 0.9);
+        transform: translate(0, 0);
+      }
+      50% {
+        text-shadow: -4px 0 rgba(239, 68, 68, 1), 4px 0 rgba(56, 189, 248, 0.85), 0 0 32px rgba(239, 68, 68, 0.95);
+        transform: translate(-1px, 1px);
+      }
+    }
+
+    @keyframes dangerPulse {
+      from { transform: scale(1); box-shadow: 0 0 12px rgba(239, 68, 68, 0.5); }
+      to { transform: scale(1.05); box-shadow: 0 0 24px rgba(239, 68, 68, 0.9); }
+    }
+
+    @keyframes ghostCloseTremor {
+      0%   { transform: translate(0, 0) scale(1.02); }
+      25%  { transform: translate(-8px, 6px) scale(1.07); }
+      50%  { transform: translate(9px, -7px) scale(1.12); }
+      75%  { transform: translate(-7px, -5px) scale(1.09); }
+      100% { transform: translate(0, 0) scale(1.04); }
+    }
+
+    /* ==========================================================================
+       3. 상단 상태 HUD 바
+       ========================================================================== */
+    #top-hud {
+      width: 100%;
+      height: 54px;
+      background: linear-gradient(180deg, rgba(20, 4, 8, 0.98), rgba(5, 6, 10, 0.96));
+      border-bottom: 1px solid rgba(239, 68, 68, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 40;
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seal-badge {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid var(--clue-cyan);
+      color: var(--clue-cyan);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    #status-badge {
+      padding: 5px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .status-safe {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid var(--safe-green);
+      color: #86efac;
+    }
+
+    .status-stalker {
+      background: rgba(127, 29, 29, 0.85);
+      border: 1px solid var(--danger-red);
+      color: #fecaca;
+      font-family: var(--horror-serif);
+      letter-spacing: 0.05em;
+      animation: dangerPulse 0.45s infinite alternate;
+    }
+
+    .stamina-wrap {
+      width: 76px;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 243, 176, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #stamina-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fef08a);
+      transition: width 0.08s linear;
+    }
+
+    .hearts-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 1.02rem;
+    }
+
+    .wrong-pill {
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       4. 메인 1인칭 3D 뷰포트 & 공포 이펙트 레이어
+       ========================================================================== */
+    #viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #horror-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      background: radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.92) 100%);
+      transition: box-shadow 0.15s ease;
+    }
+
+    #acid-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      background: rgba(185, 28, 28, 0.42);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #purify-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      background: rgba(56, 189, 248, 0.3);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #rear-warning {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: none;
+      background: rgba(18, 2, 5, 0.94);
+      border: 1.5px solid rgba(239, 68, 68, 0.85);
+      color: #fecaca;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-family: var(--horror-serif);
+      font-size: 0.92rem;
+      letter-spacing: 0.05em;
+      text-shadow: 0 0 12px rgba(239, 68, 68, 0.95);
+      white-space: nowrap;
+      animation: bloodGlitch 1.4s infinite;
+    }
+
+    #minimap-wrap {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 142px;
+      height: 142px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255, 243, 176, 0.42);
+      background: rgba(4, 6, 10, 0.92);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.9), inset 0 0 18px rgba(56, 189, 248, 0.16);
+      z-index: 20;
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(255, 243, 176, 0.72);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #interact-prompt {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 22, 0.95);
+      border: 1.5px solid var(--clue-cyan);
+      color: #e0f2fe;
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.5);
+      z-index: 22;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #jumpscare-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      background: #060204;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #jumpscare-canvas {
+      width: min(92vw, 92vh);
+      height: min(92vw, 92vh);
+      object-fit: contain;
+      animation: ghostCloseTremor 0.18s infinite;
+    }
+
+    #jumpscare-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 9501;
+      pointer-events: none;
+      background: radial-gradient(circle at center, rgba(127, 29, 29, 0.28) 38%, rgba(0, 0, 0, 0.96) 100%);
+    }
+
+    /* ==========================================================================
+       5. 하단 키보드 안내 바 & 모바일/마우스 터치 컨트롤
+       ========================================================================== */
+    #bottom-bar {
+      width: 100%;
+      height: 44px;
+      background: rgba(5, 6, 10, 0.98);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 0 12px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      z-index: 40;
+      flex-shrink: 0;
+    }
+
+    .key-cap {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--horror-mono);
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    #mobile-controls {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .pad-cluster {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 46px);
+      gap: 6px;
+      pointer-events: auto;
+      opacity: 0.78;
+    }
+
+    .pad-cluster:hover {
+      opacity: 1;
+    }
+
+    .pad-btn {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1.5px solid rgba(255, 243, 176, 0.35);
+      color: #fff;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .pad-btn:active {
+      background: rgba(56, 189, 248, 0.45);
+      transform: scale(0.95);
+    }
+
+    .action-cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: auto;
+      opacity: 0.82;
+    }
+
+    .action-cluster:hover {
+      opacity: 1;
+    }
+
+    .action-btn {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      border: 1.5px solid var(--clue-cyan);
+      background: rgba(14, 116, 144, 0.86);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       6. 시작 화면 오버레이 (최상위 z-index: 99999 & 전체 클릭 대응)
+       ========================================================================== */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at center, #220408 0%, #050609 75%, #000 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+      cursor: pointer;
+    }
+
+    .start-card {
+      max-width: 600px;
+      width: 100%;
+      background: rgba(9, 7, 13, 0.97);
+      border: 1.5px solid rgba(239, 68, 68, 0.72);
+      border-radius: 22px;
+      padding: 32px 28px;
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.98), 0 0 50px rgba(185, 28, 28, 0.42);
+      position: relative;
+      z-index: 100000;
+    }
+
+    .horror-tag {
+      display: inline-block;
+      background: rgba(127, 29, 29, 0.5);
+      border: 1px solid rgba(239, 68, 68, 0.75);
+      color: #fca5a5;
+      padding: 5px 15px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      margin-bottom: 14px;
+    }
+
+    .main-title {
+      font-family: var(--horror-serif);
+      font-size: clamp(1.75rem, 4.6vw, 2.5rem);
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.25;
+      margin-bottom: 12px;
+      animation: bloodGlitch 2.6s infinite;
+    }
+
+    .sub-desc {
+      color: #cbd5e1;
+      font-size: 0.94rem;
+      line-height: 1.65;
+      margin-bottom: 20px;
+    }
+
+    .rule-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 15px 18px;
+      text-align: left;
+      font-size: 0.85rem;
+      line-height: 1.75;
+      color: #e2e8f0;
+      margin-bottom: 22px;
+    }
+
+    .rule-box strong {
+      color: var(--flashlight);
+    }
+
+    .rule-box .warn {
+      color: #f87171;
+      font-weight: 800;
+    }
+
+    #btn-start {
+      width: 100%;
+      padding: 16px 24px;
+      border-radius: 14px;
+      border: 1.5px solid #f87171;
+      background: linear-gradient(135deg, #991b1b, #450a0a);
+      color: #fff;
+      font-family: var(--horror-serif);
+      font-size: 1.22rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 12px 34px rgba(220, 38, 38, 0.55);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #btn-start:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 42px rgba(239, 68, 68, 0.75);
+    }
+
+    /* ==========================================================================
+       7. 중3 과학 퀴즈 모달
+       ========================================================================== */
+    #quiz-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 8000;
+      background: rgba(3, 4, 8, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .quiz-card {
+      max-width: 570px;
+      width: 100%;
+      background: #0c101b;
+      border: 1.5px solid var(--clue-cyan);
+      border-radius: 20px;
+      padding: 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.95), 0 0 38px rgba(56, 189, 248, 0.28);
+    }
+
+    .quiz-unit {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: var(--clue-cyan);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 800;
+      line-height: 1.62;
+      color: #f8fafc;
+      margin-bottom: 18px;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.68);
+      color: #f1f5f9;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.15s ease;
+    }
+
+    .option-btn:hover {
+      border-color: var(--clue-cyan);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .opt-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid var(--clue-cyan);
+      color: var(--clue-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--horror-mono);
+      font-weight: 800;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .quiz-hint {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       8. 엔딩 & 오답 실험 일지 오버레이
+       ========================================================================== */
+    #end-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      background: rgba(4, 5, 8, 0.95);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .end-card {
+      max-width: 630px;
+      width: 100%;
+      background: #0b0d14;
+      border: 1.5px solid rgba(239, 68, 68, 0.65);
+      border-radius: 22px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95);
+    }
+
+    .end-title {
+      font-family: var(--horror-serif);
+      font-size: 1.85rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .end-sub {
+      color: #cbd5e1;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .review-box {
+      max-height: 250px;
+      overflow-y: auto;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      font-size: 0.84rem;
+      line-height: 1.62;
+    }
+
+    .review-item {
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .review-item:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    #btn-restart {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 14px;
+      border: 1.5px solid var(--clue-cyan);
+      background: linear-gradient(135deg, #0369a1, #0c4a6e);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 시작 화면 오버레이 (전체 영역 클릭 및 Enter/Space 키로 즉시 입장) -->
+  <div id="start-overlay" onclick="startGameSession()">
+    <div class="start-card" onclick="startGameSession()">
+      <div class="horror-tag">1인칭 심야 과학실 공포 탈출 · 중3 과학</div>
+      <h1 class="main-title">질량 보존의 저주:<br>틀린 만큼 다가온다</h1>
+      <p class="sub-desc">
+        폐쇄된 24×24 심야 제3과학실 미로. 7개의 봉인된 실험 단말기를 해독해야<br>
+        북쪽 잠긴 탈출구 철문을 열고 살아 나갈 수 있습니다.
+      </p>
+      <div class="rule-box">
+        • <strong>키보드 조작(한/영 무관):</strong> <span class="key-cap">W</span><span class="key-cap">S</span> / <span class="key-cap">▲</span><span class="key-cap">▼</span> 이동, <span class="key-cap">A</span><span class="key-cap">D</span> / <span class="key-cap">◀</span><span class="key-cap">▶</span> 좌우 회전, <span class="key-cap">Shift</span> 전력질주<br>
+        • <strong>로블록스 점프맵 & 조사:</strong> <span class="key-cap">Space</span> 점프로 산성 용액을 건너고, <span class="key-cap">E</span> / <span class="key-cap">Enter</span> 로 단말기 조사<br>
+        • <span class="warn">[공포 경고] 문제를 틀리면 원혼 여자 귀신이 깨어나 15초간 추격합니다.</span><br>
+        • <span class="warn">오답 횟수가 쌓일수록 귀신의 속도가 빨라지며, 3회 실패 시 영혼을 빼앗깁니다!</span>
+      </div>
+      <button id="btn-start" type="button" onclick="startGameSession()">과학실 입장하기 (클릭 또는 Enter)</button>
+    </div>
+  </div>
+
+  <!-- 2. 상단 상태 바 -->
+  <header id="top-hud" class="hidden">
+    <div class="hud-group">
+      <div class="seal-badge">🔬 해독 단서 <span id="seal-count">0</span> / 7</div>
+      <div class="wrong-pill">오답 <span id="wrong-count">0</span>회</div>
+    </div>
+    <div id="status-badge" class="status-safe">🕯️ 주변 고요함</div>
+    <div class="hud-group">
+      <div class="stamina-wrap" title="스태미나 (Shift 달리기)">
+        <div id="stamina-fill"></div>
+      </div>
+      <div class="hearts-box" id="hearts-display">❤️❤️❤️</div>
+    </div>
+  </header>
+
+  <!-- 3. 메인 1인칭 3D 뷰포트 -->
+  <main id="viewport" class="hidden">
+    <canvas id="game-canvas"></canvas>
+    <div id="horror-vignette"></div>
+    <div id="acid-flash"></div>
+    <div id="purify-flash"></div>
+    <div id="rear-warning" class="hidden">👁️ 원혼 추격 중 (<span id="chase-timer">15.0</span>초)! 도망치거나 단말기를 해독하라!</div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap-canvas" width="142" height="142"></canvas>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="interact-prompt" class="hidden">[E] 또는 [Enter] 키로 실험 단말기 조사</div>
+
+    <div id="mobile-controls">
+      <div class="pad-cluster">
+        <div></div>
+        <button class="pad-btn" data-key="ArrowUp" title="전진">▲</button>
+        <div></div>
+        <button class="pad-btn" data-key="ArrowLeft" title="좌회전">◀</button>
+        <button class="pad-btn" data-key="ArrowDown" title="후진">▼</button>
+        <button class="pad-btn" data-key="ArrowRight" title="우회전">▶</button>
+      </div>
+      <div class="action-cluster">
+        <button class="action-btn" id="btn-mobile-sprint">질주 (Shift)</button>
+        <button class="action-btn" id="btn-mobile-jump">점프 (Space)</button>
+        <button class="action-btn" id="btn-mobile-interact">조사 (E)</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 4. 하단 키보드 안내 바 -->
+  <footer id="bottom-bar" class="hidden">
+    <span><span class="key-cap">W</span><span class="key-cap">S</span> / <span class="key-cap">▲</span><span class="key-cap">▼</span> 이동</span>
+    <span><span class="key-cap">A</span><span class="key-cap">D</span> / <span class="key-cap">◀</span><span class="key-cap">▶</span> 회전</span>
+    <span><span class="key-cap">Shift</span> 전력질주</span>
+    <span><span class="key-cap">Space</span> 점프</span>
+    <span><span class="key-cap">E</span> / <span class="key-cap">Enter</span> 조사</span>
+    <span><span class="key-cap">1</span>~<span class="key-cap">4</span> 퀴즈 선택</span>
+  </footer>
+
+  <!-- 5. 과학 퀴즈 모달 -->
+  <div id="quiz-overlay" class="hidden">
+    <div class="quiz-card">
+      <div class="quiz-unit" id="quiz-unit-label">중3 과학 · 화학 반응의 규칙</div>
+      <div class="quiz-question" id="quiz-question-text">문제 텍스트</div>
+      <div class="quiz-options" id="quiz-options-list"></div>
+      <div class="quiz-hint">키보드 숫자키 [1], [2], [3], [4] 를 누르거나 클릭하여 선택하세요</div>
+    </div>
+  </div>
+
+  <!-- 6. 엔딩 근접 귀신 연출 레이어 -->
+  <div id="jumpscare-layer" class="hidden">
+    <canvas id="jumpscare-canvas" width="512" height="512"></canvas>
+    <div id="jumpscare-vignette"></div>
+  </div>
+
+  <!-- 7. 엔딩 & 오답 실험 일지 오버레이 -->
+  <div id="end-overlay" class="hidden">
+    <div class="end-card">
+      <h2 class="end-title" id="end-title">원혼에게 붙잡혔습니다</h2>
+      <p class="end-sub" id="end-sub">어둠 속에서 쫓아온 차가운 손길이 당신의 발목을 잡았습니다.</p>
+      <div class="review-box" id="review-list"></div>
+      <button id="btn-restart" type="button" onclick="restartGameSession()">다시 과학실로 들어가기 (Enter)</button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       [1] 중학교 3학년 과학 7개 단원 핵심 문제 (화학·기권·운동·자극·생식·에너지·별과 우주)
+       ========================================================================== */
+    const SCIENCE_QUESTIONS = [
+      {
+        unit: "Ⅰ. 화학 반응의 규칙 · 질량 보존 법칙",
+        q: "염화 나트륨 수용액과 질산 은 수용액을 섞어 흰색 앙금(염화 은)이 생성될 때, 반응 전후의 전체 질량 변화로 옳은 것은?",
+        options: [
+          "앙금이 가라앉으므로 전체 질량이 증가한다.",
+          "기체가 발생하지 않으므로 전체 질량이 감소한다.",
+          "원자의 종류와 개수가 변하지 않으므로 전체 질량은 같다.",
+          "새로운 물질이 만들어지므로 질량이 절반으로 줄어든다."
+        ],
+        answer: 2,
+        explanation: "화학 반응이 일어날 때 물질을 이루는 원자의 배열만 달라질 뿐 원자의 종류와 개수는 변하지 않으므로 반응 전후 총질량은 항상 같습니다."
+      },
+      {
+        unit: "Ⅱ. 기권과 날씨 · 기압의 측정",
+        q: "토리첼리의 수은 기압 실험에서 1기압일 때 수은 기둥의 높이는 약 76cm이다. 만약 유리관을 더 굵은 것으로 바꾸거나 약간 기울이면 수은 기둥의 연직 높이는 어떻게 되는가?",
+        options: [
+          "유리관이 굵어지면 기둥 높이가 낮아진다.",
+          "유리관을 기울이면 연직 높이가 76cm보다 높아진다.",
+          "유리관의 굵기나 기울기와 관계없이 연직 높이는 약 76cm로 일정하다.",
+          "수은이 모두 수조로 쏟아져 내린다."
+        ],
+        answer: 2,
+        explanation: "기압은 수은면의 넓이나 유리관의 굵기·기울기와 관계없이 수은 기둥의 연직 높이에만 비례하므로 1기압에서는 항상 약 76cm를 유지합니다."
+      },
+      {
+        unit: "Ⅲ. 운동과 에너지 · 자유 낙하 운동",
+        q: "공기 저항을 무시할 때, 질량이 1kg인 쇠구슬과 5kg인 쇠구슬을 같은 높이에서 동시에 가만히 놓았을 때의 설명으로 옳은 것은?",
+        options: [
+          "5kg 쇠구슬이 5배 먼저 바닥에 떨어진다.",
+          "두 쇠구슬 모두 매초 속력이 약 9.8m/s씩 일정하게 증가하며 동시에 떨어진다.",
+          "두 쇠구슬 모두 등속 직선 운동을 한다.",
+          "1kg 쇠구슬이 가벼워서 더 빠르게 가속된다."
+        ],
+        answer: 1,
+        explanation: "공기 저항이 없을 때 자유 낙하하는 물체는 질량과 관계없이 중력 가속도(약 9.8m/s²)로 매초 속력이 9.8m/s씩 증가하며 동시에 지면에 도달합니다."
+      },
+      {
+        unit: "Ⅳ. 자극과 반응 · 신경계의 반응 경로",
+        q: "뜨거운 주전자에 손이 닿았을 때, 자신의 의지와 관계없이 순간적으로 손을 움츠리는 무조건 반사의 중추는 어디인가?",
+        options: [
+          "대뇌",
+          "소뇌",
+          "간뇌",
+          "척수"
+        ],
+        answer: 3,
+        explanation: "무릎 반사나 뜨거운 물체에 닿았을 때의 회피 반사는 대뇌를 거치지 않고 척수가 중추가 되어 위험으로부터 몸을 빠르게 보호합니다."
+      },
+      {
+        unit: "Ⅴ. 생식과 유전 · 감수 분열(생식세포 분열)",
+        q: "체세포 분열과 비교한 감수 분열(생식세포 분열)의 특징으로 옳은 것은?",
+        options: [
+          "분열이 1회 일어나며 딸세포 수는 2개이다.",
+          "상동 염색체가 접합하는 2가 염색체가 형성되며 딸세포의 염색체 수가 절반으로 줄어든다.",
+          "모세포와 딸세포의 염색체 수가 동일하게 유지된다.",
+          "생장과 상처 치유를 위해 몸 전체에서 일어난다."
+        ],
+        answer: 1,
+        explanation: "감수 분열은 감수 1분열 전기에 2가 염색체가 형성되고 연속 2회 분열하여 염색체 수가 모세포의 절반인 생식세포 4개를 만듭니다."
+      },
+      {
+        unit: "Ⅵ. 에너지 전환과 보존 · 역학적 에너지 보존",
+        q: "공기 저항과 마찰이 없을 때, 높은 곳에서 가만히 놓아 떨어지는 물체의 역학적 에너지에 대한 설명으로 옳은 것은?",
+        options: [
+          "위치 에너지가 감소한 만큼 운동 에너지가 증가하여 역학적 에너지는 보존된다.",
+          "떨어질수록 위치 에너지와 운동 에너지가 모두 증가한다.",
+          "지면 도달 직전에는 위치 에너지가 최대가 된다.",
+          "역학적 에너지는 계속 감소하여 0이 된다."
+        ],
+        answer: 0,
+        explanation: "마찰이나 공기 저항이 없으면 감소한 중력 위치 에너지가 모두 운동 에너지로 전환되어 두 에너지의 합인 역학적 에너지는 항상 일정하게 보존됩니다."
+      },
+      {
+        unit: "Ⅶ. 별과 우주 · 연주 시차와 별의 거리",
+        q: "지구에서 어떤 별을 6개월 간격으로 관측하여 측정한 연주 시차가 0.2″(초)였다면, 지구에서 이 별까지의 거리는 몇 pc(파섹)인가?",
+        options: [
+          "0.2 pc",
+          "2 pc",
+          "5 pc",
+          "20 pc"
+        ],
+        answer: 2,
+        explanation: "별까지의 거리(pc)는 연주 시차(″)의 역수(1 / 연주 시차)이므로, 1 / 0.2 = 5 pc입니다."
+      }
+    ];
+
+    /* ==========================================================================
+       [2] 24x24 심야 과학실 미로 & 로블록스 스타일 점프맵 (Obby)
+       0: 빈 복도, 1: 과학실 벽, 2: 북쪽 잠긴 탈출구 철문
+       3: 독성 산성 용액(밟으면 데미지+리셋), 4: 안전 부유 발판(점프맵 발판)
+       ========================================================================== */
+    const MAP_SIZE = 24;
+    const WORLD_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,3,4,3,0,0,1],
+      [1,0,1,0,1,0,1,1,1,0,1,0,1,1,1,1,0,1,3,3,3,0,0,1],
+      [1,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,1,0,1],
+      [1,0,1,1,1,1,1,0,1,1,1,0,1,0,1,1,1,1,1,1,0,1,0,1],
+      [1,0,0,0,3,4,3,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1,0,1],
+      [1,1,1,0,3,3,3,0,1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1],
+      [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+      [1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,0,1,1,1,1,0,1],
+      [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,3,4,3,0,0,1],
+      [1,0,1,0,1,0,1,1,1,1,1,1,1,0,1,1,1,0,3,3,3,0,0,1],
+      [1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1],
+      [1,1,1,0,1,1,1,1,1,0,1,0,1,1,1,0,1,1,1,0,1,1,0,1],
+      [1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,1,1,1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,0,1],
+      [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,3,4,3,0,0,1],
+      [1,0,1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,0,3,3,3,0,0,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,1,0,1],
+      [1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,1,1,1,0,1,1,1,0,1],
+      [1,0,0,0,0,0,1,0,0,0,1,0,0,3,4,3,0,1,0,0,0,0,0,1],
+      [1,0,1,1,1,0,1,0,1,1,1,1,0,3,3,3,0,1,1,1,1,1,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    /* ==========================================================================
+       [3] 순수 Web Audio API 공포 사운드 엔진 (입체 패닝 추적음 + 포먼트 원혼 비명)
+       ========================================================================== */
+    class HorrorAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.droneNodes = [];
+        this.ambientTimer = null;
+        this.stepTimer = 0;
+        this.breathTimer = 0;
+        this.heartbeatTimer = 0;
+      }
+
+      init() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!this.ctx) {
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = 0.95;
+            this.masterGain.connect(this.ctx.destination);
+            this.startOppressiveDrone();
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+        } catch (err) {
+          console.warn("Audio init skipped:", err);
+        }
+      }
+
+      makeDistortionCurve(amount = 80) {
+        const samples = 44100;
+        const curve = new Float32Array(samples);
+        const deg = Math.PI / 180;
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / samples - 1;
+          curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+      }
+
+      startOppressiveDrone() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        [40, 44].forEach((freq) => {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+
+          filter.type = "lowpass";
+          filter.frequency.value = 115;
+
+          gain.gain.value = 0.34;
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start();
+          this.droneNodes.push(osc);
+        });
+
+        [110, 116.54, 155.56].forEach((freq) => {
+          const osc = this.ctx.createOscillator();
+          const lfo = this.ctx.createOscillator();
+          const lfoGain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sawtooth";
+          osc.frequency.value = freq;
+          lfo.frequency.value = 0.22 + Math.random() * 0.14;
+          lfoGain.gain.value = 4.5;
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+
+          filter.type = "bandpass";
+          filter.frequency.value = 340;
+          filter.Q.value = 3.0;
+
+          gain.gain.value = 0.11;
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start();
+          lfo.start();
+          this.droneNodes.push(osc, lfo);
+        });
+
+        this.ambientTimer = setInterval(() => {
+          if (!this.ctx || gameState.phase !== "PLAY") return;
+          if (Math.random() < 0.55) this.playEerieWhisper();
+          else this.playMetalCreak();
+        }, 4800);
+      }
+
+      playEerieWhisper() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = 1.6;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(840, now);
+        filter.frequency.exponentialRampToValueAtTime(1750, now + 0.8);
+        filter.frequency.exponentialRampToValueAtTime(680, now + duration);
+        filter.Q.value = 7.0;
+
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.random() * 1.8 - 0.9, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(panner);
+        panner.connect(gain);
+        gain.connect(this.masterGain);
+        noise.start(now);
+      }
+
+      playMetalCreak() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.linearRampToValueAtTime(1580, now + 0.35);
+        osc.frequency.linearRampToValueAtTime(760, now + 0.85);
+
+        filter.type = "bandpass";
+        filter.frequency.value = 1400;
+        filter.Q.value = 8;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.95);
+      }
+
+      playHeartbeat(intensity) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.14].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(idx === 0 ? 64 : 52, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.12);
+
+          gain.gain.setValueAtTime(Math.min(0.6, 0.22 + intensity * 0.38), now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.15);
+        });
+      }
+
+      playRearStalkerStep(panValue, intensity) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const panner = this.ctx.createStereoPanner();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(112 + Math.random() * 24, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.14);
+
+        panner.pan.value = Math.max(-1, Math.min(1, panValue));
+        gain.gain.setValueAtTime(Math.min(0.68, 0.22 + intensity * 0.44), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(panner);
+        panner.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      playRearRaspyBreath(panValue, intensity) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const dur = 0.55;
+        const bufLen = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          const throat = 0.6 + 0.4 * Math.sin(i * 0.085);
+          ch[i] = (Math.random() * 2 - 1) * throat * Math.sin((i / bufLen) * Math.PI);
+        }
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(620, now);
+        filter.frequency.linearRampToValueAtTime(390, now + dur);
+        filter.Q.value = 4.2;
+
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, panValue));
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(Math.min(0.58, 0.18 + intensity * 0.4), now + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter);
+        filter.connect(panner);
+        panner.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(now);
+      }
+
+      playSpectralScream(duration = 1.45, volumeScale = 0.78) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const carrier1 = this.ctx.createOscillator();
+        const carrier2 = this.ctx.createOscillator();
+        carrier1.type = "sawtooth";
+        carrier2.type = "square";
+
+        carrier1.frequency.setValueAtTime(610, now);
+        carrier1.frequency.exponentialRampToValueAtTime(1240, now + 0.2);
+        carrier1.frequency.linearRampToValueAtTime(1060, now + duration * 0.68);
+        carrier1.frequency.exponentialRampToValueAtTime(620, now + duration);
+
+        carrier2.frequency.setValueAtTime(618, now);
+        carrier2.frequency.exponentialRampToValueAtTime(1254, now + 0.2);
+        carrier2.frequency.linearRampToValueAtTime(1048, now + duration * 0.68);
+        carrier2.frequency.exponentialRampToValueAtTime(612, now + duration);
+
+        const vibrato = this.ctx.createOscillator();
+        const vibratoGain = this.ctx.createGain();
+        vibrato.frequency.value = 30;
+        vibratoGain.gain.value = 48;
+        vibrato.connect(vibratoGain);
+        vibratoGain.connect(carrier1.frequency);
+        vibratoGain.connect(carrier2.frequency);
+
+        const noiseLen = Math.floor(this.ctx.sampleRate * duration);
+        const noiseBuf = this.ctx.createBuffer(1, noiseLen, this.ctx.sampleRate);
+        const noiseData = noiseBuf.getChannelData(0);
+        for (let i = 0; i < noiseLen; i++) {
+          noiseData[i] = Math.random() * 2 - 1;
+        }
+        const noiseSrc = this.ctx.createBufferSource();
+        noiseSrc.buffer = noiseBuf;
+        const noiseGain = this.ctx.createGain();
+        noiseGain.gain.value = 0.38;
+
+        const shaper = this.ctx.createWaveShaper();
+        shaper.curve = this.makeDistortionCurve(95);
+        shaper.oversample = "4x";
+
+        const rawMix = this.ctx.createGain();
+        rawMix.gain.value = 0.65;
+        carrier1.connect(rawMix);
+        carrier2.connect(rawMix);
+        noiseSrc.connect(noiseGain);
+        noiseGain.connect(rawMix);
+        rawMix.connect(shaper);
+
+        const screamEnvelope = this.ctx.createGain();
+        screamEnvelope.gain.setValueAtTime(0.001, now);
+        screamEnvelope.gain.linearRampToValueAtTime(0.8 * volumeScale, now + 0.06);
+        screamEnvelope.gain.setValueAtTime(0.74 * volumeScale, now + duration * 0.72);
+        screamEnvelope.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        [
+          { freq: 720, q: 5.0, g: 0.72 },
+          { freq: 1180, q: 5.8, g: 0.85 },
+          { freq: 1920, q: 6.0, g: 0.8 }
+        ].forEach((fm) => {
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(fm.freq * 0.9, now);
+          bp.frequency.exponentialRampToValueAtTime(fm.freq * 1.12, now + 0.22);
+          bp.frequency.linearRampToValueAtTime(fm.freq * 0.95, now + duration);
+          bp.Q.value = fm.q;
+
+          const fg = this.ctx.createGain();
+          fg.gain.value = fm.g;
+          shaper.connect(bp);
+          bp.connect(fg);
+          fg.connect(screamEnvelope);
+        });
+
+        screamEnvelope.connect(this.masterGain);
+
+        const sub = this.ctx.createOscillator();
+        const subGain = this.ctx.createGain();
+        sub.type = "sine";
+        sub.frequency.setValueAtTime(92, now);
+        sub.frequency.exponentialRampToValueAtTime(28, now + 0.52);
+        subGain.gain.setValueAtTime(0.76 * volumeScale, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        sub.connect(subGain);
+        subGain.connect(this.masterGain);
+
+        carrier1.start(now);
+        carrier2.start(now);
+        vibrato.start(now);
+        noiseSrc.start(now);
+        sub.start(now);
+
+        carrier1.stop(now + duration + 0.05);
+        carrier2.stop(now + duration + 0.05);
+        vibrato.stop(now + duration + 0.05);
+        noiseSrc.stop(now + duration + 0.05);
+        sub.stop(now + 0.58);
+      }
+
+      playAcidAlarm() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.linearRampToValueAtTime(210, now + 0.35);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      playPurifySound() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + i * 0.06);
+          gain.gain.setValueAtTime(0.24, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.45);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.46);
+        });
+      }
+
+      playJumpThud(isLanding = false) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(isLanding ? 78 : 135, now);
+        osc.frequency.exponentialRampToValueAtTime(isLanding ? 34 : 68, now + 0.11);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      playPlayerStep() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(92, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+    }
+
+    const audio = new HorrorAudioEngine();
+
+    /* ==========================================================================
+       [4] 고해상도 여자 원혼 스프라이트 (512x512 오프스크린 캔버스 렌더링)
+       ========================================================================== */
+    function createTerrifyingGhostSprite() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const g = c.getContext("2d");
+
+      g.clearRect(0, 0, 512, 512);
+
+      const aura = g.createRadialGradient(256, 230, 35, 256, 250, 245);
+      aura.addColorStop(0, "rgba(8, 0, 2, 0.99)");
+      aura.addColorStop(0.65, "rgba(4, 0, 0, 0.85)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = aura;
+      g.fillRect(0, 0, 512, 512);
+
+      const gownGrad = g.createLinearGradient(256, 300, 256, 512);
+      gownGrad.addColorStop(0, "#11131a");
+      gownGrad.addColorStop(0.6, "#06070b");
+      gownGrad.addColorStop(1, "rgba(3, 4, 7, 0)");
+      g.fillStyle = gownGrad;
+      g.beginPath();
+      g.moveTo(168, 325);
+      g.lineTo(344, 325);
+      g.lineTo(395, 512);
+      g.lineTo(117, 512);
+      g.closePath();
+      g.fill();
+
+      g.strokeStyle = "#030305";
+      for (let i = 0; i < 165; i++) {
+        g.lineWidth = 2 + Math.random() * 6;
+        g.beginPath();
+        const startX = 120 + Math.random() * 272;
+        const startY = 28 + Math.random() * 88;
+        g.moveTo(startX, startY);
+        g.bezierCurveTo(
+          startX + (Math.random() - 0.5) * 140,
+          175 + Math.random() * 115,
+          startX + (Math.random() - 0.5) * 180,
+          330 + Math.random() * 95,
+          startX + (Math.random() - 0.5) * 205,
+          505
+        );
+        g.stroke();
+      }
+
+      const faceGrad = g.createRadialGradient(256, 205, 22, 256, 220, 134);
+      faceGrad.addColorStop(0, "#e2e8f0");
+      faceGrad.addColorStop(0.55, "#94a3b8");
+      faceGrad.addColorStop(0.85, "#334155");
+      faceGrad.addColorStop(1, "#090a0f");
+
+      g.fillStyle = faceGrad;
+      g.beginPath();
+      g.moveTo(256, 78);
+      g.bezierCurveTo(338, 84, 354, 168, 332, 252);
+      g.bezierCurveTo(316, 314, 288, 368, 256, 376);
+      g.bezierCurveTo(224, 368, 196, 314, 180, 252);
+      g.bezierCurveTo(158, 168, 174, 84, 256, 78);
+      g.fill();
+
+      [
+        { cx: 210, cy: 180, rx: 30, ry: 24, tilt: -0.16 },
+        { cx: 302, cy: 180, rx: 30, ry: 24, tilt: 0.16 }
+      ].forEach((eye) => {
+        g.save();
+        g.translate(eye.cx, eye.cy);
+        g.rotate(eye.tilt);
+
+        const socketGrad = g.createRadialGradient(0, 0, 4, 0, 0, 34);
+        socketGrad.addColorStop(0, "#000000");
+        socketGrad.addColorStop(0.7, "#090306");
+        socketGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        g.fillStyle = socketGrad;
+        g.beginPath();
+        g.ellipse(0, 0, eye.rx, eye.ry, 0, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = "#fef2f2";
+        g.beginPath();
+        g.ellipse(0, 1, 13, 9, 0, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = "#ef4444";
+        g.beginPath();
+        g.arc(0, 1, 5.2, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = "#000000";
+        g.beginPath();
+        g.arc(0, 1, 2.2, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      });
+
+      g.fillStyle = "#040102";
+      g.beginPath();
+      g.moveTo(256, 236);
+      g.bezierCurveTo(298, 240, 306, 302, 288, 350);
+      g.bezierCurveTo(272, 370, 240, 370, 224, 350);
+      g.bezierCurveTo(206, 302, 214, 240, 256, 236);
+      g.fill();
+
+      g.strokeStyle = "rgba(3, 4, 7, 0.94)";
+      for (let h = 0; h < 30; h++) {
+        g.lineWidth = 1.5 + Math.random() * 2.5;
+        const hx = 176 + Math.random() * 160;
+        g.beginPath();
+        g.moveTo(hx, 74);
+        g.quadraticCurveTo(hx + (Math.random() - 0.5) * 34, 200, hx + (Math.random() - 0.5) * 44, 368);
+        g.stroke();
+      }
+
+      [
+        { side: -1, baseX: 72, baseY: 350 },
+        { side: 1, baseX: 440, baseY: 350 }
+      ].forEach((hand) => {
+        g.strokeStyle = "#050609";
+        for (let f = 0; f < 5; f++) {
+          g.lineWidth = 6.5 - f * 0.5;
+          g.beginPath();
+          g.moveTo(hand.baseX, hand.baseY + f * 12);
+          g.quadraticCurveTo(
+            hand.baseX - hand.side * 46,
+            hand.baseY - 46 + f * 10,
+            hand.baseX - hand.side * 88,
+            hand.baseY - 82 + f * 17
+          );
+          g.stroke();
+        }
+      });
+
+      return c;
+    }
+
+    const GHOST_SPRITE = createTerrifyingGhostSprite();
+
+    /* ==========================================================================
+       [5] 게임 상태, 플레이어 및 원혼 귀신 초기화
+       ========================================================================== */
+    const player = {
+      x: 1.5,
+      y: 1.5,
+      angle: 0,
+      z: 0,
+      vz: 0,
+      isGrounded: true,
+      bobPhase: 0,
+      stamina: 100
+    };
+
+    const ghost = {
+      active: false,
+      x: 1.5,
+      y: 1.5,
+      speed: 2.35,
+      chaseRemaining: 0
+    };
+
+    const gameState = {
+      phase: "START",
+      startTime: 0,
+      hearts: 3,
+      wrongCount: 0,
+      solvedCount: 0,
+      activeTerminalIndex: -1,
+      wrongLog: [],
+      terminals: [],
+      flashlightFlicker: 1.0
+    };
+
+    // 로블록스 오비 점프맵 구역 너머에 배치된 7개 과학 실험 단말기
+    const TERMINAL_COORDS = [
+      { x: 21.5, y: 1.5, safeX: 17.5, safeY: 1.5 },
+      { x: 6.5,  y: 5.5, safeX: 2.5,  safeY: 5.5 },
+      { x: 21.5, y: 9.5, safeX: 17.5, safeY: 9.5 },
+      { x: 6.5,  y: 15.5, safeX: 2.5, safeY: 15.5 },
+      { x: 21.5, y: 15.5, safeX: 17.5, safeY: 15.5 },
+      { x: 16.5, y: 19.5, safeX: 12.5, safeY: 19.5 },
+      { x: 2.5,  y: 21.5, safeX: 1.5,  safeY: 21.5 }
+    ];
+
+    function resetGame() {
+      player.x = 1.5;
+      player.y = 1.5;
+      player.angle = 0;
+      player.z = 0;
+      player.vz = 0;
+      player.isGrounded = true;
+      player.stamina = 100;
+
+      ghost.active = false;
+      ghost.speed = 2.35;
+      ghost.chaseRemaining = 0;
+
+      gameState.phase = "PLAY";
+      gameState.startTime = performance.now();
+      gameState.hearts = 3;
+      gameState.wrongCount = 0;
+      gameState.solvedCount = 0;
+      gameState.activeTerminalIndex = -1;
+      gameState.wrongLog = [];
+
+      gameState.terminals = SCIENCE_QUESTIONS.map((qData, idx) => ({
+        id: idx,
+        x: TERMINAL_COORDS[idx].x,
+        y: TERMINAL_COORDS[idx].y,
+        solved: false,
+        data: qData
+      }));
+
+      updateHUD();
+      document.getElementById("rear-warning").classList.add("hidden");
+      document.getElementById("jumpscare-layer").classList.add("hidden");
+      document.getElementById("quiz-overlay").classList.add("hidden");
+      document.getElementById("end-overlay").classList.add("hidden");
+    }
+
+    function updateHUD() {
+      document.getElementById("seal-count").textContent = gameState.solvedCount;
+      document.getElementById("wrong-count").textContent = gameState.wrongCount;
+      document.getElementById("hearts-display").textContent =
+        "❤️".repeat(Math.max(0, gameState.hearts)) + "🖤".repeat(Math.max(0, 3 - gameState.hearts));
+      document.getElementById("stamina-fill").style.width = `${Math.max(0, Math.min(100, player.stamina))}%`;
+
+      const statusBadge = document.getElementById("status-badge");
+      const rearWarn = document.getElementById("rear-warning");
+      if (ghost.active) {
+        statusBadge.className = "status-stalker";
+        statusBadge.textContent = "👁️ 원혼 추격 중!";
+        rearWarn.classList.remove("hidden");
+        const timerEl = document.getElementById("chase-timer");
+        if (timerEl) timerEl.textContent = Math.max(0, ghost.chaseRemaining).toFixed(1);
+      } else {
+        statusBadge.className = "status-safe";
+        statusBadge.textContent = gameState.solvedCount === 7 ? "🚪 북쪽 탈출구 개방됨!" : "🕯️ 주변 고요함";
+        rearWarn.classList.add("hidden");
+      }
+    }
+
+    /* ==========================================================================
+       [6] 100% 키보드(한/영 IME 무관) & 온스크린 컨트롤 입력 처리
+       ========================================================================== */
+    const keys = {};
+
+    function handleKeyDown(e) {
+      const code = e.code;
+      const key = e.key.toLowerCase();
+
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+        e.preventDefault();
+      }
+
+      if (gameState.phase === "START") {
+        if (code === "Enter" || code === "Space") {
+          startGameSession();
+        }
+        return;
+      }
+
+      if (gameState.phase === "END") {
+        if (code === "Enter" || code === "Space") {
+          restartGameSession();
+        }
+        return;
+      }
+
+      if (gameState.phase === "QUIZ") {
+        if (["Digit1", "Numpad1"].includes(code) || key === "1") selectQuizOption(0);
+        else if (["Digit2", "Numpad2"].includes(code) || key === "2") selectQuizOption(1);
+        else if (["Digit3", "Numpad3"].includes(code) || key === "3") selectQuizOption(2);
+        else if (["Digit4", "Numpad4"].includes(code) || key === "4") selectQuizOption(3);
+        return;
+      }
+
+      if (gameState.phase !== "PLAY") return;
+
+      keys[code] = true;
+      keys[key] = true;
+
+      if (code === "Space" && player.isGrounded) {
+        player.vz = 5.75;
+        player.isGrounded = false;
+        audio.playJumpThud(false);
+      }
+
+      if (code === "KeyE" || key === "e" || key === "ㄷ" || code === "Enter") {
+        tryInteract();
+      }
+    }
+
+    function handleKeyUp(e) {
+      keys[e.code] = false;
+      keys[e.key.toLowerCase()] = false;
+    }
+
+    window.addEventListener("keydown", handleKeyDown, { passive: false });
+    window.addEventListener("keyup", handleKeyUp);
+    document.addEventListener("keydown", handleKeyDown, { passive: false });
+    document.addEventListener("keyup", handleKeyUp);
+
+    document.querySelectorAll(".pad-btn").forEach((btn) => {
+      const k = btn.dataset.key;
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[k] = true; });
+      btn.addEventListener("touchend", (e) => { e.preventDefault(); keys[k] = false; });
+      btn.addEventListener("mousedown", () => { keys[k] = true; });
+      btn.addEventListener("mouseup", () => { keys[k] = false; });
+      btn.addEventListener("mouseleave", () => { keys[k] = false; });
+    });
+
+    const sprintBtn = document.getElementById("btn-mobile-sprint");
+    sprintBtn.addEventListener("touchstart", (e) => { e.preventDefault(); keys["ShiftLeft"] = true; });
+    sprintBtn.addEventListener("touchend", (e) => { e.preventDefault(); keys["ShiftLeft"] = false; });
+    sprintBtn.addEventListener("mousedown", () => { keys["ShiftLeft"] = true; });
+    sprintBtn.addEventListener("mouseup", () => { keys["ShiftLeft"] = false; });
+
+    document.getElementById("btn-mobile-jump").addEventListener("click", () => {
+      if (gameState.phase === "PLAY" && player.isGrounded) {
+        player.vz = 5.75;
+        player.isGrounded = false;
+        audio.playJumpThud(false);
+      }
+    });
+
+    document.getElementById("btn-mobile-interact").addEventListener("click", () => {
+      if (gameState.phase === "PLAY") tryInteract();
+    });
+
+    /* ==========================================================================
+       [7] 단말기 상호작용 & 퀴즈 시스템 + 15초 원혼 추격전
+       ========================================================================== */
+    function getNearbyTerminal() {
+      for (let i = 0; i < gameState.terminals.length; i++) {
+        const t = gameState.terminals[i];
+        if (t.solved) continue;
+        const dist = Math.hypot(t.x - player.x, t.y - player.y);
+        if (dist < 1.38) return i;
+      }
+      return -1;
+    }
+
+    function isNearExitDoor() {
+      return Math.hypot(11.5 - player.x, 1.0 - player.y) < 1.65;
+    }
+
+    function tryInteract() {
+      const tIdx = getNearbyTerminal();
+      if (tIdx !== -1) {
+        openQuizModal(tIdx);
+        return;
+      }
+      if (isNearExitDoor()) {
+        if (gameState.solvedCount >= 7) {
+          triggerGameEnd(true);
+        } else {
+          gameState.flashlightFlicker = 0.25;
+          audio.playMetalCreak();
+        }
+      }
+    }
+
+    function openQuizModal(tIdx) {
+      gameState.phase = "QUIZ";
+      gameState.activeTerminalIndex = tIdx;
+      Object.keys(keys).forEach((k) => (keys[k] = false));
+
+      const qObj = gameState.terminals[tIdx].data;
+      document.getElementById("quiz-unit-label").textContent = qObj.unit;
+      document.getElementById("quiz-question-text").textContent = qObj.q;
+
+      const list = document.getElementById("quiz-options-list");
+      list.innerHTML = "";
+      qObj.options.forEach((optText, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.innerHTML = `<span class="opt-num">${i + 1}</span><span>${optText}</span>`;
+        btn.onclick = () => selectQuizOption(i);
+        list.appendChild(btn);
+      });
+
+      document.getElementById("quiz-overlay").classList.remove("hidden");
+    }
+
+    function selectQuizOption(chosenIdx) {
+      if (gameState.phase !== "QUIZ") return;
+      const tIdx = gameState.activeTerminalIndex;
+      const terminal = gameState.terminals[tIdx];
+      const qObj = terminal.data;
+
+      document.getElementById("quiz-overlay").classList.add("hidden");
+      gameState.phase = "PLAY";
+      window.focus();
+
+      if (chosenIdx === qObj.answer) {
+        terminal.solved = true;
+        gameState.solvedCount++;
+        ghost.active = false;
+        ghost.chaseRemaining = 0;
+        audio.playPurifySound();
+
+        const pFlash = document.getElementById("purify-flash");
+        pFlash.style.opacity = "1";
+        setTimeout(() => { pFlash.style.opacity = "0"; }, 350);
+
+        updateHUD();
+      } else {
+        gameState.wrongCount++;
+        gameState.hearts--;
+        gameState.wrongLog.push({
+          unit: qObj.unit,
+          q: qObj.q,
+          chosen: qObj.options[chosenIdx],
+          correct: qObj.options[qObj.answer],
+          explanation: qObj.explanation
+        });
+
+        updateHUD();
+
+        if (gameState.hearts <= 0) {
+          triggerCaptureSequence("세 번의 오답으로 저주가 완성되어 원혼에게 영혼을 빼앗겼습니다!");
+          return;
+        }
+
+        const acidFlash = document.getElementById("acid-flash");
+        acidFlash.style.opacity = "1";
+        setTimeout(() => { acidFlash.style.opacity = "0"; }, 300);
+
+        awakenVengefulGhost();
+        updateHUD();
+      }
+    }
+
+    function awakenVengefulGhost() {
+      ghost.active = true;
+      ghost.chaseRemaining = 15.0;
+      ghost.speed = 2.25 + gameState.wrongCount * 0.42;
+
+      const spawnAngles = [player.angle + Math.PI, player.angle + 1.25, player.angle - 1.25, 0];
+      let found = false;
+      for (const ang of spawnAngles) {
+        for (let dist = 6.2; dist >= 3.2; dist -= 0.5) {
+          const tx = player.x + Math.cos(ang) * dist;
+          const ty = player.y + Math.sin(ang) * dist;
+          const mx = Math.floor(tx);
+          const my = Math.floor(ty);
+          if (mx > 0 && mx < MAP_SIZE - 1 && my > 0 && my < MAP_SIZE - 1 && WORLD_MAP[my][mx] !== 1) {
+            ghost.x = tx;
+            ghost.y = ty;
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
+
+      audio.playSpectralScream(0.95, 0.65);
+      gameState.flashlightFlicker = 0.22;
+    }
+
+    /* ==========================================================================
+       [8] 엔딩 근접 연출 및 오답 실험 일지 처리
+       ========================================================================== */
+    function triggerCaptureSequence(reasonText) {
+      gameState.phase = "JUMPSCARE";
+      ghost.active = false;
+      document.getElementById("rear-warning").classList.add("hidden");
+
+      const layer = document.getElementById("jumpscare-layer");
+      const jCanvas = document.getElementById("jumpscare-canvas");
+      const jCtx = jCanvas.getContext("2d");
+      layer.classList.remove("hidden");
+
+      audio.playSpectralScream(1.5, 0.85);
+
+      let frame = 0;
+      const scareInterval = setInterval(() => {
+        frame++;
+        jCtx.fillStyle = "#080305";
+        jCtx.fillRect(0, 0, 512, 512);
+
+        const zoom = 0.96 + frame * 0.02;
+        const w = 512 * zoom;
+        const h = 512 * zoom;
+        const ox = (512 - w) / 2 + (Math.random() - 0.5) * 16;
+        const oy = (512 - h) / 2 + (Math.random() - 0.5) * 16;
+
+        jCtx.drawImage(GHOST_SPRITE, ox, oy, w, h);
+
+        if (frame >= 22) {
+          clearInterval(scareInterval);
+          layer.classList.add("hidden");
+          triggerGameEnd(false, reasonText);
+        }
+      }, 60);
+    }
+
+    function triggerGameEnd(isVictory, customReason = "") {
+      gameState.phase = "END";
+      const titleEl = document.getElementById("end-title");
+      const subEl = document.getElementById("end-sub");
+      const reviewEl = document.getElementById("review-list");
+
+      const elapsedSec = ((performance.now() - gameState.startTime) / 1000).toFixed(1);
+
+      if (isVictory) {
+        titleEl.style.color = "#4ade80";
+        titleEl.textContent = "🎉 탈출에 성공했습니다!";
+        subEl.textContent = `7개의 중3 과학 단말기를 모두 해독하고 제3과학실을 탈출했습니다! (소요 시간: ${elapsedSec}초 · 오답 횟수: ${gameState.wrongCount}회)`;
+      } else {
+        titleEl.style.color = "#ef4444";
+        titleEl.textContent = "💀 원혼에게 붙잡혔습니다";
+        subEl.textContent = customReason || "어둠 속에서 쫓아온 차가운 손길이 당신의 발목을 잡았습니다.";
+      }
+
+      if (gameState.wrongLog.length === 0) {
+        reviewEl.innerHTML = `<div style="color:#86efac; font-weight:700;">✨ 단 한 문제도 틀리지 않은 완벽한 과학 실험 기록입니다!</div>`;
+      } else {
+        reviewEl.innerHTML = `<div style="color:#fca5a5; font-weight:800; margin-bottom:10px;">📋 오답 실험 일지 (중3 과학 복습 노트)</div>` +
+          gameState.wrongLog.map((item, idx) => `
+            <div class="review-item">
+              <div style="color:#38bdf8; font-weight:700;">${idx + 1}. ${item.unit}</div>
+              <div style="color:#f8fafc; margin:3px 0;">Q. ${item.q}</div>
+              <div style="color:#f87171;">• 내가 고른 답: ${item.chosen}</div>
+              <div style="color:#4ade80;">• 정답: ${item.correct}</div>
+              <div style="color:#cbd5e1; margin-top:2px;">💡 ${item.explanation}</div>
+            </div>
+          `).join("");
+      }
+
+      document.getElementById("end-overlay").classList.remove("hidden");
+    }
+
+    /* ==========================================================================
+       [9] 물리 이동, 점프맵(Obby) 판정 및 15초 원혼 추격 AI 업데이트
+       ========================================================================== */
+    function isWall(x, y) {
+      const mx = Math.floor(x);
+      const my = Math.floor(y);
+      if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) return true;
+      const cell = WORLD_MAP[my][mx];
+      if (cell === 1) return true;
+      if (cell === 2 && gameState.solvedCount < 7) return true;
+      return false;
+    }
+
+    function findNearestSafePlatformEntry(px, py) {
+      let best = { x: 1.5, y: 1.5 };
+      let minDist = Infinity;
+      for (const tc of TERMINAL_COORDS) {
+        const d = Math.hypot(tc.safeX - px, tc.safeY - py);
+        if (d < minDist) {
+          minDist = d;
+          best = { x: tc.safeX, y: tc.safeY };
+        }
+      }
+      return best;
+    }
+
+    function updateSimulation(dt) {
+      if (gameState.phase !== "PLAY") return;
+
+      const rotSpeed = 2.48;
+      if (keys["ArrowRight"] || keys["KeyD"] || keys["d"] || keys["ㅇ"]) {
+        player.angle += rotSpeed * dt;
+      }
+      if (keys["ArrowLeft"] || keys["KeyA"] || keys["a"] || keys["ㅁ"]) {
+        player.angle -= rotSpeed * dt;
+      }
+
+      let moveStep = 0;
+      if (keys["ArrowUp"] || keys["KeyW"] || keys["w"] || keys["ㅈ"]) moveStep += 1;
+      if (keys["ArrowDown"] || keys["KeyS"] || keys["s"] || keys["ㄴ"]) moveStep -= 0.72;
+
+      const wantsSprint = (keys["ShiftLeft"] || keys["ShiftRight"] || keys["shift"]) && moveStep > 0;
+      let speedMult = 1.0;
+      if (wantsSprint && player.stamina > 2) {
+        speedMult = 1.52;
+        player.stamina = Math.max(0, player.stamina - 34 * dt);
+      } else {
+        player.stamina = Math.min(100, player.stamina + 22 * dt);
+      }
+      document.getElementById("stamina-fill").style.width = `${player.stamina}%`;
+
+      if (moveStep !== 0) {
+        const velocity = moveStep * 3.65 * speedMult * dt;
+        const dx = Math.cos(player.angle) * velocity;
+        const dy = Math.sin(player.angle) * velocity;
+        const pad = 0.24;
+
+        if (!isWall(player.x + dx + Math.sign(dx) * pad, player.y)) {
+          player.x += dx;
+        }
+        if (!isWall(player.x, player.y + dy + Math.sign(dy) * pad)) {
+          player.y += dy;
+        }
+
+        player.bobPhase += dt * (10.5 * speedMult);
+        if (Math.sin(player.bobPhase) > 0.94 && player.isGrounded) {
+          audio.playPlayerStep();
+        }
+      } else {
+        player.bobPhase = 0;
+      }
+
+      if (!player.isGrounded || player.z > 0) {
+        player.z += player.vz * dt;
+        player.vz -= 14.2 * dt;
+        if (player.z <= 0) {
+          player.z = 0;
+          player.vz = 0;
+          player.isGrounded = true;
+          audio.playJumpThud(true);
+        }
+      }
+
+      const curTile = WORLD_MAP[Math.floor(player.y)][Math.floor(player.x)];
+      if (curTile === 3 && player.z < 0.14) {
+        gameState.hearts--;
+        audio.playAcidAlarm();
+        updateHUD();
+
+        const acidFlash = document.getElementById("acid-flash");
+        acidFlash.style.opacity = "1";
+        setTimeout(() => { acidFlash.style.opacity = "0"; }, 260);
+
+        if (gameState.hearts <= 0) {
+          triggerCaptureSequence("독성 산성 용액에 빠져 원혼에게 잠식당했습니다!");
+          return;
+        } else {
+          const safePos = findNearestSafePlatformEntry(player.x, player.y);
+          player.x = safePos.x;
+          player.y = safePos.y;
+          player.z = 0.25;
+          player.isGrounded = false;
+        }
+      }
+
+      if (gameState.flashlightFlicker < 1.0) {
+        gameState.flashlightFlicker = Math.min(1.0, gameState.flashlightFlicker + dt * 2.5);
+      } else if (Math.random() < (ghost.active ? 0.03 : 0.006)) {
+        gameState.flashlightFlicker = 0.55 + Math.random() * 0.35;
+      }
+
+      const vignette = document.getElementById("horror-vignette");
+      if (ghost.active) {
+        ghost.chaseRemaining -= dt;
+        const timerEl = document.getElementById("chase-timer");
+        if (timerEl) timerEl.textContent = Math.max(0, ghost.chaseRemaining).toFixed(1);
+
+        if (ghost.chaseRemaining <= 0) {
+          ghost.active = false;
+          updateHUD();
+          vignette.style.boxShadow = "none";
+          return;
+        }
+
+        const toPlayerX = player.x - ghost.x;
+        const toPlayerY = player.y - ghost.y;
+        const dist = Math.hypot(toPlayerX, toPlayerY);
+
+        if (dist > 0.01) {
+          const step = ghost.speed * dt;
+          ghost.x += (toPlayerX / dist) * step;
+          ghost.y += (toPlayerY / dist) * step;
+        }
+
+        const angleToGhost = Math.atan2(ghost.y - player.y, ghost.x - player.x);
+        let relAngle = angleToGhost - player.angle;
+        while (relAngle > Math.PI) relAngle -= Math.PI * 2;
+        while (relAngle < -Math.PI) relAngle += Math.PI * 2;
+
+        const pan = Math.sin(relAngle);
+        const closeness = Math.max(0, Math.min(1, 1 - dist / 9.5));
+
+        audio.stepTimer += dt * (1.85 + closeness * 2.6);
+        if (audio.stepTimer >= 1) {
+          audio.stepTimer = 0;
+          audio.playRearStalkerStep(pan, closeness);
+        }
+
+        audio.breathTimer += dt * (0.75 + closeness * 1.2);
+        if (audio.breathTimer >= 1) {
+          audio.breathTimer = 0;
+          audio.playRearRaspyBreath(pan, closeness);
+        }
+
+        audio.heartbeatTimer += dt * (1.4 + closeness * 2.1);
+        if (audio.heartbeatTimer >= 1) {
+          audio.heartbeatTimer = 0;
+          audio.playHeartbeat(closeness);
+        }
+
+        vignette.style.boxShadow = `inset 0 0 ${70 + closeness * 120}px rgba(185, 28, 28, ${0.35 + closeness * 0.55})`;
+
+        if (dist < 0.78) {
+          triggerCaptureSequence("오답의 저주로 깨어난 원혼 여자 귀신에게 붙잡혔습니다!");
+          return;
+        }
+      } else {
+        vignette.style.boxShadow = "none";
+      }
+
+      const promptEl = document.getElementById("interact-prompt");
+      const nearT = getNearbyTerminal();
+      if (nearT !== -1) {
+        promptEl.textContent = `[E] 또는 [Enter] 키로 실험 단말기 #${nearT + 1} 조사`;
+        promptEl.classList.remove("hidden");
+      } else if (isNearExitDoor()) {
+        promptEl.textContent = gameState.solvedCount >= 7
+          ? "[E] 또는 [Enter] 키로 북쪽 탈출구 철문 열기!"
+          : `🔒 잠긴 철문 (해독된 단서 ${gameState.solvedCount} / 7)`;
+        promptEl.classList.remove("hidden");
+      } else {
+        promptEl.classList.add("hidden");
+      }
+    }
+
+    /* ==========================================================================
+       [10] 1인칭 3D 레이캐스팅 렌더러 & 우측 상단 원형 레이더 미니맵
+       ========================================================================== */
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const miniCanvas = document.getElementById("minimap-canvas");
+    const miniCtx = miniCanvas.getContext("2d");
+
+    function resizeCanvas() {
+      const vp = document.getElementById("viewport");
+      if (!vp || vp.classList.contains("hidden")) return;
+      canvas.width = vp.clientWidth;
+      canvas.height = vp.clientHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function renderScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      const bobOffset = Math.sin(player.bobPhase) * 9 + player.z * 78;
+      const horizon = h * 0.5 + bobOffset;
+
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+      ceilGrad.addColorStop(0, "#020305");
+      ceilGrad.addColorStop(1, "#0b0f19");
+      ctx.fillStyle = ceilGrad;
+      ctx.fillRect(0, 0, w, horizon);
+
+      const floorGrad = ctx.createLinearGradient(0, horizon, 0, h);
+      floorGrad.addColorStop(0, "#090b10");
+      floorGrad.addColorStop(1, "#161922");
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, horizon, w, h - horizon);
+
+      const dirX = Math.cos(player.angle);
+      const dirY = Math.sin(player.angle);
+      const fov = 0.68;
+      const planeX = -dirY * fov;
+      const planeY = dirX * fov;
+
+      const numRays = Math.min(w, 360);
+      const stripW = w / numRays;
+      const zBuffer = new Float32Array(numRays);
+
+      for (let y = Math.floor(horizon) + 2; y < h; y += 4) {
+        const p = y - horizon;
+        if (p <= 0) continue;
+        const rowDistance = (0.5 * h) / p;
+        const floorStepX = (rowDistance * (2 * planeX)) / numRays;
+        const floorStepY = (rowDistance * (2 * planeY)) / numRays;
+        let floorX = player.x + rowDistance * (dirX - planeX);
+        let floorY = player.y + rowDistance * (dirY - planeY);
+
+        for (let i = 0; i < numRays; i += 2) {
+          const cellX = Math.floor(floorX);
+          const cellY = Math.floor(floorY);
+          if (cellX >= 0 && cellX < MAP_SIZE && cellY >= 0 && cellY < MAP_SIZE) {
+            const tile = WORLD_MAP[cellY][cellX];
+            if (tile === 3 || tile === 4) {
+              const shade = Math.max(0.16, Math.min(1, (1 - rowDistance / 11.5) * gameState.flashlightFlicker));
+              ctx.fillStyle = tile === 3
+                ? `rgba(${Math.floor(225 * shade)}, ${Math.floor(38 * shade)}, ${Math.floor(38 * shade)}, 0.92)`
+                : `rgba(${Math.floor(56 * shade)}, ${Math.floor(189 * shade)}, ${Math.floor(248 * shade)}, 0.9)`;
+              ctx.fillRect(i * stripW, y, stripW * 2 + 1, 4);
+            }
+          }
+          floorX += floorStepX * 2;
+          floorY += floorStepY * 2;
+        }
+      }
+
+      for (let i = 0; i < numRays; i++) {
+        const cameraX = (2 * i) / numRays - 1;
+        const rayDirX = dirX + planeX * cameraX;
+        const rayDirY = dirY + planeY * cameraX;
+
+        let mapX = Math.floor(player.x);
+        let mapY = Math.floor(player.y);
+
+        const deltaDistX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+        const deltaDistY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+
+        let stepX, stepY, sideDistX, sideDistY;
+        if (rayDirX < 0) {
+          stepX = -1;
+          sideDistX = (player.x - mapX) * deltaDistX;
+        } else {
+          stepX = 1;
+          sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+        }
+        if (rayDirY < 0) {
+          stepY = -1;
+          sideDistY = (player.y - mapY) * deltaDistY;
+        } else {
+          stepY = 1;
+          sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+        }
+
+        let hit = 0;
+        let side = 0;
+        while (hit === 0) {
+          if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side = 0;
+          } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side = 1;
+          }
+          if (mapX < 0 || mapX >= MAP_SIZE || mapY < 0 || mapY >= MAP_SIZE) {
+            hit = 1;
+          } else if (WORLD_MAP[mapY][mapX] === 1 || WORLD_MAP[mapY][mapX] === 2) {
+            hit = WORLD_MAP[mapY][mapX];
+          }
+        }
+
+        const perpWallDist = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
+        zBuffer[i] = perpWallDist;
+
+        const lineHeight = h / Math.max(0.05, perpWallDist);
+        const drawStart = horizon - lineHeight / 2;
+
+        const centerFocus = 1 - Math.abs(cameraX) * 0.45;
+        let light = Math.max(0.05, Math.min(1, (1 - perpWallDist / 11.5) * centerFocus * gameState.flashlightFlicker));
+        if (side === 1) light *= 0.78;
+
+        if (hit === 2) {
+          ctx.fillStyle = gameState.solvedCount >= 7
+            ? `rgb(${Math.floor(34 * light)}, ${Math.floor(197 * light)}, ${Math.floor(94 * light)})`
+            : `rgb(${Math.floor(185 * light)}, ${Math.floor(45 * light)}, ${Math.floor(45 * light)})`;
+        } else {
+          ctx.fillStyle = `rgb(${Math.floor(46 * light)}, ${Math.floor(54 * light)}, ${Math.floor(68 * light)})`;
+        }
+
+        ctx.fillRect(i * stripW, drawStart, stripW + 1, lineHeight);
+      }
+
+      const renderables = gameState.terminals
+        .filter((t) => !t.solved)
+        .map((t) => ({
+          type: "TERMINAL",
+          x: t.x,
+          y: t.y,
+          dist: Math.hypot(t.x - player.x, t.y - player.y)
+        }));
+
+      if (ghost.active) {
+        renderables.push({
+          type: "GHOST",
+          x: ghost.x,
+          y: ghost.y,
+          dist: Math.hypot(ghost.x - player.x, ghost.y - player.y)
+        });
+      }
+
+      renderables.sort((a, b) => b.dist - a.dist);
+
+      const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+      renderables.forEach((sp) => {
+        const spriteX = sp.x - player.x;
+        const spriteY = sp.y - player.y;
+        const transformX = invDet * (dirY * spriteX - dirX * spriteY);
+        const transformY = invDet * (-planeY * spriteX + planeX * spriteY);
+
+        if (transformY <= 0.15) return;
+
+        const spriteScreenX = (w / 2) * (1 + transformX / transformY);
+
+        if (sp.type === "TERMINAL") {
+          const spriteHeight = Math.abs(h / transformY) * 0.65;
+          const spriteWidth = spriteHeight * 0.75;
+          const drawStartX = spriteScreenX - spriteWidth / 2;
+          const drawStartY = horizon - spriteHeight * 0.35 + Math.sin(performance.now() * 0.005) * 8;
+
+          const rayIdx = Math.floor((spriteScreenX / w) * numRays);
+          if (rayIdx >= 0 && rayIdx < numRays && transformY < zBuffer[rayIdx]) {
+            const glow = ctx.createRadialGradient(
+              spriteScreenX,
+              drawStartY + spriteHeight * 0.5,
+              4,
+              spriteScreenX,
+              drawStartY + spriteHeight * 0.5,
+              spriteWidth * 0.65
+            );
+            glow.addColorStop(0, "rgba(186, 230, 253, 0.95)");
+            glow.addColorStop(0.5, "rgba(56, 189, 248, 0.65)");
+            glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+            ctx.fillStyle = glow;
+            ctx.fillRect(drawStartX, drawStartY, spriteWidth, spriteHeight);
+          }
+        } else if (sp.type === "GHOST") {
+          const ghostHeight = Math.abs(h / transformY) * 0.95;
+          const ghostWidth = ghostHeight * 0.95;
+          const jitterX = (Math.random() - 0.5) * 10;
+          const jitterY = Math.sin(performance.now() * 0.022) * 8;
+          const drawStartX = spriteScreenX - ghostWidth / 2 + jitterX;
+          const drawStartY = horizon - ghostHeight * 0.48 + jitterY;
+
+          const rayIdx = Math.floor((spriteScreenX / w) * numRays);
+          const occluded = rayIdx >= 0 && rayIdx < numRays && transformY > zBuffer[rayIdx];
+
+          ctx.save();
+          ctx.globalAlpha = occluded ? 0.32 : Math.min(0.98, 1.15 - transformY / 11);
+          ctx.drawImage(GHOST_SPRITE, drawStartX, drawStartY, ghostWidth, ghostHeight);
+          ctx.restore();
+        }
+      });
+
+      renderMinimap();
+    }
+
+    function renderMinimap() {
+      const mw = miniCanvas.width;
+      const mh = miniCanvas.height;
+      const scale = mw / MAP_SIZE;
+
+      miniCtx.fillStyle = "#04060a";
+      miniCtx.fillRect(0, 0, mw, mh);
+
+      for (let y = 0; y < MAP_SIZE; y++) {
+        for (let x = 0; x < MAP_SIZE; x++) {
+          const cell = WORLD_MAP[y][x];
+          if (cell === 1) {
+            miniCtx.fillStyle = "#334155";
+            miniCtx.fillRect(x * scale, y * scale, scale + 0.5, scale + 0.5);
+          } else if (cell === 2) {
+            miniCtx.fillStyle = gameState.solvedCount >= 7 ? "#22c55e" : "#ef4444";
+            miniCtx.fillRect(x * scale, y * scale, scale + 0.5, scale + 0.5);
+          } else if (cell === 3) {
+            miniCtx.fillStyle = "rgba(220, 38, 38, 0.58)";
+            miniCtx.fillRect(x * scale, y * scale, scale + 0.5, scale + 0.5);
+          } else if (cell === 4) {
+            miniCtx.fillStyle = "rgba(56, 189, 248, 0.48)";
+            miniCtx.fillRect(x * scale, y * scale, scale + 0.5, scale + 0.5);
+          }
+        }
+      }
+
+      gameState.terminals.forEach((t) => {
+        if (!t.solved) {
+          miniCtx.fillStyle = "#38bdf8";
+          miniCtx.beginPath();
+          miniCtx.arc(t.x * scale, t.y * scale, 2.7, 0, Math.PI * 2);
+          miniCtx.fill();
+        }
+      });
+
+      if (ghost.active) {
+        const pulse = 3.2 + Math.sin(performance.now() * 0.015) * 1.6;
+        miniCtx.strokeStyle = "rgba(239, 68, 68, 0.65)";
+        miniCtx.lineWidth = 1.2;
+        miniCtx.beginPath();
+        miniCtx.arc(ghost.x * scale, ghost.y * scale, pulse + 2.5, 0, Math.PI * 2);
+        miniCtx.stroke();
+
+        miniCtx.fillStyle = "#ef4444";
+        miniCtx.beginPath();
+        miniCtx.arc(ghost.x * scale, ghost.y * scale, 3.2, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+
+      const px = player.x * scale;
+      const py = player.y * scale;
+      miniCtx.strokeStyle = "rgba(255, 243, 176, 0.85)";
+      miniCtx.lineWidth = 1.5;
+      miniCtx.beginPath();
+      miniCtx.moveTo(px, py);
+      miniCtx.lineTo(px + Math.cos(player.angle) * 11, py + Math.sin(player.angle) * 11);
+      miniCtx.stroke();
+
+      miniCtx.fillStyle = "#fff3b0";
+      miniCtx.beginPath();
+      miniCtx.arc(px, py, 2.9, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    /* ==========================================================================
+       [11] 메인 애니메이션 루프 및 전역 시작/재시작 함수
+       ========================================================================== */
+    let lastTime = 0;
+    let loopStarted = false;
+
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      updateSimulation(dt);
+      if (gameState.phase === "PLAY" || gameState.phase === "QUIZ") {
+        renderScene();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function startGameSession() {
+      if (gameState.phase === "PLAY" || gameState.phase === "QUIZ") return;
+      try {
+        audio.init();
+      } catch (e) {
+        console.warn(e);
+      }
+
+      const startOverlay = document.getElementById("start-overlay");
+      startOverlay.classList.add("hidden");
+      startOverlay.style.display = "none";
+
+      document.getElementById("top-hud").classList.remove("hidden");
+      document.getElementById("viewport").classList.remove("hidden");
+      document.getElementById("bottom-bar").classList.remove("hidden");
+
+      resizeCanvas();
+      resetGame();
+      window.focus();
+
+      if (!loopStarted) {
+        loopStarted = true;
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function restartGameSession() {
+      resetGame();
+      window.focus();
+    }
+
+    window.startGameSession = startGameSession;
+    window.restartGameSession = restartGameSession;
+
+    window.addEventListener("load", () => {
+      lastTime = performance.now();
+      if (!loopStarted) {
+        loopStarted = true;
+        requestAnimationFrame(gameLoop);
+      }
+    });
+  </script>
+</body>
+</html>

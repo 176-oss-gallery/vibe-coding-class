@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔬 세포 키우기: 체세포 분열 시뮬레이터</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 스타일 및 과학 실험실/현미경 테마 변수 정의
+       ========================================================================== */
+    :root {
+      --bg-dark: #0b1120;
+      --panel-bg: #131c31;
+      --panel-border: #263554;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-violet: #8b5cf6;
+      --cell-membrane: rgba(56, 189, 248, 0.75);
+      --cell-cytoplasm: rgba(14, 165, 233, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    /* 가로 800px 기준 최적화 메인 컨테이너 */
+    .app-container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* ==========================================================================
+       2. 상단 상태 바 (세포 수, 타이머, 현재 단계 요약, 사운드 버튼)
+       ========================================================================== */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 6px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 105px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-sub);
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      margin-top: 2px;
+    }
+
+    .stat-value.timer-warning {
+      color: var(--accent-rose);
+      animation: pulseText 0.6s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .stage-info-box {
+      flex: 1;
+      min-width: 240px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .stage-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stage-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-cyan);
+      color: #0f172a;
+    }
+
+    .subphase-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .stage-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
+    .sound-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sound-btn:hover {
+      background: #334155;
+    }
+
+    /* ==========================================================================
+       3. 중앙 현미경 뷰포트 영역 (Canvas + 플로팅 컨트롤/알림)
+       ========================================================================== */
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      background: radial-gradient(circle at center, #112238 0%, #070d19 85%);
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    /* 현미경 눈금 및 비네팅 효과 */
+    .microscope-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.85);
+      background-image: 
+        linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    canvas#simCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 현미경 우측 상단 보조 액션 버튼 (영양소 투여 / 관찰 배율 안내) */
+    .viewport-hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .microscope-label {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #7dd3fc;
+      backdrop-filter: blur(4px);
+    }
+
+    .nutrient-feed-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #ffffff;
+      border: 1px solid #34d399;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nutrient-feed-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.55);
+    }
+
+    .nutrient-feed-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 중앙 피드백 배너 (체크포인트 경고 / 보너스 / 과학 팁) */
+    .feedback-banner {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--accent-cyan);
+      color: #f8fafc;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feedback-banner.error {
+      border-color: var(--accent-rose);
+      background: rgba(136, 19, 55, 0.92);
+      color: #ffe4e6;
+      animation: shake 0.35s ease;
+    }
+
+    .feedback-banner.success {
+      border-color: var(--accent-emerald);
+      background: rgba(6, 78, 59, 0.92);
+      color: #d1fae5;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(-50%); }
+      25% { transform: translateX(calc(-50% - 8px)); }
+      75% { transform: translateX(calc(-50% + 8px)); }
+    }
+
+    /* ==========================================================================
+       4. 버튼 바로 위: 세포 성장도 및 DNA 복제/분열 진행 게이지
+       ========================================================================== */
+    .growth-section {
+      padding: 12px 18px 8px 18px;
+      background: #0f172a;
+      border-top: 1px solid var(--panel-border);
+    }
+
+    .growth-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .growth-title {
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .growth-percent {
+      color: var(--accent-emerald);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 16px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #06b6d4, #10b981);
+      border-radius: 999px;
+      transition: width 0.15s ease-out;
+      position: relative;
+    }
+
+    /* G1 -> S -> G2 구간 구분선 표시 (간기 이해 보조) */
+    .progress-markers {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      pointer-events: none;
+    }
+
+    .marker-seg {
+      flex: 1;
+      border-right: 1px dashed rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.75);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .marker-seg:last-child {
+      border-right: none;
+    }
+
+    /* ==========================================================================
+       5. 맨 아래: 5단계 체세포 분열 조작 버튼 (간기, 전기, 중기, 후기, 말기)
+       ========================================================================== */
+    .controls-bar {
+      padding: 10px 18px 16px 18px;
+      background: #0f172a;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .phase-btn {
+      position: relative;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 10px 6px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 0 #090d16;
+    }
+
+    .phase-btn:hover {
+      border-color: #64748b;
+      transform: translateY(-1px);
+    }
+
+    .phase-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #090d16;
+    }
+
+    .phase-btn .btn-step {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .phase-btn .btn-name {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+
+    .phase-btn .btn-sub {
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    /* 현재 진행 중인 단계 스타일 */
+    .phase-btn.active {
+      background: linear-gradient(180deg, #0e7490 0%, #155e75 100%);
+      border-color: #22d3ee;
+      box-shadow: 0 4px 0 #083344, 0 0 16px rgba(34, 211, 238, 0.35);
+    }
+
+    .phase-btn.active .btn-step,
+    .phase-btn.active .btn-sub {
+      color: #cffafe;
+    }
+
+    /* 다음으로 눌러야 할 준비 완료 단계 강조 */
+    .phase-btn.ready {
+      background: linear-gradient(180deg, #047857 0%, #065f46 100%);
+      border-color: #34d399;
+      box-shadow: 0 4px 0 #022c22, 0 0 18px rgba(52, 211, 153, 0.5);
+      animation: readyBounce 1s infinite alternate;
+    }
+
+    .phase-btn.ready .btn-step,
+    .phase-btn.ready .btn-sub {
+      color: #d1fae5;
+    }
+
+    @keyframes readyBounce {
+      from { transform: translateY(0); }
+      to { transform: translateY(-3px); }
+    }
+
+    /* ==========================================================================
+       6. 시작 화면 및 결과(성공/실패) 오버레이 모달
+       ========================================================================== */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 14, 28, 0.94);
+      backdrop-filter: blur(8px);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .title-badge {
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .game-title {
+      font-size: 32px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 580px;
+      line-height: 1.55;
+      margin-bottom: 20px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 640px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .guide-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 11px 14px;
+    }
+
+    .guide-card h4 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .guide-card p {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    .difficulty-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .diff-btn {
+      background: #1e293b;
+      border: 2px solid #334155;
+      color: #cbd5e1;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .diff-btn.selected {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.15);
+      color: #ffffff;
+    }
+
+    .primary-start-btn {
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 36px;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(16, 185, 129, 0.55);
+    }
+
+    .result-stats {
+      display: flex;
+      gap: 14px;
+      margin: 16px 0 22px 0;
+    }
+
+    .result-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 20px;
+      min-width: 130px;
+    }
+
+    .result-box .r-label {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .result-box .r-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #34d399;
+      margin-top: 4px;
+    }
+
+    /* 반응형 모바일/좁은 화면 대응 */
+    @media (max-width: 640px) {
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+      .controls-bar {
+        gap: 6px;
+        padding: 8px 10px 12px 10px;
+      }
+      .phase-btn .btn-name {
+        font-size: 14px;
+      }
+      .phase-btn .btn-sub {
+        display: none;
+      }
+      .viewport-wrapper {
+        height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- =====================================================================
+         1. 상단 상태 바: 세포 수, 타이머, 현재 분열 단계 과학 요약, 사운드 토글
+         ===================================================================== -->
+    <header class="top-bar">
+      <div class="stat-group">
+        <div class="stat-card">
+          <span class="stat-label">🧬 현재 / 목표 세포</span>
+          <span class="stat-value" id="cellCountDisplay">1 / 8개</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">⏱️ 남은 제한 시간</span>
+          <span class="stat-value" id="timerDisplay">90.0초</span>
+        </div>
+      </div>
+
+      <div class="stage-info-box">
+        <div class="stage-header-row">
+          <span class="stage-badge" id="stageBadge">간기 (Interphase)</span>
+          <span class="subphase-tag" id="subphaseTag">G1기: 세포 생장 중</span>
+        </div>
+        <p class="stage-desc" id="stageDesc">
+          포도당·아미노산을 흡수해 세포를 키우고 S기에 DNA(염색사)를 복제하세요!
+        </p>
+      </div>
+
+      <button type="button" class="sound-btn" id="soundToggleBtn" title="효과음 켜기/끄기">
+        <span id="soundIcon">🔊</span>
+        <span id="soundText">소리 ON</span>
+      </button>
+    </header>
+
+    <!-- =====================================================================
+         2. 중앙 현미경 뷰포트: 실시간 세포 분열 애니메이션 & 영양소 상호작용
+         ===================================================================== -->
+    <main class="viewport-wrapper" id="viewportWrapper">
+      <canvas id="simCanvas"></canvas>
+      <div class="microscope-overlay"></div>
+
+      <div class="viewport-hud-top">
+        <div class="microscope-label">
+          🔬 광학 현미경 배율 400x · 2n = 4 (상동염색체 2쌍)
+        </div>
+        <button type="button" class="nutrient-feed-btn" id="feedNutrientBtn">
+          <span>🧪 영양소 투여 (ATP/포도당)</span>
+        </button>
+      </div>
+
+      <div class="feedback-banner" id="feedbackBanner">
+        영양소를 클릭하거나 [영양소 투여]를 눌러 간기 성장을 100%까지 채우세요!
+      </div>
+    </main>
+
+    <!-- =====================================================================
+         3. 버튼 바로 위: 세포 성장도 및 분열 진행 게이지
+         ===================================================================== -->
+    <section class="growth-section">
+      <div class="growth-header">
+        <span class="growth-title" id="growthLabel">
+          🌱 간기 세포 성장도 &amp; DNA 복제율
+        </span>
+        <span class="growth-percent" id="growthPercent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="growthFill"></div>
+        <div class="progress-markers" id="interphaseMarkers">
+          <div class="marker-seg">G1 (생장)</div>
+          <div class="marker-seg">S (DNA 복제)</div>
+          <div class="marker-seg">G2 (분열 준비)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. 맨 아래: 간기 · 전기 · 중기 · 후기 · 말기 조작 버튼
+         ===================================================================== -->
+    <footer class="controls-bar">
+      <button type="button" class="phase-btn active" data-phase="0" id="btnPhase0">
+        <span class="btn-step">STEP 1</span>
+        <span class="btn-name">간기</span>
+        <span class="btn-sub">성장·DNA복제</span>
+      </button>
+      <button type="button" class="phase-btn" data-phase="1" id="btnPhase1">
+        <span class="btn-step">STEP 2</span>
+        <span class="btn-name">전기</span>
+        <span class="btn-sub">핵막소실·응축</span>
+      </button>
+      <button type="button" class="phase-btn" data-phase="2" id="btnPhase2">
+        <span class="btn-step">STEP 3</span>
+        <span class="btn-name">중기</span>
+        <span class="btn-sub">적도판 배열</span>
+      </button>
+      <button type="button" class="phase-btn" data-phase="3" id="btnPhase3">
+        <span class="btn-step">STEP 4</span>
+        <span class="btn-name">후기</span>
+        <span class="btn-sub">염색분체 분리</span>
+      </button>
+      <button type="button" class="phase-btn" data-phase="4" id="btnPhase4">
+        <span class="btn-step">STEP 5</span>
+        <span class="btn-name">말기</span>
+        <span class="btn-sub">핵막형성·분열</span>
+      </button>
+    </footer>
+
+    <!-- =====================================================================
+         5. 첫 화면 (시작 오버레이)
+         ===================================================================== -->
+    <div class="overlay-screen" id="startScreen">
+      <div class="title-badge">중·고등 생명과학 체세포 분열 인터랙티브 시뮬레이터</div>
+      <h1 class="game-title">🔬 세포 키우기: 체세포 분열</h1>
+      <p class="game-subtitle">
+        1개의 모세포에 영양소를 공급해 키우고, <strong>간기 → 전기 → 중기 → 후기 → 말기</strong>의 정확한 생물학적 절차를 밟아 제한 시간 내에 <strong>8개의 딸세포</strong>로 증식시키세요!
+      </p>
+
+      <div class="guide-grid">
+        <div class="guide-card">
+          <h4>1️⃣ 간기 (G1 → S → G2)</h4>
+          <p>화면의 영양소(포도당·아미노산)를 클릭하거나 <strong>[영양소 투여]</strong> 버튼을 눌러 세포를 키우고 S기에 DNA(염색사)를 2배로 복제합니다.</p>
+        </div>
+        <div class="guide-card">
+          <h4>2️⃣ 전기 &amp; 중기 (응축과 배열)</h4>
+          <p>성장도 100% 달성 후 <strong>[전기]</strong>를 누르면 핵막이 사라지고 염색체가 응축합니다. 적도판 배열이 완료되면 <strong>[중기]</strong>로 넘어가세요.</p>
+        </div>
+        <div class="guide-card">
+          <h4>3️⃣ 후기 &amp; 말기 (분리와 세포질 분열)</h4>
+          <p>방추사가 동원체에 부착되면 <strong>[후기]</strong>로 염색분체를 양극으로 분리하고, <strong>[말기]</strong>를 눌러 세포질 만입으로 2개의 딸세포를 완성합니다.</p>
+        </div>
+        <div class="guide-card">
+          <h4>⚠️ 세포 주기 체크포인트 주의</h4>
+          <p>성장이 덜 되었거나 순서에 맞지 않는 단계 버튼을 누르면 <strong>세포 주기 체크포인트 경고</strong>가 발생하며 시간이 감점됩니다!</p>
+        </div>
+      </div>
+
+      <div class="difficulty-selector">
+        <button type="button" class="diff-btn" data-diff="easy">기초 실험 (110초 / 목표 8개)</button>
+        <button type="button" class="diff-btn selected" data-diff="normal">표준 실험 (85초 / 목표 8개)</button>
+        <button type="button" class="diff-btn" data-diff="hard">심화 실험 (75초 / 목표 16개)</button>
+      </div>
+
+      <button type="button" class="primary-start-btn" id="startGameBtn">
+        🔬 실험 시작하기
+      </button>
+    </div>
+
+    <!-- =====================================================================
+         6. 결과 화면 (성공 / 시간 초과 오버레이)
+         ===================================================================== -->
+    <div class="overlay-screen hidden" id="endScreen">
+      <div class="title-badge" id="endBadge">실험 결과 보고서</div>
+      <h2 class="game-title" id="endTitle">🎉 체세포 분열 미션 성공!</h2>
+      <p class="game-subtitle" id="endDesc">
+        모든 세포가 염색체 수(2n=4)를 정확히 유지하며 성공적으로 분열했습니다.
+      </p>
+
+      <div class="result-stats">
+        <div class="result-box">
+          <div class="r-label">최종 생성 세포 수</div>
+          <div class="r-val" id="resCells">8개</div>
+        </div>
+        <div class="result-box">
+          <div class="r-label">남은 시간</div>
+          <div class="r-val" id="resTime">24.5초</div>
+        </div>
+        <div class="result-box">
+          <div class="r-label">체크포인트 정확도</div>
+          <div class="r-val" id="resAccuracy">100%</div>
+        </div>
+      </div>
+
+      <button type="button" class="primary-start-btn" id="restartGameBtn">
+        🔄 다시 실험하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 세포 키우기: 체세포 분열 시뮬레이터 (Vanilla JavaScript)
+     * - 과학적 고증: 간기(G1-S-G2), 전기, 중기, 후기, 말기 및 동물세포 세포질 만입
+     * - Web Audio API 기반 절차적 효과음 (사용자 인터랙션 이후에만 활성화)
+     * ============================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      /* --------------------------------------------------------------------------
+         1. Web Audio API 효과음 합성기 (외부 사운드 파일 미사용)
+         -------------------------------------------------------------------------- */
+      class LabSoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          return this.enabled;
+        }
+
+        playTone(freq, type, duration, gainVal = 0.12, slideTo = null) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration);
+        }
+
+        // 영양소 흡수 효과음 (경쾌한 물방울 소리)
+        playAbsorb() {
+          this.playTone(440, 'sine', 0.14, 0.1, 780);
+        }
+
+        // 영양소 투여 버튼 효과음
+        playFeed() {
+          this.playTone(330, 'triangle', 0.12, 0.1, 520);
+        }
+
+        // 분열 단계 전환 성공음
+        playPhaseStep(stepIndex) {
+          const baseFreqs = [392, 440, 493.88, 587.33, 659.25];
+          const f = baseFreqs[stepIndex] || 440;
+          this.playTone(f, 'sine', 0.22, 0.14, f * 1.25);
+        }
+
+        // 딸세포 2개 분열 완성 팡파르
+        playDivideComplete() {
+          this.playTone(523.25, 'triangle', 0.15, 0.15);
+          setTimeout(() => this.playTone(659.25, 'triangle', 0.15, 0.15), 90);
+          setTimeout(() => this.playTone(783.99, 'triangle', 0.28, 0.18), 180);
+        }
+
+        // 체크포인트 오류 경고음
+        playError() {
+          this.playTone(190, 'sawtooth', 0.25, 0.14, 130);
+        }
+
+        // 최종 미션 클리어 음
+        playVictory() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'sine', 0.28, 0.16), idx * 110);
+          });
+        }
+      }
+
+      const sound = new LabSoundEngine();
+
+      /* --------------------------------------------------------------------------
+         2. 단계별 과학 데이터 정의 (간기=0, 전기=1, 중기=2, 후기=3, 말기=4)
+         -------------------------------------------------------------------------- */
+      const PHASE_INFO = [
+        {
+          id: 0,
+          name: '간기 (Interphase)',
+          shortName: '간기',
+          desc: '세포가 영양소를 흡수해 생장(G1)하고, DNA(염색사)를 2배로 복제(S)하며 분열을 준비(G2)합니다.',
+          barLabel: '🌱 간기 세포 성장도 & DNA 복제율'
+        },
+        {
+          id: 1,
+          name: '전기 (Prophase)',
+          shortName: '전기',
+          desc: '핵막과 인이 사라지고, 실 모양의 염색사가 응축하여 2개의 염색분체로 이루어진 염색체가 나타납니다.',
+          barLabel: '🧬 전기 염색체 응축 & 방추사 형성도'
+        },
+        {
+          id: 2,
+          name: '중기 (Metaphase)',
+          shortName: '중기',
+          desc: '염색체들이 세포 중앙(적도판)에 일렬로 배열되고, 양극 중심체에서 뻗은 방추사가 동원체에 부착됩니다.',
+          barLabel: '⚖️ 중기 적도판 배열 & 방추사 부착률'
+        },
+        {
+          id: 3,
+          name: '후기 (Anaphase)',
+          shortName: '후기',
+          desc: '방추사가 짧아지면서 각 염색체의 두 염색분체가 분리되어 세포의 양극으로 이동합니다.',
+          barLabel: '🧲 후기 염색분체 양극 이동 진행도'
+        },
+        {
+          id: 4,
+          name: '말기 (Telophase)',
+          shortName: '말기',
+          desc: '양극에서 핵막이 다시 생기고 염색체가 염색사로 풀리며, 세포질 만입이 일어나 2개의 딸세포로 나뉩니다.',
+          barLabel: '✂️ 말기 핵막 재형성 & 세포질 분열 진행도'
+        }
+      ];
+
+      /* --------------------------------------------------------------------------
+         3. 게임 상태 관리 객체
+         -------------------------------------------------------------------------- */
+      const DIFFICULTY_CONFIG = {
+        easy: { time: 110, targetCells: 8, autoGrow: 2.2, autoMitosisSpeed: 28 },
+        normal: { time: 85, targetCells: 8, autoGrow: 1.2, autoMitosisSpeed: 24 },
+        hard: { time: 75, targetCells: 16, autoGrow: 0.6, autoMitosisSpeed: 26 }
+      };
+
+      const state = {
+        running: false,
+        difficulty: 'normal',
+        timeLeft: 85.0,
+        cellCount: 1,
+        targetCells: 8,
+        generation: 1, // 1세대(1->2), 2세대(2->4), 3세대(4->8)...
+        phase: 0, // 0:간기, 1:전기, 2:중기, 3:후기, 4:말기
+        progress: 0, // 현재 단계 내 진행률 (0 ~ 100)
+        totalClicks: 0,
+        mistakeClicks: 0,
+        nutrients: [],
+        particles: [],
+        cells: [],
+        lastTimestamp: 0,
+        nutrientSpawnTimer: 0,
+        feedCooldown: 0,
+        feedbackTimeout: null
+      };
+
+      /* --------------------------------------------------------------------------
+         4. DOM 요소 참조
+         -------------------------------------------------------------------------- */
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+      const viewportWrapper = document.getElementById('viewportWrapper');
+
+      const cellCountDisplay = document.getElementById('cellCountDisplay');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const stageBadge = document.getElementById('stageBadge');
+      const subphaseTag = document.getElementById('subphaseTag');
+      const stageDesc = document.getElementById('stageDesc');
+      const growthLabel = document.getElementById('growthLabel');
+      const growthPercent = document.getElementById('growthPercent');
+      const growthFill = document.getElementById('growthFill');
+      const interphaseMarkers = document.getElementById('interphaseMarkers');
+      const feedbackBanner = document.getElementById('feedbackBanner');
+
+      const phaseButtons = [
+        document.getElementById('btnPhase0'),
+        document.getElementById('btnPhase1'),
+        document.getElementById('btnPhase2'),
+        document.getElementById('btnPhase3'),
+        document.getElementById('btnPhase4')
+      ];
+
+      const startScreen = document.getElementById('startScreen');
+      const endScreen = document.getElementById('endScreen');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const feedNutrientBtn = document.getElementById('feedNutrientBtn');
+
+      /* --------------------------------------------------------------------------
+         5. 캔버스 반응형 리사이즈 처리
+         -------------------------------------------------------------------------- */
+      let viewWidth = 800;
+      let viewHeight = 410;
+
+      function resizeCanvas() {
+        const rect = viewportWrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewWidth = rect.width;
+        viewHeight = rect.height;
+        canvas.width = Math.floor(viewWidth * dpr);
+        canvas.height = Math.floor(viewHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        layoutCells();
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      /* --------------------------------------------------------------------------
+         6. 세포(Cell) 레이아웃 및 과학적 시각화 모델
+         - 세포 수가 1, 2, 4, 8개로 늘어나면 화면에 보기 좋게 자동 배치
+         -------------------------------------------------------------------------- */
+      function layoutCells() {
+        const count = state.cellCount;
+        // 화면에 동시에 그릴 대표 세포 수 (최대 8개까지 2행 그리드 배치)
+        const displayCount = Math.min(count, 8);
+        const cols = displayCount === 1 ? 1 : displayCount <= 2 ? 2 : displayCount <= 4 ? 2 : 4;
+        const rows = Math.ceil(displayCount / cols);
+
+        const marginX = viewWidth * 0.12;
+        const marginY = viewHeight * 0.16;
+        const usableW = viewWidth - marginX * 2;
+        const usableH = viewHeight - marginY * 2;
+
+        const baseRadius =
+          displayCount === 1 ? 82 :
+          displayCount === 2 ? 64 :
+          displayCount <= 4 ? 48 : 36;
+
+        const newCells = [];
+        for (let i = 0; i < displayCount; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const x = cols === 1 ? viewWidth / 2 : marginX + (usableW / (cols - 1)) * c;
+          const y = rows === 1 ? viewHeight / 2 + 8 : marginY + (usableH / (rows - 1)) * r + 10;
+
+          newCells.push({
+            id: i,
+            x,
+            y,
+            baseRadius,
+            wobbleSeed: i * 1.7 + Math.random() * 3
+          });
+        }
+        state.cells = newCells;
+      }
+
+      /* --------------------------------------------------------------------------
+         7. 영양소 입자 생성 및 흡수 로직
+         -------------------------------------------------------------------------- */
+      const NUTRIENT_TYPES = [
+        { name: '포도당', color: '#34d399', glow: 'rgba(52, 211, 153, 0.5)', value: 14 },
+        { name: '아미노산', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.5)', value: 16 },
+        { name: 'ATP', color: '#fbbf24', glow: 'rgba(251, 191, 36, 0.6)', value: 20 }
+      ];
+
+      function spawnNutrient(burst = false, originX = null, originY = null) {
+        const type = NUTRIENT_TYPES[Math.floor(Math.random() * NUTRIENT_TYPES.length)];
+        const edge = Math.floor(Math.random() * 4);
+        let x, y;
+
+        if (originX !== null && originY !== null) {
+          x = originX + (Math.random() - 0.5) * 60;
+          y = originY + (Math.random() - 0.5) * 60;
+        } else if (edge === 0) {
+          x = Math.random() * viewWidth;
+          y = 20;
+        } else if (edge === 1) {
+          x = viewWidth - 20;
+          y = Math.random() * viewHeight;
+        } else if (edge === 2) {
+          x = Math.random() * viewWidth;
+          y = viewHeight - 20;
+        } else {
+          x = 20;
+          y = Math.random() * viewHeight;
+        }
+
+        // 가장 가까운 세포를 향해 천천히 부유
+        const targetCell = state.cells[Math.floor(Math.random() * state.cells.length)] || { x: viewWidth / 2, y: viewHeight / 2 };
+        const angle = Math.atan2(targetCell.y - y, targetCell.x - x) + (Math.random() - 0.5) * 0.9;
+        const speed = burst ? 110 + Math.random() * 60 : 28 + Math.random() * 25;
+
+        state.nutrients.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 11,
+          type,
+          attracted: burst,
+          pulse: Math.random() * Math.PI * 2
+        });
+      }
+
+      function createParticles(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const sp = 40 + Math.random() * 70;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.45,
+            maxLife: 0.45,
+            color
+          });
+        }
+      }
+
+      function absorbNutrient(nutrient) {
+        sound.playAbsorb();
+        createParticles(nutrient.x, nutrient.y, nutrient.type.color, 7);
+
+        // 간기일 때 성장도(DNA 복제 및 세포 생장) 대폭 상승
+        if (state.phase === 0) {
+          // 세포 수가 많을수록 한 번에 필요한 영양소량도 조금씩 증가하여 적당한 난이도 유지
+          const scaleFactor = 1 / (1 + (state.generation - 1) * 0.25);
+          state.progress = Math.min(100, state.progress + nutrient.type.value * scaleFactor);
+
+          if (state.progress >= 100) {
+            showBanner('✨ 간기 성장 및 DNA 복제(2n→4n DNA량) 완료! 이제 [전기] 버튼을 누르세요!', 'success');
+          }
+        } else {
+          // 분열기(M기) 중 영양소를 흡수하면 ATP 에너지 보너스로 분열 진행 가속
+          state.progress = Math.min(100, state.progress + 8);
+          showBanner(`⚡ ${nutrient.type.name} 흡수! 방추사 작동 에너지(ATP)가 보충되었습니다.`, 'normal');
+        }
+      }
+
+      /* --------------------------------------------------------------------------
+         8. 피드백 배너 및 UI 동기화
+         -------------------------------------------------------------------------- */
+      function showBanner(msg, type = 'normal') {
+        feedbackBanner.textContent = msg;
+        feedbackBanner.className = 'feedback-banner';
+        if (type === 'error') {
+          feedbackBanner.classList.add('error');
+        } else if (type === 'success') {
+          feedbackBanner.classList.add('success');
+        }
+      }
+
+      function updateUI() {
+        cellCountDisplay.textContent = `${state.cellCount} / ${state.targetCells}개`;
+        timerDisplay.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}초`;
+
+        if (state.timeLeft <= 15) {
+          timerDisplay.classList.add('timer-warning');
+        } else {
+          timerDisplay.classList.remove('timer-warning');
+        }
+
+        const pInfo = PHASE_INFO[state.phase];
+        stageBadge.textContent = pInfo.name;
+        stageDesc.textContent = pInfo.desc;
+        growthLabel.textContent = pInfo.barLabel;
+        growthPercent.textContent = `${Math.floor(state.progress)}%`;
+        growthFill.style.width = `${state.progress}%`;
+
+        // 간기 세부 시기(G1, S, G2) 표시
+        if (state.phase === 0) {
+          interphaseMarkers.style.display = 'flex';
+          if (state.progress < 35) {
+            subphaseTag.textContent = 'G1기: 세포질·세포소기관 생장';
+          } else if (state.progress < 75) {
+            subphaseTag.textContent = 'S기: 유전물질(DNA) 복제 진행 중';
+          } else if (state.progress < 100) {
+            subphaseTag.textContent = 'G2기: 방추사 단백질 합성·분열 준비';
+          } else {
+            subphaseTag.textContent = 'G2기 완료 → [전기] 진입 가능!';
+          }
+        } else {
+          interphaseMarkers.style.display = 'none';
+          if (state.progress >= 100) {
+            const nextName = state.phase < 4 ? PHASE_INFO[state.phase + 1].shortName : '딸세포 완성';
+            subphaseTag.textContent = `단계 완료 → [${nextName}] 클릭!`;
+          } else {
+            subphaseTag.textContent = `${pInfo.shortName} 진행 중 (${Math.floor(state.progress)}%)`;
+          }
+        }
+
+        // 하단 5개 버튼 상태 업데이트
+        phaseButtons.forEach((btn, idx) => {
+          btn.classList.remove('active', 'ready');
+          if (idx === state.phase) {
+            btn.classList.add('active');
+          }
+          // 현재 단계가 100% 완료되었을 때 다음으로 눌러야 할 버튼 강조
+          const nextTargetIdx = state.phase < 4 ? state.phase + 1 : 4;
+          if (state.progress >= 100 && idx === nextTargetIdx && state.phase < 4) {
+            btn.classList.add('ready');
+          }
+        });
+      }
+
+      /* --------------------------------------------------------------------------
+         9. 단계 버튼 클릭 로직 (과학적 체크포인트 검증 포함)
+         -------------------------------------------------------------------------- */
+      function handlePhaseButtonClick(clickedPhase) {
+        if (!state.running) return;
+        state.totalClicks++;
+
+        // 1) 간기(0) 버튼을 눌렀을 때
+        if (clickedPhase === 0) {
+          if (state.phase === 0) {
+            // 간기 중 누르면 영양소 1개를 끌어당기는 효과
+            if (state.nutrients.length > 0) {
+              state.nutrients[0].attracted = true;
+              showBanner('🧲 세포가 주변 영양소를 능동 수송으로 끌어당깁니다!', 'normal');
+            } else {
+              spawnNutrient(true);
+            }
+          } else {
+            triggerCheckpointError('이미 분열기(M기)가 시작되어 간기로 되돌아갈 수 없습니다! (-3초)');
+          }
+          return;
+        }
+
+        // 2) 전기(1) ~ 말기(4) 버튼을 눌렀을 때
+        const expectedNextPhase = state.phase + 1;
+
+        if (clickedPhase === expectedNextPhase) {
+          // 이전 단계의 생물학적 조건(진행률 100%)이 충족되었는지 체크포인트 검증
+          if (state.progress < 100) {
+            const curName = PHASE_INFO[state.phase].shortName;
+            const reqMsg =
+              state.phase === 0
+                ? '⚠️ 간기 체크포인트 오류! 영양소를 더 흡수해 DNA 복제(100%)를 완료해야 전기로 진입합니다. (-3초)'
+                : `⚠️ 체크포인트 오류! 아직 [${curName}] 과정이 완료되지 않았습니다. (-3초)`;
+            triggerCheckpointError(reqMsg);
+            return;
+          }
+
+          // 정상 단계 전이!
+          state.phase = clickedPhase;
+          state.progress = 0;
+          sound.playPhaseStep(clickedPhase);
+
+          // 중기 -> 후기 전환 시 적도판 배열 정밀 보너스 제공
+          if (clickedPhase === 3) {
+            state.timeLeft += 1.5;
+            showBanner('🎯 방추사가 동원체에 정확히 부착되었습니다! (+1.5초 보너스)', 'success');
+          } else {
+            showBanner(`🔬 [${PHASE_INFO[clickedPhase].name}] 진입! 세포 내부 변화를 관찰하세요.`, 'success');
+          }
+          updateUI();
+        } else if (clickedPhase === state.phase) {
+          // 현재 진행 중인 단계 버튼을 다시 누르면 세포 분열 촉진(클릭 보조)
+          if (state.progress < 100) {
+            state.progress = Math.min(100, state.progress + 14);
+            sound.playAbsorb();
+            updateUI();
+          } else {
+            const nextName = state.phase < 4 ? PHASE_INFO[state.phase + 1].shortName : '말기 완료 대기';
+            showBanner(`✅ 현재 단계 완료! 다음 버튼인 [${nextName}]을 누르세요.`, 'success');
+          }
+        } else {
+          // 순서를 건너뛰거나 지나간 단계 클릭
+          triggerCheckpointError(
+            `⚠️ 분열 순서 오류! 현재 [${PHASE_INFO[state.phase].shortName}] 다음은 [${PHASE_INFO[expectedNextPhase].shortName}]입니다. (-3초)`
+          );
+        }
+      }
+
+      function triggerCheckpointError(message) {
+        state.mistakeClicks++;
+        state.timeLeft = Math.max(0, state.timeLeft - 3.0);
+        sound.playError();
+        showBanner(message, 'error');
+        updateUI();
+      }
+
+      /* --------------------------------------------------------------------------
+         10. 말기 완료 시 딸세포 분열 처리
+         -------------------------------------------------------------------------- */
+      function completeMitosisDivision() {
+        sound.playDivideComplete();
+        state.cellCount *= 2;
+        state.generation += 1;
+
+        // 분열 완료 파티클 이펙트
+        state.cells.forEach((cell) => {
+          createParticles(cell.x, cell.y, '#38bdf8', 14);
+        });
+
+        layoutCells();
+
+        if (state.cellCount >= state.targetCells) {
+          finishGame(true);
+          return;
+        }
+
+        // 다음 세대 간기로 초기화
+        state.phase = 0;
+        state.progress = 0;
+        showBanner(
+          `🎉 세포질 분열 완료! 세포가 ${state.cellCount}개로 늘었습니다. 다시 영양소를 주어 간기를 진행하세요!`,
+          'success'
+        );
+
+        // 새 세대 시작 시 영양소 3개 자동 보급
+        for (let i = 0; i < 3; i++) {
+          spawnNutrient(false);
+        }
+        updateUI();
+      }
+
+      /* --------------------------------------------------------------------------
+         11. Canvas 과학적 세포 시각화 렌더링 엔진
+         - 간기: 핵막 뚜렷, 인 존재, 실 모양 염색사(S기 이후 2배 굵어짐), 중심체 복제
+         - 전기: 핵막 점선으로 소실, 염색사 -> X자 모양 염색체(염색분체 2가닥) 응축, 방추사 형성
+         - 중기: 염색체가 세포 중앙(적도판)에 일렬 배치, 방추사 동원체 연결
+         - 후기: 염색분체가 분리되어 V자 형태로 양극으로 이동
+         - 말기: 세포질 만입(가운데가 잘록해짐), 양극 핵막 재형성, 염색체 풀림
+         -------------------------------------------------------------------------- */
+      function drawCell(cell, timeSec) {
+        const { x, y, baseRadius, wobbleSeed } = cell;
+        const p = state.progress / 100;
+
+        // 간기에는 성장도에 따라 세포 반지름이 0.78배 -> 1.12배까지 커짐
+        let scale = 1.0;
+        if (state.phase === 0) {
+          scale = 0.78 + p * 0.34;
+        } else if (state.phase === 4) {
+          // 말기에는 양옆으로 길어지면서 세포질 만입
+          scale = 1.08;
+        } else {
+          scale = 1.1;
+        }
+
+        const r = baseRadius * scale;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // 1) 세포막 및 세포질 그리기 (말기에는 세포질 만입 구현)
+        const pinch = state.phase === 4 ? p * 0.68 : 0; // 0 ~ 0.68 잘록함
+        const stretchX = state.phase === 4 ? 1 + p * 0.38 : 1 + Math.sin(timeSec * 2 + wobbleSeed) * 0.02;
+        const stretchY = state.phase === 4 ? 1 - p * 0.14 : 1 + Math.cos(timeSec * 2 + wobbleSeed) * 0.02;
+
+        ctx.beginPath();
+        const steps = 64;
+        for (let i = 0; i <= steps; i++) {
+          const theta = (Math.PI * 2 * i) / steps;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+
+          // 말기 세포질 만입 수식 (x=0 부근에서 y반지름이 안쪽으로 오목하게 들어감)
+          const furrowFactor = 1 - pinch * Math.exp(-Math.pow(cosT * 2.4, 2));
+          const wobble = Math.sin(theta * 4 + timeSec * 2.5 + wobbleSeed) * 1.5;
+
+          const px = cosT * (r * stretchX + wobble);
+          const py = sinT * (r * stretchY * furrowFactor + wobble);
+
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        // 세포질 그라데이션 채우기
+        const cytoGrad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.3);
+        cytoGrad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+        cytoGrad.addColorStop(1, 'rgba(14, 165, 233, 0.08)');
+        ctx.fillStyle = cytoGrad;
+        ctx.fill();
+
+        // 인지질 이중층 세포막 테두리
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.stroke();
+
+        // 말기 수축환(Contractile ring) 표시
+        if (state.phase === 4 && p > 0.15) {
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.moveTo(0, -r * stretchY * (1 - pinch));
+          ctx.lineTo(0, r * stretchY * (1 - pinch));
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 2) 중심체(Centrosome) 및 방추사(Spindle fibers)
+        drawCentrosomesAndSpindles(r, p);
+
+        // 3) 핵막(Nuclear Envelope) 및 염색사/염색체(Chromatin / Chromosomes)
+        drawNucleusAndChromosomes(r, p, timeSec, wobbleSeed);
+
+        ctx.restore();
+      }
+
+      function drawCentrosomesAndSpindles(r, p) {
+        // 간기: 한쪽에 중심체 존재, S기 이후 복제되어 2개
+        if (state.phase === 0) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(-r * 0.45, -r * 0.45, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          if (p > 0.45) {
+            // S기 DNA 복제와 함께 중심체도 복제됨
+            ctx.beginPath();
+            ctx.arc(-r * 0.35, -r * 0.52, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          return;
+        }
+
+        // 전기~말기: 양극(-poleX, +poleX)으로 이동한 중심체
+        let poleOffset = r * 0.72;
+        if (state.phase === 1) {
+          // 전기에 양극으로 이동 중
+          poleOffset = r * (0.4 + p * 0.35);
+        } else if (state.phase === 4) {
+          poleOffset = r * (0.75 + p * 0.25);
+        }
+
+        const leftPole = { x: -poleOffset, y: 0 };
+        const rightPole = { x: poleOffset, y: 0 };
+
+        // 방추사 그리기 (전기 후반 ~ 후기까지 뚜렷함, 말기에는 소실)
+        let spindleAlpha = 0;
+        if (state.phase === 1) spindleAlpha = p * 0.55;
+        else if (state.phase === 2) spindleAlpha = 0.75;
+        else if (state.phase === 3) spindleAlpha = 0.8;
+        else if (state.phase === 4) spindleAlpha = Math.max(0, 0.6 * (1 - p * 1.4));
+
+        if (spindleAlpha > 0.02) {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${spindleAlpha})`;
+          ctx.lineWidth = 1.3;
+
+          // 4개의 염색체(2n=4) 위치에 연결되는 방추사
+          const yOffsets = [-r * 0.36, -r * 0.12, r * 0.12, r * 0.36];
+          yOffsets.forEach((cy) => {
+            let targetLeftX = 0;
+            let targetRightX = 0;
+
+            if (state.phase === 1) {
+              targetLeftX = -r * 0.15 * (1 - p);
+              targetRightX = r * 0.15 * (1 - p);
+            } else if (state.phase === 3) {
+              // 후기: 방추사가 짧아지며 염색분체를 양극으로 끌어당김
+              targetLeftX = -p * (poleOffset * 0.75);
+              targetRightX = p * (poleOffset * 0.75);
+            } else if (state.phase === 4) {
+              targetLeftX = -poleOffset * 0.75;
+              targetRightX = poleOffset * 0.75;
+            }
+
+            // 왼쪽 극 -> 동원체
+            ctx.beginPath();
+            ctx.moveTo(leftPole.x, leftPole.y);
+            ctx.quadraticCurveTo(leftPole.x * 0.5, cy * 0.85, targetLeftX, cy);
+            ctx.stroke();
+
+            // 오른쪽 극 -> 동원체
+            ctx.beginPath();
+            ctx.moveTo(rightPole.x, rightPole.y);
+            ctx.quadraticCurveTo(rightPole.x * 0.5, cy * 0.85, targetRightX, cy);
+            ctx.stroke();
+          });
+        }
+
+        // 양극 중심체(성상체 느낌) 렌더링
+        [leftPole, rightPole].forEach((pole) => {
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(pole.x, pole.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      function drawNucleusAndChromosomes(r, p, timeSec, seed) {
+        const nucRadius = r * 0.46;
+
+        // ----------------------------------------------------------------------
+        // CASE A: 간기 (핵막 뚜렷, 인 존재, 실 모양 염색사)
+        // ----------------------------------------------------------------------
+        if (state.phase === 0) {
+          // 핵막
+          ctx.beginPath();
+          ctx.arc(0, 0, nucRadius, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(139, 92, 246, 0.18)';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = 'rgba(167, 139, 250, 0.9)';
+          ctx.stroke();
+
+          // 인 (Nucleolus)
+          ctx.beginPath();
+          ctx.arc(nucRadius * 0.25, -nucRadius * 0.2, nucRadius * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.65)';
+          ctx.fill();
+
+          // 실 모양 염색사 (S기 p > 0.35 이후 DNA 복제로 밀도와 굵기 증가)
+          const strandCount = p > 0.4 ? 10 : 6;
+          ctx.lineWidth = p > 0.4 ? 2.0 : 1.3;
+          for (let i = 0; i < strandCount; i++) {
+            ctx.beginPath();
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(52, 211, 153, 0.75)' : 'rgba(56, 189, 248, 0.75)';
+            for (let t = 0; t <= 10; t++) {
+              const ang = (i * 1.1) + t * 0.55 + Math.sin(timeSec + i) * 0.2;
+              const rad = (nucRadius * 0.72) * (0.25 + 0.65 * Math.sin(t * 0.4 + i));
+              const sx = Math.cos(ang) * rad;
+              const sy = Math.sin(ang) * rad;
+              if (t === 0) ctx.moveTo(sx, sy);
+              else ctx.lineTo(sx, sy);
+            }
+            ctx.stroke();
+          }
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // CASE B: 전기 (핵막 소실 중, 염색체 응축)
+        // ----------------------------------------------------------------------
+        if (state.phase === 1) {
+          // 핵막이 점차 점선으로 흩어지며 사라짐
+          const nucAlpha = Math.max(0, 0.85 * (1 - p * 1.25));
+          if (nucAlpha > 0.05) {
+            ctx.save();
+            ctx.setLineDash([5, 5 + p * 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, nucRadius * (1 + p * 0.15), 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = `rgba(167, 139, 250, ${nucAlpha})`;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 4개의 복제된 염색체(2가닥 염색분체)가 응축하며 중앙으로 모임
+          const chromColors = ['#34d399', '#34d399', '#f472b6', '#f472b6']; // 상동염색체 2쌍 (2n=4)
+          const chromSizes = [1.0, 1.0, 0.72, 0.72]; // 큰 염색체 1쌍, 작은 염색체 1쌍
+          const targetYs = [-r * 0.36, -r * 0.12, r * 0.12, r * 0.36];
+
+          for (let i = 0; i < 4; i++) {
+            const initAngle = (Math.PI * 2 * i) / 4 + 0.4;
+            const startX = Math.cos(initAngle) * (nucRadius * 0.45);
+            const startY = Math.sin(initAngle) * (nucRadius * 0.45);
+
+            const cx = startX * (1 - p * 0.7);
+            const cy = startY * (1 - p) + targetYs[i] * p;
+            const rot = (1 - p) * (i * 0.8 + 0.5);
+
+            drawReplicatedChromosome(cx, cy, r * 0.17 * chromSizes[i], chromColors[i], rot, 0.5 + p * 0.5);
+          }
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // CASE C: 중기 (적도판에 일렬로 정돈된 염색체)
+        // ----------------------------------------------------------------------
+        if (state.phase === 2) {
+          // 적도판 보조선 (미세하게 표시)
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.65);
+          ctx.lineTo(0, r * 0.65);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+
+          const chromColors = ['#34d399', '#34d399', '#f472b6', '#f472b6'];
+          const chromSizes = [1.0, 1.0, 0.72, 0.72];
+          const targetYs = [-r * 0.36, -r * 0.12, r * 0.12, r * 0.36];
+
+          for (let i = 0; i < 4; i++) {
+            // p가 1에 가까워질수록 적도판(x=0)에 완벽히 일렬 정렬
+            const jitterX = (1 - p) * Math.sin(i * 2.3 + timeSec * 4) * (r * 0.14);
+            const jitterRot = (1 - p) * Math.cos(i * 1.9) * 0.45;
+            drawReplicatedChromosome(jitterX, targetYs[i], r * 0.17 * chromSizes[i], chromColors[i], jitterRot, 1.0);
+          }
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // CASE D: 후기 (염색분체가 분리되어 양극으로 끌려감)
+        // ----------------------------------------------------------------------
+        if (state.phase === 3) {
+          const chromColors = ['#34d399', '#34d399', '#f472b6', '#f472b6'];
+          const chromSizes = [1.0, 1.0, 0.72, 0.72];
+          const targetYs = [-r * 0.36, -r * 0.12, r * 0.12, r * 0.36];
+          const travelX = p * (r * 0.56);
+
+          for (let i = 0; i < 4; i++) {
+            const len = r * 0.16 * chromSizes[i];
+            // 왼쪽 극으로 끌려가는 딸염색체 (동원체가 앞장서서 '<' 모양으로 끌려감)
+            drawSingleChromatid(-travelX, targetYs[i] * (1 - p * 0.35), len, chromColors[i], -1);
+            // 오른쪽 극으로 끌려가는 딸염색체 ('>' 모양으로 끌려감)
+            drawSingleChromatid(travelX, targetYs[i] * (1 - p * 0.35), len, chromColors[i], 1);
+          }
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // CASE E: 말기 (양극에 2개의 딸핵 형성, 염색체가 염색사로 풀림)
+        // ----------------------------------------------------------------------
+        if (state.phase === 4) {
+          const centerOffset = r * (0.56 + p * 0.18);
+          const daughterNucR = nucRadius * 0.72 * Math.min(1, p * 1.3);
+
+          [-centerOffset, centerOffset].forEach((nx, sideIdx) => {
+            // 새 핵막 형성
+            if (p > 0.2) {
+              ctx.beginPath();
+              ctx.arc(nx, 0, daughterNucR, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(139, 92, 246, ${0.18 * p})`;
+              ctx.fill();
+              ctx.lineWidth = 2;
+              ctx.strokeStyle = `rgba(167, 139, 250, ${p})`;
+              ctx.stroke();
+
+              // 인 재형성
+              if (p > 0.65) {
+                ctx.beginPath();
+                ctx.arc(nx + daughterNucR * 0.2, -daughterNucR * 0.2, daughterNucR * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(244, 114, 182, ${(p - 0.65) * 1.8})`;
+                ctx.fill();
+              }
+            }
+
+            // 염색체가 염색사로 풀리는 모습
+            const chromColors = ['#34d399', '#34d399', '#f472b6', '#f472b6'];
+            const ys = [-r * 0.22, -r * 0.07, r * 0.07, r * 0.22];
+            for (let i = 0; i < 4; i++) {
+              if (p < 0.6) {
+                drawSingleChromatid(nx, ys[i] * (1 - p * 0.4), r * 0.13 * (1 - p * 0.3), chromColors[i], sideIdx === 0 ? -1 : 1);
+              } else {
+                // 풀린 염색사 표현
+                ctx.beginPath();
+                ctx.strokeStyle = chromColors[i];
+                ctx.lineWidth = 1.6;
+                ctx.arc(nx, ys[i] * 0.5, daughterNucR * 0.35, i, i + 2.5);
+                ctx.stroke();
+              }
+            }
+          });
+        }
+      }
+
+      // 2개의 염색분체가 동원체로 붙어 있는 X자형 복제 염색체 그리기
+      function drawReplicatedChromosome(cx, cy, size, color, rotation, condense) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.2 * condense;
+        ctx.lineCap = 'round';
+
+        // 왼쪽 염색분체
+        ctx.beginPath();
+        ctx.moveTo(-size * 0.45, -size);
+        ctx.quadraticCurveTo(-size * 0.1, 0, -size * 0.45, size);
+        ctx.stroke();
+
+        // 오른쪽 염색분체
+        ctx.beginPath();
+        ctx.moveTo(size * 0.45, -size);
+        ctx.quadraticCurveTo(size * 0.1, 0, size * 0.45, size);
+        ctx.stroke();
+
+        // 중앙 동원체 (Centromere) 점
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // 후기에 분리된 단일 염색분체(딸염색체) 그리기 (dir: -1 왼쪽극, +1 오른쪽극)
+      function drawSingleChromatid(cx, cy, size, color, dir) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+
+        // 동원체가 극 쪽(dir)을 향하고 염색체 팔이 뒤로 꺾인 V자 형태
+        ctx.beginPath();
+        ctx.moveTo(-dir * size * 0.65, -size * 0.75);
+        ctx.lineTo(dir * size * 0.25, 0);
+        ctx.lineTo(-dir * size * 0.65, size * 0.75);
+        ctx.stroke();
+
+        // 동원체
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(dir * size * 0.25, 0, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /* --------------------------------------------------------------------------
+         12. 메인 게임 루프 (update & render)
+         -------------------------------------------------------------------------- */
+      function gameLoop(timestamp) {
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - state.lastTimestamp) / 1000);
+        state.lastTimestamp = timestamp;
+
+        if (state.running) {
+          updateSimulation(dt);
+        }
+        renderSimulation(timestamp / 1000);
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      function updateSimulation(dt) {
+        // 1) 타이머 감소
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateUI();
+          finishGame(false);
+          return;
+        }
+
+        // 2) 영양소 주기적 스폰
+        state.nutrientSpawnTimer += dt;
+        const spawnInterval = state.phase === 0 ? 1.15 : 2.3;
+        if (state.nutrientSpawnTimer >= spawnInterval && state.nutrients.length < 9) {
+          state.nutrientSpawnTimer = 0;
+          spawnNutrient(false);
+        }
+
+        // 3) 단계별 자동 진행 로직
+        const diffCfg = DIFFICULTY_CONFIG[state.difficulty];
+        if (state.phase === 0) {
+          // 간기에는 아주 느린 기초 대사 성장만 존재 -> 영양소 흡수가 핵심!
+          state.progress = Math.min(100, state.progress + diffCfg.autoGrow * dt);
+        } else {
+          // 전기~말기 진행 (세포 수가 많아질수록 여러 세포를 동시에 분열시키므로 속도가 조금 조절됨)
+          const genPenalty = 1 / (1 + (state.generation - 1) * 0.15);
+          state.progress = Math.min(100, state.progress + diffCfg.autoMitosisSpeed * genPenalty * dt);
+
+          // 말기(4)가 100% 완료되면 세포질 분열 완성 -> 2배 증식!
+          if (state.phase === 4 && state.progress >= 100) {
+            completeMitosisDivision();
+            return;
+          }
+        }
+
+        // 4) 영양소 이동 및 세포 흡수 판정
+        for (let i = state.nutrients.length - 1; i >= 0; i--) {
+          const n = state.nutrients[i];
+          n.pulse += dt * 5;
+
+          // 가장 가까운 세포 찾기
+          let nearest = state.cells[0];
+          let minDist = Infinity;
+          for (const c of state.cells) {
+            const d = Math.hypot(c.x - n.x, c.y - n.y);
+            if (d < minDist) {
+              minDist = d;
+              nearest = c;
+            }
+          }
+
+          if (nearest) {
+            // 클릭되어 끌려오는 중이거나 세포 근처에 접근 시 인력 작용
+            if (n.attracted || minDist < nearest.baseRadius * 1.45) {
+              const ang = Math.atan2(nearest.y - n.y, nearest.x - n.x);
+              const pullSpeed = n.attracted ? 320 : 120;
+              n.vx = Math.cos(ang) * pullSpeed;
+              n.vy = Math.sin(ang) * pullSpeed;
+            }
+
+            // 세포막 안으로 흡수!
+            if (minDist < nearest.baseRadius * 0.72) {
+              absorbNutrient(n);
+              state.nutrients.splice(i, 1);
+              continue;
+            }
+          }
+
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+
+          // 화면 경계 반사
+          if (n.x < 18 || n.x > viewWidth - 18) n.vx *= -1;
+          if (n.y < 18 || n.y > viewHeight - 18) n.vy *= -1;
+        }
+
+        // 5) 파티클 업데이트
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+
+        updateUI();
+      }
+
+      function renderSimulation(timeSec) {
+        ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+        // 1) 모든 세포 렌더링
+        for (const cell of state.cells) {
+          drawCell(cell, timeSec);
+        }
+
+        // 2) 떠다니는 영양소 입자 렌더링
+        for (const n of state.nutrients) {
+          const r = n.radius + Math.sin(n.pulse) * 1.8;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r + 5, 0, Math.PI * 2);
+          ctx.fillStyle = n.type.glow;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = n.type.color;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(n.type.name[0], n.x, n.y + 0.5);
+          ctx.restore();
+        }
+
+        // 3) 흡수 및 분열 파티클 렌더링
+        for (const pt of state.particles) {
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      /* --------------------------------------------------------------------------
+         13. 사용자 입력 이벤트 바인딩 (마우스 클릭 & 터치 지원)
+         -------------------------------------------------------------------------- */
+      function handleCanvasPointer(clientX, clientY) {
+        if (!state.running) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+
+        // 1) 떠다니는 영양소 입자를 클릭/터치했는지 판정
+        let hitNutrient = false;
+        for (const n of state.nutrients) {
+          const d = Math.hypot(n.x - px, n.y - py);
+          if (d <= n.radius + 18) {
+            n.attracted = true;
+            hitNutrient = true;
+            sound.playFeed();
+            createParticles(n.x, n.y, n.type.color, 4);
+            break;
+          }
+        }
+
+        // 2) 빈 현미경 화면을 클릭하면 해당 위치에 미세 영양소 생성
+        if (!hitNutrient && state.nutrients.length < 10) {
+          spawnNutrient(true, px, py);
+          sound.playFeed();
+        }
+      }
+
+      canvas.addEventListener('mousedown', (e) => {
+        handleCanvasPointer(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          e.preventDefault();
+          handleCanvasPointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      // 상단 [영양소 투여] 버튼
+      feedNutrientBtn.addEventListener('click', () => {
+        if (!state.running) return;
+        sound.playFeed();
+        // 한 번에 2개의 영양소를 세포 근처로 투여
+        for (let i = 0; i < 2; i++) {
+          if (state.nutrients.length < 12) {
+            spawnNutrient(true);
+          }
+        }
+      });
+
+      // 하단 5단계 버튼 이벤트
+      phaseButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const phaseIdx = Number(btn.dataset.phase);
+          handlePhaseButtonClick(phaseIdx);
+        });
+      });
+
+      // 키보드 단축키 (1~5번 키, 스페이스바 영양소 투여)
+      window.addEventListener('keydown', (e) => {
+        if (!state.running) return;
+        if (e.key >= '1' && e.key <= '5') {
+          handlePhaseButtonClick(Number(e.key) - 1);
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          feedNutrientBtn.click();
+        }
+      });
+
+      // 사운드 토글 버튼
+      soundToggleBtn.addEventListener('click', () => {
+        const isOn = sound.toggle();
+        document.getElementById('soundIcon').textContent = isOn ? '🔊' : '🔇';
+        document.getElementById('soundText').textContent = isOn ? '소리 ON' : '소리 OFF';
+        if (isOn) sound.playFeed();
+      });
+
+      // 난이도 선택 버튼
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          state.difficulty = btn.dataset.diff;
+        });
+      });
+
+      /* --------------------------------------------------------------------------
+         14. 게임 시작 및 종료 처리
+         -------------------------------------------------------------------------- */
+      function startGame() {
+        sound.init();
+        sound.playPhaseStep(0);
+
+        const cfg = DIFFICULTY_CONFIG[state.difficulty];
+        state.running = true;
+        state.timeLeft = cfg.time;
+        state.targetCells = cfg.targetCells;
+        state.cellCount = 1;
+        state.generation = 1;
+        state.phase = 0;
+        state.progress = 0;
+        state.totalClicks = 0;
+        state.mistakeClicks = 0;
+        state.nutrients = [];
+        state.particles = [];
+        state.lastTimestamp = 0;
+
+        startScreen.classList.add('hidden');
+        endScreen.classList.add('hidden');
+
+        resizeCanvas();
+        for (let i = 0; i < 4; i++) {
+          spawnNutrient(false);
+        }
+
+        showBanner('영양소를 클릭하거나 [영양소 투여]를 눌러 간기 성장을 100%까지 채우세요!', 'normal');
+        updateUI();
+      }
+
+      function finishGame(isSuccess) {
+        state.running = false;
+        endScreen.classList.remove('hidden');
+
+        const accuracy =
+          state.totalClicks === 0
+            ? 100
+            : Math.max(0, Math.round(((state.totalClicks - state.mistakeClicks) / state.totalClicks) * 100));
+
+        document.getElementById('resCells').textContent = `${state.cellCount} / ${state.targetCells}개`;
+        document.getElementById('resTime').textContent = `${state.timeLeft.toFixed(1)}초`;
+        document.getElementById('resAccuracy').textContent = `${accuracy}%`;
+
+        if (isSuccess) {
+          sound.playVictory();
+          document.getElementById('endBadge').textContent = '🎉 체세포 분열 실험 성공';
+          document.getElementById('endTitle').textContent = '목표 세포 수 달성 완료!';
+          document.getElementById('endDesc').textContent =
+            '간기의 DNA 복제부터 전기·중기·후기·말기 및 세포질 분열까지 모든 체크포인트를 통과하여 모세포와 유전 정보가 동일한 딸세포들을 만들어냈습니다!';
+        } else {
+          sound.playError();
+          document.getElementById('endBadge').textContent = '⏱️ 제한 시간 종료';
+          document.getElementById('endTitle').textContent = '아쉽습니다! 시간이 초과되었습니다';
+          document.getElementById('endDesc').textContent =
+            '간기에는 영양소를 빠르게 흡수해 S기 DNA 복제를 마치고, 중기→후기→말기 버튼을 타이밍에 맞게 눌러보세요!';
+        }
+      }
+
+      document.getElementById('startGameBtn').addEventListener('click', startGame);
+      document.getElementById('restartGameBtn').addEventListener('click', startGame);
+
+      // 초기 캔버스 크기 설정 및 배경 애니메이션 시작
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        requestAnimationFrame(gameLoop);
+      });
+    })();
+  </script>
+</body>
+</html>

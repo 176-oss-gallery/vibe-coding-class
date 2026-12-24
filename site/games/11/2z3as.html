@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>엘리멘탈 메모리 배틀 (Elemental Memory Battle)</title>
+    <style>
+        /* ==========================================================================
+           1. CSS 변수 및 테마 정의 (테마 A: 미래형 SF 배틀 / 테마 B: 과학 실험 노트)
+           ========================================================================== */
+        :root {
+            /* 테마 A: 미래형 SF 카드배틀 (기본값) */
+            --bg-base: #060a16;
+            --bg-pattern:
+                radial-gradient(circle at 18% 15%, rgba(6, 182, 212, 0.16) 0%, transparent 42%),
+                radial-gradient(circle at 82% 85%, rgba(168, 85, 247, 0.16) 0%, transparent 45%),
+                linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+            --bg-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+            --surface-panel: rgba(13, 21, 40, 0.9);
+            --surface-sub: rgba(23, 34, 62, 0.8);
+            --border-main: rgba(56, 189, 248, 0.45);
+            --border-subtle: rgba(148, 163, 184, 0.22);
+            --shadow-panel: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(6, 182, 212, 0.15);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-cyan: #38bdf8;
+            --accent-purple: #c084fc;
+            --accent-pink: #f472b6;
+            --accent-amber: #fbbf24;
+            --accent-emerald: #34d399;
+            --card-back-bg: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #172554 100%);
+            --card-back-border: #38bdf8;
+            --card-back-glow: 0 0 15px rgba(56, 189, 248, 0.35);
+            --card-front-bg: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+            --card-front-border: #818cf8;
+            --btn-primary-bg: linear-gradient(135deg, #0284c7 0%, #7c3aed 100%);
+            --btn-primary-text: #ffffff;
+            --btn-opt-bg: rgba(30, 41, 59, 0.85);
+            --btn-opt-active-bg: rgba(14, 165, 233, 0.24);
+            --btn-opt-active-border: #38bdf8;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 10px;
+        }
+
+        body.theme-notebook {
+            /* 테마 B: 과학 실험 노트 스타일 */
+            --bg-base: #fcfaf2;
+            --bg-pattern:
+                linear-gradient(#e2e8f0 1px, transparent 1px),
+                linear-gradient(90deg, #e2e8f0 1px, transparent 1px);
+            --bg-size: 22px 22px, 22px 22px;
+            --surface-panel: rgba(255, 255, 255, 0.96);
+            --surface-sub: #f1f5f9;
+            --border-main: #94a3b8;
+            --border-subtle: #cbd5e1;
+            --shadow-panel: 4px 4px 0px #cbd5e1;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent-cyan: #0284c7;
+            --accent-purple: #7c3aed;
+            --accent-pink: #e11d48;
+            --accent-amber: #d97706;
+            --accent-emerald: #059669;
+            --card-back-bg: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+            --card-back-border: #059669;
+            --card-back-glow: 3px 3px 0px rgba(5, 150, 105, 0.35);
+            --card-front-bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            --card-front-border: #475569;
+            --btn-primary-bg: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --btn-primary-text: #ffffff;
+            --btn-opt-bg: #f8fafc;
+            --btn-opt-active-bg: #d1fae5;
+            --btn-opt-active-border: #059669;
+        }
+
+        /* ==========================================================================
+           2. 기본 리셋 및 레이아웃 유틸리티
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            min-height: 100vh;
+            background-color: var(--bg-base);
+            background-image: var(--bg-pattern);
+            background-size: var(--bg-size);
+            color: var(--text-main);
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 12px 24px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1040px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .panel {
+            background: var(--surface-panel);
+            border: 2px solid var(--border-main);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-panel);
+            backdrop-filter: blur(8px);
+            transition: all 0.25s ease;
+        }
+
+        /* ==========================================================================
+           3. 최상단 헤더 바
+           ========================================================================== */
+        .app-header {
+            padding: 10px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .brand-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            color: #fff;
+            font-weight: 900;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 3px 10px rgba(6, 182, 212, 0.35);
+            letter-spacing: -0.5px;
+        }
+
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: -0.4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand-badge {
+            font-size: 0.68rem;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--accent-cyan);
+            border: 1px solid var(--border-main);
+            font-weight: 800;
+        }
+
+        .brand-sub {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .btn-tool {
+            background: var(--btn-opt-bg);
+            border: 1.5px solid var(--border-main);
+            color: var(--text-main);
+            padding: 6px 11px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .btn-tool:hover {
+            transform: translateY(-1px);
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-tool.active-hint-btn {
+            background: var(--btn-opt-active-bg);
+            border-color: var(--accent-amber);
+            color: var(--accent-amber);
+        }
+
+        /* ==========================================================================
+           4. 로비 설정 화면
+           ========================================================================== */
+        .lobby-card {
+            padding: 22px 20px;
+        }
+
+        .lobby-hero {
+            text-align: center;
+            margin-bottom: 18px;
+        }
+
+        .hero-pill {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            background: rgba(56, 189, 248, 0.14);
+            color: var(--accent-cyan);
+            border: 1px solid var(--border-main);
+            margin-bottom: 8px;
+        }
+
+        .lobby-hero h2 {
+            font-size: 1.55rem;
+            font-weight: 900;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+
+        .lobby-hero p {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            max-width: 640px;
+            margin: 0 auto;
+            line-height: 1.45;
+        }
+
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 720px) {
+            .config-grid {
+                grid-template-columns: 1fr;
+            }
+            .brand-badge {
+                display: none;
+            }
+        }
+
+        .config-box {
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+        }
+
+        .config-label {
+            font-size: 0.82rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--accent-cyan);
+        }
+
+        .opt-row-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+        }
+
+        .opt-row-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 7px;
+        }
+
+        .opt-btn {
+            background: var(--btn-opt-bg);
+            border: 2px solid var(--border-subtle);
+            color: var(--text-main);
+            border-radius: var(--radius-sm);
+            padding: 9px 8px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .opt-btn:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        .opt-btn.active {
+            background: var(--btn-opt-active-bg);
+            border-color: var(--btn-opt-active-border);
+            transform: translateY(-2px);
+        }
+
+        .opt-title {
+            font-size: 0.86rem;
+            font-weight: 800;
+        }
+
+        .opt-desc {
+            font-size: 0.71rem;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+
+        .strategy-box {
+            background: rgba(168, 85, 247, 0.12);
+            border: 1.5px solid rgba(168, 85, 247, 0.45);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+
+        .strategy-box h4 {
+            color: var(--accent-purple);
+            font-size: 0.86rem;
+            margin-bottom: 4px;
+        }
+
+        .strategy-box ul {
+            padding-left: 18px;
+            color: var(--text-main);
+        }
+
+        .btn-start-wrap {
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 14px 34px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(2, 132, 199, 0.35);
+            transition: transform 0.15s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        /* ==========================================================================
+           5. 대전 화면 상단 HUD (체력바, 실드, 턴 표시)
+           ========================================================================== */
+        .battle-hud {
+            padding: 12px 14px;
+        }
+
+        .hud-top-grid {
+            display: grid;
+            grid-template-columns: 1fr 64px 1fr;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .player-card {
+            background: var(--surface-sub);
+            border: 2px solid transparent;
+            border-radius: var(--radius-md);
+            padding: 9px 11px;
+            position: relative;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .player-card.active-p1 {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+        }
+
+        .player-card.active-p2 {
+            border-color: var(--accent-pink);
+            box-shadow: 0 0 14px rgba(244, 114, 182, 0.35);
+        }
+
+        .player-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            gap: 4px;
+        }
+
+        .player-name {
+            font-size: 0.88rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .player-stats {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 900;
+            font-size: 0.9rem;
+        }
+
+        .shield-tag {
+            background: rgba(6, 182, 212, 0.22);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            font-size: 0.72rem;
+            padding: 1px 6px;
+            border-radius: 6px;
+            font-weight: 800;
+        }
+
+        .hp-track {
+            width: 100%;
+            height: 11px;
+            background: rgba(15, 23, 42, 0.65);
+            border-radius: 999px;
+            overflow: hidden;
+            padding: 2px;
+        }
+
+        body.theme-notebook .hp-track {
+            background: #e2e8f0;
+        }
+
+        .hp-fill-p1 {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #2563eb);
+            border-radius: 999px;
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .hp-fill-p2 {
+            height: 100%;
+            background: linear-gradient(90deg, #f97316, #e11d48);
+            border-radius: 999px;
+            margin-left: auto;
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .center-pairs {
+            text-align: center;
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 5px 4px;
+        }
+
+        .center-pairs span {
+            display: block;
+            font-size: 0.66rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .center-pairs strong {
+            font-size: 1.15rem;
+            color: var(--accent-amber);
+            font-weight: 900;
+        }
+
+        .hud-feed-bar {
+            margin-top: 9px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .feed-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .turn-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 900;
+        }
+
+        .turn-p1 {
+            background: rgba(56, 189, 248, 0.2);
+            color: var(--accent-cyan);
+            border: 1px solid var(--accent-cyan);
+        }
+
+        .turn-p2 {
+            background: rgba(244, 114, 182, 0.2);
+            color: var(--accent-pink);
+            border: 1px solid var(--accent-pink);
+        }
+
+        .combo-badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 900;
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--accent-amber);
+            border: 1px solid var(--accent-amber);
+        }
+
+        .feed-msg {
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .hud-right-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rule-tag {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 800;
+        }
+
+        /* ==========================================================================
+           6. 실시간 퀵 원소 도감 힌트 바 (슬라이드 패널)
+           ========================================================================== */
+        .quick-dex-panel {
+            padding: 12px 14px;
+            border-color: var(--accent-amber);
+            animation: slideDown 0.24s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .dex-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 9px;
+        }
+
+        .dex-filters {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .dex-tab {
+            background: var(--btn-opt-bg);
+            border: 1.5px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .dex-tab.active {
+            background: var(--accent-amber);
+            color: #0f172a;
+            border-color: var(--accent-amber);
+        }
+
+        .dex-search-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dex-search-input {
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-main);
+            color: var(--text-main);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 0.78rem;
+            width: 165px;
+            outline: none;
+        }
+
+        .dex-search-input:focus {
+            border-color: var(--accent-amber);
+        }
+
+        .dex-chips-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+            gap: 6px;
+            max-height: 152px;
+            overflow-y: auto;
+            padding-right: 3px;
+        }
+
+        .dex-chip {
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 5px 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .dex-chip:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-cyan);
+        }
+
+        .dex-chip.selected-chip {
+            border-color: var(--accent-amber);
+            background: rgba(251, 191, 36, 0.16);
+        }
+
+        .dex-chip-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .dex-chip-sym {
+            font-size: 1.08rem;
+            font-weight: 900;
+            color: var(--accent-cyan);
+            line-height: 1.15;
+            margin: 1px 0;
+        }
+
+        .dex-chip-name {
+            font-size: 0.72rem;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 도감 미니 상세 바 */
+        .dex-detail-bar {
+            margin-top: 8px;
+            padding: 7px 11px;
+            border-radius: 10px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid var(--border-main);
+            font-size: 0.78rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        /* ==========================================================================
+           7. 20장(5x4 / 4x5) 메모리 카드 보드
+           ========================================================================== */
+        .board-wrapper {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .memory-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        @media (max-width: 640px) {
+            .memory-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 7px;
+            }
+        }
+
+        .card-slot {
+            perspective: 1000px;
+            height: 122px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 640px) {
+            .card-slot {
+                height: 98px;
+            }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-slot.flipped .card-inner,
+        .card-slot.matched .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        /* 카드 뒷면 */
+        .card-back {
+            background: var(--card-back-bg);
+            border: 2.5px solid var(--card-back-border);
+            box-shadow: var(--card-back-glow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .card-slot:not(.flipped):not(.matched):hover .card-back {
+            transform: translateY(-3px) scale(1.02);
+        }
+
+        body:not(.theme-notebook) .card-back::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border-radius: 10px;
+            border: 1px dashed rgba(56, 189, 248, 0.4);
+            pointer-events: none;
+        }
+
+        .card-back-orb {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+        }
+
+        .card-back-label {
+            font-size: 0.64rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        /* 카드 앞면 */
+        .card-front {
+            background: var(--card-front-bg);
+            border: 2.5px solid var(--card-front-border);
+            transform: rotateY(180deg);
+            padding: 7px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .card-slot.matched .card-front {
+            opacity: 0.42;
+            filter: grayscale(35%);
+            transform: rotateY(180deg) scale(0.95);
+        }
+
+        .card-slot.matched-p1 .card-front {
+            border-color: var(--accent-cyan);
+        }
+
+        .card-slot.matched-p2 .card-front {
+            border-color: var(--accent-pink);
+        }
+
+        .card-front-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.65rem;
+            font-weight: 800;
+        }
+
+        .group-pill {
+            padding: 1px 5px;
+            border-radius: 5px;
+            font-size: 0.62rem;
+            font-weight: 800;
+            color: #fff;
+        }
+        .grp-1 { background: #ef4444; }
+        .grp-2 { background: #f97316; }
+        .grp-metal { background: #eab308; color: #1e293b; }
+        .grp-nonmetal { background: #10b981; }
+        .grp-17 { background: #8b5cf6; }
+        .grp-18 { background: #06b6d4; }
+
+        .card-front-center {
+            text-align: center;
+            margin: auto 0;
+        }
+
+        .sym-big {
+            font-size: 2.05rem;
+            font-weight: 900;
+            color: var(--accent-cyan);
+            line-height: 1.05;
+        }
+
+        .name-big {
+            font-size: 1.25rem;
+            font-weight: 900;
+            line-height: 1.15;
+        }
+
+        @media (max-width: 640px) {
+            .sym-big { font-size: 1.65rem; }
+            .name-big { font-size: 1.02rem; }
+        }
+
+        .card-sub-info {
+            font-size: 0.66rem;
+            color: var(--accent-amber);
+            font-weight: 800;
+            margin-top: 2px;
+        }
+
+        .card-front-foot {
+            text-align: center;
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border-subtle);
+            padding-top: 2px;
+        }
+
+        /* ==========================================================================
+           8. 하단 과학 팁 바 및 타격/플로팅 애니메이션
+           ========================================================================== */
+        .bottom-tip-bar {
+            padding: 9px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.8rem;
+        }
+
+        .tip-text {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-7px); }
+            40% { transform: translateX(7px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .shake-fx {
+            animation: screenShake 0.38s ease-in-out;
+        }
+
+        .float-anchor {
+            position: absolute;
+            bottom: -22px;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .float-pop {
+            font-size: 1.15rem;
+            font-weight: 900;
+            white-space: nowrap;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+            animation: floatUp 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translateY(8px) scale(0.75); }
+            25% { opacity: 1; transform: translateY(-6px) scale(1.12); }
+            80% { opacity: 1; transform: translateY(-22px) scale(1); }
+            100% { opacity: 0; transform: translateY(-34px) scale(0.9); }
+        }
+
+        /* ==========================================================================
+           9. 모달 (전체 25종 도감 모달 & 최종 결과 모달)
+           ========================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 100;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 780px;
+            max-height: 88vh;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            border-bottom: 1.5px solid var(--border-subtle);
+        }
+
+        .full-dex-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+            gap: 8px;
+        }
+
+        .full-dex-item {
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 9px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 4px;
+        }
+
+        .result-summary-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            background: var(--surface-sub);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            margin: 14px 0;
+            text-align: center;
+        }
+
+        .review-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+            gap: 7px;
+            margin: 10px 0 16px;
+        }
+
+        .review-item {
+            background: var(--surface-sub);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 7px;
+            text-align: center;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .modal-actions > button {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        /* 스크롤바 스타일 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+    </style>
+</head>
+<body id="appBody">
+    <div class="container">
+        <!-- ======================================================================
+             최상단 공통 헤더 (로고 / 테마 전환 / 전체 원소 도감 / 사운드 토글)
+             ====================================================================== -->
+        <header class="panel app-header">
+            <div class="brand-area" onclick="returnToLobby()">
+                <div class="brand-logo">Em</div>
+                <div>
+                    <div class="brand-title">
+                        <span>엘리멘탈 메모리 배틀</span>
+                        <span class="brand-badge">ELEMENTAL MEMORY</span>
+                    </div>
+                    <div class="brand-sub">원소 기호와 이름의 짝을 맞춰 공격하는 전략 기억력 카드 배틀</div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn-tool" onclick="toggleTheme()" title="SF 배틀 / 과학 실험 노트 테마 전환">
+                    <span id="themeIcon">🌌</span>
+                    <span id="themeText">SF 배틀</span>
+                </button>
+                <button class="btn-tool" onclick="openFullDexModal()">
+                    <span>📚</span>
+                    <span>전체 도감 (25종)</span>
+                </button>
+                <button class="btn-tool" onclick="toggleSound()" title="효과음 켜기/끄기">
+                    <span id="soundIcon">🔊</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ======================================================================
+             1. 로비 (게임 설정 화면)
+             ====================================================================== -->
+        <main id="lobbyView" class="panel lobby-card">
+            <div class="lobby-hero">
+                <div class="hero-pill">🧠 기억력 매칭 + ⚛️ 주기율표 전략 배틀</div>
+                <h2>원소 기호의 짝을 찾아 상대를 제압하라!</h2>
+                <p>
+                    뒤집힌 20장의 카드 중 <strong>[원소 기호]</strong>와 <strong>[한글 이름]</strong>의 짝을 맞추면 해당 원소의 에너지로 상대방의 HP(150)를 공격합니다. 연속으로 짝을 맞추면 <strong>콤보 보너스(+5)</strong>와 함께 공격 턴이 이어집니다!
+                </p>
+            </div>
+
+            <div class="config-grid">
+                <!-- 1. 대결 모드 선택 -->
+                <div class="config-box">
+                    <div class="config-label"><span>⚔️</span> 1. 대결 모드 (Play Mode)</div>
+                    <div class="opt-row-3">
+                        <button class="opt-btn active" id="opt-mode-ai-easy" onclick="setOption('mode', 'ai-easy')">
+                            <span class="opt-title">🤖 AI (쉬움)</span>
+                            <span class="opt-desc">기억력 30% 입문 AI</span>
+                        </button>
+                        <button class="opt-btn" id="opt-mode-ai-normal" onclick="setOption('mode', 'ai-normal')">
+                            <span class="opt-title">🦾 AI (보통)</span>
+                            <span class="opt-desc">기억력 70% 스마트 AI</span>
+                        </button>
+                        <button class="opt-btn" id="opt-mode-pvp" onclick="setOption('mode', 'pvp')">
+                            <span class="opt-title">🧑‍🤝‍🧑 친구 2P</span>
+                            <span class="opt-desc">한 화면 로컬 2인 대전</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 원소 카드 범위 선택 -->
+                <div class="config-box">
+                    <div class="config-label"><span>🧪</span> 2. 원소 카드 범위 선택</div>
+                    <div class="opt-row-2">
+                        <button class="opt-btn active" id="opt-deck-20" onclick="setOption('deck', 20)">
+                            <span class="opt-title">A. 필수 20원소</span>
+                            <span class="opt-desc">1번 수소(H) ~ 20번 칼슘(Ca) 중 10쌍</span>
+                        </button>
+                        <button class="opt-btn" id="opt-deck-25" onclick="setOption('deck', 25)">
+                            <span class="opt-title">B. 확장 25원소</span>
+                            <span class="opt-desc">Fe, Cu, Ag, I, Au 포함 25종 중 10쌍</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. 대결 규칙 (스탯 깊이) 선택 -->
+                <div class="config-box">
+                    <div class="config-label"><span>⚡</span> 3. 대결 규칙 (스탯 깊이)</div>
+                    <div class="opt-row-2">
+                        <button class="opt-btn active" id="opt-rule-simple" onclick="setOption('rule', 'simple')">
+                            <span class="opt-title">🎯 기본 심플 모드</span>
+                            <span class="opt-desc">원자번호+반응성 공격 & 콤보(+5)</span>
+                        </button>
+                        <button class="opt-btn" id="opt-rule-strategy" onclick="setOption('rule', 'strategy')">
+                            <span class="opt-title">🧬 전략 상성 모드</span>
+                            <span class="opt-desc">1·17족 이온폭발, 18족 실드, 금속강타</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. 디자인 테마 선택 -->
+                <div class="config-box">
+                    <div class="config-label"><span>🎨</span> 4. 화면 디자인 테마</div>
+                    <div class="opt-row-2">
+                        <button class="opt-btn active" id="opt-theme-sf" onclick="applyTheme('sf')">
+                            <span class="opt-title">🌌 미래형 SF 카드배틀</span>
+                            <span class="opt-desc">어두운 사이버 배경 & 홀로그램 카드</span>
+                        </button>
+                        <button class="opt-btn" id="opt-theme-notebook" onclick="applyTheme('notebook')">
+                            <span class="opt-title">📒 과학 실험 노트</span>
+                            <span class="opt-desc">밝은 모눈종이 배경 & 파스텔 실험실</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 전략 상성 모드 상세 설명 (선택 시 자동 표시) -->
+            <div id="strategyInfoBox" class="strategy-box hidden">
+                <h4>🧬 전략 상성 모드 주기율표 특수 규칙</h4>
+                <ul>
+                    <li>💥 <strong>1족(알칼리 금속: Li, Na, K) / 17족(할로젠: F, Cl, I):</strong> <strong>이온 결합 반응!</strong> 추가 폭발 데미지 <strong>+12</strong> & 스파크 이펙트!</li>
+                    <li>🛡️ <strong>18족(비활성 기체: He, Ne, Ar):</strong> <strong>안정된 전자껍질!</strong> 방어막 <strong>+12 실드</strong> 생성 & <strong>HP +8 회복</strong>!</li>
+                    <li>⚔️ <strong>전이/주요 금속(Fe, Cu, Ag, Au, Mg, Al, Ca 등):</strong> <strong>금속 강타!</strong> 치명타 추가 데미지 <strong>+7</strong>!</li>
+                </ul>
+            </div>
+
+            <div class="btn-start-wrap">
+                <button class="btn-primary" onclick="startGame()">
+                    <span>🚀</span>
+                    <span>배틀 시작하기 (HP 150 승부)</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- ======================================================================
+             2. 인게임 배틀 화면
+             ====================================================================== -->
+        <main id="battleView" class="hidden" style="display: flex; flex-direction: column; gap: 10px;">
+            
+            <!-- 상단 배틀 HUD -->
+            <section class="panel battle-hud">
+                <div class="hud-top-grid">
+                    <!-- Player 1 상태 -->
+                    <div id="p1Card" class="player-card active-p1">
+                        <div class="player-meta">
+                            <div class="player-name">
+                                <span>🧑‍🔬</span>
+                                <span id="p1Label">플레이어 1</span>
+                            </div>
+                            <div class="player-stats">
+                                <span id="p1ShieldTag" class="shield-tag hidden">🛡️ <span id="p1ShieldVal">0</span></span>
+                                <span style="color: var(--accent-cyan);"><span id="p1HpText">150</span><small style="opacity:0.65">/150</small></span>
+                            </div>
+                        </div>
+                        <div class="hp-track">
+                            <div id="p1HpBar" class="hp-fill-p1" style="width: 100%;"></div>
+                        </div>
+                        <div id="p1FloatAnchor" class="float-anchor" style="right: 10px;"></div>
+                    </div>
+
+                    <!-- 남은 짝 수 -->
+                    <div class="center-pairs">
+                        <span>남은 짝</span>
+                        <strong id="remainPairsText">10</strong>
+                    </div>
+
+                    <!-- Player 2 / AI 상태 -->
+                    <div id="p2Card" class="player-card">
+                        <div class="player-meta">
+                            <div class="player-stats">
+                                <span style="color: var(--accent-pink);"><span id="p2HpText">150</span><small style="opacity:0.65">/150</small></span>
+                                <span id="p2ShieldTag" class="shield-tag hidden">🛡️ <span id="p2ShieldVal">0</span></span>
+                            </div>
+                            <div class="player-name">
+                                <span id="p2Label">AI (쉬움)</span>
+                                <span id="p2Icon">🤖</span>
+                            </div>
+                        </div>
+                        <div class="hp-track">
+                            <div id="p2HpBar" class="hp-fill-p2" style="width: 100%;"></div>
+                        </div>
+                        <div id="p2FloatAnchor" class="float-anchor" style="left: 10px;"></div>
+                    </div>
+                </div>
+
+                <!-- 실시간 턴 알림 & 원소 도감 힌트 토글 바 -->
+                <div class="hud-feed-bar">
+                    <div class="feed-left">
+                        <span id="turnBadge" class="turn-badge turn-p1">🧑‍🔬 P1 턴</span>
+                        <span id="comboBadge" class="combo-badge hidden">🔥 2 COMBO!</span>
+                        <span id="battleMsgText" class="feed-msg">카드 2장을 뒤집어 원소 기호와 이름의 짝을 맞추세요!</span>
+                    </div>
+
+                    <div class="hud-right-controls">
+                        <span id="currentRuleBadge" class="rule-tag">🎯 기본 심플</span>
+                        <button id="quickDexToggleBtn" class="btn-tool" onclick="toggleQuickDex()" title="원소 기호가 헷갈릴 때 눌러서 확인하세요!">
+                            <span>📖</span>
+                            <span>원소 도감 힌트</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 실시간 퀵 원소 도감 힌트 바 (슬라이드 패널) -->
+            <section id="quickDexPanel" class="panel quick-dex-panel hidden">
+                <div class="dex-toolbar">
+                    <div class="dex-filters">
+                        <button class="dex-tab active" id="dexFilter-all" onclick="setDexFilter('all')">전체 원소 (<span id="dexCountAll">20</span>)</button>
+                        <button class="dex-tab" id="dexFilter-synergy" onclick="setDexFilter('synergy')">⚡ 상성 핵심 (1·17·18족)</button>
+                    </div>
+                    <div class="dex-search-wrap">
+                        <input type="text" id="dexSearchInput" class="dex-search-input" placeholder="기호 또는 이름 검색 (예: Na, 철)" oninput="renderQuickDex()">
+                        <button class="btn-tool" style="padding: 4px 9px;" onclick="toggleQuickDex()">닫기 ✕</button>
+                    </div>
+                </div>
+
+                <!-- 원소 칩 리스트 -->
+                <div id="quickDexGrid" class="dex-chips-grid"></div>
+
+                <!-- 클릭 시 원소 상세 & 배틀 효과 미리보기 바 -->
+                <div id="quickDexDetailBar" class="dex-detail-bar">
+                    <span>💡 위 원소 카드를 클릭하면 <strong>원소 기호·이름·배틀 특수 효과</strong>를 크게 볼 수 있어요!</span>
+                </div>
+            </section>
+
+            <!-- 20장 메모리 카드 보드 -->
+            <section class="board-wrapper">
+                <div id="memoryGrid" class="memory-grid"></div>
+            </section>
+
+            <!-- 하단 원소 학습 팁 & 로비 복귀 -->
+            <footer class="panel bottom-tip-bar">
+                <div class="tip-text">
+                    <span>🔬</span>
+                    <span id="bottomTipText">짝을 맞추면 해당 원소의 과학적 특징과 배틀 효과가 여기에 표시됩니다!</span>
+                </div>
+                <button class="btn-tool" style="flex-shrink: 0;" onclick="returnToLobby()">⚙️ 설정/로비</button>
+            </footer>
+        </main>
+    </div>
+
+    <!-- ==========================================================================
+         3. 전체 원소 도감 모달 (로비/인게임 언제든 열람 가능)
+         ========================================================================== -->
+    <div id="fullDexModal" class="modal-backdrop hidden" onclick="closeModalOnBackdrop(event, 'fullDexModal')">
+        <div class="panel modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 style="font-size: 1.2rem; font-weight: 900;">📚 중학 과학 핵심 원소 도감 (25종)</h3>
+                    <p style="font-size: 0.78rem; color: var(--text-muted);">원소 기호, 원자 번호, 기본 공격력(번호+반응성) 및 주기율표 상성을 한눈에 확인하세요!</p>
+                </div>
+                <button class="btn-tool" onclick="closeFullDexModal()">✕ 닫기</button>
+            </div>
+            <div id="fullDexGrid" class="full-dex-grid"></div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         4. 게임 종료 및 오늘의 원소 복습 노트 모달
+         ========================================================================== -->
+    <div id="resultModal" class="modal-backdrop hidden">
+        <div class="panel modal-card" style="max-width: 640px;">
+            <div style="text-align: center;">
+                <div id="resIcon" style="font-size: 3rem; margin-bottom: 4px;">🏆</div>
+                <h2 id="resTitle" style="font-size: 1.55rem; font-weight: 900;">플레이어 1 승리!</h2>
+                <p id="resSubtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">상대방의 HP를 모두 소진시켰습니다!</p>
+            </div>
+
+            <div class="result-summary-box">
+                <div>
+                    <div id="resP1Name" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">플레이어 1</div>
+                    <div id="resP1Hp" style="font-size: 1.4rem; font-weight: 900; color: var(--accent-cyan); margin: 2px 0;">HP 110</div>
+                    <div style="font-size: 0.75rem;">맞춘 짝: <strong id="resP1Pairs">6</strong>쌍</div>
+                </div>
+                <div style="border-left: 1.5px solid var(--border-subtle);">
+                    <div id="resP2Name" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">AI (쉬움)</div>
+                    <div id="resP2Hp" style="font-size: 1.4rem; font-weight: 900; color: var(--accent-pink); margin: 2px 0;">HP 0</div>
+                    <div style="font-size: 0.75rem;">맞춘 짝: <strong id="resP2Pairs">4</strong>쌍</div>
+                </div>
+            </div>
+
+            <div>
+                <h4 style="font-size: 0.88rem; font-weight: 900; display: flex; align-items: center; gap: 6px;">
+                    <span>📝</span> 오늘의 원소 복습 노트 (이번 판 등장 원소 10종)
+                </h4>
+                <div id="reviewGrid" class="review-grid"></div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-primary" onclick="startGame()">🔄 새 원소로 재대결</button>
+                <button class="btn-tool" style="justify-content: center; padding: 12px; font-size: 0.95rem;" onclick="returnToLobby()">🏠 설정 변경 / 로비로</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. 원소 데이터베이스 (필수 20종 + 확장 5종 = 총 25종)
+           ========================================================================== */
+        const ELEMENTS = [
+            // 필수 20원소 (1번 ~ 20번)
+            { num: 1,  sym: 'H',  name: '수소',     group: 1,  groupText: '1족(비금속)', react: 24, tier: 20, category: 'nonmetal', desc: '우주에서 가장 많고 가벼운 기체. 불꽃을 대면 펑 소리를 내며 타요.' },
+            { num: 2,  sym: 'He', name: '헬륨',     group: 18, groupText: '18족',        react: 5,  tier: 20, category: 'noble',    desc: '다른 물질과 반응하지 않는 안전한 비활성 기체! 풍선이나 비행선에 쓰여요.' },
+            { num: 3,  sym: 'Li', name: '리튬',     group: 1,  groupText: '1족',         react: 26, tier: 20, category: 'alkali',   desc: '가장 가벼운 알칼리 금속! 스마트폰과 전기차 배터리의 핵심 원소예요.' },
+            { num: 4,  sym: 'Be', name: '베릴륨',   group: 2,  groupText: '2족',         react: 14, tier: 20, category: 'metal',    desc: '가볍고 단단한 알칼리 토금속으로 우주망원경 반사경에 쓰여요.' },
+            { num: 5,  sym: 'B',  name: '붕소',     group: 13, groupText: '13족',        react: 12, tier: 20, category: 'nonmetal', desc: '열에 강한 내열 유리나 반도체 제조에 사용되는 준금속 원소예요.' },
+            { num: 6,  sym: 'C',  name: '탄소',     group: 14, groupText: '14족',        react: 15, tier: 20, category: 'nonmetal', desc: '다이아몬드와 흑연의 주성분이며 모든 생명체 유기물의 기본 뼈대예요.' },
+            { num: 7,  sym: 'N',  name: '질소',     group: 15, groupText: '15족',        react: 10, tier: 20, category: 'nonmetal', desc: '공기의 약 78%를 차지하는 기체로 과자 봉지 속 충전재로 쓰여요.' },
+            { num: 8,  sym: 'O',  name: '산소',     group: 16, groupText: '16족',        react: 22, tier: 20, category: 'nonmetal', desc: '생물의 호흡과 물질의 연소에 꼭 필요한 기체 원소예요.' },
+            { num: 9,  sym: 'F',  name: '플루오린', group: 17, groupText: '17족',        react: 30, tier: 20, category: 'halogen',  desc: '반응성이 가장 강한 할로젠 원소! 충치를 예방하는 치약에 들어가요.' },
+            { num: 10, sym: 'Ne', name: '네온',     group: 18, groupText: '18족',        react: 5,  tier: 20, category: 'noble',    desc: '전기를 흘리면 화려한 붉은빛을 내는 18족 비활성 기체예요.' },
+            { num: 11, sym: 'Na', name: '나트륨',   group: 1,  groupText: '1족',         react: 28, tier: 20, category: 'alkali',   desc: '물과 격렬하게 반응하는 1족 알칼리 금속! 염소와 만나 소금(NaCl)이 돼요.' },
+            { num: 12, sym: 'Mg', name: '마그네슘', group: 2,  groupText: '2족',         react: 19, tier: 20, category: 'metal',    desc: '밝은 백색 불꽃을 내며 타는 가벼운 2족 금속 원소예요.' },
+            { num: 13, sym: 'Al', name: '알루미늄', group: 13, groupText: '13족',        react: 16, tier: 20, category: 'metal',    desc: '가볍고 녹이 잘 슬지 않아 음료수 캔, 쿠킹호일, 비행기 재료로 쓰여요.' },
+            { num: 14, sym: 'Si', name: '규소',     group: 14, groupText: '14족',        react: 13, tier: 20, category: 'nonmetal', desc: '모래와 암석에 풍부하며 반도체 칩(실리콘)을 만드는 핵심 재료예요.' },
+            { num: 15, sym: 'P',  name: '인',       group: 15, groupText: '15족',        react: 18, tier: 20, category: 'nonmetal', desc: '성냥개비 머리, 비료, 그리고 우리 몸의 DNA와 뼈에 들어 있어요.' },
+            { num: 16, sym: 'S',  name: '황',       group: 16, groupText: '16족',        react: 17, tier: 20, category: 'nonmetal', desc: '노란색 고체 비금속 원소로 화산 지대에 많고 화약이나 고무 가공에 쓰여요.' },
+            { num: 17, sym: 'Cl', name: '염소',     group: 17, groupText: '17족',        react: 27, tier: 20, category: 'halogen',  desc: '수돗물 소독과 표백제에 쓰이는 자극성 강한 17족 할로젠 기체예요.' },
+            { num: 18, sym: 'Ar', name: '아르곤',   group: 18, groupText: '18족',        react: 5,  tier: 20, category: 'noble',    desc: '전구 속 필라멘트가 타지 않도록 채워 넣는 18족 비활성 기체예요.' },
+            { num: 19, sym: 'K',  name: '칼륨',     group: 1,  groupText: '1족',         react: 29, tier: 20, category: 'alkali',   desc: '나트륨보다 물과 더 격렬하게 반응하는 1족 알칼리 금속이에요.' },
+            { num: 20, sym: 'Ca', name: '칼슘',     group: 2,  groupText: '2족',         react: 20, tier: 20, category: 'metal',    desc: '우리 몸의 뼈와 치아, 조개껍데기와 석회암을 이루는 2족 금속이에요.' },
+
+            // 확장 5원소 (중학 과학 필수 유명 원소)
+            { num: 26, sym: 'Fe', name: '철',       group: 8,  groupText: '전이금속',    react: 16, tier: 25, category: 'metal',    desc: '인류 문명의 핵심 금속! 건축물, 자동차, 혈액 속 헤모글로빈에 들어 있어요.' },
+            { num: 29, sym: 'Cu', name: '구리',     group: 11, groupText: '전이금속',    react: 13, tier: 25, category: 'metal',    desc: '전기가 아주 잘 통하는 붉은빛 금속으로 전선과 동전에 널리 쓰여요.' },
+            { num: 47, sym: 'Ag', name: '은',       group: 11, groupText: '전이금속',    react: 9,  tier: 25, category: 'metal',    desc: '모든 금속 중 전기와 열전도율이 가장 뛰어난 백색 귀금속이에요.' },
+            { num: 53, sym: 'I',  name: '아이오딘', group: 17, groupText: '17족',        react: 22, tier: 25, category: 'halogen',  desc: '녹말과 만나면 청람색으로 변하는 17족 할로젠(요오드) 원소예요.' },
+            { num: 79, sym: 'Au', name: '금',       group: 11, groupText: '전이금속',    react: 5,  tier: 25, category: 'metal',    desc: '공기나 물에 전혀 녹슬지 않고 영원히 빛나는 귀금속이에요.' }
+        ];
+
+        /* ==========================================================================
+           2. 게임 설정 및 상태 변수
+           ========================================================================== */
+        const INITIAL_HP = 150;
+        const PAIR_COUNT = 10; // 10쌍 = 20장 카드
+
+        const gameConfig = {
+            mode: 'ai-easy',  // 'ai-easy' | 'ai-normal' | 'pvp'
+            deck: 20,         // 20 | 25
+            rule: 'simple',   // 'simple' | 'strategy'
+            theme: 'sf',      // 'sf' | 'notebook'
+            sound: true
+        };
+
+        let state = {
+            isPlaying: false,
+            turn: 1,          // 1: P1, 2: P2 또는 AI
+            locked: false,
+            cards: [],
+            flipped: [],
+            matchedPairs: 0,
+            roundElements: [],
+            p1: { hp: INITIAL_HP, shield: 0, combo: 0, pairs: 0 },
+            p2: { hp: INITIAL_HP, shield: 0, combo: 0, pairs: 0 },
+            aiMemory: {},     // { cardIndex: elementNum }
+            dexOpen: false,
+            dexFilter: 'all',
+            selectedDexNum: null
+        };
+
+        /* ==========================================================================
+           3. Web Audio API 효과음 시스템 (외부 파일 의존성 제로)
+           ========================================================================== */
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function playBeep(freq, type = 'sine', duration = 0.12, delay = 0, gainVal = 0.12) {
+            if (!gameConfig.sound) return;
+            try {
+                if (!audioCtx) audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (err) {
+                // 브라우저 자동재생 정책 예외 무시
+            }
+        }
+
+        const SoundFX = {
+            flip: () => playBeep(540, 'sine', 0.08, 0, 0.08),
+            match: () => {
+                playBeep(587.33, 'triangle', 0.11, 0, 0.13);
+                playBeep(880.00, 'triangle', 0.16, 0.08, 0.14);
+            },
+            attack: () => {
+                playBeep(175, 'sawtooth', 0.14, 0, 0.15);
+                playBeep(105, 'square', 0.20, 0.06, 0.15);
+            },
+            shield: () => {
+                playBeep(440, 'sine', 0.13, 0, 0.12);
+                playBeep(659.25, 'sine', 0.20, 0.07, 0.12);
+            },
+            miss: () => {
+                playBeep(270, 'sine', 0.12, 0, 0.08);
+                playBeep(210, 'sine', 0.14, 0.07, 0.08);
+            },
+            win: () => {
+                [523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {
+                    playBeep(f, 'triangle', 0.22, idx * 0.1, 0.15);
+                });
+            }
+        };
+
+        /* ==========================================================================
+           4. 로비 옵션 및 테마 제어
+           ========================================================================== */
+        function setOption(key, val) {
+            SoundFX.flip();
+            gameConfig[key] = val;
+
+            document.querySelectorAll(`[id^="opt-${key}-"]`).forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`opt-${key}-${val}`);
+            if (target) target.classList.add('active');
+
+            if (key === 'rule') {
+                const infoBox = document.getElementById('strategyInfoBox');
+                if (val === 'strategy') infoBox.classList.remove('hidden');
+                else infoBox.classList.add('hidden');
+            }
+        }
+
+        function applyTheme(themeName) {
+            gameConfig.theme = themeName;
+            const body = document.getElementById('appBody');
+            const icon = document.getElementById('themeIcon');
+            const text = document.getElementById('themeText');
+
+            if (themeName === 'notebook') {
+                body.classList.add('theme-notebook');
+                icon.textContent = '📒';
+                text.textContent = '실험 노트';
+            } else {
+                body.classList.remove('theme-notebook');
+                icon.textContent = '🌌';
+                text.textContent = 'SF 배틀';
+            }
+
+            document.querySelectorAll('[id^="opt-theme-"]').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`opt-theme-${themeName}`);
+            if (target) target.classList.add('active');
+        }
+
+        function toggleTheme() {
+            SoundFX.flip();
+            applyTheme(gameConfig.theme === 'sf' ? 'notebook' : 'sf');
+        }
+
+        function toggleSound() {
+            gameConfig.sound = !gameConfig.sound;
+            document.getElementById('soundIcon').textContent = gameConfig.sound ? '🔊' : '🔇';
+            if (gameConfig.sound) SoundFX.flip();
+        }
+
+        function getGroupPillClass(el) {
+            if (el.category === 'alkali') return 'grp-1';
+            if (el.group === 2) return 'grp-2';
+            if (el.category === 'halogen') return 'grp-17';
+            if (el.category === 'noble') return 'grp-18';
+            if (el.category === 'metal') return 'grp-metal';
+            return 'grp-nonmetal';
+        }
+
+        function getSynergyDescription(el) {
+            if (el.category === 'alkali' || el.category === 'halogen') {
+                return '💥 이온 결합 반응! (전략 모드 시 추가 폭발 +12 데미지)';
+            }
+            if (el.category === 'noble') {
+                return '🛡️ 안정된 전자껍질! (전략 모드 시 방어막 +12 실드 & HP +8 회복)';
+            }
+            if (el.category === 'metal') {
+                return '⚔️ 금속 강타! (전략 모드 시 치명타 추가 +7 데미지)';
+            }
+            return '⚡ 표준 원소 에너지 (기본 공격력 = 원자번호 + 반응성)';
+        }
+
+        /* ==========================================================================
+           5. 실시간 퀵 원소 도감 힌트 바 (대전 화면 상단)
+           ========================================================================== */
+        function toggleQuickDex() {
+            SoundFX.flip();
+            state.dexOpen = !state.dexOpen;
+            const panel = document.getElementById('quickDexPanel');
+            const btn = document.getElementById('quickDexToggleBtn');
+
+            if (state.dexOpen) {
+                panel.classList.remove('hidden');
+                btn.classList.add('active-hint-btn');
+                document.getElementById('dexCountAll').textContent = gameConfig.deck;
+                renderQuickDex();
+            } else {
+                panel.classList.add('hidden');
+                btn.classList.remove('active-hint-btn');
+            }
+        }
+
+        function setDexFilter(filterType) {
+            SoundFX.flip();
+            state.dexFilter = filterType;
+            document.querySelectorAll('.dex-tab').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`dexFilter-${filterType}`).classList.add('active');
+            renderQuickDex();
+        }
+
+        function renderQuickDex() {
+            const query = document.getElementById('dexSearchInput').value.trim().toLowerCase();
+            const grid = document.getElementById('quickDexGrid');
+
+            // 선택된 덱 범위(20종 또는 25종) 기준 필터링
+            let list = ELEMENTS.filter(el => el.tier <= gameConfig.deck);
+
+            if (state.dexFilter === 'synergy') {
+                list = list.filter(el => el.group === 1 || el.group === 17 || el.group === 18);
+            }
+
+            if (query) {
+                list = list.filter(el =>
+                    el.sym.toLowerCase().includes(query) ||
+                    el.name.toLowerCase().includes(query) ||
+                    String(el.num) === query
+                );
+            }
+
+            if (list.length === 0) {
+                grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 14px; font-size: 0.8rem; color: var(--text-muted);">검색 결과가 없습니다. 원소 기호(예: Na)나 한글 이름(예: 나트륨)을 입력해보세요!</div>`;
+                return;
+            }
+
+            grid.innerHTML = list.map(el => {
+                const isSelected = state.selectedDexNum === el.num ? 'selected-chip' : '';
+                return `
+                    <div class="dex-chip ${isSelected}" onclick="selectQuickDexElement(${el.num})">
+                        <div class="dex-chip-top">
+                            <span>No.${el.num}</span>
+                            <span>${el.groupText}</span>
+                        </div>
+                        <div class="dex-chip-sym">${el.sym}</div>
+                        <div class="dex-chip-name">${el.name}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectQuickDexElement(num) {
+            SoundFX.flip();
+            state.selectedDexNum = num;
+            renderQuickDex();
+
+            const el = ELEMENTS.find(item => item.num === num);
+            if (!el) return;
+
+            const baseAtk = el.num + el.react;
+            const detailBar = document.getElementById('quickDexDetailBar');
+            detailBar.innerHTML = `
+                <div>
+                    <strong style="color: var(--accent-cyan); font-size: 0.92rem;">[${el.num}번 ${el.sym} - ${el.name}]</strong>
+                    <span style="margin-left: 6px; font-weight: 700;">기본 공격력 ${baseAtk}</span>
+                    <span style="color: var(--text-muted); margin-left: 6px;">· ${el.desc}</span>
+                </div>
+                <div style="font-weight: 800; color: var(--accent-amber);">${getSynergyDescription(el)}</div>
+            `;
+        }
+
+        /* ==========================================================================
+           6. 배틀 시작 및 20장 보드 생성
+           ========================================================================== */
+        function shuffle(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function startGame() {
+            SoundFX.match();
+            document.getElementById('resultModal').classList.add('hidden');
+            document.getElementById('lobbyView').classList.add('hidden');
+            document.getElementById('battleView').classList.remove('hidden');
+
+            // 1. 설정된 원소 범위(20종 or 25종)에서 10개 원소 무작위 선택
+            const availablePool = ELEMENTS.filter(el => el.tier <= gameConfig.deck);
+            const chosenElements = shuffle(availablePool).slice(0, PAIR_COUNT);
+
+            // 2. [원소 기호 카드] 10장 + [한글 이름+원자번호 카드] 10장 = 총 20장 구성
+            const deck = [];
+            chosenElements.forEach(el => {
+                deck.push({
+                    pairId: el.num,
+                    faceType: 'symbol',
+                    element: el,
+                    matchedBy: null
+                });
+                deck.push({
+                    pairId: el.num,
+                    faceType: 'name',
+                    element: el,
+                    matchedBy: null
+                });
+            });
+
+            // 3. 상태 초기화
+            state = {
+                isPlaying: true,
+                turn: 1,
+                locked: false,
+                cards: shuffle(deck),
+                flipped: [],
+                matchedPairs: 0,
+                roundElements: chosenElements,
+                p1: { hp: INITIAL_HP, shield: 0, combo: 0, pairs: 0 },
+                p2: { hp: INITIAL_HP, shield: 0, combo: 0, pairs: 0 },
+                aiMemory: {},
+                dexOpen: state.dexOpen,
+                dexFilter: 'all',
+                selectedDexNum: null
+            };
+
+            // HUD 이름 및 규칙 표시 설정
+            document.getElementById('p1Label').textContent = '플레이어 1';
+            if (gameConfig.mode === 'pvp') {
+                document.getElementById('p2Label').textContent = '플레이어 2';
+                document.getElementById('p2Icon').textContent = '🧑‍🎓';
+            } else {
+                document.getElementById('p2Label').textContent = gameConfig.mode === 'ai-easy' ? 'AI (쉬움)' : 'AI (보통)';
+                document.getElementById('p2Icon').textContent = '🤖';
+            }
+
+            document.getElementById('currentRuleBadge').textContent =
+                gameConfig.rule === 'strategy' ? '🧬 전략 상성' : '🎯 기본 심플';
+
+            if (state.dexOpen) {
+                document.getElementById('dexCountAll').textContent = gameConfig.deck;
+                renderQuickDex();
+            }
+
+            renderBoard();
+            refreshHud();
+            setBattleMessage('플레이어 1 선공! 원소 기호와 이름 카드 2장을 뒤집어 짝을 맞추세요.');
+            document.getElementById('bottomTipText').textContent =
+                '원소 기호가 헷갈리면 우측 상단 [📖 원소 도감 힌트] 버튼을 눌러 언제든 확인하세요!';
+        }
+
+        function renderBoard() {
+            const grid = document.getElementById('memoryGrid');
+            grid.innerHTML = '';
+
+            state.cards.forEach((card, idx) => {
+                const el = card.element;
+                const pillClass = getGroupPillClass(el);
+                const baseAtk = el.num + el.react;
+
+                const slot = document.createElement('div');
+                slot.className = 'card-slot';
+                slot.id = `mem-card-${idx}`;
+                slot.onclick = () => onCardTap(idx);
+
+                let frontContent = '';
+                if (card.faceType === 'symbol') {
+                    frontContent = `
+                        <div class="card-front-top">
+                            <span class="group-pill ${pillClass}">${el.groupText}</span>
+                            <span>ATK ${baseAtk}</span>
+                        </div>
+                        <div class="card-front-center">
+                            <div class="sym-big">${el.sym}</div>
+                            <div class="card-sub-info">원소 기호</div>
+                        </div>
+                        <div class="card-front-foot">짝: 한글 이름 찾기</div>
+                    `;
+                } else {
+                    frontContent = `
+                        <div class="card-front-top">
+                            <span>No.${el.num}</span>
+                            <span class="group-pill ${pillClass}">${el.groupText}</span>
+                        </div>
+                        <div class="card-front-center">
+                            <div class="name-big">${el.name}</div>
+                            <div class="card-sub-info">반응성 ${el.react}</div>
+                        </div>
+                        <div class="card-front-foot">짝: 원소 기호 찾기</div>
+                    `;
+                }
+
+                slot.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-face card-back">
+                            <div class="card-back-orb">⚛️</div>
+                            <div class="card-back-label">ELEMENT</div>
+                        </div>
+                        <div class="card-face card-front">
+                            ${frontContent}
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(slot);
+            });
+        }
+
+        /* ==========================================================================
+           7. 카드 뒤집기 및 짝 매칭 판정
+           ========================================================================== */
+        function onCardTap(idx) {
+            if (!state.isPlaying || state.locked) return;
+            if (state.turn === 2 && gameConfig.mode !== 'pvp') return;
+            flipCard(idx);
+        }
+
+        function flipCard(idx) {
+            const card = state.cards[idx];
+            if (!card || card.matchedBy !== null) return;
+            if (state.flipped.includes(idx) || state.flipped.length >= 2) return;
+
+            SoundFX.flip();
+            state.flipped.push(idx);
+
+            // AI 기억력 알고리즘에 따라 공개된 카드 위치 기록
+            if (gameConfig.mode !== 'pvp') {
+                const memRate = gameConfig.mode === 'ai-easy' ? 0.30 : 0.70;
+                if (Math.random() <= memRate) {
+                    state.aiMemory[idx] = card.pairId;
+                }
+            }
+
+            const slotEl = document.getElementById(`mem-card-${idx}`);
+            if (slotEl) slotEl.classList.add('flipped');
+
+            if (state.flipped.length === 2) {
+                state.locked = true;
+                setTimeout(checkFlippedPair, 650);
+            }
+        }
+
+        function checkFlippedPair() {
+            const [i1, i2] = state.flipped;
+            const c1 = state.cards[i1];
+            const c2 = state.cards[i2];
+
+            if (c1.pairId === c2.pairId) {
+                // 짝 맞추기 성공!
+                SoundFX.match();
+                c1.matchedBy = state.turn;
+                c2.matchedBy = state.turn;
+                state.matchedPairs++;
+
+                delete state.aiMemory[i1];
+                delete state.aiMemory[i2];
+
+                const ownerClass = state.turn === 1 ? 'matched-p1' : 'matched-p2';
+                document.getElementById(`mem-card-${i1}`).classList.add('matched', ownerClass);
+                document.getElementById(`mem-card-${i2}`).classList.add('matched', ownerClass);
+
+                resolveBattleAction(c1.element);
+                state.flipped = [];
+
+                if (checkBattleEnd()) return;
+
+                // 연속 턴 부여!
+                state.locked = false;
+                if (state.turn === 2 && gameConfig.mode !== 'pvp') {
+                    setTimeout(executeAiTurn, 950);
+                }
+            } else {
+                // 짝 맞추기 실패
+                SoundFX.miss();
+                const curActor = state.turn === 1 ? state.p1 : state.p2;
+                curActor.combo = 0;
+
+                setBattleMessage(`❌ 불일치! [${c1.element.sym} / ${c2.element.name}] — 다음 차례로 넘어갑니다.`);
+
+                setTimeout(() => {
+                    document.getElementById(`mem-card-${i1}`).classList.remove('flipped');
+                    document.getElementById(`mem-card-${i2}`).classList.remove('flipped');
+                    state.flipped = [];
+                    nextTurn();
+                }, 750);
+            }
+        }
+
+        /* ==========================================================================
+           8. 원소 배틀 공격 및 전략 상성 효과 처리
+           ========================================================================== */
+        function resolveBattleAction(el) {
+            const atkKey = state.turn === 1 ? 'p1' : 'p2';
+            const defKey = state.turn === 1 ? 'p2' : 'p1';
+            const attacker = state[atkKey];
+            const defender = state[defKey];
+
+            const actorName = state.turn === 1
+                ? '플레이어 1'
+                : (gameConfig.mode === 'pvp' ? '플레이어 2' : '화학 AI');
+
+            attacker.combo++;
+            attacker.pairs++;
+
+            const comboBonus = attacker.combo > 1 ? (attacker.combo - 1) * 5 : 0;
+            const baseDamage = el.num + el.react;
+
+            let msg = '';
+
+            if (gameConfig.rule === 'strategy' && el.category === 'noble') {
+                // 18족 비활성 기체: 안정된 전자껍질! 방어막(+12 실드) 생성 및 HP +8 회복
+                SoundFX.shield();
+                const shieldAdd = 12 + comboBonus;
+                const healAdd = 8;
+                attacker.shield += shieldAdd;
+                attacker.hp = Math.min(INITIAL_HP, attacker.hp + healAdd);
+
+                spawnFloatText(atkKey, `🛡️+${shieldAdd} / 💚+${healAdd}`, '#38bdf8');
+                msg = `🛡️ 안정된 전자껍질! [${el.sym} ${el.name}] 방어막 +${shieldAdd} & HP +${healAdd} 회복! (연속 턴!)`;
+            } else {
+                let extraDmg = comboBonus;
+                let specialPrefix = '';
+
+                if (gameConfig.rule === 'strategy') {
+                    if (el.category === 'alkali' || el.category === 'halogen') {
+                        extraDmg += 12;
+                        specialPrefix = '💥 이온 결합 반응(+12)! ';
+                    } else if (el.category === 'metal') {
+                        extraDmg += 7;
+                        specialPrefix = '⚔️ 금속 강타(+7)! ';
+                    }
+                }
+
+                const totalDmg = baseDamage + extraDmg;
+                dealDamage(defKey, totalDmg);
+                msg = `${specialPrefix}⚡ ${actorName}의 [${el.sym} ${el.name}] 공격 (-${totalDmg} DMG)! — 연속 턴!`;
+            }
+
+            document.getElementById('bottomTipText').textContent =
+                `[${el.num}번 ${el.sym} - ${el.name}] (${el.groupText}, 반응성 ${el.react}): ${el.desc}`;
+
+            setBattleMessage(msg);
+            refreshHud();
+        }
+
+        function dealDamage(targetKey, rawDmg) {
+            SoundFX.attack();
+            const target = state[targetKey];
+            let remain = rawDmg;
+
+            if (target.shield > 0) {
+                const blocked = Math.min(target.shield, remain);
+                target.shield -= blocked;
+                remain -= blocked;
+            }
+
+            target.hp = Math.max(0, target.hp - remain);
+
+            const body = document.getElementById('appBody');
+            body.classList.remove('shake-fx');
+            void body.offsetWidth;
+            body.classList.add('shake-fx');
+
+            spawnFloatText(targetKey, `-${rawDmg} 💥`, '#f43f5e');
+        }
+
+        function spawnFloatText(targetKey, text, color) {
+            const anchor = document.getElementById(`${targetKey}FloatAnchor`);
+            if (!anchor) return;
+            const div = document.createElement('div');
+            div.className = 'float-pop';
+            div.style.color = color;
+            div.textContent = text;
+            anchor.appendChild(div);
+            setTimeout(() => div.remove(), 1300);
+        }
+
+        function nextTurn() {
+            state.turn = state.turn === 1 ? 2 : 1;
+            refreshHud();
+
+            if (state.turn === 2 && gameConfig.mode !== 'pvp') {
+                state.locked = true;
+                setBattleMessage('🤖 AI가 원소 카드 위치를 분석하는 중...');
+                setTimeout(executeAiTurn, 850);
+            } else {
+                state.locked = false;
+                const label = state.turn === 1 ? '플레이어 1' : '플레이어 2';
+                setBattleMessage(`${label}의 차례입니다! 카드 2장을 선택하세요.`);
+            }
+        }
+
+        /* ==========================================================================
+           9. AI 사고 및 짝 맞추기 알고리즘 (쉬움 30% / 보통 70%)
+           ========================================================================== */
+        function executeAiTurn() {
+            if (!state.isPlaying || state.turn !== 2 || gameConfig.mode === 'pvp') return;
+
+            const available = state.cards
+                .map((c, idx) => (c.matchedBy === null ? idx : -1))
+                .filter(idx => idx !== -1);
+
+            if (available.length < 2) return;
+
+            let pick1 = null;
+            let pick2 = null;
+
+            // AI 기억 속에서 같은 pairId를 가진 쌍 탐색
+            const memLookup = {};
+            for (const [idxStr, pairId] of Object.entries(state.aiMemory)) {
+                const idx = Number(idxStr);
+                if (state.cards[idx].matchedBy !== null) continue;
+                if (memLookup[pairId] !== undefined && memLookup[pairId] !== idx) {
+                    pick1 = memLookup[pairId];
+                    pick2 = idx;
+                    break;
+                }
+                memLookup[pairId] = idx;
+            }
+
+            if (pick1 === null) {
+                pick1 = available[Math.floor(Math.random() * available.length)];
+            }
+
+            flipCard(pick1);
+
+            setTimeout(() => {
+                if (!state.isPlaying) return;
+
+                if (pick2 === null) {
+                    const neededId = state.cards[pick1].pairId;
+                    for (const [idxStr, pairId] of Object.entries(state.aiMemory)) {
+                        const idx = Number(idxStr);
+                        if (idx !== pick1 && pairId === neededId && state.cards[idx].matchedBy === null) {
+                            pick2 = idx;
+                            break;
+                        }
+                    }
+                }
+
+                if (pick2 === null) {
+                    const others = available.filter(idx => idx !== pick1);
+                    pick2 = others[Math.floor(Math.random() * others.length)];
+                }
+
+                flipCard(pick2);
+            }, 650);
+        }
+
+        /* ==========================================================================
+           10. HUD 갱신 및 게임 종료 판정
+           ========================================================================== */
+        function refreshHud() {
+            document.getElementById('p1HpText').textContent = state.p1.hp;
+            document.getElementById('p2HpText').textContent = state.p2.hp;
+            document.getElementById('p1HpBar').style.width = `${(state.p1.hp / INITIAL_HP) * 100}%`;
+            document.getElementById('p2HpBar').style.width = `${(state.p2.hp / INITIAL_HP) * 100}%`;
+
+            const p1Shield = document.getElementById('p1ShieldTag');
+            if (state.p1.shield > 0) {
+                p1Shield.classList.remove('hidden');
+                document.getElementById('p1ShieldVal').textContent = state.p1.shield;
+            } else {
+                p1Shield.classList.add('hidden');
+            }
+
+            const p2Shield = document.getElementById('p2ShieldTag');
+            if (state.p2.shield > 0) {
+                p2Shield.classList.remove('hidden');
+                document.getElementById('p2ShieldVal').textContent = state.p2.shield;
+            } else {
+                p2Shield.classList.add('hidden');
+            }
+
+            document.getElementById('remainPairsText').textContent = PAIR_COUNT - state.matchedPairs;
+
+            const p1Card = document.getElementById('p1Card');
+            const p2Card = document.getElementById('p2Card');
+            const turnBadge = document.getElementById('turnBadge');
+
+            if (state.turn === 1) {
+                p1Card.classList.add('active-p1');
+                p2Card.classList.remove('active-p2');
+                turnBadge.textContent = '🧑‍🔬 P1 턴';
+                turnBadge.className = 'turn-badge turn-p1';
+            } else {
+                p2Card.classList.add('active-p2');
+                p1Card.classList.remove('active-p1');
+                turnBadge.textContent = gameConfig.mode === 'pvp' ? '🧑‍🎓 P2 턴' : '🤖 AI 턴';
+                turnBadge.className = 'turn-badge turn-p2';
+            }
+
+            const curCombo = state.turn === 1 ? state.p1.combo : state.p2.combo;
+            const comboBadge = document.getElementById('comboBadge');
+            if (curCombo >= 2) {
+                comboBadge.classList.remove('hidden');
+                comboBadge.textContent = `🔥 ${curCombo} COMBO!`;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+        }
+
+        function setBattleMessage(text) {
+            document.getElementById('battleMsgText').textContent = text;
+        }
+
+        function checkBattleEnd() {
+            const p1Out = state.p1.hp <= 0;
+            const p2Out = state.p2.hp <= 0;
+            const boardDone = state.matchedPairs >= PAIR_COUNT;
+
+            if (!p1Out && !p2Out && !boardDone) return false;
+
+            state.isPlaying = false;
+            state.locked = true;
+            SoundFX.win();
+
+            setTimeout(() => renderResultModal(p1Out, p2Out), 680);
+            return true;
+        }
+
+        function renderResultModal(p1Out, p2Out) {
+            const p2Name = gameConfig.mode === 'pvp'
+                ? '플레이어 2'
+                : (gameConfig.mode === 'ai-easy' ? 'AI (쉬움)' : 'AI (보통)');
+
+            let icon = '🏆';
+            let title = '';
+            let sub = '';
+
+            if (p2Out) {
+                title = '🎉 플레이어 1 승리!';
+                sub = `${p2Name}의 HP를 모두 0으로 만들어 K.O. 시켰습니다!`;
+            } else if (p1Out) {
+                title = `🎉 ${p2Name} 승리!`;
+                sub = '플레이어 1의 HP가 모두 소진되었습니다!';
+                icon = gameConfig.mode === 'pvp' ? '🏆' : '🤖';
+            } else if (state.p1.hp > state.p2.hp) {
+                title = '🎉 플레이어 1 판정승!';
+                sub = `모든 카드를 맞췄으며 남은 HP(${state.p1.hp} vs ${state.p2.hp})가 더 높습니다!`;
+            } else if (state.p2.hp > state.p1.hp) {
+                title = `🎉 ${p2Name} 판정승!`;
+                sub = `모든 카드를 맞췄으며 남은 HP(${state.p2.hp} vs ${state.p1.hp})가 더 높습니다!`;
+                icon = gameConfig.mode === 'pvp' ? '🏆' : '🤖';
+            } else {
+                title = '🤝 극적인 무승부!';
+                sub = '양쪽 모두 동일한 HP를 남겼습니다!';
+                icon = '⚖️';
+            }
+
+            document.getElementById('resIcon').textContent = icon;
+            document.getElementById('resTitle').textContent = title;
+            document.getElementById('resSubtitle').textContent = sub;
+            document.getElementById('resP1Name').textContent = '플레이어 1';
+            document.getElementById('resP2Name').textContent = p2Name;
+            document.getElementById('resP1Hp').textContent = `HP ${state.p1.hp}`;
+            document.getElementById('resP2Hp').textContent = `HP ${state.p2.hp}`;
+            document.getElementById('resP1Pairs').textContent = state.p1.pairs;
+            document.getElementById('resP2Pairs').textContent = state.p2.pairs;
+
+            const reviewGrid = document.getElementById('reviewGrid');
+            reviewGrid.innerHTML = [...state.roundElements]
+                .sort((a, b) => a.num - b.num)
+                .map(el => `
+                    <div class="review-item">
+                        <div style="font-size: 0.65rem; color: var(--text-muted);">No.${el.num} · ${el.groupText}</div>
+                        <div style="font-size: 1.25rem; font-weight: 900; color: var(--accent-cyan); margin: 2px 0;">${el.sym}</div>
+                        <div style="font-size: 0.8rem; font-weight: 800;">${el.name}</div>
+                    </div>
+                `).join('');
+
+            document.getElementById('resultModal').classList.remove('hidden');
+        }
+
+        function returnToLobby() {
+            SoundFX.flip();
+            state.isPlaying = false;
+            document.getElementById('resultModal').classList.add('hidden');
+            document.getElementById('battleView').classList.add('hidden');
+            document.getElementById('lobbyView').classList.remove('hidden');
+        }
+
+        /* ==========================================================================
+           11. 전체 원소 도감 모달 (25종)
+           ========================================================================== */
+        function openFullDexModal() {
+            SoundFX.flip();
+            const grid = document.getElementById('fullDexGrid');
+            grid.innerHTML = ELEMENTS.map(el => {
+                const pillClass = getGroupPillClass(el);
+                const atk = el.num + el.react;
+                return `
+                    <div class="full-dex-item">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span style="font-size: 0.7rem; font-weight: 800; color: var(--text-muted);">No.${el.num}</span>
+                                <span class="group-pill ${pillClass}">${el.groupText}</span>
+                            </div>
+                            <div style="text-align: center; margin: 6px 0;">
+                                <div style="font-size: 1.65rem; font-weight: 900; color: var(--accent-cyan); line-height: 1.1;">${el.sym}</div>
+                                <div style="font-size: 0.92rem; font-weight: 900; margin-top: 2px;">${el.name}</div>
+                            </div>
+                        </div>
+                        <div style="border-top: 1px solid var(--border-subtle); padding-top: 5px;">
+                            <div style="font-size: 0.68rem; font-weight: 800; color: var(--accent-amber); margin-bottom: 2px;">기본 ATK ${atk} (번호+반응성)</div>
+                            <div style="font-size: 0.7rem; color: var(--text-muted); line-height: 1.35;">${el.desc}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('fullDexModal').classList.remove('hidden');
+        }
+
+        function closeFullDexModal() {
+            SoundFX.flip();
+            document.getElementById('fullDexModal').classList.add('hidden');
+        }
+
+        function closeModalOnBackdrop(event, modalId) {
+            if (event.target.id === modalId) {
+                document.getElementById(modalId).classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

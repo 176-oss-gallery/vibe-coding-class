@@ -1,0 +1,2004 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>별과 별 - 항성 진화 디펜스</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #121833 0%, #070a17 70%, #03040a 100%);
+      color: #f1f5f9;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+    }
+
+    #game-container {
+      width: 100%;
+      max-width: 840px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #334155;
+      border-radius: 14px;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.25);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 시작 화면 */
+    #start-screen {
+      padding: 36px 24px;
+      text-align: center;
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+    }
+
+    #start-screen h1 {
+      font-size: 2.3rem;
+      color: #fde047;
+      text-shadow: 0 0 15px rgba(253, 224, 71, 0.6);
+      margin-bottom: 8px;
+    }
+
+    #start-screen .subtitle {
+      font-size: 1rem;
+      color: #94a3b8;
+      margin-bottom: 22px;
+    }
+
+    .science-guide-box {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 16px;
+      margin: 0 auto 22px auto;
+      max-width: 680px;
+      text-align: left;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+
+    .science-guide-box h3 {
+      color: #38bdf8;
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    .difficulty-select {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .diff-btn {
+      padding: 10px 22px;
+      border-radius: 8px;
+      border: 2px solid #475569;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .diff-btn.active {
+      border-color: #38bdf8;
+      background: #0284c7;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+    }
+
+    #btn-start-game {
+      padding: 14px 38px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #0f172a;
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.45);
+      transition: transform 0.15s;
+    }
+
+    #btn-start-game:hover {
+      transform: scale(1.04);
+    }
+
+    /* 메인 게임 화면 */
+    #main-game {
+      display: none;
+      flex-direction: column;
+    }
+
+    /* 상단 HUD */
+    #top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: #0b1120;
+      border-bottom: 1px solid #334155;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+      font-weight: bold;
+    }
+
+    .badge {
+      background: #1e293b;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+
+    .hp-text { color: #f87171; }
+    .wave-text { color: #38bdf8; }
+    .res-text { color: #fde047; }
+    .diff-badge { color: #c084fc; }
+
+    #boss-alert-bar {
+      display: none;
+      background: linear-gradient(90deg, #7f1d1d, #991b1b, #7f1d1d);
+      color: #fecaca;
+      text-align: center;
+      padding: 5px 10px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      border-bottom: 1px solid #ef4444;
+    }
+
+    /* 중앙 트랙 및 5x3 보드 영역 */
+    #battle-area {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      background: radial-gradient(circle at 50% 50%, #111936 0%, #060914 100%);
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 5x3 격자 보드 (중앙 트랙 안쪽에 배치) */
+    #board-wrapper {
+      position: absolute;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 540px;
+      height: 212px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      z-index: 3;
+    }
+
+    .grid-cell {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(71, 85, 105, 0.6);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .grid-cell:hover {
+      background: rgba(51, 65, 85, 0.8);
+    }
+
+    .grid-cell.selected {
+      border: 2px solid #fde047;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.6);
+      background: rgba(253, 224, 71, 0.12);
+    }
+
+    .grid-cell.merge-candidate {
+      border: 2px solid #4ade80;
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+    }
+
+    .grid-cell.debuff-ice {
+      box-shadow: inset 0 0 12px #38bdf8;
+      border-color: #38bdf8;
+    }
+
+    .grid-cell.debuff-blind {
+      box-shadow: inset 0 0 12px #a855f7;
+      border-color: #a855f7;
+    }
+
+    .star-orb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      font-size: 0.82rem;
+      color: #0f172a;
+      position: relative;
+      transition: transform 0.15s;
+    }
+
+    .star-grade-badge {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+
+    .star-lv-badge {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 0.66rem;
+      color: #fde047;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 0 3px;
+      border-radius: 3px;
+    }
+
+    .star-buff-icons {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      font-size: 0.68rem;
+      display: flex;
+      gap: 1px;
+    }
+
+    /* 하단 컨트롤 & 정보 패널 */
+    #bottom-panel {
+      background: #0b1120;
+      border-top: 1px solid #334155;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .action-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #btn-summon {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+      transition: transform 0.1s;
+    }
+
+    #btn-summon:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    #btn-summon:disabled {
+      background: #334155;
+      color: #64748b;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .helper-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .small-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .small-btn:hover {
+      background: #334155;
+    }
+
+    /* 5종 별 개별 강화 바 */
+    #star-upgrade-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .upg-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .upg-card:hover {
+      border-color: #38bdf8;
+      background: #263449;
+    }
+
+    .upg-title {
+      font-size: 0.78rem;
+      font-weight: bold;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .upg-sub {
+      font-size: 0.7rem;
+      color: #94a3b8;
+    }
+
+    .upg-cost {
+      font-size: 0.75rem;
+      color: #fde047;
+      font-weight: bold;
+      margin-top: 2px;
+    }
+
+    /* 선택된 별 상세 정보 & 항성 분광형 과학 안내창 */
+    #info-split {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
+    }
+
+    .info-box {
+      background: #131c31;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      min-height: 92px;
+    }
+
+    .info-box h4 {
+      color: #38bdf8;
+      margin-bottom: 4px;
+      font-size: 0.86rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px 8px;
+      margin-top: 4px;
+    }
+
+    .tag-buff {
+      display: inline-block;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid #22c55e;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.72rem;
+      margin-right: 4px;
+      margin-top: 3px;
+    }
+
+    .tag-debuff {
+      display: inline-block;
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid #ef4444;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.72rem;
+      margin-right: 4px;
+      margin-top: 3px;
+    }
+
+    /* 모달 (10웨이브 증강 선택 & 게임 종료) */
+    .modal-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.84);
+      z-index: 20;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 22px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+    }
+
+    .modal-card h2 {
+      color: #fde047;
+      margin-bottom: 8px;
+    }
+
+    .augment-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .aug-btn {
+      background: #0f172a;
+      border: 2px solid #475569;
+      border-radius: 10px;
+      padding: 14px;
+      color: #f8fafc;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+
+    .aug-btn:hover {
+      border-color: #fde047;
+      background: #172554;
+      transform: translateY(-2px);
+    }
+
+    .aug-btn h3 {
+      color: #38bdf8;
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+
+    .aug-btn p {
+      font-size: 0.83rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 시작 화면 -->
+    <div id="start-screen">
+      <h1>✨ 별과 별 : 항성 진화 디펜스 ✨</h1>
+      <p class="subtitle">별의 표면 온도와 분광형(O·B·A·F·G·K·M) 원리로 소행성 떼를 막아내세요!</p>
+
+      <div class="science-guide-box">
+        <h3>🔭 핵심 우주 과학 원리</h3>
+        <p>• <strong>별의 색깔과 표면 온도:</strong> 별은 표면 온도가 낮을수록 <strong>붉은색(M형, 약 3,000K)</strong>을 띠고, 온도가 높아질수록 <strong>주황색(K형) → 황색(G형, 태양 약 5,800K) → 백색(A형) → 청백색(O·B형, 30,000K 이상)</strong>으로 변합니다.</p>
+        <p>• <strong>항성 진화와 합성(머지):</strong> 같은 등급·같은 종류의 별 2개를 합치면(드래그 또는 클릭) 에너지가 응축되어 상위 등급(성수)의 무작위 별로 진화하며 강력한 특수 능력이 개방됩니다.</p>
+        <p>• <strong>100웨이브 방어전:</strong> 10웨이브마다 중간 보스 처치 후 우주 버프 증강을 선택하며, 50웨이브 중간 보스와 100웨이브 최종 보스의 방해 공작을 이겨내야 합니다.</p>
+      </div>
+
+      <div class="difficulty-select">
+        <button class="diff-btn active" data-diff="normal" onclick="selectDifficulty('normal')">노말 (표준 우주 환경)</button>
+        <button class="diff-btn" data-diff="hard" onclick="selectDifficulty('hard')">어려움 (소행성 체력 1.5배)</button>
+      </div>
+
+      <button id="btn-start-game" onclick="startGame()">🚀 관측 기지 방어 시작</button>
+    </div>
+
+    <!-- 메인 게임 화면 -->
+    <div id="main-game">
+      <!-- 상단 HUD -->
+      <div id="top-hud">
+        <div class="hud-group">
+          <span class="badge hp-text">🛡️ 기지 내구도: <span id="hud-hp">20</span>/20</span>
+          <span class="badge wave-text">🌊 웨이브: <span id="hud-wave">1</span> / 100</span>
+          <span class="badge diff-badge" id="hud-diff">노말</span>
+        </div>
+        <div class="hud-group">
+          <span class="badge res-text">⚡ 성간 에너지: <span id="hud-energy">120</span></span>
+          <button class="small-btn" id="btn-sound" onclick="toggleSound()">🔊 효과음: 켜짐</button>
+          <button class="small-btn" id="btn-speed" onclick="toggleSpeed()">⏩ 배속: 1x</button>
+        </div>
+      </div>
+
+      <!-- 보스 특수 방해 경고바 -->
+      <div id="boss-alert-bar">⚠️ 보스 출현 경고!</div>
+
+      <!-- 중앙 트랙 & 5x3 보드 -->
+      <div id="battle-area">
+        <canvas id="game-canvas" width="840" height="360"></canvas>
+        <div id="board-wrapper"></div>
+      </div>
+
+      <!-- 하단 조작 & 과학 정보 패널 -->
+      <div id="bottom-panel">
+        <div class="action-row">
+          <button id="btn-summon" onclick="summonStar()">✨ 별 소환 (RNG) - <span id="summon-cost">20</span> ⚡</button>
+          <div style="font-size: 0.8rem; color: #94a3b8;">
+            💡 <strong>조작법:</strong> 별 클릭 시 스탯 확인 / 같은 종류·성수 별 2개를 <strong>드래그하거나 연속 클릭</strong>해 합성 (위치 이동은 합성으로만 가능)
+          </div>
+        </div>
+
+        <!-- 5종 별 개별 강화 -->
+        <div id="star-upgrade-bar"></div>
+
+        <!-- 선택된 별 상세 정보 & 분광형 과학 설명 -->
+        <div id="info-split">
+          <div class="info-box" id="selected-star-panel">
+            <h4><span>🌟 선택된 별 상세 스탯</span><span id="sel-star-rank">-</span></h4>
+            <p style="color:#94a3b8; margin-top:6px;">격자 보드의 별을 클릭하면 표면 온도, 공격력, 연사 속도, 적용 중인 버프·디버프가 표시됩니다.</p>
+          </div>
+          <div class="info-box" id="science-info-panel">
+            <h4><span>🔭 항성 분광형 & 고유 특성 안내</span><span>HR도 원리</span></h4>
+            <p id="science-desc-text" style="color:#cbd5e1;">
+              모든 별은 <strong>20% 동일 확률</strong>로 소환됩니다. 각 원소·분광형 별은 고유한 천체물리학적 특성을 지니며, 강화 단계(Lv)가 오를수록 공격 이펙트가 화려하고 강력해집니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10웨이브 보스 증강 선택 모달 -->
+    <div class="modal-overlay" id="augment-modal">
+      <div class="modal-card">
+        <h2>🌌 성간 관측 보너스 증강 선택</h2>
+        <p style="color:#cbd5e1; font-size:0.9rem;">중간 보스를 격퇴했습니다! 기지에 적용할 우주 과학 증강 1가지를 선택하세요.</p>
+        <div class="augment-options" id="augment-options"></div>
+      </div>
+    </div>
+
+    <!-- 게임 종료 모달 -->
+    <div class="modal-overlay" id="gameover-modal">
+      <div class="modal-card">
+        <h2 id="end-title">방어 종료</h2>
+        <p id="end-desc" style="color:#cbd5e1; margin: 12px 0 18px 0; line-height:1.5;"></p>
+        <button id="btn-start-game" onclick="resetToTitle()">처음 화면으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       1. 과학 데이터 정의 (별의 분광형, 표면 온도, 고유 특수 능력)
+       ========================================================= */
+    const STAR_TYPES = [
+      {
+        id: 'red',
+        name: '적색 왜성 (M형)',
+        element: '수소 핵융합 (p-p 연쇄)',
+        spectral: 'M형 주계열성',
+        tempBase: 3200,
+        color: '#ef4444',
+        glow: 'rgba(239, 68, 68, 0.85)',
+        baseDmg: 14,
+        baseRate: 0.42, // 초당 발사 간격 (빠른 연사)
+        range: 240,
+        roleDesc: '표면 온도 약 3,200K. 질량이 작아 연료를 천천히 태우며 매우 빠른 연사로 근접 소행성을 집중 타격합니다.',
+        specialName: '플레어 연쇄 사격',
+        specialDesc: '성수(★)가 높을수록 일정 확률로 연속 플레어 탄환을 2~3발 동시 발사합니다.'
+      },
+      {
+        id: 'orange',
+        name: '주황색 왜성 (K형)',
+        element: '중수소·헬륨 안정 연소',
+        spectral: 'K형 주계열성',
+        tempBase: 4600,
+        color: '#f97316',
+        glow: 'rgba(249, 115, 22, 0.85)',
+        baseDmg: 22,
+        baseRate: 0.72,
+        range: 260,
+        roleDesc: '표면 온도 약 4,600K. 태양보다 수명이 길고 안정적인 복사 에너지를 방출해 소행성의 궤도를 늦춥니다.',
+        specialName: '중력 복사 감속',
+        specialDesc: '피격된 소행성의 이동 속도를 감소시키며, 성수(★)가 높을수록 감속률과 지속시간이 증가합니다.'
+      },
+      {
+        id: 'yellow',
+        name: '황색 주계열성 (G형)',
+        element: '헬륨·탄소 순환 전조',
+        spectral: 'G형 (태양형 항성)',
+        tempBase: 5800,
+        color: '#eab308',
+        glow: 'rgba(234, 179, 8, 0.85)',
+        baseDmg: 26,
+        baseRate: 0.80,
+        range: 270,
+        roleDesc: '표면 온도 약 5,800K. 태양과 같은 분광형으로, 강한 광도와 복사압을 통해 주변 별들의 에너지를 증폭시킵니다.',
+        specialName: '태양풍 공명 증폭 (버프)',
+        specialDesc: '상하좌우 인접한 다른 별들의 공격력과 공격 속도를 증폭시킵니다. (성수·강화 비례 증가)'
+      },
+      {
+        id: 'white',
+        name: '백색 거성 (A형)',
+        element: 'CNO 순환 반응',
+        spectral: 'A형 청백/백색성',
+        tempBase: 9200,
+        color: '#f8fafc',
+        glow: 'rgba(248, 250, 252, 0.9)',
+        baseDmg: 34,
+        baseRate: 0.95,
+        range: 300,
+        roleDesc: '표면 온도 약 9,200K. 수소 흡수선이 매우 강하며 고에너지 자외선 펄스로 다수의 소행성을 관통합니다.',
+        specialName: '자외선 전자기 연쇄',
+        specialDesc: '명중한 소행성 주변 최대 2~4기의 적에게 고온 플라스마 전격을 연쇄 전이시킵니다.'
+      },
+      {
+        id: 'blue',
+        name: '청백색 초거성 (O·B형)',
+        element: '중원소(산소·규소) 핵융합',
+        spectral: 'O·B형 초거성',
+        tempBase: 32000,
+        color: '#38bdf8',
+        glow: 'rgba(56, 189, 248, 0.95)',
+        baseDmg: 58,
+        baseRate: 1.35,
+        range: 330,
+        roleDesc: '표면 온도 30,000K 이상. 우주에서 가장 뜨겁고 밝은 거대 항성으로, 강력한 항성풍과 초고온 광역 폭발을 일으킵니다.',
+        specialName: '초신성 전조 광역 폭발',
+        specialDesc: '타격 지점 반경 내 모든 소행성에게 막대한 광역 복사 피해를 입힙니다.'
+      }
+    ];
+
+    /* 10웨이브마다 등장하는 보스 & 방해 능력 정의 */
+    const BOSS_PROFILES = {
+      10: {
+        name: '중간보스: 빙결 혜성 핵 (장주기 혜성)',
+        color: '#7dd3fc',
+        radius: 22,
+        abilityName: '극저온 성간 냉각',
+        abilityDesc: '무작위 별 2개를 5초간 얼려 공격 속도를 55% 감소시킵니다.',
+        abilityType: 'freeze'
+      },
+      20: {
+        name: '중간보스: 암흑 성운 응집체',
+        color: '#a855f7',
+        radius: 24,
+        abilityName: '성간 소광 (빛 차단)',
+        abilityDesc: '무작위 별 3개의 빛을 가려 5초간 공격력을 45% 약화시킵니다.',
+        abilityType: 'blind'
+      },
+      30: {
+        name: '중간보스: 자전 자기권 펄서 잔해',
+        color: '#f43f5e',
+        radius: 25,
+        abilityName: '강력 자기장 교란',
+        abilityDesc: '무작위 별 2개를 냉각시키고, 자신의 이동 속도를 일시 가속합니다.',
+        abilityType: 'emp_dash'
+      },
+      40: {
+        name: '중간보스: 철-니켈 초거대 소행성',
+        color: '#94a3b8',
+        radius: 26,
+        abilityName: '고밀도 금속 장갑 & 성간 소광',
+        abilityDesc: '받는 피해를 일시 경감하고 주변 별 3개의 시야를 차단합니다.',
+        abilityType: 'armor_blind'
+      },
+      50: {
+        name: '★ 50웨이브 대보스: 적색 초거성 잔해 (초신성 전조)',
+        color: '#fb7185',
+        radius: 30,
+        abilityName: '항성풍 충격파 (다중 방해)',
+        abilityDesc: '별 3기 빙결 + 별 2기 성간 소광을 동시에 일으키며 고속 돌진합니다!',
+        abilityType: 'supernova_wave'
+      },
+      60: {
+        name: '중간보스: 이중 소행성 중력계',
+        color: '#34d399',
+        radius: 26,
+        abilityName: '중력 섭동 & 소형 파편 방출',
+        abilityDesc: '이동 중 소형 소행성 2기를 추가 생성하고 별 2기를 냉각합니다.',
+        abilityType: 'spawn_freeze'
+      },
+      70: {
+        name: '중간보스: 카이퍼 벨트 거대 얼음 행성체',
+        color: '#38bdf8',
+        radius: 27,
+        abilityName: '절대영도 냉각 파동',
+        abilityDesc: '무작위 별 4기를 5.5초간 빙결시켜 연사력을 크게 떨어뜨립니다.',
+        abilityType: 'mass_freeze'
+      },
+      80: {
+        name: '중간보스: 고에너지 감마선 폭발 잔류핵',
+        color: '#c084fc',
+        radius: 28,
+        abilityName: '감마선 폭풍 & 에너지 흡수',
+        abilityDesc: '별 4기에 성간 소광을 걸고 성간 에너지 15를 흡수합니다.',
+        abilityType: 'drain_blind'
+      },
+      90: {
+        name: '중간보스: 중성자별 고밀도 파편',
+        color: '#facc15',
+        radius: 29,
+        abilityName: '초고중력 왜곡 & 고속 돌파',
+        abilityDesc: '방어막을 전개하며 별 3기 빙결 + 3기 소광을 동시 발동합니다.',
+        abilityType: 'neutron_distort'
+      },
+      100: {
+        name: '👑 100웨이브 최종보스: 초대질량 블랙홀 특이점',
+        color: '#e879f9',
+        radius: 34,
+        abilityName: '사건의 지평선 (강착원반 폭풍)',
+        abilityDesc: '주기적으로 별 4기 빙결 + 별 4기 성간 소광 + 고속 돌파 + 파편 소환을 모두 사용합니다!',
+        abilityType: 'blackhole_all'
+      }
+    };
+
+    /* 10웨이브 보스 증강 풀 */
+    const AUGMENT_POOL = [
+      {
+        id: 'fusion_boost',
+        title: '🔥 핵융합 반응 효율 증가',
+        desc: '모든 별의 기본 공격력이 영구적으로 +22% 증가합니다.',
+        apply: () => { state.augments.dmgMult += 0.22; }
+      },
+      {
+        id: 'solar_wind',
+        title: '⚡ 복사압 연사 가속',
+        desc: '모든 별의 공격 속도가 영구적으로 +18% 빨라집니다.',
+        apply: () => { state.augments.speedMult += 0.18; }
+      },
+      {
+        id: 'resonant_core',
+        title: '🌟 황색 주계열성 공명 강화',
+        desc: '황색 주계열성(G형)의 인접 별 버프 증폭 효율이 +50% 추가 상승합니다.',
+        apply: () => { state.augments.yellowBuffBonus += 0.50; }
+      },
+      {
+        id: 'energy_harvest',
+        title: '💎 성간 물질 채집기',
+        desc: '소행성 처치 시 획득하는 성간 에너지가 +30% 증가하고 즉시 +60 에너지를 얻습니다.',
+        apply: () => { state.augments.energyBonus += 0.30; state.energy += 60; }
+      },
+      {
+        id: 'shield_repair',
+        title: '🛡️ 관측 기지 자기장 수복',
+        desc: '기지 내구도를 즉시 +6 회복하고 최대 내구도가 +4 증가합니다.',
+        apply: () => { state.maxHp += 4; state.hp = Math.min(state.maxHp, state.hp + 6); }
+      },
+      {
+        id: 'quantum_tunnel',
+        title: '🌀 양자 터널링 진화',
+        desc: '별 소환 비용 증가폭이 줄어들고, 즉시 모든 별 강화 레벨이 +1 상승합니다.',
+        apply: () => {
+          state.summonCost = Math.max(20, state.summonCost - 15);
+          Object.keys(state.starLevels).forEach(k => state.starLevels[k]++);
+        }
+      }
+    ];
+
+    /* =========================================================
+       2. 게임 상태 변수
+       ========================================================= */
+    const ROWS = 3;
+    const COLS = 5;
+    let selectedDifficulty = 'normal';
+
+    const state = {
+      running: false,
+      paused: false,
+      difficulty: 'normal',
+      hp: 20,
+      maxHp: 20,
+      wave: 1,
+      maxWave: 100,
+      energy: 120,
+      summonCost: 20,
+      speedMult: 1,
+      soundOn: true,
+      grid: Array(ROWS * COLS).fill(null), // { typeId, grade, cooldown, freezeTimer, blindTimer }
+      starLevels: { red: 1, orange: 1, yellow: 1, white: 1, blue: 1 },
+      selectedCellIdx: null,
+      dragSourceIdx: null,
+      enemies: [],
+      projectiles: [],
+      effects: [],
+      waveState: {
+        spawning: false,
+        toSpawn: 0,
+        spawnTimer: 0,
+        betweenTimer: 2.0,
+        isBossWave: false
+      },
+      augments: {
+        dmgMult: 1.0,
+        speedMult: 1.0,
+        yellowBuffBonus: 0,
+        energyBonus: 0
+      }
+    };
+
+    /* =========================================================
+       3. Web Audio API 합성 효과음 (외부 파일 없음, 사용자 클릭 후 작동)
+       ========================================================= */
+    let audioCtx = null;
+    function playTone(freq, type = 'sine', duration = 0.12, vol = 0.08) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    /* =========================================================
+       4. 트랙 경로 좌표 계산 (중앙 5x3 보드를 감싸는 사각 궤도)
+       ========================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // 트랙 웨이포인트 (좌측 상단 진입 -> 상단 우측 -> 하단 우측 -> 하단 좌측 기지)
+    const TRACK_POINTS = [
+      { x: 45, y: 40 },
+      { x: 795, y: 40 },
+      { x: 795, y: 320 },
+      { x: 45, y: 320 }
+    ];
+
+    function getCellCenter(idx) {
+      const r = Math.floor(idx / COLS);
+      const c = idx % COLS;
+      // board-wrapper: left 50% (420) - 270 = 150, top 74, width 540, height 212
+      const boardLeft = 150 + 8;
+      const boardTop = 74 + 8;
+      const cellW = (540 - 16 - 24) / 5;
+      const cellH = (212 - 16 - 12) / 3;
+      return {
+        x: boardLeft + c * (cellW + 6) + cellW / 2,
+        y: boardTop + r * (cellH + 6) + cellH / 2
+      };
+    }
+
+    /* =========================================================
+       5. 시작 화면 & UI 초기화
+       ========================================================= */
+    function selectDifficulty(diff) {
+      selectedDifficulty = diff;
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.diff === diff);
+      });
+    }
+
+    function startGame() {
+      playTone(520, 'triangle', 0.2, 0.12);
+      state.difficulty = selectedDifficulty;
+      state.running = true;
+      state.paused = false;
+      state.hp = 20;
+      state.maxHp = 20;
+      state.wave = 1;
+      state.energy = 120;
+      state.summonCost = 20;
+      state.speedMult = 1;
+      state.grid = Array(ROWS * COLS).fill(null);
+      state.starLevels = { red: 1, orange: 1, yellow: 1, white: 1, blue: 1 };
+      state.selectedCellIdx = null;
+      state.enemies = [];
+      state.projectiles = [];
+      state.effects = [];
+      state.augments = { dmgMult: 1.0, speedMult: 1.0, yellowBuffBonus: 0, energyBonus: 0 };
+
+      document.getElementById('hud-diff').textContent =
+        state.difficulty === 'hard' ? '어려움 (체력 1.5x)' : '노말';
+      document.getElementById('btn-speed').textContent = '⏩ 배속: 1x';
+      document.getElementById('start-screen').style.display = 'none';
+      document.getElementById('gameover-modal').style.display = 'none';
+      document.getElementById('main-game').style.display = 'flex';
+
+      buildBoardDOM();
+      renderUpgradeBar();
+      startWave(1);
+      updateHUD();
+
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function resetToTitle() {
+      state.running = false;
+      document.getElementById('gameover-modal').style.display = 'none';
+      document.getElementById('main-game').style.display = 'none';
+      document.getElementById('start-screen').style.display = 'block';
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      document.getElementById('btn-sound').textContent = state.soundOn ? '🔊 효과음: 켜짐' : '🔇 효과음: 꺼짐';
+      if (state.soundOn) playTone(600, 'sine', 0.1, 0.08);
+    }
+
+    function toggleSpeed() {
+      state.speedMult = state.speedMult === 1 ? 2 : 1;
+      document.getElementById('btn-speed').textContent = `⏩ 배속: ${state.speedMult}x`;
+      playTone(480, 'sine', 0.08, 0.08);
+    }
+
+    /* =========================================================
+       6. 5x3 보드 생성, 소환(RNG), 합성(드래그/클릭)
+       ========================================================= */
+    function buildBoardDOM() {
+      const wrapper = document.getElementById('board-wrapper');
+      wrapper.innerHTML = '';
+      for (let i = 0; i < ROWS * COLS; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'grid-cell';
+        cell.dataset.idx = i;
+
+        // 클릭 선택 및 합성
+        cell.addEventListener('click', () => handleCellClick(i));
+
+        // 드래그 앤 드롭 합성
+        cell.setAttribute('draggable', 'true');
+        cell.addEventListener('dragstart', (e) => {
+          if (!state.grid[i]) {
+            e.preventDefault();
+            return;
+          }
+          state.dragSourceIdx = i;
+          state.selectedCellIdx = i;
+          renderBoard();
+        });
+        cell.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        cell.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (state.dragSourceIdx !== null && state.dragSourceIdx !== i) {
+            tryMerge(state.dragSourceIdx, i);
+          }
+          state.dragSourceIdx = null;
+        });
+
+        wrapper.appendChild(cell);
+      }
+      renderBoard();
+    }
+
+    function summonStar() {
+      if (!state.running || state.paused) return;
+      if (state.energy < state.summonCost) return;
+
+      const emptyIndices = [];
+      state.grid.forEach((cell, idx) => {
+        if (!cell) emptyIndices.push(idx);
+      });
+      if (emptyIndices.length === 0) return;
+
+      state.energy -= state.summonCost;
+      state.summonCost += 10;
+
+      // 모든 별(5종) 등장 확률 완전 균등 (각 20%)
+      const randomStar = STAR_TYPES[Math.floor(Math.random() * STAR_TYPES.length)];
+      const targetIdx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+
+      state.grid[targetIdx] = {
+        typeId: randomStar.id,
+        grade: 1,
+        cooldown: 0,
+        freezeTimer: 0,
+        blindTimer: 0
+      };
+
+      state.selectedCellIdx = targetIdx;
+      playTone(440 + Math.random() * 160, 'sine', 0.14, 0.09);
+
+      const pos = getCellCenter(targetIdx);
+      spawnEffect(pos.x, pos.y, randomStar.color, 26, 'summon');
+
+      renderBoard();
+      updateSelectedStarPanel();
+      updateHUD();
+    }
+
+    function handleCellClick(idx) {
+      const clickedStar = state.grid[idx];
+
+      // 이미 다른 칸이 선택된 상태에서, 같은 종류 & 같은 등급의 다른 별을 클릭하면 즉시 합성
+      if (state.selectedCellIdx !== null && state.selectedCellIdx !== idx) {
+        const prevStar = state.grid[state.selectedCellIdx];
+        if (
+          prevStar &&
+          clickedStar &&
+          prevStar.typeId === clickedStar.typeId &&
+          prevStar.grade === clickedStar.grade &&
+          prevStar.grade < 7
+        ) {
+          tryMerge(state.selectedCellIdx, idx);
+          return;
+        }
+      }
+
+      // 단순 선택 (빈 칸이면 선택 해제, 별이면 스탯 표기)
+      state.selectedCellIdx = clickedStar ? idx : null;
+      if (clickedStar) {
+        playTone(580, 'sine', 0.06, 0.05);
+      }
+      renderBoard();
+      updateSelectedStarPanel();
+    }
+
+    function tryMerge(fromIdx, toIdx) {
+      const a = state.grid[fromIdx];
+      const b = state.grid[toIdx];
+      if (!a || !b) return;
+      if (a.typeId !== b.typeId || a.grade !== b.grade) {
+        // 같은 색(분광형)과 같은 성수만 합성 가능, 단순 위치 이동 불가
+        state.selectedCellIdx = toIdx;
+        renderBoard();
+        updateSelectedStarPanel();
+        return;
+      }
+      if (a.grade >= 7) return;
+
+      // 핵심 요구사항: 1성 A + 1성 A = 2성 무작위 별(5종 균등 확률) 진화!
+      const nextGrade = a.grade + 1;
+      const randomNextStar = STAR_TYPES[Math.floor(Math.random() * STAR_TYPES.length)];
+
+      state.grid[fromIdx] = null;
+      state.grid[toIdx] = {
+        typeId: randomNextStar.id,
+        grade: nextGrade,
+        cooldown: 0,
+        freezeTimer: 0,
+        blindTimer: 0
+      };
+
+      state.selectedCellIdx = toIdx;
+      playTone(660 + nextGrade * 70, 'triangle', 0.22, 0.12);
+
+      const pos = getCellCenter(toIdx);
+      spawnEffect(pos.x, pos.y, randomNextStar.color, 36 + nextGrade * 5, 'merge');
+
+      renderBoard();
+      updateSelectedStarPanel();
+    }
+
+    /* =========================================================
+       7. 별의 실제 스탯 계산 (버프, 디버프, 온도, 강화 단계 반영)
+       ========================================================= */
+    function getStarComputedStats(idx) {
+      const star = state.grid[idx];
+      if (!star) return null;
+
+      const base = STAR_TYPES.find(s => s.id === star.typeId);
+      const lv = state.starLevels[star.typeId];
+      const grade = star.grade;
+
+      // 표면 온도 계산 (성수와 강화 단계에 따라 항성 진화 온도 상승)
+      const tempK = Math.round(base.tempBase * (1 + (grade - 1) * 0.28 + (lv - 1) * 0.06));
+
+      // 주변(상하좌우) 황색 주계열성(G형)의 공명 증폭 버프 계산
+      const r = Math.floor(idx / COLS);
+      const c = idx % COLS;
+      const neighbors = [
+        [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]
+      ];
+
+      let yellowBuffDmg = 0;
+      let yellowBuffSpd = 0;
+      let buffSources = 0;
+
+      neighbors.forEach(([nr, nc]) => {
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+          const nIdx = nr * COLS + nc;
+          const nStar = state.grid[nIdx];
+          if (nStar && nStar.typeId === 'yellow') {
+            const yLv = state.starLevels.yellow;
+            const bonusMult = 1 + state.augments.yellowBuffBonus;
+            yellowBuffDmg += (0.14 + nStar.grade * 0.08 + (yLv - 1) * 0.03) * bonusMult;
+            yellowBuffSpd += (0.10 + nStar.grade * 0.05 + (yLv - 1) * 0.02) * bonusMult;
+            buffSources++;
+          }
+        }
+      });
+
+      // 기본 공격력 및 연사 속도
+      let dmg = base.baseDmg * Math.pow(1.68, grade - 1) * (1 + (lv - 1) * 0.25);
+      dmg *= state.augments.dmgMult;
+      dmg *= (1 + yellowBuffDmg);
+
+      let attacksPerSec = (1 / base.baseRate) * (1 + (grade - 1) * 0.14 + (lv - 1) * 0.07);
+      attacksPerSec *= state.augments.speedMult;
+      attacksPerSec *= (1 + yellowBuffSpd);
+
+      // 보스 디버프 적용
+      const activeBuffs = [];
+      const activeDebuffs = [];
+
+      if (buffSources > 0) {
+        activeBuffs.push(`☀️ 태양풍 공명 x${buffSources} (공격력 +${Math.round(yellowBuffDmg * 100)}%, 공속 +${Math.round(yellowBuffSpd * 100)}%)`);
+      }
+      if (state.augments.dmgMult > 1) {
+        activeBuffs.push(`🌌 성간 증강 (공격력 +${Math.round((state.augments.dmgMult - 1) * 100)}%)`);
+      }
+      if (state.augments.speedMult > 1) {
+        activeBuffs.push(`⚡ 복사압 증강 (공속 +${Math.round((state.augments.speedMult - 1) * 100)}%)`);
+      }
+
+      if (star.freezeTimer > 0) {
+        attacksPerSec *= 0.45;
+        activeDebuffs.push(`❄️ 극저온 성간 냉각 (${star.freezeTimer.toFixed(1)}초 남음: 공속 -55%)`);
+      }
+      if (star.blindTimer > 0) {
+        dmg *= 0.55;
+        activeDebuffs.push(`🌑 성간 소광 (${star.blindTimer.toFixed(1)}초 남음: 공격력 -45%)`);
+      }
+
+      return {
+        star,
+        base,
+        lv,
+        grade,
+        tempK,
+        dmg: Math.round(dmg),
+        attacksPerSec: Number(attacksPerSec.toFixed(2)),
+        interval: 1 / Math.max(0.2, attacksPerSec),
+        range: base.range + (grade - 1) * 12,
+        activeBuffs,
+        activeDebuffs
+      };
+    }
+
+    function renderBoard() {
+      const cells = document.querySelectorAll('.grid-cell');
+      const selectedStar = state.selectedCellIdx !== null ? state.grid[state.selectedCellIdx] : null;
+
+      cells.forEach((cell, idx) => {
+        const star = state.grid[idx];
+        cell.innerHTML = '';
+        cell.className = 'grid-cell';
+
+        if (idx === state.selectedCellIdx) {
+          cell.classList.add('selected');
+        } else if (
+          selectedStar &&
+          star &&
+          selectedStar.typeId === star.typeId &&
+          selectedStar.grade === star.grade &&
+          star.grade < 7
+        ) {
+          cell.classList.add('merge-candidate');
+        }
+
+        if (!star) return;
+
+        if (star.freezeTimer > 0) cell.classList.add('debuff-ice');
+        if (star.blindTimer > 0) cell.classList.add('debuff-blind');
+
+        const info = STAR_TYPES.find(s => s.id === star.typeId);
+        const lv = state.starLevels[star.typeId];
+        const stats = getStarComputedStats(idx);
+
+        const gradeBadge = document.createElement('span');
+        gradeBadge.className = 'star-grade-badge';
+        gradeBadge.textContent = `★${star.grade}`;
+
+        const lvBadge = document.createElement('span');
+        lvBadge.className = 'star-lv-badge';
+        lvBadge.textContent = `Lv.${lv}`;
+
+        const statusIcons = document.createElement('div');
+        statusIcons.className = 'star-buff-icons';
+        if (stats.activeBuffs.length > 0) statusIcons.textContent += '🔺';
+        if (star.freezeTimer > 0) statusIcons.textContent += '❄️';
+        if (star.blindTimer > 0) statusIcons.textContent += '🌑';
+
+        const orb = document.createElement('div');
+        orb.className = 'star-orb';
+        const size = Math.min(44, 28 + star.grade * 2.5);
+        orb.style.width = `${size}px`;
+        orb.style.height = `${size}px`;
+        orb.style.background = `radial-gradient(circle at 35% 35%, #ffffff 0%, ${info.color} 65%, #0f172a 100%)`;
+        orb.style.boxShadow = `0 0 ${8 + star.grade * 3 + lv * 2}px ${info.glow}`;
+        orb.textContent = star.grade;
+
+        cell.appendChild(gradeBadge);
+        cell.appendChild(lvBadge);
+        cell.appendChild(statusIcons);
+        cell.appendChild(orb);
+      });
+    }
+
+    function updateSelectedStarPanel() {
+      const panel = document.getElementById('selected-star-panel');
+      const sciText = document.getElementById('science-desc-text');
+
+      if (state.selectedCellIdx === null || !state.grid[state.selectedCellIdx]) {
+        panel.innerHTML = `
+          <h4><span>🌟 선택된 별 상세 스탯</span><span>미선택</span></h4>
+          <p style="color:#94a3b8; margin-top:6px;">격자 보드의 별을 클릭하면 표면 온도, 공격력, 연사 속도, 적용 중인 버프·디버프가 표시됩니다.</p>
+        `;
+        sciText.innerHTML = `
+          모든 별은 <strong>20% 동일 확률</strong>로 소환됩니다. 각 원소·분광형 별은 고유한 천체물리학적 특성을 지니며, 강화 단계(Lv)가 오를수록 공격 이펙트가 화려하고 강력해집니다.
+        `;
+        return;
+      }
+
+      const st = getStarComputedStats(state.selectedCellIdx);
+      const buffHtml = st.activeBuffs.length
+        ? st.activeBuffs.map(b => `<span class="tag-buff">${b}</span>`).join('')
+        : `<span style="color:#64748b; font-size:0.74rem;">적용된 버프 없음</span>`;
+
+      const debuffHtml = st.activeDebuffs.length
+        ? st.activeDebuffs.map(d => `<span class="tag-debuff">${d}</span>`).join('')
+        : '';
+
+      panel.innerHTML = `
+        <h4>
+          <span style="color:${st.base.color};">● ${st.base.name}</span>
+          <span>★${st.grade} 진화 / 강화 Lv.${st.lv}</span>
+        </h4>
+        <div class="stat-grid">
+          <div>🌡️ 표면 온도: <strong>${st.tempK.toLocaleString()} K</strong></div>
+          <div>⚔️ 현재 공격력: <strong>${st.dmg.toLocaleString()}</strong></div>
+          <div>⚡ 공격 속도: <strong>초당 ${st.attacksPerSec}회</strong></div>
+          <div>🔭 관측 사거리: <strong>${st.range} px</strong></div>
+        </div>
+        <div style="margin-top:4px;">${buffHtml}${debuffHtml}</div>
+      `;
+
+      sciText.innerHTML = `
+        <strong>[${st.base.spectral} · ${st.base.element}]</strong><br/>
+        ${st.base.roleDesc}<br/>
+        <span style="color:#fde047;">★ 고유 특수 능력 (${st.base.specialName}):</span> ${st.base.specialDesc}
+      `;
+    }
+
+    /* =========================================================
+       8. 5종 별 개별 강화 시스템 (강화 시 공격 이펙트 진화)
+       ========================================================= */
+    function renderUpgradeBar() {
+      const bar = document.getElementById('star-upgrade-bar');
+      bar.innerHTML = '';
+
+      STAR_TYPES.forEach(star => {
+        const lv = state.starLevels[star.id];
+        const cost = lv * 35;
+
+        const card = document.createElement('div');
+        card.className = 'upg-card';
+        card.onclick = () => upgradeStarType(star.id);
+
+        card.innerHTML = `
+          <div class="upg-title">
+            <span class="color-dot" style="background:${star.color}; box-shadow:0 0 6px ${star.color};"></span>
+            <span>${star.name.split(' ')[0]} Lv.${lv}</span>
+          </div>
+          <div class="upg-sub">${star.tempBase}K · 이펙트 ${lv}단계</div>
+          <div class="upg-cost">강화 ${cost} ⚡</div>
+        `;
+        bar.appendChild(card);
+      });
+    }
+
+    function upgradeStarType(typeId) {
+      if (!state.running || state.paused) return;
+      const lv = state.starLevels[typeId];
+      const cost = lv * 35;
+      if (state.energy < cost) return;
+
+      state.energy -= cost;
+      state.starLevels[typeId]++;
+      playTone(720, 'triangle', 0.16, 0.1);
+
+      renderUpgradeBar();
+      renderBoard();
+      updateSelectedStarPanel();
+      updateHUD();
+    }
+
+    /* =========================================================
+       9. 웨이브 & 몬스터(우주 먼지·소행성·보스) 관리
+       ========================================================= */
+    function startWave(waveNum) {
+      state.wave = waveNum;
+      const isBoss = waveNum % 10 === 0;
+      state.waveState.isBossWave = isBoss;
+      state.waveState.spawning = true;
+      state.waveState.toSpawn = isBoss ? 6 : 8 + Math.floor(waveNum * 0.35);
+      state.waveState.spawnTimer = 0.4;
+
+      const alertBar = document.getElementById('boss-alert-bar');
+      if (isBoss && BOSS_PROFILES[waveNum]) {
+        const bp = BOSS_PROFILES[waveNum];
+        alertBar.style.display = 'block';
+        alertBar.textContent = `⚠️ ${bp.name} 출현! 특수 방해: [${bp.abilityName}] - ${bp.abilityDesc}`;
+        playTone(220, 'sawtooth', 0.35, 0.12);
+      } else {
+        alertBar.style.display = 'none';
+      }
+      updateHUD();
+    }
+
+    function calcEnemyHp(waveNum, isBoss) {
+      // 소행성 체력 증가율을 높게 설계 (지수 + 다항 복합 성장)
+      let baseHp = 48 * Math.pow(1.072, waveNum - 1) + waveNum * 18;
+      if (isBoss) {
+        baseHp *= (waveNum === 100 ? 16 : waveNum === 50 ? 12 : 8.5);
+      }
+      // 어려움 난이도는 몬스터 체력 1.5배
+      if (state.difficulty === 'hard') {
+        baseHp *= 1.5;
+      }
+      return Math.round(baseHp);
+    }
+
+    function spawnEnemy(isBoss = false, isMini = false) {
+      const hp = isMini
+        ? Math.round(calcEnemyHp(state.wave, false) * 0.65)
+        : calcEnemyHp(state.wave, isBoss);
+
+      const bossProfile = isBoss ? BOSS_PROFILES[state.wave] : null;
+      const speedBase = isBoss ? 44 : isMini ? 78 : 56 + Math.min(35, state.wave * 0.32);
+
+      state.enemies.push({
+        x: TRACK_POINTS[0].x,
+        y: TRACK_POINTS[0].y,
+        wpIdx: 1,
+        hp: hp,
+        maxHp: hp,
+        baseSpeed: speedBase,
+        slowTimer: 0,
+        slowFactor: 0,
+        dashTimer: 0,
+        armorTimer: 0,
+        isBoss: isBoss,
+        bossProfile: bossProfile,
+        abilityCooldown: 4.5,
+        radius: isBoss ? bossProfile.radius : isMini ? 9 : 13,
+        color: isBoss ? bossProfile.color : isMini ? '#cbd5e1' : (state.wave % 2 === 0 ? '#a16207' : '#64748b')
+      });
+    }
+
+    /* 보스의 고유 방해 능력 발동 */
+    function triggerBossAbility(boss) {
+      const bp = boss.bossProfile;
+      if (!bp) return;
+
+      const occupiedIndices = [];
+      state.grid.forEach((cell, idx) => {
+        if (cell) occupiedIndices.push(idx);
+      });
+
+      const pickRandomStars = (count) => {
+        const shuffled = [...occupiedIndices].sort(() => Math.random() - 0.5);
+        return shuffled.slice(0, count);
+      };
+
+      playTone(180, 'square', 0.25, 0.1);
+      spawnEffect(boss.x, boss.y, bp.color, 55, 'boss_skill');
+
+      switch (bp.abilityType) {
+        case 'freeze':
+          pickRandomStars(2).forEach(i => state.grid[i].freezeTimer = 5.0);
+          break;
+        case 'blind':
+          pickRandomStars(3).forEach(i => state.grid[i].blindTimer = 5.0);
+          break;
+        case 'emp_dash':
+          pickRandomStars(2).forEach(i => state.grid[i].freezeTimer = 4.5);
+          boss.dashTimer = 2.5;
+          break;
+        case 'armor_blind':
+          pickRandomStars(3).forEach(i => state.grid[i].blindTimer = 5.0);
+          boss.armorTimer = 3.5;
+          break;
+        case 'supernova_wave':
+          pickRandomStars(3).forEach(i => state.grid[i].freezeTimer = 5.0);
+          pickRandomStars(2).forEach(i => state.grid[i].blindTimer = 5.0);
+          boss.dashTimer = 2.2;
+          break;
+        case 'spawn_freeze':
+          pickRandomStars(2).forEach(i => state.grid[i].freezeTimer = 4.5);
+          spawnEnemy(false, true);
+          spawnEnemy(false, true);
+          break;
+        case 'mass_freeze':
+          pickRandomStars(4).forEach(i => state.grid[i].freezeTimer = 5.5);
+          break;
+        case 'drain_blind':
+          pickRandomStars(4).forEach(i => state.grid[i].blindTimer = 5.0);
+          state.energy = Math.max(0, state.energy - 15);
+          break;
+        case 'neutron_distort':
+          pickRandomStars(3).forEach(i => state.grid[i].freezeTimer = 5.0);
+          pickRandomStars(3).forEach(i => state.grid[i].blindTimer = 5.0);
+          boss.armorTimer = 3.0;
+          break;
+        case 'blackhole_all':
+          pickRandomStars(4).forEach(i => state.grid[i].freezeTimer = 5.5);
+          pickRandomStars(4).forEach(i => state.grid[i].blindTimer = 5.5);
+          boss.dashTimer = 2.4;
+          spawnEnemy(false, true);
+          break;
+      }
+
+      renderBoard();
+      updateSelectedStarPanel();
+    }
+
+    /* =========================================================
+       10. 별의 공격 및 강화 단계별 이펙트 진화 시스템
+       ========================================================= */
+    function updateStarsAndCombat(dt) {
+      for (let i = 0; i < state.grid.length; i++) {
+        const star = state.grid[i];
+        if (!star) continue;
+
+        // 디버프 타이머 감소
+        if (star.freezeTimer > 0) star.freezeTimer = Math.max(0, star.freezeTimer - dt);
+        if (star.blindTimer > 0) star.blindTimer = Math.max(0, star.blindTimer - dt);
+
+        star.cooldown -= dt;
+        if (star.cooldown > 0) continue;
+
+        const stats = getStarComputedStats(i);
+        const origin = getCellCenter(i);
+
+        // 사거리 내 가장 앞서나간 적 탐색
+        let target = null;
+        let maxProgress = -1;
+
+        for (const enemy of state.enemies) {
+          const dist = Math.hypot(enemy.x - origin.x, enemy.y - origin.y);
+          if (dist <= stats.range) {
+            const progress = enemy.wpIdx * 1000 - Math.hypot(
+              TRACK_POINTS[enemy.wpIdx].x - enemy.x,
+              TRACK_POINTS[enemy.wpIdx].y - enemy.y
+            );
+            if (progress > maxProgress) {
+              maxProgress = progress;
+              target = enemy;
+            }
+          }
+        }
+
+        if (target) {
+          star.cooldown = stats.interval;
+          fireStarAttack(origin, target, stats);
+        }
+      }
+    }
+
+    function fireStarAttack(origin, target, stats) {
+      const { base, lv, grade, dmg } = stats;
+
+      // 적색 왜성 특수능력: 성수(★)와 강화 레벨에 따라 다중 플레어 연사
+      let shotCount = 1;
+      if (base.id === 'red') {
+        const multiChance = Math.min(0.75, 0.20 + grade * 0.10 + (lv - 1) * 0.04);
+        if (Math.random() < multiChance) {
+          shotCount = grade >= 4 ? 3 : 2;
+        }
+      }
+
+      for (let s = 0; s < shotCount; s++) {
+        const offsetAngle = (s - (shotCount - 1) / 2) * 0.14;
+        state.projectiles.push({
+          x: origin.x,
+          y: origin.y,
+          target: target,
+          speed: 380 + lv * 22,
+          dmg: dmg,
+          typeId: base.id,
+          color: base.color,
+          lv: lv,
+          grade: grade,
+          offsetAngle: offsetAngle
+        });
+      }
+    }
+
+    function applyProjectileHit(proj, enemy) {
+      let finalDmg = proj.dmg;
+      if (enemy.armorTimer > 0) finalDmg *= 0.65;
+
+      enemy.hp -= finalDmg;
+
+      // 강화 단계(lv)에 비례해 화려해지는 타격 이펙트 생성
+      spawnHitEffect(enemy.x, enemy.y, proj.color, proj.typeId, proj.lv, proj.grade);
+
+      // 주황색 왜성 특수능력: 중력 복사 감속
+      if (proj.typeId === 'orange') {
+        enemy.slowTimer = 2.2 + proj.grade * 0.35;
+        enemy.slowFactor = Math.min(0.55, 0.22 + proj.grade * 0.05 + (proj.lv - 1) * 0.02);
+      }
+
+      // 백색 거성 특수능력: 자외선 전자기 연쇄 타격
+      if (proj.typeId === 'white') {
+        const chainCount = Math.min(4, 1 + Math.floor(proj.grade / 2));
+        const chainRadius = 95 + proj.lv * 10;
+        let chained = 0;
+        for (const other of state.enemies) {
+          if (other !== enemy && other.hp > 0) {
+            if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= chainRadius) {
+              other.hp -= Math.round(finalDmg * 0.65);
+              state.effects.push({
+                type: 'lightning',
+                x1: enemy.x,
+                y1: enemy.y,
+                x2: other.x,
+                y2: other.y,
+                color: '#e0f2fe',
+                lv: proj.lv,
+                life: 0.22,
+                maxLife: 0.22
+              });
+              chained++;
+              if (chained >= chainCount) break;
+            }
+          }
+        }
+      }
+
+      // 청백색 초거성 특수능력: 초신성 전조 광역 복사 폭발
+      if (proj.typeId === 'blue') {
+        const splashRadius = 68 + proj.grade * 10 + proj.lv * 6;
+        for (const other of state.enemies) {
+          if (other !== enemy && other.hp > 0) {
+            if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= splashRadius) {
+              other.hp -= Math.round(finalDmg * 0.72);
+            }
+          }
+        }
+        spawnEffect(enemy.x, enemy.y, '#38bdf8', splashRadius, 'nova_blast');
+      }
+    }
+
+    function spawnEffect(x, y, color, radius, type) {
+      state.effects.push({
+        type,
+        x,
+        y,
+        color,
+        radius,
+        lv: 1,
+        life: 0.35,
+        maxLife: 0.35
+      });
+    }
+
+    function spawnHitEffect(x, y, color, typeId, lv, grade) {
+      // 강화 단계(lv)가 높을수록 파동 링 개수와 입자 반경이 커짐
+      state.effects.push({
+        type: 'hit_burst',
+        x,
+        y,
+        color,
+        typeId,
+        lv,
+        grade,
+        radius: 14 + lv * 5 + grade * 3,
+        life: 0.28,
+        maxLife: 0.28
+      });
+    }
+
+    /* =========================================================
+       11. 10웨이브 보스 증강 선택 모달
+       ========================================================= */
+    function openAugmentModal() {
+      state.paused = true;
+      const modal = document.getElementById('augment-modal');
+      const container = document.getElementById('augment-options');
+      container.innerHTML = '';
+
+      const shuffled = [...AUGMENT_POOL].sort(() => Math.random() - 0.5).slice(0, 2);
+      shuffled.forEach(aug => {
+        const btn = document.createElement('button');
+        btn.className = 'aug-btn';
+        btn.innerHTML = `<h3>${aug.title}</h3><p>${aug.desc}</p>`;
+        btn.onclick = () => {
+          aug.apply();
+          playTone(680, 'triangle', 0.2, 0.12);
+          modal.style.display = 'none';
+          state.paused = false;
+          renderUpgradeBar();
+          renderBoard();
+          updateSelectedStarPanel();
+          updateHUD();
+        };
+        container.appendChild(btn);
+      });
+
+      modal.style.display = 'flex';
+    }
+
+    /* =========================================================
+       12. 메인 업데이트 & 캔버스 렌더링 루프
+       ========================================================= */
+    let lastTime = 0;
+    let uiRefreshTimer = 0;
+
+    function gameLoop(now) {
+      if (!state.running) return;
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!state.paused) {
+        const dt = rawDt * state.speedMult;
+        updateSimulation(dt);
+      }
+
+      renderCanvas();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updateSimulation(dt) {
+      // 1) 웨이브 스폰 처리
+      if (state.waveState.spawning) {
+        state.waveState.spawnTimer -= dt;
+        if (state.waveState.spawnTimer <= 0 && state.waveState.toSpawn > 0) {
+          const isLastBossSpawn = state.waveState.isBossWave && state.waveState.toSpawn === 1;
+          spawnEnemy(isLastBossSpawn, false);
+          state.waveState.toSpawn--;
+          state.waveState.spawnTimer = 0.85;
+          if (state.waveState.toSpawn <= 0) {
+            state.waveState.spawning = false;
+          }
+        }
+      } else if (state.enemies.length === 0) {
+        // 웨이브 클리어 처리
+        if (state.wave >= state.maxWave) {
+          endGame(true);
+          return;
+        }
+        const clearedWave = state.wave;
+        state.energy += 25 + Math.floor(clearedWave * 1.5);
+        startWave(clearedWave + 1);
+
+        // 10웨이브 단위 중간 보스 클리어 시 증강 선택창 표시
+        if (clearedWave % 10 === 0) {
+          openAugmentModal();
+        }
+      }
+
+      // 2) 별 공격 처리
+      updateStarsAndCombat(dt);
+
+      // 3) 투사체 이동 및 명중
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        if (!p.target || p.target.hp <= 0) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        const dx = p.target.x - p.x;
+        const dy = p.target.y - p.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 14) {
+          applyProjectileHit(p, p.target);
+          state.projectiles.splice(i, 1);
+        } else {
+          const angle = Math.atan2(dy, dx) + p.offsetAngle * Math.min(1, dist / 90);
+          p.x += Math.cos(angle) * p.speed * dt;
+          p.y += Math.sin(angle) * p.speed * dt;
+        }
+      }
+
+      // 4) 적(소행성·보스) 이동 및 보스 특수 능력
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+
+        if (e.hp <= 0) {
+          const baseReward = e.isBoss ? 80 + state.wave * 2 : 7 + Math.floor(state.wave * 0.25);
+          state.energy += Math.round(baseReward * (1 + state.augments.energyBonus));
+          spawnEffect(e.x, e.y, '#fde047', e.isBoss ? 50 : 22, 'destroy');
+          state.enemies.splice(i, 1);
+          updateHUD();
+          continue;
+        }
+
+        if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
+        if (e.dashTimer > 0) e.dashTimer = Math.max(0, e.dashTimer - dt);
+        if (e.armorTimer > 0) e.armorTimer = Math.max(0, e.armorTimer - dt);
+
+        if (e.isBoss) {
+          e.abilityCooldown -= dt;
+          if (e.abilityCooldown <= 0) {
+            triggerBossAbility(e);
+            e.abilityCooldown = state.wave === 100 ? 6.5 : 8.0;
+          }
+        }
+
+        let currentSpeed = e.baseSpeed;
+        if (e.slowTimer > 0) currentSpeed *= (1 - e.slowFactor);
+        if (e.dashTimer > 0) currentSpeed *= 1.85;
+
+        const targetWp = TRACK_POINTS[e.wpIdx];
+        const dx = targetWp.x - e.x;
+        const dy = targetWp.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 5) {
+          e.wpIdx++;
+          if (e.wpIdx >= TRACK_POINTS.length) {
+            // 관측 기지 충돌
+            const dmgToBase = e.isBoss ? (state.wave === 100 ? 20 : 5) : 1;
+            state.hp = Math.max(0, state.hp - dmgToBase);
+            playTone(130, 'sawtooth', 0.25, 0.14);
+            state.enemies.splice(i, 1);
+            updateHUD();
+            if (state.hp <= 0) {
+              endGame(false);
+              return;
+            }
+            continue;
+          }
+        } else {
+          e.x += (dx / dist) * currentSpeed * dt;
+          e.y += (dy / dist) * currentSpeed * dt;
+        }
+      }
+
+      // 5) 이펙트 수명 갱신
+      for (let i = state.effects.length - 1; i >= 0; i--) {
+        state.effects[i].life -= dt;
+        if (state.effects[i].life <= 0) {
+          state.effects.splice(i, 1);
+        }
+      }
+
+      // 주기적으로 보드 디버프 표시와 선택 별 스탯 갱신
+      uiRefreshTimer += dt;
+      if (uiRefreshTimer >= 0.25) {
+        uiRefreshTimer = 0;
+        renderBoard();
+        updateSelectedStarPanel();
+        updateHUD();
+      }
+    }
+
+    function renderCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 배경 미세 별빛
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      for (let s = 0; s < 32; s++) {
+        const sx = (s * 173) % canvas.width;
+        const sy = (s * 97) % canvas.height;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // 소행성 이동 궤도 트랙 그리기
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 24;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(TRACK_POINTS[0].x, TRACK_POINTS[0].y);
+      for (let i = 1; i < TRACK_POINTS.length; i++) {
+        ctx.lineTo(TRACK_POINTS[i].x, TRACK_POINTS[i].y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.stroke();
+      ctx.restore();
+
+      // 시작 포탈 & 관측 기지 표시
+      ctx.font = 'bold 12px Malgun Gothic';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('🌀 성간 진입로', 16, 20);
+
+      ctx.fillStyle = '#f87171';
+      ctx.fillText('🛰️ 관측 기지', 16, 348);
+
+      // 선택된 별의 사거리 원 표시
+      if (state.selectedCellIdx !== null && state.grid[state.selectedCellIdx]) {
+        const st = getStarComputedStats(state.selectedCellIdx);
+        const pos = getCellCenter(state.selectedCellIdx);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, st.range, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.06)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 투사체 그리기 (별 강화 단계에 따라 투사체 크기·후광 진화)
+      for (const p of state.projectiles) {
+        ctx.save();
+        const radius = 3.5 + Math.min(6, p.lv * 0.8) + p.grade * 0.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8 + p.lv * 3;
+        ctx.fill();
+
+        // Lv 3 이상부터 외부 에너지 링 추가
+        if (p.lv >= 3) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius + 3, 0, Math.PI * 2);
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 적 (소행성 및 보스) 그리기
+      for (const e of state.enemies) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fillStyle = e.color;
+        ctx.fill();
+        ctx.lineWidth = e.isBoss ? 3 : 1.5;
+        ctx.strokeStyle = e.armorTimer > 0 ? '#fde047' : e.slowTimer > 0 ? '#38bdf8' : '#1e293b';
+        ctx.stroke();
+
+        // 체력바
+        const barW = e.isBoss ? 56 : 28;
+        const barH = e.isBoss ? 6 : 4;
+        const ratio = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(e.x - barW / 2, e.y - e.radius - 10, barW, barH);
+        ctx.fillStyle = e.isBoss ? '#f43f5e' : '#4ade80';
+        ctx.fillRect(e.x - barW / 2, e.y - e.radius - 10, barW * ratio, barH);
+        ctx.restore();
+      }
+
+      // 공격/합성/강화 이펙트 그리기
+      for (const ef of state.effects) {
+        const alpha = Math.max(0, ef.life / ef.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        if (ef.type === 'lightning') {
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 1.5 + ef.lv * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(ef.x1, ef.y1);
+          const midX = (ef.x1 + ef.x2) / 2 + (Math.random() - 0.5) * 18;
+          const midY = (ef.y1 + ef.y2) / 2 + (Math.random() - 0.5) * 18;
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(ef.x2, ef.y2);
+          ctx.stroke();
+        } else if (ef.type === 'hit_burst') {
+          const progress = 1 - alpha;
+          const curR = ef.radius * (0.4 + progress * 0.8);
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 2 + ef.lv * 0.4;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, curR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // 강화 Lv.2 이상: 이중 충격파
+          if (ef.lv >= 2) {
+            ctx.beginPath();
+            ctx.arc(ef.x, ef.y, curR * 0.6, 0, Math.PI * 2);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+          }
+          // 강화 Lv.4 이상: 항성 플레어 십자 섬광
+          if (ef.lv >= 4) {
+            ctx.beginPath();
+            ctx.moveTo(ef.x - curR * 1.2, ef.y);
+            ctx.lineTo(ef.x + curR * 1.2, ef.y);
+            ctx.moveTo(ef.x, ef.y - curR * 1.2);
+            ctx.lineTo(ef.x, ef.y + curR * 1.2);
+            ctx.strokeStyle = ef.color;
+            ctx.stroke();
+          }
+        } else {
+          const progress = 1 - alpha;
+          ctx.strokeStyle = ef.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.radius * progress, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-hp').textContent = `${state.hp}/${state.maxHp}`;
+      document.getElementById('hud-wave').textContent = state.wave;
+      document.getElementById('hud-energy').textContent = state.energy;
+      document.getElementById('summon-cost').textContent = state.summonCost;
+
+      const hasEmpty = state.grid.some(c => c === null);
+      const summonBtn = document.getElementById('btn-summon');
+      summonBtn.disabled = state.energy < state.summonCost || !hasEmpty;
+    }
+
+    function endGame(isVictory) {
+      state.running = false;
+      const modal = document.getElementById('gameover-modal');
+      const title = document.getElementById('end-title');
+      const desc = document.getElementById('end-desc');
+
+      if (isVictory) {
+        title.textContent = '🎉 100웨이브 최종 방어 성공!';
+        desc.innerHTML = `축하합니다! 초대질량 블랙홀 특이점까지 물리치고 우주 관측 기지를 완벽하게 지켜냈습니다.<br/><strong>달성 난이도:</strong> ${state.difficulty === 'hard' ? '어려움 (1.5배)' : '노말'}`;
+        playTone(780, 'triangle', 0.4, 0.15);
+      } else {
+        title.textContent = '💥 관측 기지 내구도 소진';
+        desc.innerHTML = `소행성 충돌로 기지 방어막이 파괴되었습니다.<br/><strong>도달 웨이브:</strong> ${state.wave} / 100 (${state.difficulty === 'hard' ? '어려움' : '노말'})<br/>별의 표면 온도와 특수 능력을 조합해 다시 도전해 보세요!`;
+        playTone(160, 'sawtooth', 0.4, 0.15);
+      }
+
+      modal.style.display = 'flex';
+    }
+  </script>
+</body>
+</html>

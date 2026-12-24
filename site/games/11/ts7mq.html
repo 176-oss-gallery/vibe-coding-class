@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가계도 마스터 - 중3 과학 유전 추론 게임</title>
+    <style>
+        /* 전체 레이아웃 및 기본 폰트 설정 (외부 폰트 미사용, 시스템 고딕 폰트 활용) */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #10b981;
+            --accent: #f59e0b;
+            --danger: #ef4444;
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-sub: #475569;
+            --border-color: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* 가로 800px~920px 기준 최적화된 메인 컨테이너 */
+        #game-container {
+            width: 100%;
+            max-width: 900px;
+            background-color: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            border: 2px solid #e2e8f0;
+        }
+
+        /* 상단 헤더 바 */
+        header {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .badge {
+            background-color: rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-sound {
+            background: rgba(255, 255, 255, 0.25);
+            border: none;
+            color: white;
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+
+        .btn-sound:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* 화면 전환용 섹션 */
+        .screen {
+            display: none;
+            padding: 28px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 1. 시작 화면 스타일 */
+        .start-box {
+            text-align: center;
+            padding: 20px 10px;
+        }
+
+        .hero-icon {
+            font-size: 4rem;
+            margin-bottom: 12px;
+        }
+
+        .start-title {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #1e3a8a;
+            margin-bottom: 10px;
+        }
+
+        .start-desc {
+            font-size: 1.05rem;
+            color: var(--text-sub);
+            line-height: 1.6;
+            max-width: 600px;
+            margin: 0 auto 24px auto;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .diff-card {
+            border: 2px solid var(--border-color);
+            border-radius: 14px;
+            padding: 16px 22px;
+            width: 240px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background-color: #f8fafc;
+            text-align: left;
+        }
+
+        .diff-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .diff-card.selected {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+        }
+
+        .diff-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .diff-info {
+            font-size: 0.88rem;
+            color: var(--text-sub);
+            line-height: 1.4;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 36px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        /* 2단 분할 학습 레이아웃 (왼쪽: 문제 / 오른쪽: 가계도 도감 & 예시 가이드) */
+        .split-layout {
+            display: grid;
+            grid-template-columns: 1.35fr 0.95fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 760px) {
+            .split-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background-color: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .panel-header {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 오른쪽 예시 & 기호 가이드 박스 */
+        .guide-box {
+            background-color: #fffbeb;
+            border: 1.5px solid #fde68a;
+        }
+
+        .guide-box .panel-header {
+            color: #92400e;
+            border-bottom-color: #fde68a;
+        }
+
+        .symbol-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .symbol-item {
+            background: white;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #fcd34d;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        /* 가계도 기호 도형 CSS */
+        .shape {
+            display: inline-block;
+            width: 22px;
+            height: 22px;
+            border: 2.5px solid #1e293b;
+            flex-shrink: 0;
+        }
+        .shape.male { border-radius: 3px; }
+        .shape.female { border-radius: 50%; }
+        .shape.normal { background-color: #ffffff; }
+        .shape.trait { background-color: #334155; }
+
+        .tip-card {
+            background: white;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #fcd34d;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            color: #451a03;
+            margin-bottom: 10px;
+        }
+
+        .tip-card strong {
+            color: #b45309;
+        }
+
+        /* 미니 예시 가계도 (우열 판별 원리) */
+        .mini-pedigree {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px dashed #f59e0b;
+            margin-top: 8px;
+        }
+        .mini-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .mini-line-h {
+            width: 20px;
+            height: 2px;
+            background: #1e293b;
+        }
+        .mini-line-v {
+            width: 2px;
+            height: 14px;
+            background: #1e293b;
+        }
+
+        /* 2. OX 퀴즈 영역 */
+        .quiz-question-box {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            margin-bottom: 16px;
+            font-size: 1.08rem;
+            line-height: 1.6;
+            font-weight: 600;
+        }
+
+        .quiz-visual {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            background: #f1f5f9;
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .ox-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .btn-ox {
+            padding: 18px;
+            font-size: 1.8rem;
+            font-weight: 900;
+            border-radius: 14px;
+            border: 2.5px solid #cbd5e1;
+            background: white;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-ox span {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        .btn-ox.o-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+            color: var(--primary);
+        }
+
+        .btn-ox.x-btn:hover:not(:disabled) {
+            border-color: var(--danger);
+            background-color: #fef2f2;
+            color: var(--danger);
+        }
+
+        .btn-ox:disabled {
+            cursor: default;
+            opacity: 0.7;
+        }
+
+        /* 3. 가계도 퍼즐 영역 */
+        .clue-box {
+            background-color: #eff6ff;
+            border-left: 4px solid var(--primary);
+            padding: 12px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.93rem;
+            line-height: 1.5;
+        }
+
+        .pedigree-canvas {
+            background: white;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 20px 12px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 가계도 세대 및 연결선 구조 */
+        .gen-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .person-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 84px;
+            position: relative;
+        }
+
+        .node-shape {
+            width: 42px;
+            height: 42px;
+            border: 3px solid #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 800;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .node-shape.male { border-radius: 6px; }
+        .node-shape.female { border-radius: 50%; }
+        .node-shape.normal { background-color: #ffffff; color: #1e293b; }
+        .node-shape.trait { background-color: #334155; color: #ffffff; }
+
+        /* 빈칸(추론 대상) 스타일 */
+        .node-shape.blank-target {
+            border: 3px dashed var(--primary);
+            background-color: #eff6ff;
+            color: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            70% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
+        .node-label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            margin-top: 5px;
+            color: #334155;
+            text-align: center;
+        }
+
+        .node-geno {
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: #2563eb;
+            background: #dbeafe;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-top: 2px;
+        }
+
+        /* 가계도 선 연결용 클래스 */
+        .marriage-line {
+            width: 46px;
+            height: 3px;
+            background-color: #1e293b;
+            margin-bottom: 24px; /* 도형 중앙 높이에 맞춤 */
+        }
+
+        .vertical-drop {
+            width: 3px;
+            height: 24px;
+            background-color: #1e293b;
+            margin: 0 auto;
+        }
+
+        .sibling-bar {
+            height: 3px;
+            background-color: #1e293b;
+            margin: 0 auto;
+        }
+
+        .children-row {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+        }
+
+        .child-branch {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .child-stem {
+            width: 3px;
+            height: 18px;
+            background-color: #1e293b;
+        }
+
+        /* 퍼즐 선택지 버튼 영역 */
+        .puzzle-choices {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .choice-btn {
+            background: white;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 10px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .choice-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+        }
+
+        .choice-btn.correct {
+            border-color: var(--secondary);
+            background-color: #ecfdf5;
+            color: #065f46;
+        }
+
+        .choice-btn.wrong {
+            border-color: var(--danger);
+            background-color: #fef2f2;
+            color: #991b1b;
+        }
+
+        /* 즉시 채점 & 한 줄 과학 해설 노트 */
+        .feedback-note {
+            display: none;
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin-top: 12px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .feedback-note.correct {
+            display: block;
+            background-color: #ecfdf5;
+            border: 1.5px solid #6ee7b7;
+            color: #065f46;
+        }
+
+        .feedback-note.wrong {
+            display: block;
+            background-color: #fef2f2;
+            border: 1.5px solid #fca5a5;
+            color: #991b1b;
+        }
+
+        .feedback-title {
+            font-weight: 800;
+            font-size: 1.02rem;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .next-btn-wrap {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
+
+        .btn-next {
+            background-color: #0f172a;
+            color: white;
+            border: none;
+            padding: 11px 24px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-next:hover {
+            background-color: #334155;
+        }
+
+        /* 4. 결과 화면 스타일 */
+        .result-box {
+            text-align: center;
+            padding: 16px;
+        }
+
+        .score-circle {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb, #10b981);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto 18px auto;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+        }
+
+        .score-num {
+            font-size: 2.3rem;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .score-label {
+            font-size: 0.85rem;
+            margin-top: 4px;
+            opacity: 0.9;
+        }
+
+        .summary-list {
+            text-align: left;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px;
+            margin: 20px auto;
+            max-width: 680px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .summary-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.9rem;
+            line-height: 1.45;
+        }
+
+        .summary-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 상단 상태 바 -->
+    <header>
+        <div class="header-title">
+            <span>🧬</span>
+            <span>가계도 마스터</span>
+        </div>
+        <div class="status-bar">
+            <div class="badge" id="stage-badge">준비 단계</div>
+            <div class="badge">⏱️ <span id="timer-display">00:00</span></div>
+            <div class="badge">⭐ <span id="score-display">0</span>점</div>
+            <button class="btn-sound" id="sound-toggle" title="효과음 켜기/끄기">🔊 소리 ON</button>
+        </div>
+    </header>
+
+    <!-- 1. 시작 화면 -->
+    <section id="screen-start" class="screen active">
+        <div class="start-box">
+            <div class="hero-icon">🧬🔍</div>
+            <h1 class="start-title">가계도 마스터</h1>
+            <p class="start-desc">
+                중학교 3학년 과학 <strong>'유전과 진화 - 가계도 조사'</strong> 개념 마스터 게임!<br>
+                오른쪽에 제공되는 <strong>가계도 기호와 우열 판별 원리 예시</strong>를 참고하며<br>
+                OX 퀴즈 5문제와 가계도 빈칸 추론 퍼즐 3판을 해결해 보세요.
+            </p>
+
+            <div class="difficulty-selector">
+                <div class="diff-card selected" data-diff="easy" onclick="selectDifficulty('easy')">
+                    <div class="diff-title">
+                        <span>🌱 쉬움 모드</span>
+                        <span>기본기</span>
+                    </div>
+                    <div class="diff-info">
+                        • 가계도 기호와 우열 판별 기초<br>
+                        • 퍼즐에 대립유전자 힌트 제공<br>
+                        • 천천히 원리를 익히기 좋아요!
+                    </div>
+                </div>
+
+                <div class="diff-card" data-diff="hard" onclick="selectDifficulty('hard')">
+                    <div class="diff-title">
+                        <span>🔥 어려움 모드</span>
+                        <span>심화 추론</span>
+                    </div>
+                    <div class="diff-info">
+                        • 복합 가계도 및 확률·보인자 추론<br>
+                        • 유전자형 기호 없이 표현형만으로 추론<br>
+                        • 실전 시험 대비 완벽 마스터!
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="startGame()">게임 시작하기 ▶</button>
+        </div>
+    </section>
+
+    <!-- 2. OX 퀴즈 화면 (Stage 1) -->
+    <section id="screen-ox" class="screen">
+        <div class="split-layout">
+            <!-- 왼쪽: OX 퀴즈 문제 영역 -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>1단계: 기호 & 우열 판별 OX 퀴즈</span>
+                    <span id="ox-progress" style="color: var(--primary);">1 / 5</span>
+                </div>
+
+                <div id="ox-visual-area" class="quiz-visual">
+                    <!-- 문제별 시각 자료가 JS로 삽입됨 -->
+                </div>
+
+                <div id="ox-question-text" class="quiz-question-box">
+                    문제가 여기에 표시됩니다.
+                </div>
+
+                <div class="ox-buttons">
+                    <button class="btn-ox o-btn" id="btn-o" onclick="submitOX(true)">
+                        ⭕
+                        <span>그렇다 (O)</span>
+                    </button>
+                    <button class="btn-ox x-btn" id="btn-x" onclick="submitOX(false)">
+                        ❌
+                        <span>아니다 (X)</span>
+                    </button>
+                </div>
+
+                <!-- 즉시 채점 & 한 줄 과학 해설 노트 -->
+                <div id="ox-feedback" class="feedback-note">
+                    <div class="feedback-title" id="ox-fb-title"></div>
+                    <div id="ox-fb-text"></div>
+                </div>
+
+                <div class="next-btn-wrap" id="ox-next-wrap" style="display: none;">
+                    <button class="btn-next" onclick="nextOX()">다음 문제 ➡</button>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 상시 참고용 가계도 기호 & 우열 예시 가이드 -->
+            <aside class="panel guide-box">
+                <div class="panel-header">
+                    <span>📖 가계도 추론 도우미 (예시)</span>
+                </div>
+
+                <div class="symbol-grid">
+                    <div class="symbol-item">
+                        <span class="shape male normal"></span>
+                        <span>정상 남자</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape female normal"></span>
+                        <span>정상 여자</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape male trait"></span>
+                        <span>형질 발현 남자</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape female trait"></span>
+                        <span>형질 발현 여자</span>
+                    </div>
+                </div>
+
+                <div class="tip-card">
+                    <strong>💡 우열 판별 핵심 원리 (예시)</strong><br>
+                    부모와 <strong>다른 형질의 자녀</strong>가 태어나면,<br>
+                    • <strong>부모의 형질 = 우성</strong> (잡종 Rr)<br>
+                    • <strong>자녀의 형질 = 열성</strong> (순종 rr)
+                    <div class="mini-pedigree">
+                        <div class="mini-row">
+                            <span class="shape male normal" title="정상(Rr)"></span>
+                            <span class="mini-line-h"></span>
+                            <span class="shape female normal" title="정상(Rr)"></span>
+                        </div>
+                        <div class="mini-line-v"></div>
+                        <div class="mini-row">
+                            <span class="shape female trait" title="유전병(rr)"></span>
+                        </div>
+                        <span style="font-size: 0.78rem; color: #92400e; margin-top: 4px; font-weight: 700;">
+                            ▲ 정상 부모 사이 유전병 자녀 → 정상이 우성!
+                        </span>
+                    </div>
+                </div>
+
+                <div class="tip-card" style="margin-bottom: 0;">
+                    <strong>📌 연결선 규칙</strong><br>
+                    • 가로선(—): 결혼한 부부<br>
+                    • 세로선(│): 부모와 자녀 사이<br>
+                    • 같은 가로줄: 같은 세대(형제·자매)
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- 3. 가계도 빈칸 채우기 퍼즐 화면 (Stage 2) -->
+    <section id="screen-puzzle" class="screen">
+        <div class="split-layout">
+            <!-- 왼쪽: 빈칸 가계도 퍼즐 영역 -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>2단계: 단서 보고 빈칸 채우기</span>
+                    <span id="puzzle-progress" style="color: var(--secondary);">1 / 3판</span>
+                </div>
+
+                <div id="puzzle-clue" class="clue-box">
+                    <!-- 단서 설명 -->
+                </div>
+
+                <div id="pedigree-board" class="pedigree-canvas">
+                    <!-- 가계도 트리가 JS로 동적 렌더링됨 -->
+                </div>
+
+                <div style="font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; color: #334155;">
+                    👇 물음표(❓) 칸에 들어갈 알맞은 표현형(또는 유전자형)을 고르세요:
+                </div>
+
+                <div id="puzzle-choices" class="puzzle-choices">
+                    <!-- 선택지 버튼들 -->
+                </div>
+
+                <!-- 즉시 채점 & 한 줄 과학 해설 노트 -->
+                <div id="puzzle-feedback" class="feedback-note">
+                    <div class="feedback-title" id="puzzle-fb-title"></div>
+                    <div id="puzzle-fb-text"></div>
+                </div>
+
+                <div class="next-btn-wrap" id="puzzle-next-wrap" style="display: none;">
+                    <button class="btn-next" id="puzzle-next-btn" onclick="nextPuzzle()">다음 판으로 ➡</button>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 퍼즐 추론 전략 가이드 (모둠 토의/혼자 생각하기 도움말) -->
+            <aside class="panel guide-box">
+                <div class="panel-header">
+                    <span>🧩 빈칸 추론 3단계 전략</span>
+                </div>
+
+                <div class="tip-card">
+                    <strong>1단계: 우성·열성 먼저 찾기</strong><br>
+                    부모와 다른 형질이 나타난 가족을 먼저 찾으세요. 부모에게 없던 형질이 자녀에게 나타났다면 그 자녀의 형질이 <strong>열성(순종)</strong>입니다.
+                </div>
+
+                <div class="tip-card">
+                    <strong>2단계: 열성 개체에 유전자형 적기</strong><br>
+                    열성 형질을 가진 사람은 무조건 <strong>열성 순종(예: tt, rr)</strong>입니다. 부모와 자녀에게 열성 유전자를 하나씩 주고받았음을 떠올리세요!
+                </div>
+
+                <div class="tip-card">
+                    <strong>3단계: 성별(□/○) 확인하기</strong><br>
+                    가계도 빈칸을 채울 때는 <strong>형질(색칠 여부)</strong>뿐만 아니라 문제에서 요구하는 <strong>성별(남자 □ / 여자 ○)</strong>도 함께 확인해야 합니다.
+                </div>
+
+                <div class="symbol-grid" style="margin-bottom: 0;">
+                    <div class="symbol-item">
+                        <span class="shape male normal"></span>
+                        <span>우성/정상 남</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape female normal"></span>
+                        <span>우성/정상 여</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape male trait"></span>
+                        <span>열성/발현 남</span>
+                    </div>
+                    <div class="symbol-item">
+                        <span class="shape female trait"></span>
+                        <span>열성/발현 여</span>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- 4. 최종 결과 화면 -->
+    <section id="screen-result" class="screen">
+        <div class="result-box">
+            <h2 style="font-size: 1.8rem; font-weight: 900; color: #1e3a8a; margin-bottom: 6px;">
+                🎉 가계도 조사 완료!
+            </h2>
+            <p id="result-subtitle" style="color: var(--text-sub); margin-bottom: 20px;">
+                수고하셨습니다! 오늘 학습한 과학 해설 노트를 복습해 보세요.
+            </p>
+
+            <div class="score-circle">
+                <div class="score-num" id="final-score">100</div>
+                <div class="score-label">최종 점수 / 100점</div>
+            </div>
+
+            <div style="font-weight: 700; color: #334155;">
+                소요 시간: <span id="final-time" style="color: var(--primary);">00:00</span> | 
+                난이도: <span id="final-diff" style="color: var(--secondary);">쉬움</span>
+            </div>
+
+            <div class="summary-list" id="review-list">
+                <!-- 풀었던 문제들의 한 줄 과학 해설 요약 -->
+            </div>
+
+            <button class="btn-primary" onclick="resetToStart()">처음 화면으로 돌아가기 🔄</button>
+        </div>
+    </section>
+</div>
+
+<script>
+    /* ==========================================================================
+       1. Web Audio API 기반 효과음 시스템 (외부 파일 없이 버튼 클릭 후에만 작동)
+       ========================================================================== */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                audioCtx = new AudioContext();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playTone(type) {
+        if (!soundEnabled) return;
+        initAudio();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now);
+            osc.stop(now + 0.08);
+        } else if (type === 'correct') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now); // C5
+            osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+            osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.linearRampToValueAtTime(160, now + 0.25);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.start(now);
+            osc.stop(now + 0.28);
+        }
+    }
+
+    document.getElementById('sound-toggle').addEventListener('click', function() {
+        soundEnabled = !soundEnabled;
+        this.textContent = soundEnabled ? '🔊 소리 ON' : '🔇 소리 OFF';
+        if (soundEnabled) playTone('click');
+    });
+
+    /* ==========================================================================
+       2. 과학적으로 정확한 중3 가계도 문제 데이터베이스 (쉬움 / 어려움)
+       ========================================================================== */
+    const oxQuestionsData = {
+        easy: [
+            {
+                visual: `<span class="shape male normal"></span> <span>정상 남자</span> &nbsp;|&nbsp; <span class="shape female trait"></span> <span>형질 발현 여자</span>`,
+                q: "가계도에서 네모(□)는 남자를 나타내고, 동그라미(○)는 여자를 나타낸다.",
+                ans: true,
+                note: "가계도 기호의 기본 약속으로, 사각형(□)은 남성, 원형(○)은 여성을 의미합니다."
+            },
+            {
+                visual: `<span class="shape male normal"></span> <span>정상</span> ➕ <span class="shape female normal"></span> <span>정상</span> ➔ <span class="shape male trait"></span> <span>특정 형질 자녀</span>`,
+                q: "부모는 모두 정상이지만 자녀에게서 특정 형질이 나타났다면, 부모의 형질(정상)이 우성이다.",
+                ans: true,
+                note: "부모에게 없던 형질이 자녀에게 나타나면 부모의 형질이 우성(잡종), 자녀의 형질이 열성(순종)입니다."
+            },
+            {
+                visual: `<span>귓불 분리형(E) > 귓불 부착형(e)</span>`,
+                q: "귓불 분리형이 부착형에 대해 우성일 때, 부착형 귓불을 가진 사람의 유전자형은 순종(ee)이다.",
+                ans: true,
+                note: "열성 형질은 대립유전자가 열성 순종(ee)일 때만 겉으로 표현됩니다."
+            },
+            {
+                visual: `<span class="shape male normal"></span> <span>━━</span> <span class="shape female trait"></span>`,
+                q: "가계도에서 두 사람을 연결하는 가로선(—)은 형제·자매 관계를 의미한다.",
+                ans: false,
+                note: "두 사람을 직접 잇는 가로선(—)은 결혼 관계를 나타내며, 형제·자매는 부모의 세로선 아래 가로줄로 연결됩니다."
+            },
+            {
+                visual: `<span>열성 형질 부모:</span> <span class="shape male trait"></span> <span>(aa)</span> ➕ <span class="shape female trait"></span> <span>(aa)</span>`,
+                q: "열성 형질을 가진 부모(aa × aa) 사이에서는 우성 형질을 가진 자녀가 태어날 수 있다.",
+                ans: false,
+                note: "열성 순종(aa) 부모는 열성 유전자(a)만 물려주므로 모든 자녀가 열성 형질(aa)을 가집니다."
+            }
+        ],
+        hard: [
+            {
+                visual: `<span class="shape male trait"></span> <span>유전병</span> ➕ <span class="shape female trait"></span> <span>유전병</span> ➔ <span class="shape female normal"></span> <span>정상 딸</span>`,
+                q: "유전병을 가진 부모 사이에서 정상인 딸이 태어났다면, 이 유전병 형질은 정상에 대해 우성이다.",
+                ans: true,
+                note: "유전병 부모에게서 정상 자녀가 나왔으므로 부모가 가진 유전병이 우성(잡종), 정상이 열성(순종)입니다."
+            },
+            {
+                visual: `<span>미맹(tt) 부모 사이 정상 자녀 확률?</span>`,
+                q: "정상(T)이 미맹(t)에 대해 우성일 때, 잡종 정상 부모(Tt × Tt) 사이에서 미맹 자녀가 태어날 확률은 50%이다.",
+                ans: false,
+                note: "Tt × Tt 교배 시 자손의 유전자형 비는 TT : Tt : tt = 1 : 2 : 1이므로, 미맹(tt)이 태어날 확률은 25%(1/4)입니다."
+            },
+            {
+                visual: `<span>ABO식 혈액형: A형 부모 ➕ B형 부모 ➔ O형 자녀</span>`,
+                q: "A형 아버지와 B형 어머니 사이에서 O형 자녀가 태어났다면, 부모의 유전자형은 각각 AO와 BO이다.",
+                ans: true,
+                note: "O형 자녀(ii)는 부모 양쪽에서 열성 유전자(i)를 하나씩 물려받으므로 부모는 모두 잡종(Ai, Bi)입니다."
+            },
+            {
+                visual: `<span>상염색체 유전 vs 성염색체 유전</span>`,
+                q: "가계도 조사에서 어떤 유전 형질이 남녀 모두에게 비슷한 비율로 나타난다면 상염색체 유전일 가능성이 높다.",
+                ans: true,
+                note: "상염색체는 남녀 공통으로 22쌍을 가지므로 성별에 관계없이 형질이 고르게 나타납니다."
+            },
+            {
+                visual: `<span>우성 형질 개체(유전자형 미상)</span>`,
+                q: "가계도에서 우성 형질을 나타내는 사람은 유전자형을 정확히 알 수 없는 경우에도 모두 순종(AA)으로 본다.",
+                ans: false,
+                note: "우성 형질은 순종(AA)과 잡종(Aa) 모두 가능하므로, 부모나 자녀의 형질을 통해 유전자형을 추론해야 합니다."
+            }
+        ]
+    };
+
+    /* 가계도 빈칸 퍼즐 데이터 (각 난이도별 3판) */
+    const puzzleData = {
+        easy: [
+            {
+                title: "1판: 혀 말기 유전 가계도",
+                clue: "<strong>[단서]</strong> 혀 말기 가능(R)은 불가능(r)에 대해 우성입니다. 혀 말기가 가능한 부모(1, 2) 사이에서 혀 말기가 불가능한 딸(3)이 태어났습니다. <strong>4번(아들)</strong>의 알맞은 모습을 찾으세요.",
+                // 노드 정보: id, sex('male'|'female'), trait(true=색칠/열성 또는 발현, false=흰색), label, geno(쉬움 모드 표시용), isBlank
+                parents: [
+                    { id: "1", sex: "male", trait: false, label: "1(부:가능)", geno: "Rr" },
+                    { id: "2", sex: "female", trait: false, label: "2(모:가능)", geno: "Rr" }
+                ],
+                children: [
+                    { id: "3", sex: "female", trait: true, label: "3(딸:불가능)", geno: "rr" },
+                    { id: "4", sex: "male", trait: false, label: "4(아들:가능)", geno: "R_", isBlank: true }
+                ],
+                choices: [
+                    { text: "혀 말기 가능 남자 (□)", sex: "male", trait: false, correct: true },
+                    { text: "혀 말기 불가능 남자 (■)", sex: "male", trait: true, correct: false },
+                    { text: "혀 말기 가능 여자 (○)", sex: "female", trait: false, correct: false },
+                    { text: "혀 말기 불가능 여자 (●)", sex: "female", trait: true, correct: false }
+                ],
+                note: "4번은 '아들'이므로 네모(□)이고, 문제 단서에 따라 '혀 말기 가능(우성)'이므로 색칠하지 않은 흰색 네모(□)입니다."
+            },
+            {
+                title: "2판: 보조개 유전 가계도",
+                clue: "<strong>[단서]</strong> 보조개 있음(D)이 없음(d)에 대해 우성입니다. 보조개가 없는 아버지(1)와 보조개가 있는 어머니(2) 사이에서 보조개가 없는 아들(3)이 태어났습니다. <strong>어머니(2번)</strong>의 유전자형은 무엇일까요?",
+                parents: [
+                    { id: "1", sex: "male", trait: true, label: "1(부:없음)", geno: "dd" },
+                    { id: "2", sex: "female", trait: false, label: "2(모:있음)", geno: "?", isBlank: true }
+                ],
+                children: [
+                    { id: "3", sex: "male", trait: true, label: "3(아들:없음)", geno: "dd" },
+                    { id: "4", sex: "female", trait: false, label: "4(딸:있음)", geno: "Dd" }
+                ],
+                choices: [
+                    { text: "잡종 우성 (Dd)", sex: "female", trait: false, correct: true },
+                    { text: "순종 우성 (DD)", sex: "female", trait: false, correct: false },
+                    { text: "순종 열성 (dd)", sex: "female", trait: true, correct: false },
+                    { text: "알 수 없다", sex: "female", trait: false, correct: false }
+                ],
+                note: "아들(3번)이 보조개 없음(dd)이므로 부모 양쪽에서 열성 유전자(d)를 하나씩 물려받았습니다. 따라서 보조개가 있는 어머니(2번)는 잡종(Dd)입니다."
+            },
+            {
+                title: "3판: 귓불 모양 유전 가계도",
+                clue: "<strong>[단서]</strong> 귓불 분리형(E)이 부착형(e)에 대해 우성입니다. 분리형 부모(1, 2) 사이에서 부착형 자녀가 태어났다면, 색칠된 <strong>3번(딸)</strong>의 표현형과 유전자형은 무엇일까요?",
+                parents: [
+                    { id: "1", sex: "male", trait: false, label: "1(부:분리형)", geno: "Ee" },
+                    { id: "2", sex: "female", trait: false, label: "2(모:분리형)", geno: "Ee" }
+                ],
+                children: [
+                    { id: "3", sex: "female", trait: true, label: "3(딸:?)", geno: "?", isBlank: true },
+                    { id: "4", sex: "male", trait: false, label: "4(아들:분리형)", geno: "EE 또는 Ee" }
+                ],
+                choices: [
+                    { text: "부착형 귓불 (ee)", sex: "female", trait: true, correct: true },
+                    { text: "분리형 귓불 (EE)", sex: "female", trait: false, correct: false },
+                    { text: "분리형 귓불 (Ee)", sex: "female", trait: false, correct: false },
+                    { text: "부착형 귓불 (Ee)", sex: "female", trait: true, correct: false }
+                ],
+                note: "분리형 부모 사이에서 태어난 새로운 형질(색칠된 3번)은 열성 형질인 '부착형 귓불'이며 유전자형은 순종(ee)입니다."
+            }
+        ],
+        hard: [
+            {
+                title: "1판: 우열 판별 심화 추론",
+                clue: "<strong>[단서]</strong> 색칠된 사람은 특정 유전 형질이 발현된 사람입니다. 부모(1, 2)는 모두 형질이 발현되었으나, 딸(3)은 정상입니다. <strong>4번(아들)</strong>이 정상일 때 올바른 기호는?",
+                parents: [
+                    { id: "1", sex: "male", trait: true, label: "1(부:발현)", geno: "" },
+                    { id: "2", sex: "female", trait: true, label: "2(모:발현)", geno: "" }
+                ],
+                children: [
+                    { id: "3", sex: "female", trait: false, label: "3(딸:정상)", geno: "" },
+                    { id: "4", sex: "male", trait: false, label: "4(아들:?)", geno: "", isBlank: true }
+                ],
+                choices: [
+                    { text: "정상 남자 (□, 열성 순종)", sex: "male", trait: false, correct: true },
+                    { text: "발현 남자 (■, 우성 순종)", sex: "male", trait: true, correct: false },
+                    { text: "정상 여자 (○, 열성 순종)", sex: "female", trait: false, correct: false },
+                    { text: "발현 남자 (■, 잡종)", sex: "male", trait: true, correct: false }
+                ],
+                note: "형질 발현 부모(잡종) 사이에서 정상 자녀(3)가 나왔으므로 '정상'이 열성 순종입니다. 4번은 정상 아들이므로 색칠하지 않은 네모(□)입니다."
+            },
+            {
+                title: "2판: 부모의 유전자형 역추론",
+                clue: "<strong>[단서]</strong> 미맹(t)은 정상(T)에 대해 열성입니다(색칠=미맹). 아버지(1)는 미맹이고 어머니(2)는 정상일 때, 자녀 중 미맹인 딸(3)이 태어났습니다. <strong>어머니(2번)</strong>의 기호와 유전자형은?",
+                parents: [
+                    { id: "1", sex: "male", trait: true, label: "1(부:미맹)", geno: "" },
+                    { id: "2", sex: "female", trait: false, label: "2(모:?)", geno: "", isBlank: true }
+                ],
+                children: [
+                    { id: "3", sex: "female", trait: true, label: "3(딸:미맹)", geno: "" },
+                    { id: "4", sex: "male", trait: false, label: "4(아들:정상)", geno: "" }
+                ],
+                choices: [
+                    { text: "정상 여자 (○, 잡종 Tt)", sex: "female", trait: false, correct: true },
+                    { text: "정상 여자 (○, 순종 TT)", sex: "female", trait: false, correct: false },
+                    { text: "미맹 여자 (●, 순종 tt)", sex: "female", trait: true, correct: false },
+                    { text: "정상 남자 (□, 잡종 Tt)", sex: "male", trait: false, correct: false }
+                ],
+                note: "딸(3)이 미맹(tt)이므로 정상인 어머니(2)로부터 반드시 미맹 유전자(t)를 물려받았습니다. 따라서 어머니는 색칠하지 않은 원(○)이며 잡종 정상(Tt)입니다."
+            },
+            {
+                title: "3판: 빈칸 기호와 유전 확률 동시 추론",
+                clue: "<strong>[단서]</strong> 색칠된 사람은 열성 유전병(aa)을 나타냅니다(정상 A > 유전병 a). 정상 부모(1, 2) 사이에서 유전병 아들(3)이 태어났습니다. <strong>4번(유전병 딸)</strong>의 알맞은 기호와, 이 부모 사이에서 유전병 자녀(aa)가 태어날 확률은?",
+                parents: [
+                    { id: "1", sex: "male", trait: false, label: "1(부:정상)", geno: "" },
+                    { id: "2", sex: "female", trait: false, label: "2(모:정상)", geno: "" }
+                ],
+                children: [
+                    { id: "3", sex: "male", trait: true, label: "3(아들:유전병)", geno: "" },
+                    { id: "4", sex: "female", trait: true, label: "4(딸:?)", geno: "", isBlank: true }
+                ],
+                choices: [
+                    { text: "유전병 여자 (●), 확률 25%(1/4)", sex: "female", trait: true, correct: true },
+                    { text: "정상 여자 (○), 확률 75%(3/4)", sex: "female", trait: false, correct: false },
+                    { text: "유전병 여자 (●), 확률 50%(1/2)", sex: "female", trait: true, correct: false },
+                    { text: "유전병 남자 (■), 확률 25%(1/4)", sex: "male", trait: true, correct: false }
+                ],
+                note: "정상 부모(Aa × Aa) 사이에서 유전병 자녀(aa)가 태어날 확률은 1/4(25%)이며, 4번은 '유전병 딸'이므로 색칠된 동그라미(●)가 들어갑니다."
+            }
+        ]
+    };
+
+    /* ==========================================================================
+       3. 게임 상태 관리 변수
+       ========================================================================== */
+    let currentDiff = 'easy';
+    let score = 0;
+    let seconds = 0;
+    let timerInterval = null;
+
+    let oxIndex = 0;
+    let oxAnswered = false;
+
+    let puzzleIndex = 0;
+    let puzzleAnswered = false;
+
+    let reviewHistory = []; // 결과 화면용 복습 노트 저장
+
+    /* ==========================================================================
+       4. 화면 전환 및 게임 흐름 제어 함수
+       ========================================================================== */
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function selectDifficulty(diff) {
+        playTone('click');
+        currentDiff = diff;
+        document.querySelectorAll('.diff-card').forEach(card => {
+            card.classList.toggle('selected', card.dataset.diff === diff);
+        });
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        seconds = 0;
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+            seconds++;
+            updateTimerDisplay();
+        }, 1000);
+    }
+
+    function updateTimerDisplay() {
+        const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const secs = String(seconds % 60).padStart(2, '0');
+        document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+    }
+
+    function updateScore(points) {
+        score += points;
+        document.getElementById('score-display').textContent = score;
+    }
+
+    function startGame() {
+        playTone('click');
+        score = 0;
+        oxIndex = 0;
+        puzzleIndex = 0;
+        reviewHistory = [];
+        document.getElementById('score-display').textContent = '0';
+
+        startTimer();
+        document.getElementById('stage-badge').textContent = '1단계: OX 퀴즈';
+        showScreen('screen-ox');
+        loadOXQuestion();
+    }
+
+    /* ==========================================================================
+       5. 1단계: OX 퀴즈 로직
+       ========================================================================== */
+    function loadOXQuestion() {
+        oxAnswered = false;
+        const list = oxQuestionsData[currentDiff];
+        const item = list[oxIndex];
+
+        document.getElementById('ox-progress').textContent = `${oxIndex + 1} / ${list.length}`;
+        document.getElementById('ox-visual-area').innerHTML = item.visual;
+        document.getElementById('ox-question-text').textContent = `Q${oxIndex + 1}. ${item.q}`;
+
+        const btnO = document.getElementById('btn-o');
+        const btnX = document.getElementById('btn-x');
+        btnO.disabled = false;
+        btnX.disabled = false;
+
+        const fb = document.getElementById('ox-feedback');
+        fb.className = 'feedback-note';
+        document.getElementById('ox-next-wrap').style.display = 'none';
+    }
+
+    function submitOX(userChoice) {
+        if (oxAnswered) return;
+        oxAnswered = true;
+
+        const list = oxQuestionsData[currentDiff];
+        const item = list[oxIndex];
+        const isCorrect = (userChoice === item.ans);
+
+        document.getElementById('btn-o').disabled = true;
+        document.getElementById('btn-x').disabled = true;
+
+        const fb = document.getElementById('ox-feedback');
+        const fbTitle = document.getElementById('ox-fb-title');
+        const fbText = document.getElementById('ox-fb-text');
+
+        if (isCorrect) {
+            playTone('correct');
+            updateScore(10); // OX 5문제 x 10점 = 50점
+            fb.className = 'feedback-note correct';
+            fbTitle.textContent = `⭕ 정답입니다! (+10점)`;
+        } else {
+            playTone('wrong');
+            fb.className = 'feedback-note wrong';
+            fbTitle.textContent = `❌ 아쉽네요! 정답은 [${item.ans ? 'O' : 'X'}] 입니다.`;
+        }
+
+        fbText.innerHTML = `<strong>📝 한 줄 과학 해설:</strong> ${item.note}`;
+        document.getElementById('ox-next-wrap').style.display = 'flex';
+
+        reviewHistory.push({
+            stage: `OX ${oxIndex + 1}번`,
+            correct: isCorrect,
+            note: item.note
+        });
+    }
+
+    function nextOX() {
+        playTone('click');
+        const list = oxQuestionsData[currentDiff];
+        oxIndex++;
+
+        if (oxIndex < list.length) {
+            loadOXQuestion();
+        } else {
+            // 2단계 가계도 퍼즐로 이동
+            document.getElementById('stage-badge').textContent = '2단계: 가계도 퍼즐';
+            showScreen('screen-puzzle');
+            loadPuzzle();
+        }
+    }
+
+    /* ==========================================================================
+       6. 2단계: 단서 보고 빈칸 채우는 가계도 퍼즐 로직
+       ========================================================================== */
+    function renderNodeHTML(person, showGeno, revealed) {
+        const traitClass = person.trait ? 'trait' : 'normal';
+        const isBlankNow = person.isBlank && !revealed;
+
+        let shapeClass = `node-shape ${person.sex} ${isBlankNow ? 'blank-target' : traitClass}`;
+        let innerSymbol = isBlankNow ? '❓' : '';
+
+        let genoBadge = '';
+        if (showGeno && person.geno) {
+            const genoText = isBlankNow ? '?' : person.geno;
+            genoBadge = `<div class="node-geno">${genoText}</div>`;
+        }
+
+        return `
+            <div class="person-node">
+                <div class="${shapeClass}">${innerSymbol}</div>
+                <div class="node-label">${person.label}</div>
+                ${genoBadge}
+            </div>
+        `;
+    }
+
+    function loadPuzzle() {
+        puzzleAnswered = false;
+        const list = puzzleData[currentDiff];
+        const puzzle = list[puzzleIndex];
+        const showGeno = (currentDiff === 'easy');
+
+        document.getElementById('puzzle-progress').textContent = `${puzzleIndex + 1} / ${list.length}판`;
+        document.getElementById('puzzle-clue').innerHTML = `<strong>${puzzle.title}</strong><br>${puzzle.clue}`;
+
+        // 가계도 트리 렌더링
+        renderPedigreeBoard(puzzle, showGeno, false);
+
+        // 선택지 렌더링
+        const choicesWrap = document.getElementById('puzzle-choices');
+        choicesWrap.innerHTML = '';
+
+        puzzle.choices.forEach((choice, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            const traitClass = choice.trait ? 'trait' : 'normal';
+            btn.innerHTML = `
+                <span class="shape ${choice.sex} ${traitClass}" style="width:18px; height:18px;"></span>
+                <span>${choice.text}</span>
+            `;
+            btn.onclick = () => submitPuzzle(idx, btn);
+            choicesWrap.appendChild(btn);
+        });
+
+        const fb = document.getElementById('puzzle-feedback');
+        fb.className = 'feedback-note';
+        document.getElementById('puzzle-next-wrap').style.display = 'none';
+    }
+
+    function renderPedigreeBoard(puzzle, showGeno, revealed) {
+        const board = document.getElementById('pedigree-board');
+        const p1 = puzzle.parents[0];
+        const p2 = puzzle.parents[1];
+        const c1 = puzzle.children[0];
+        const c2 = puzzle.children[1];
+
+        // 형제 가로선 너비 계산 (자식 2명 간격 맞춤)
+        const siblingWidth = 108;
+
+        board.innerHTML = `
+            <div style="font-size:0.78rem; color:#64748b; font-weight:700; margin-bottom:8px;">[1세대: 부모]</div>
+            <div class="gen-row">
+                ${renderNodeHTML(p1, showGeno, revealed)}
+                <div class="marriage-line"></div>
+                ${renderNodeHTML(p2, showGeno, revealed)}
+            </div>
+            <div class="vertical-drop"></div>
+            <div class="sibling-bar" style="width: ${siblingWidth}px;"></div>
+            <div class="children-row">
+                <div class="child-branch">
+                    <div class="child-stem"></div>
+                    ${renderNodeHTML(c1, showGeno, revealed)}
+                </div>
+                <div class="child-branch">
+                    <div class="child-stem"></div>
+                    ${renderNodeHTML(c2, showGeno, revealed)}
+                </div>
+            </div>
+            <div style="font-size:0.78rem; color:#64748b; font-weight:700; margin-top:8px;">[2세대: 자녀]</div>
+        `;
+    }
+
+    function submitPuzzle(choiceIdx, clickedBtn) {
+        if (puzzleAnswered) return;
+        puzzleAnswered = true;
+
+        const list = puzzleData[currentDiff];
+        const puzzle = list[puzzleIndex];
+        const selected = puzzle.choices[choiceIdx];
+        const isCorrect = selected.correct;
+
+        const allBtns = document.querySelectorAll('#puzzle-choices .choice-btn');
+        allBtns.forEach((btn, i) => {
+            btn.disabled = true;
+            if (puzzle.choices[i].correct) {
+                btn.classList.add('correct');
+            }
+        });
+
+        // 가계도 빈칸을 정답 모습으로 공개 렌더링
+        renderPedigreeBoard(puzzle, currentDiff === 'easy', true);
+
+        const fb = document.getElementById('puzzle-feedback');
+        const fbTitle = document.getElementById('puzzle-fb-title');
+        const fbText = document.getElementById('puzzle-fb-text');
+
+        if (isCorrect) {
+            playTone('correct');
+            // 3판 합계 50점 배분 (17 + 17 + 16 = 50점 -> 총점 100점 만점)
+            const pts = (puzzleIndex === 2) ? 16 : 17;
+            updateScore(pts);
+            fb.className = 'feedback-note correct';
+            fbTitle.textContent = `🎉 빈칸 추론 성공! (+${pts}점)`;
+        } else {
+            playTone('wrong');
+            clickedBtn.classList.add('wrong');
+            fb.className = 'feedback-note wrong';
+            fbTitle.textContent = `❌ 오답입니다. 가계도의 채워진 빈칸을 확인해 보세요!`;
+        }
+
+        fbText.innerHTML = `<strong>📝 한 줄 과학 해설:</strong> ${puzzle.note}`;
+
+        const nextBtn = document.getElementById('puzzle-next-btn');
+        nextBtn.textContent = (puzzleIndex === list.length - 1) ? '최종 결과 보기 🏆' : '다음 판으로 ➡';
+        document.getElementById('puzzle-next-wrap').style.display = 'flex';
+
+        reviewHistory.push({
+            stage: `퍼즐 ${puzzleIndex + 1}판`,
+            correct: isCorrect,
+            note: puzzle.note
+        });
+    }
+
+    function nextPuzzle() {
+        playTone('click');
+        const list = puzzleData[currentDiff];
+        puzzleIndex++;
+
+        if (puzzleIndex < list.length) {
+            loadPuzzle();
+        } else {
+            finishGame();
+        }
+    }
+
+    /* ==========================================================================
+       7. 최종 결과 화면 및 초기화
+       ========================================================================== */
+    function finishGame() {
+        clearInterval(timerInterval);
+        playTone('correct');
+
+        document.getElementById('stage-badge').textContent = '결과 리포트';
+        document.getElementById('final-score').textContent = score;
+        document.getElementById('final-time').textContent = document.getElementById('timer-display').textContent;
+        document.getElementById('final-diff').textContent = (currentDiff === 'easy') ? '🌱 쉬움' : '🔥 어려움';
+
+        const subtitle = document.getElementById('result-subtitle');
+        if (score >= 90) {
+            subtitle.textContent = "완벽합니다! 중3 유전 가계도 개념을 완전히 마스터했어요! 🏆";
+        } else if (score >= 60) {
+            subtitle.textContent = "잘했어요! 아래 한 줄 과학 해설 노트를 다시 한 번 확인해 보세요. 👍";
+        } else {
+            subtitle.textContent = "좋은 시작이에요! 오른쪽 예시 가이드를 보며 다시 도전해 볼까요? 💪";
+        }
+
+        const reviewList = document.getElementById('review-list');
+        reviewList.innerHTML = '<div style="font-weight:800; margin-bottom:8px; color:#1e3a8a;">📚 나의 한 줄 과학 해설 요약 노트</div>';
+
+        reviewHistory.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'summary-item';
+            const mark = item.correct ? '⭕' : '❌';
+            div.innerHTML = `<strong>[${item.stage}] ${mark}</strong> ${item.note}`;
+            reviewList.appendChild(div);
+        });
+
+        showScreen('screen-result');
+    }
+
+    function resetToStart() {
+        playTone('click');
+        clearInterval(timerInterval);
+        document.getElementById('stage-badge').textContent = '준비 단계';
+        document.getElementById('timer-display').textContent = '00:00';
+        document.getElementById('score-display').textContent = '0';
+        showScreen('screen-start');
+    }
+</script>
+</body>
+</html>

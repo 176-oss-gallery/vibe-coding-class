@@ -1,0 +1,2806 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>행성 충돌 & 내부 구조 실험실</title>
+  <style>
+    /* ==========================================================================
+       [1] 기본 스타일 & 사이버 과학 실험실 테마 (가로 800px 최적화)
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :root {
+      --bg-space: #040710;
+      --panel-bg: rgba(10, 17, 32, 0.96);
+      --border-glow: rgba(56, 189, 248, 0.42);
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --purple: #a855f7;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+    }
+
+    body {
+      background-color: var(--bg-space);
+      color: var(--text-main);
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 8px;
+      overflow-x: hidden;
+    }
+
+    .lab-shell {
+      width: 100%;
+      max-width: 820px;
+      background: linear-gradient(180deg, #091020 0%, #040711 100%);
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      box-shadow: 0 0 42px rgba(14, 165, 233, 0.24), inset 0 0 26px rgba(15, 23, 42, 0.88);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       [2] 상단 상태 모니터링 바
+       ========================================================================== */
+    .top-monitor {
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border-glow);
+      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 10;
+    }
+
+    .monitor-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: -0.3px;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    .brand-tag {
+      font-size: 10.5px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      background: rgba(30, 41, 59, 0.88);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .chip-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--cyan);
+    }
+
+    .chip-btn.active {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+    }
+
+    .chip-btn.speed-btn.active {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .chip-btn.guide-btn {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.58);
+      color: #6ee7b7;
+    }
+
+    .chip-btn.guide-btn:hover {
+      background: rgba(16, 185, 129, 0.36);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: rgba(6, 11, 22, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.78);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .metric-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .metric-val {
+      font-weight: 800;
+      font-size: 11.8px;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(30, 41, 59, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.18s ease, background-color 0.25s ease;
+    }
+
+    /* ==========================================================================
+       [3] 중앙 우주 실험 캔버스
+       ========================================================================== */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      height: 396px;
+      background: radial-gradient(circle at 50% 50%, #0d172e 0%, #03060e 100%);
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    canvas#simCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-layers {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(8, 14, 26, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      pointer-events: none;
+    }
+
+    .hud-layers-title {
+      font-weight: 800;
+      color: var(--cyan);
+      margin-bottom: 5px;
+    }
+
+    .hud-layer-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+      color: #e2e8f0;
+    }
+
+    .hud-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      flex-shrink: 0;
+    }
+
+    .hud-shield {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(8, 14, 26, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #7dd3fc;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-status {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(8, 14, 26, 0.88);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      text-align: right;
+      pointer-events: none;
+      max-width: 255px;
+    }
+
+    .hud-status-title {
+      color: #fbbf24;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .hud-status-desc {
+      color: #e2e8f0;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+
+    /* ==========================================================================
+       [4] 하단 10칸(9개 도구 + 1개 초기화) 2줄 5열 그리드 및 지구과학 해설창
+       ========================================================================== */
+    .bottom-deck {
+      background: var(--panel-bg);
+      border-top: 1px solid var(--border-glow);
+      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .tool-card {
+      background: rgba(19, 29, 50, 0.92);
+      border: 1px solid rgba(71, 85, 105, 0.65);
+      border-radius: 8px;
+      padding: 6px 4px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+
+    .tool-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--cyan);
+      background: rgba(30, 46, 78, 0.96);
+    }
+
+    .tool-card.active {
+      background: rgba(14, 165, 233, 0.26);
+      border-color: var(--cyan);
+      box-shadow: 0 0 11px rgba(56, 189, 248, 0.4);
+    }
+
+    .tool-card.shield-on {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.24);
+      box-shadow: 0 0 11px rgba(16, 185, 129, 0.38);
+    }
+
+    .tool-card.reset-card {
+      border-color: rgba(244, 63, 94, 0.55);
+      background: rgba(65, 18, 33, 0.6);
+    }
+
+    .tool-card.reset-card:hover {
+      border-color: var(--rose);
+      background: rgba(136, 19, 55, 0.78);
+    }
+
+    .tool-emoji {
+      font-size: 16px;
+      line-height: 1.1;
+    }
+
+    .tool-label {
+      font-size: 10.8px;
+      font-weight: 700;
+      text-align: center;
+      word-break: keep-all;
+    }
+
+    .science-panel {
+      background: rgba(7, 12, 24, 0.9);
+      border-left: 3px solid var(--cyan);
+      border-top: 1px solid rgba(51, 65, 85, 0.65);
+      border-right: 1px solid rgba(51, 65, 85, 0.65);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+      border-radius: 6px;
+      padding: 7px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .science-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 11.8px;
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+
+    .science-eq {
+      font-size: 10.8px;
+      color: #fbbf24;
+      font-family: 'Consolas', monospace;
+      background: rgba(245, 158, 11, 0.14);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .science-body {
+      font-size: 11.6px;
+      color: #cbd5e1;
+      line-height: 1.42;
+      word-break: keep-all;
+    }
+
+    /* ==========================================================================
+       [5] 첫 화면 타이틀 오버레이 & 지구 방어 안전 가이드 모달
+       ========================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 7, 15, 0.92);
+      backdrop-filter: blur(5px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      padding: 18px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-box {
+      background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+      border: 1px solid rgba(56, 189, 248, 0.58);
+      border-radius: 14px;
+      max-width: 550px;
+      width: 100%;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.24);
+    }
+
+    .hero-icon {
+      font-size: 44px;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.65));
+    }
+
+    .hero-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .hero-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-bottom: 14px;
+      word-break: keep-all;
+    }
+
+    .intro-points {
+      text-align: left;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(71, 85, 105, 0.58);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 12.2px;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      line-height: 1.42;
+    }
+
+    .btn-launch {
+      background: linear-gradient(90deg, #0284c7 0%, #2563eb 100%);
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 11px 28px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.5);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-launch:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 22px rgba(56, 189, 248, 0.7);
+    }
+
+    .safety-card {
+      text-align: left;
+      margin-bottom: 10px;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border-left: 3px solid var(--emerald);
+    }
+
+    .safety-card h4 {
+      font-size: 13px;
+      color: #6ee7b7;
+      margin-bottom: 4px;
+    }
+
+    .safety-card p {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+
+    @media (max-width: 640px) {
+      .telemetry-grid {
+        grid-template-columns: 1fr;
+      }
+      .tool-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .stage-wrapper {
+        height: 340px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="lab-shell">
+    <!-- ======================================================================
+         상단 상태 모니터링 바
+         ====================================================================== -->
+    <header class="top-monitor">
+      <div class="monitor-top-row">
+        <div class="brand-title">
+          <span>🪐 행성 충돌 & 내부 구조 실험실</span>
+          <span class="brand-tag">지구과학 시뮬레이터</span>
+        </div>
+
+        <div class="toolbar-controls">
+          <button class="chip-btn planet-btn active" data-planet="earth">🌍 지구형</button>
+          <button class="chip-btn planet-btn" data-planet="mars">🔴 화성형</button>
+          <button class="chip-btn planet-btn" data-planet="ice">❄️ 얼음형</button>
+
+          <button class="chip-btn speed-btn active" data-speed="1">1x</button>
+          <button class="chip-btn speed-btn" data-speed="2">2x</button>
+          <button class="chip-btn speed-btn" data-speed="5">5x</button>
+
+          <button class="chip-btn" id="soundBtn">🔊 효과음 ON</button>
+          <button class="chip-btn guide-btn" id="guideOpenBtn">🛡️ 안전 가이드</button>
+        </div>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-head">
+            <span>🌡️ 평균 표면 온도</span>
+            <span class="metric-val" id="tempVal">15.0 °C (288 K)</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="tempBar" style="width: 25%; background: #38bdf8;"></div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head">
+            <span>🧱 지각 안정도</span>
+            <span class="metric-val" id="stabVal">100.0 %</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="stabBar" style="width: 100%; background: #10b981;"></div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-head">
+            <span>👥 거주 인구 (환경 지수)</span>
+            <span class="metric-val" id="popVal">81.0억 명</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="popBar" style="width: 100%; background: #a855f7;"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         중앙 우주 실험 캔버스
+         ====================================================================== -->
+    <main class="stage-wrapper" id="stageWrapper">
+      <canvas id="simCanvas"></canvas>
+
+      <div class="hud-layers">
+        <div class="hud-layers-title">🔬 행성 내부 층상 구조</div>
+        <div id="layerLegendList"></div>
+      </div>
+
+      <div class="hud-shield">
+        <span>🧲 밴 앨런대 자기권:</span>
+        <span id="shieldStateText" style="color:#94a3b8;">대기 중 (OFF)</span>
+      </div>
+
+      <div class="hud-status">
+        <div class="hud-status-title" id="statusTitle">📡 실시간 관측 대기</div>
+        <div class="hud-status-desc" id="statusDesc">행성 표면을 클릭하거나 드래그하여 9가지 지구과학 실험을 진행하세요.</div>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         하단 9가지 실험 도구 + 초기화 버튼 (2줄 5열) 및 지구과학 해설창
+         ====================================================================== -->
+    <footer class="bottom-deck">
+      <div class="tool-grid">
+        <button class="tool-card active" data-tool="asteroid">
+          <span class="tool-emoji">☄️</span>
+          <span class="tool-label">1. 철질 소행성</span>
+        </button>
+        <button class="tool-card" data-tool="comet">
+          <span class="tool-emoji">❄️</span>
+          <span class="tool-label">2. 얼음 혜성</span>
+        </button>
+        <button class="tool-card" data-tool="flare">
+          <span class="tool-emoji">☀️</span>
+          <span class="tool-label">3. 태양 플레어</span>
+        </button>
+        <button class="tool-card" data-tool="gravity">
+          <span class="tool-emoji">🌀</span>
+          <span class="tool-label">4. 중력 충격파</span>
+        </button>
+        <button class="tool-card" data-tool="plume">
+          <span class="tool-emoji">🌋</span>
+          <span class="tool-label">5. 마그마 플룸</span>
+        </button>
+        <button class="tool-card" data-tool="magnetosphere" id="magnetToolBtn">
+          <span class="tool-emoji">🧲</span>
+          <span class="tool-label">6. 자기장 방어막</span>
+        </button>
+        <button class="tool-card" data-tool="iceage">
+          <span class="tool-emoji">🧊</span>
+          <span class="tool-label">7. 빙하기 냉각파</span>
+        </button>
+        <button class="tool-card" data-tool="tectonics">
+          <span class="tool-emoji">🏔️</span>
+          <span class="tool-label">8. 판 구조론</span>
+        </button>
+        <button class="tool-card" data-tool="repair">
+          <span class="tool-emoji">🛠️</span>
+          <span class="tool-label">9. 지각 복구</span>
+        </button>
+        <button class="tool-card reset-card" id="resetBtn">
+          <span class="tool-emoji">🔄</span>
+          <span class="tool-label">10. 행성 초기화</span>
+        </button>
+      </div>
+
+      <div class="science-panel">
+        <div class="science-head">
+          <span id="sciHeader">☄️ 철질 소행성 충돌과 운동 에너지의 열에너지 전환</span>
+          <span class="science-eq" id="sciFormula">운동 에너지 E = ½mv² → 열에너지 + 파쇄 충격</span>
+        </div>
+        <p class="science-body" id="sciBody">
+          고속으로 낙하하는 철·니켈 소행성이 행성 표면과 충돌하면 거대한 운동 에너지가 순간적으로 열에너지와 충격파로 전환되어 암석을 녹이고 크레이터를 만듭니다. 같은 지점을 반복 충돌시키면 지각 → 맨틀 → 외핵 → 내핵의 내부 구조가 단계별로 드러납니다.
+        </p>
+      </div>
+    </footer>
+
+    <!-- ======================================================================
+         첫 화면: 타이틀 오버레이
+         ====================================================================== -->
+    <div class="modal-backdrop" id="startModal">
+      <div class="modal-box">
+        <div class="hero-icon">🪐☄️🔬</div>
+        <h1 class="hero-title">행성 충돌 & 내부 구조 실험실</h1>
+        <p class="hero-desc">
+          천체 충돌의 에너지 전환부터 마그마 플룸, 밴 앨런대 자기장, 판 구조론까지 9가지 지구과학 현상을 물리 기반 이펙트와 입체 음향으로 실험하는 시뮬레이터입니다.
+        </p>
+        <div class="intro-points">
+          <div>☄️ <strong>9가지 지구과학 실험 도구:</strong> 철질 소행성, 얼음 혜성, 태양 플레어(드래그), 중력 충격파, 마그마 플룸, 자기장 방어막, 빙하기 냉각파, 판 구조론, 지각 복구 나노봇을 직접 조작합니다.</div>
+          <div>🌋 <strong>행성 내부 단면 심층 탐사:</strong> 같은 지점을 깊게 탐사할수록 <strong>1단계 지각 → 2단계 맨틀 → 3단계 외핵 → 4단계 내핵</strong>이 실제 깊이와 상태 라벨과 함께 드러납니다.</div>
+          <div>🌍 <strong>행성 비교 & 지구 방어 안전 가이드:</strong> 지구형·화성형·얼음형 천체를 전환해 실험하고, NASA DART 행성 방어 원리와 지진·화산재 재난 대피 요령을 함께 학습합니다.</div>
+        </div>
+        <button class="btn-launch" id="startBtn">🚀 실험 시작하기</button>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         지구 방어 및 자연재해 안전 가이드 모달
+         ====================================================================== -->
+    <div class="modal-backdrop hidden" id="guideModal">
+      <div class="modal-box">
+        <div class="hero-icon">🛡️🌍</div>
+        <h2 class="hero-title">지구 방어 & 자연재해 안전 가이드</h2>
+        <p class="hero-desc">
+          실제 과학자들이 소행성 충돌로부터 지구를 지키는 방법과 지진·화산 재해 시 우리 몸을 안전하게 지키는 행동 요령입니다.
+        </p>
+        <div class="safety-card">
+          <h4>🛰️ 1. 지구 방어 기술 (NASA DART 쌍소행성 궤도 수정 실험)</h4>
+          <p>
+            천문학자들은 지구 근접 천체(NEO)의 궤도를 24시간 감시합니다. 2022년 인류는 우주선(DART)을 소행성 디모르포스에 고속 충돌시켜 운동량을 전달함으로써 공전 궤도를 바꾸는 '운동 충격체' 행성 방어 기술에 성공했습니다.
+          </p>
+        </div>
+        <div class="safety-card">
+          <h4>🏚️ 2. 지진 발생 시 안전 대피 요령</h4>
+          <p>
+            강한 진동(P파·S파)이 느껴지면 튼튼한 탁자 아래로 들어가 방석이나 가방으로 머리와 목을 보호합니다. 흔들림이 멈춘 뒤에는 엘리베이터 대신 계단을 이용해 넓은 공터(지진 옥외대피장소)로 이동합니다.
+          </p>
+        </div>
+        <div class="safety-card">
+          <h4>🌋 3. 화산재 및 복사열 재해 안전 수칙</h4>
+          <p>
+            화산 분출 시에는 창문과 환기구를 닫아 화산재 유입을 막고, 외출 시에는 방진 마스크(KF94 이상)와 보안경을 착용해 호흡기와 눈을 안전하게 보호합니다.
+          </p>
+        </div>
+        <button class="btn-launch" id="guideCloseBtn">확인하고 실험실로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ========================================================================
+       [6] 지구과학 행성 프리셋 및 9가지 실험 도구 원리 데이터
+       ======================================================================== */
+    const PLANETS = {
+      earth: {
+        id: 'earth',
+        name: '지구형 행성 (Earth-like)',
+        baseTemp: 15.0,
+        maxPop: 81.0,
+        popUnit: '억 명',
+        oceanColor: '#1d4ed8',
+        continentColor: '#15803d',
+        cloudColor: 'rgba(241, 245, 249, 0.28)',
+        atmoColor: 'rgba(56, 189, 248, 0.38)',
+        layers: [
+          { level: 1, short: '지각 (Crust)', detail: '깊이 0~35km · 고체 규산염', name: '지각 (규산염 암석 · 고체)', color: '#78350f', rim: '#d97706' },
+          { level: 2, short: '맨틀 (Mantle)', detail: '깊이 35~2,900km · 유동성 고체', name: '맨틀 (감람암 · 대류 고체)', color: '#dc2626', rim: '#f97316' },
+          { level: 3, short: '외핵 (Outer Core)', detail: '깊이 2,900~5,100km · 액체 철·니켈', name: '외핵 (철·니켈 · 액체)', color: '#f59e0b', rim: '#fde047' },
+          { level: 4, short: '내핵 (Inner Core)', detail: '깊이 5,100~6,400km · 초고압 고체', name: '내핵 (철·니켈 · 초고압 고체)', color: '#fef9c3', rim: '#ffffff' }
+        ]
+      },
+      mars: {
+        id: 'mars',
+        name: '화성형 행성 (Mars-like)',
+        baseTemp: -63.0,
+        maxPop: 0.12,
+        popUnit: '억 명',
+        oceanColor: '#9a3412',
+        continentColor: '#c2410c',
+        cloudColor: 'rgba(254, 215, 170, 0.16)',
+        atmoColor: 'rgba(251, 146, 60, 0.26)',
+        layers: [
+          { level: 1, short: '산화철 지각', detail: '깊이 0~50km · 현무암질 고체', name: '산화철 지각 (현무암 · 고체)', color: '#7c2d12', rim: '#ea580c' },
+          { level: 2, short: '규산염 맨틀', detail: '깊이 50~1,800km · 고점성 암석', name: '규산염 맨틀 (감람암 · 고점성)', color: '#b91c1c', rim: '#f87171' },
+          { level: 3, short: '액체 철-황 외핵', detail: '깊이 1,800~2,900km · 액체 금속', name: '외핵 (철·황 합금 · 액체)', color: '#d97706', rim: '#fbbf24' },
+          { level: 4, short: '고체 중심핵', detail: '깊이 2,900~3,390km · 고체 금속', name: '중심핵 (철·니켈 · 고체)', color: '#fef08a', rim: '#ffffff' }
+        ]
+      },
+      ice: {
+        id: 'ice',
+        name: '얼음형 천체 (Europa-like)',
+        baseTemp: -160.0,
+        maxPop: 0.05,
+        popUnit: '억 명',
+        oceanColor: '#0284c7',
+        continentColor: '#e0f2fe',
+        cloudColor: 'rgba(224, 242, 254, 0.22)',
+        atmoColor: 'rgba(125, 211, 252, 0.34)',
+        layers: [
+          { level: 1, short: '얼음 지각', detail: '깊이 0~25km · 고체 빙하층', name: '얼음 지각 (수빙 · 고체)', color: '#bae6fd', rim: '#ffffff' },
+          { level: 2, short: '내부 액체 바다', detail: '깊이 25~120km · 조석 가열 염수', name: '내부 바다 (액체 물 · 염수)', color: '#0369a1', rim: '#38bdf8' },
+          { level: 3, short: '암석질 맨틀', detail: '깊이 120~1,100km · 규산염 암석', name: '암석질 맨틀 (규산염 · 고체)', color: '#57534e', rim: '#a8a29e' },
+          { level: 4, short: '금속 중심핵', detail: '깊이 1,100~1,560km · 철·황화철', name: '금속 핵 (철·황화철 · 고밀도)', color: '#f59e0b', rim: '#fde047' }
+        ]
+      }
+    };
+
+    const TOOLS = {
+      asteroid: {
+        header: '☄️ 철질 소행성 충돌과 운동 에너지의 열에너지 전환',
+        formula: '운동 에너지 E = ½mv² → 열에너지 + 파쇄 충격파',
+        body: '초속 수십 km로 대기권을 돌파하는 철·니켈 소행성이 충돌하면 거대한 운동 에너지가 순간적으로 열에너지와 화쇄류 충격파로 전환됩니다. 같은 지점을 반복 충돌시키면 지각 → 맨틀 → 외핵 → 내핵의 실제 지구과학 내부 구조가 단계별로 드러납니다.'
+      },
+      comet: {
+        header: '❄️ 얼음 혜성 충돌과 기화 잠열·수권 형성 원리',
+        formula: '얼음 승화(기화 잠열 흡수) → 급속 냉각 + 수증기 응결',
+        body: '이온 꼬리와 먼지 꼬리를 동반한 얼음 혜성이 충돌하면 얼음이 급격히 기화하면서 주변의 열에너지(잠열)를 흡수하여 행성 표면을 식히고 수증기와 서리 결정을 퍼뜨립니다. 원시 지구의 바다는 이러한 혜성과 미행성체가 공급한 물이 식어 형성되었습니다.'
+      },
+      flare: {
+        header: '☀️ 태양 플레어(드래그 가열)와 코로나 질량 방출(CME)',
+        formula: '고에너지 플라즈마 복사 → 지각 용융(마그마화) 및 대기 가열',
+        body: '마우스를 누른 채 행성 위를 드래그하면 코로나 질량 방출 플라즈마 스트림이 표면을 직접 가열합니다. 강한 전자기파 복사 에너지가 암석을 녹여 용암 웅덩이를 만들고 대기 온도를 급격히 상승시킵니다. (자기장 방어막 활성화 시 차단됨)'
+      },
+      gravity: {
+        header: '🌀 중력 충격파와 시공간 왜곡·탄성 지진파(P파·S파)',
+        formula: '조석력 시공간 렌즈 왜곡 + 탄성파 전파 → 단층 균열',
+        body: '강력한 중력 조석력 파동이 시공간 격자를 일그러뜨리며 행성을 통과해 동심원 형태의 지진파(P파·S파)를 일으킵니다. 행성 지각에 방사형 단층 균열과 암석 파편을 발생시키며 지각 안정도를 크게 떨어뜨립니다.'
+      },
+      plume: {
+        header: '🌋 마그마 플룸(Hotspot)과 맨틀 심부 열기둥 상승',
+        formula: '맨틀 하부 열적 부력 → 지각 관통 및 성층권 분연주 분출',
+        body: '맨틀과 외핵 경계에서 뜨거워진 마그마 기둥(플룸)이 부력을 받아 상승해 지각을 뚫고 스트롬볼리식 용암 분수와 성층권 화산재 분연주를 분출합니다. 판의 이동과 결합해 하와이 열도 같은 화산섬을 만듭니다.'
+      },
+      magnetosphere: {
+        header: '🧲 자기장 방어막(밴 앨런대)과 외핵 다이나모 이론',
+        formula: '액체 외핵 전도성 유체 대류 → 쌍극자 자기권 & 커튼형 오로라',
+        body: '액체 상태인 철·니켈 외핵의 대류와 지구 자전으로 생성된 자기장(다이나모 이론)이 밴 앨런대 자기권을 형성합니다. 클릭하여 방어막을 켜면 태양 플레어 플라즈마를 차단하고 극지방 상층 대기에 커튼형 오로라가 나타납니다.'
+      },
+      iceage: {
+        header: '🧊 빙하기 냉각파와 행성 알베도(반사율) 증가 피드백',
+        formula: '성층권 에어로졸 차광 + 빙하 반사율(알베도) 상승 → 급속 냉각',
+        body: '성층권 에어로졸과 냉각 파동이 지표 온도를 낮추고 극지방에서 적도 방향으로 빙하 전선을 확장시킵니다. 하얀 빙하는 태양 빛을 강하게 반사(알베도 증가)하여 행성 전체 온도를 더욱 낮추는 양의 되먹임을 일으킵니다.'
+      },
+      tectonics: {
+        header: '🏔️ 판 구조론(대륙판 수렴 경계)과 습곡 산맥 조산 운동',
+        formula: '맨틀 대류에 의한 판 수렴 → 지각 압축 및 습곡 산맥 융기',
+        body: '맨틀 대류에 의해 이동하는 두 대륙판이 수렴형 경계에서 충돌하면 지각이 수평으로 강하게 압축되어 위로 솟아오르며 거대한 습곡 산맥(히말라야·알프스 산맥 형성 원리)을 만들고 지진 에너지를 방출합니다.'
+      },
+      repair: {
+        header: '🛠️ 지각 복구 나노봇과 규산염 재결정화·평형 회복',
+        formula: '홀로그램 스캔 복원 + 열복사 냉각 → 지층 및 안정도 회복',
+        body: '행성 표면을 클릭하거나 드래그하면 홀로그램 스캔 광선과 나노봇 군집이 작동해 깊게 파인 지각·맨틀·핵 단면과 단층 균열, 융기 지형을 단계적으로 복원하고 온도를 원래의 복사 평형 상태로 되돌립니다.'
+      }
+    };
+
+    /* ========================================================================
+       [7] 시뮬레이션 상태 변수
+       ======================================================================== */
+    const state = {
+      started: false,
+      soundOn: true,
+      planetKey: 'earth',
+      selectedTool: 'asteroid',
+      speed: 1,
+      magnetActive: false,
+      glaciation: 0,
+      aerosolAlpha: 0,
+      warpTimer: 0,
+      warpX: 400,
+      warpY: 195,
+
+      temperature: 15.0,
+      stability: 100.0,
+      population: 81.0,
+
+      width: 800,
+      height: 396,
+      cx: 400,
+      cy: 198,
+      radius: 136,
+      rotation: 0,
+
+      isPointerDown: false,
+      pointerX: 0,
+      pointerY: 0,
+      shakeTimer: 0,
+      shakePower: 0,
+
+      stars: [],
+      continents: [],
+      clouds: [],
+      craters: [],     // { relX, relY, r, depthLevel (1~4), heat, isFrozen }
+      cracks: [],      // { sx, sy, ex, ey }
+      mountains: [],   // { relX, relY, w, h, progress }
+      plumes: [],      // { relX, relY, life }
+      projectiles: [], // 낙하 중인 천체
+      particles: [],   // 물리 입자 배열
+      shockwaves: []   // 3D 원근 및 동심원 충격파 배열
+    };
+
+    /* ========================================================================
+       [8] 현실적인 물리 음향 모델링 (Web Audio API 마스터 컴프레서 + 잔향 버스)
+       ======================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.masterIn = null;
+        this.noiseBuffer = null;
+        this.brownBuffer = null;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            this.ctx = new AudioContextClass();
+            this._setupMasterBus();
+            this._createNoiseBuffers();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      _setupMasterBus() {
+        if (!this.ctx) return;
+        // 다이나믹 컴프레서 + 공간 잔향(Delay Reverb) 마스터 체인
+        const compressor = this.ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+        compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+        compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+        compressor.attack.setValueAtTime(0.004, this.ctx.currentTime);
+        compressor.release.setValueAtTime(0.22, this.ctx.currentTime);
+
+        const delay = this.ctx.createDelay(1.0);
+        delay.delayTime.setValueAtTime(0.14, this.ctx.currentTime);
+
+        const feedback = this.ctx.createGain();
+        feedback.gain.setValueAtTime(0.24, this.ctx.currentTime);
+
+        const wetFilter = this.ctx.createBiquadFilter();
+        wetFilter.type = 'lowpass';
+        wetFilter.frequency.setValueAtTime(1600, this.ctx.currentTime);
+
+        const wetGain = this.ctx.createGain();
+        wetGain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+
+        this.masterIn = this.ctx.createGain();
+        this.masterIn.gain.setValueAtTime(0.95, this.ctx.currentTime);
+
+        // Dry path
+        this.masterIn.connect(compressor);
+        // Wet spatial echo path
+        this.masterIn.connect(delay);
+        delay.connect(wetFilter);
+        wetFilter.connect(feedback);
+        feedback.connect(delay);
+        wetFilter.connect(wetGain);
+        wetGain.connect(compressor);
+
+        compressor.connect(this.ctx.destination);
+      }
+
+      _createNoiseBuffers() {
+        if (!this.ctx) return;
+        const sampleRate = this.ctx.sampleRate;
+        const length = sampleRate * 2.5;
+
+        // White Noise Buffer
+        const wBuf = this.ctx.createBuffer(1, length, sampleRate);
+        const wData = wBuf.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          wData[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = wBuf;
+
+        // Brown Noise Buffer (묵직한 저주파 자연 폭발/지진음용)
+        const bBuf = this.ctx.createBuffer(1, length, sampleRate);
+        const bData = bBuf.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          bData[i] = (lastOut + 0.03 * white) / 1.03;
+          lastOut = bData[i];
+          bData[i] *= 3.2;
+        }
+        this.brownBuffer = bBuf;
+      }
+
+      _canPlay() {
+        return state.started && state.soundOn && this.ctx && this.masterIn;
+      }
+
+      playUiClick() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(1020, now + 0.045);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.masterIn);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      }
+
+      // 1-A. 철질 소행성: 초음속 대기권 돌파 마하 콘 휘슬
+      playAsteroidSwoosh() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1650, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.26);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.masterIn);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      }
+
+      // 1-B. 철질 소행성: 메인 저주파 폭발 + 0.32초 뒤 2차 낙석 파편음
+      playAsteroidImpact() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        // 1단계: 초고온 화구 Sub-bass 펀치 (30Hz)
+        const sub = this.ctx.createOscillator();
+        const subGain = this.ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(145, now);
+        sub.frequency.exponentialRampToValueAtTime(26, now + 0.62);
+        subGain.gain.setValueAtTime(0.36, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        sub.connect(subGain);
+        subGain.connect(this.masterIn);
+        sub.start(now);
+        sub.stop(now + 0.64);
+
+        // 2단계: 브라운 노이즈 굉음
+        if (this.brownBuffer) {
+          const roar = this.ctx.createBufferSource();
+          roar.buffer = this.brownBuffer;
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(980, now);
+          lp.frequency.exponentialRampToValueAtTime(110, now + 0.58);
+          const rGain = this.ctx.createGain();
+          rGain.gain.setValueAtTime(0.32, now);
+          rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+          roar.connect(lp);
+          lp.connect(rGain);
+          rGain.connect(this.masterIn);
+          roar.start(now);
+          roar.stop(now + 0.6);
+        }
+
+        // 3단계: 0.32초 뒤 탄도 분출물(Ejecta) 2차 낙석음
+        if (this.noiseBuffer) {
+          [0.32, 0.44, 0.53].forEach((offset, idx) => {
+            const rock = this.ctx.createBufferSource();
+            rock.buffer = this.noiseBuffer;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(650 - idx * 140, now + offset);
+            bp.Q.setValueAtTime(2.5, now + offset);
+            const rkGain = this.ctx.createGain();
+            rkGain.gain.setValueAtTime(0.11 - idx * 0.025, now + offset);
+            rkGain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+            rock.connect(bp);
+            bp.connect(rkGain);
+            rkGain.connect(this.masterIn);
+            rock.start(now + offset);
+            rock.stop(now + offset + 0.15);
+          });
+        }
+      }
+
+      // 2. 얼음 혜성: 빙하 결정 균열음 + 고압 초임계 수증기 분출음
+      playCometImpact() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        // 맑은 결정 파열 차임
+        [1174.66, 1567.98, 2093.0, 2637.02].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.022);
+          gain.gain.setValueAtTime(0.07, now + idx * 0.022);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46 + idx * 0.022);
+          osc.connect(gain);
+          gain.connect(this.masterIn);
+          osc.start(now + idx * 0.022);
+          osc.stop(now + 0.48 + idx * 0.022);
+        });
+
+        // 고압 수증기 분사음 (Steam Hiss)
+        if (this.noiseBuffer) {
+          const steam = this.ctx.createBufferSource();
+          steam.buffer = this.noiseBuffer;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.frequency.setValueAtTime(3400, now);
+          hp.Q.setValueAtTime(1.4, now);
+          const sGain = this.ctx.createGain();
+          sGain.gain.setValueAtTime(0.14, now);
+          sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+          steam.connect(hp);
+          hp.connect(sGain);
+          sGain.connect(this.masterIn);
+          steam.start(now);
+          steam.stop(now + 0.45);
+        }
+      }
+
+      // 3. 태양 플레어: 자기장 험(60Hz/120Hz) + 복사열 크래클
+      playFlareTick() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        const hum = this.ctx.createOscillator();
+        const humGain = this.ctx.createGain();
+        hum.type = 'sawtooth';
+        hum.frequency.setValueAtTime(120 + Math.random() * 25, now);
+        humGain.gain.setValueAtTime(0.055, now);
+        humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        hum.connect(humGain);
+        humGain.connect(this.masterIn);
+        hum.start(now);
+        hum.stop(now + 0.11);
+
+        if (this.noiseBuffer) {
+          const crackle = this.ctx.createBufferSource();
+          crackle.buffer = this.noiseBuffer;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(2600 + Math.random() * 800, now);
+          bp.Q.setValueAtTime(3.2, now);
+          const cGain = this.ctx.createGain();
+          cGain.gain.setValueAtTime(0.075, now);
+          cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          crackle.connect(bp);
+          bp.connect(cGain);
+          cGain.connect(this.masterIn);
+          crackle.start(now);
+          crackle.stop(now + 0.09);
+        }
+      }
+
+      // 4. 중력 충격파: 역방향 중력 흡입 스위프 → 초저주파 중력파 붐
+      playGravityWave() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        // 역방향 흡입 (0 ~ 0.18s)
+        const vac = this.ctx.createOscillator();
+        const vacGain = this.ctx.createGain();
+        vac.type = 'sine';
+        vac.frequency.setValueAtTime(42, now);
+        vac.frequency.exponentialRampToValueAtTime(220, now + 0.17);
+        vacGain.gain.setValueAtTime(0.02, now);
+        vacGain.gain.linearRampToValueAtTime(0.18, now + 0.17);
+        vacGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        vac.connect(vacGain);
+        vacGain.connect(this.masterIn);
+        vac.start(now);
+        vac.stop(now + 0.21);
+
+        // 초저주파 중력파 붐 (0.16 ~ 0.85s)
+        const drop = this.ctx.createOscillator();
+        const dropGain = this.ctx.createGain();
+        drop.type = 'triangle';
+        drop.frequency.setValueAtTime(165, now + 0.16);
+        drop.frequency.exponentialRampToValueAtTime(24, now + 0.85);
+        dropGain.gain.setValueAtTime(0.28, now + 0.16);
+        dropGain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        drop.connect(dropGain);
+        dropGain.connect(this.masterIn);
+        drop.start(now + 0.16);
+        drop.stop(now + 0.86);
+      }
+
+      // 5. 마그마 플룸: 점성 용암 부글거림 + 화산 분출 분연주 굉음
+      playMagmaPlume() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(64, now);
+        osc.frequency.linearRampToValueAtTime(118, now + 0.22);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.72);
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(18, now);
+        lfoGain.gain.setValueAtTime(26, now);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        osc.connect(gain);
+        gain.connect(this.masterIn);
+
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 0.73);
+        lfo.stop(now + 0.73);
+
+        if (this.brownBuffer) {
+          const ashNoise = this.ctx.createBufferSource();
+          ashNoise.buffer = this.brownBuffer;
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(680, now);
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.22, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+          ashNoise.connect(lp);
+          lp.connect(nGain);
+          nGain.connect(this.masterIn);
+          ashNoise.start(now);
+          ashNoise.stop(now + 0.66);
+        }
+      }
+
+      // 6-A. 자기장 방어막: 밴 앨런대 공명 배음
+      playShieldToggle(active) {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        const freqs = active ? [220, 330, 440, 660] : [550, 360, 220];
+        freqs.forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + i * 0.035);
+          osc.frequency.exponentialRampToValueAtTime(active ? f * 1.5 : f * 0.65, now + 0.35 + i * 0.035);
+          gain.gain.setValueAtTime(0.075, now + i * 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38 + i * 0.035);
+          osc.connect(gain);
+          gain.connect(this.masterIn);
+          osc.start(now + i * 0.035);
+          osc.stop(now + 0.4 + i * 0.035);
+        });
+      }
+
+      // 6-B. 자기장 방어막 반사 시 고에너지 플라스마 방전 스파크
+      playShieldDeflect() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1420, now);
+        osc.frequency.exponentialRampToValueAtTime(2480, now + 0.06);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.masterIn);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      // 7. 빙하기 냉각파: 극지방 눈보라 돌풍 + 결정화 파열음
+      playIceAgeWave() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        if (this.noiseBuffer) {
+          const wind = this.ctx.createBufferSource();
+          wind.buffer = this.noiseBuffer;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(520, now);
+          bp.frequency.exponentialRampToValueAtTime(1850, now + 0.3);
+          bp.frequency.exponentialRampToValueAtTime(440, now + 0.72);
+          bp.Q.setValueAtTime(4.8, now);
+
+          const wGain = this.ctx.createGain();
+          wGain.gain.setValueAtTime(0.2, now);
+          wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+          wind.connect(bp);
+          bp.connect(wGain);
+          wGain.connect(this.masterIn);
+          wind.start(now);
+          wind.stop(now + 0.74);
+        }
+
+        [1864, 2349, 2960, 3729].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, now + 0.09 + idx * 0.065);
+          gain.gain.setValueAtTime(0.032, now + 0.09 + idx * 0.065);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16 + idx * 0.065);
+          osc.connect(gain);
+          gain.connect(this.masterIn);
+          osc.start(now + 0.09 + idx * 0.065);
+          osc.stop(now + 0.17 + idx * 0.065);
+        });
+      }
+
+      // 8. 판 구조론: 거대 대륙 암반 마찰 굉음 (Deep Tectonic Rock Grinding)
+      playTectonicsGrind() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(52, now);
+        osc1.frequency.linearRampToValueAtTime(38, now + 0.68);
+
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(56.8, now);
+        osc2.frequency.linearRampToValueAtTime(35, now + 0.68);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(220, now);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterIn);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.7);
+        osc2.stop(now + 0.7);
+      }
+
+      // 9. 지각 복구: 레이저 스캐너 정밀 펄스 + 안정화 공명 하모니
+      playRepairArpeggio() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const startT = now + idx * 0.038;
+          osc.frequency.setValueAtTime(freq, startT);
+          gain.gain.setValueAtTime(0.06, startT);
+          gain.gain.exponentialRampToValueAtTime(0.001, startT + 0.24);
+          osc.connect(gain);
+          gain.connect(this.masterIn);
+          osc.start(startT);
+          osc.stop(startT + 0.25);
+        });
+      }
+
+      // 10. 행성 초기화: 시스템 리부트 화음
+      playSystemReset() {
+        if (!this._canPlay()) return;
+        const now = this.ctx.currentTime;
+        [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.035);
+          gain.gain.setValueAtTime(0.075, now + idx * 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36 + idx * 0.035);
+          osc.connect(gain);
+          gain.connect(this.masterIn);
+          osc.start(now + idx * 0.035);
+          osc.stop(now + 0.38 + idx * 0.035);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /* ========================================================================
+       [9] DOM 요소 참조 및 UI 업데이트 함수
+       ======================================================================== */
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrapper = document.getElementById('stageWrapper');
+
+    const tempVal = document.getElementById('tempVal');
+    const tempBar = document.getElementById('tempBar');
+    const stabVal = document.getElementById('stabVal');
+    const stabBar = document.getElementById('stabBar');
+    const popVal = document.getElementById('popVal');
+    const popBar = document.getElementById('popBar');
+
+    const layerLegendList = document.getElementById('layerLegendList');
+    const shieldStateText = document.getElementById('shieldStateText');
+    const magnetToolBtn = document.getElementById('magnetToolBtn');
+    const statusTitle = document.getElementById('statusTitle');
+    const statusDesc = document.getElementById('statusDesc');
+
+    const sciHeader = document.getElementById('sciHeader');
+    const sciFormula = document.getElementById('sciFormula');
+    const sciBody = document.getElementById('sciBody');
+
+    let lastRepairSoundTime = 0;
+
+    function setStatusHud(title, desc) {
+      statusTitle.textContent = title;
+      statusDesc.textContent = desc;
+    }
+
+    function updateShieldHud() {
+      if (state.magnetActive) {
+        shieldStateText.textContent = '활성화 (플레어 차단·충격 반사)';
+        shieldStateText.style.color = '#34d399';
+        magnetToolBtn.classList.add('shield-on');
+      } else {
+        shieldStateText.textContent = '대기 중 (OFF)';
+        shieldStateText.style.color = '#94a3b8';
+        magnetToolBtn.classList.remove('shield-on');
+      }
+    }
+
+    function updateLayerLegend() {
+      const preset = PLANETS[state.planetKey];
+      layerLegendList.innerHTML = preset.layers
+        .map(
+          (l) => `
+          <div class="hud-layer-row">
+            <span class="hud-dot" style="background:${l.color}; border-color:${l.rim};"></span>
+            <span>${l.level}단계: ${l.name}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    function updateTelemetry() {
+      const preset = PLANETS[state.planetKey];
+      const kelvin = Math.max(0, Math.round(state.temperature + 273.15));
+      tempVal.textContent = `${state.temperature.toFixed(1)} °C (${kelvin} K)`;
+
+      const tempPct = Math.max(4, Math.min(100, ((state.temperature + 200) / 1200) * 100));
+      tempBar.style.width = `${tempPct}%`;
+      if (state.temperature > 120) {
+        tempBar.style.background = '#ef4444';
+      } else if (state.temperature > 45) {
+        tempBar.style.background = '#f59e0b';
+      } else if (state.temperature < -30) {
+        tempBar.style.background = '#7dd3fc';
+      } else {
+        tempBar.style.background = '#38bdf8';
+      }
+
+      stabVal.textContent = `${state.stability.toFixed(1)} %`;
+      stabBar.style.width = `${state.stability}%`;
+      if (state.stability < 35) {
+        stabBar.style.background = '#f43f5e';
+      } else if (state.stability < 70) {
+        stabBar.style.background = '#f59e0b';
+      } else {
+        stabBar.style.background = '#10b981';
+      }
+
+      popVal.textContent = `${state.population.toFixed(2)}${preset.popUnit}`;
+      const popPct = Math.max(0, Math.min(100, (state.population / preset.maxPop) * 100));
+      popBar.style.width = `${popPct}%`;
+    }
+
+    /* ========================================================================
+       [10] 캔버스 반응형 크기 조정 및 초기화
+       ======================================================================== */
+    function resizeStage() {
+      const rect = stageWrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      state.width = rect.width;
+      state.height = rect.height;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      state.cx = state.width / 2;
+      state.cy = state.height / 2;
+      state.radius = Math.min(state.width, state.height) * 0.34;
+    }
+
+    function createStars() {
+      state.stars = [];
+      for (let i = 0; i < 120; i++) {
+        state.stars.push({
+          x: Math.random() * 900,
+          y: Math.random() * 500,
+          r: Math.random() * 1.7 + 0.4,
+          alpha: Math.random() * 0.7 + 0.3,
+          speed: Math.random() * 2 + 1
+        });
+      }
+    }
+
+    function createPlanetSurface() {
+      state.continents = [
+        { lon: 0.2, lat: -0.22, rx: 0.34, ry: 0.26 },
+        { lon: 1.1, lat: 0.15, rx: 0.38, ry: 0.30 },
+        { lon: 2.3, lat: -0.32, rx: 0.30, ry: 0.24 },
+        { lon: 3.4, lat: 0.28, rx: 0.36, ry: 0.28 },
+        { lon: 4.5, lat: -0.10, rx: 0.32, ry: 0.32 },
+        { lon: 5.5, lat: 0.38, rx: 0.28, ry: 0.20 }
+      ];
+
+      state.clouds = [
+        { lon: 0.5, lat: -0.45, w: 0.45, h: 0.08 },
+        { lon: 1.8, lat: 0.05, w: 0.55, h: 0.09 },
+        { lon: 3.1, lat: 0.42, w: 0.42, h: 0.08 },
+        { lon: 4.7, lat: -0.18, w: 0.50, h: 0.09 }
+      ];
+    }
+
+    function resetSimulation(planetKey = state.planetKey) {
+      state.planetKey = planetKey;
+      const preset = PLANETS[planetKey];
+      state.temperature = preset.baseTemp;
+      state.stability = 100.0;
+      state.population = preset.maxPop;
+      state.glaciation = 0;
+      state.aerosolAlpha = 0;
+      state.warpTimer = 0;
+      state.craters = [];
+      state.cracks = [];
+      state.mountains = [];
+      state.plumes = [];
+      state.projectiles = [];
+      state.particles = [];
+      state.shockwaves = [];
+      state.shakeTimer = 0;
+
+      createPlanetSurface();
+      updateLayerLegend();
+      updateShieldHud();
+      updateTelemetry();
+      setStatusHud('📡 행성 표준 상태 초기화', `${preset.name}의 지각과 표면 온도가 초기 평형 상태로 복원되었습니다.`);
+    }
+
+    /* ========================================================================
+       [11] 물리 기반 입자 생성 및 9가지 지구과학 도구 실행 로직
+       ======================================================================== */
+    function emitParticles(x, y, count, kind) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        let speed = Math.random() * 4.0 + 1.0;
+        let vx = Math.cos(angle) * speed;
+        let vy = Math.sin(angle) * speed;
+        let gravity = 0;
+        let drag = 1.0;
+        let color = '#f97316';
+        let size = Math.random() * 3.5 + 1.5;
+        let decay = Math.random() * 0.025 + 0.015;
+        let shape = 'circle';
+        let trail = false;
+
+        if (kind === 'ejecta') {
+          // 탄도 궤적을 따라 날아가는 용융 마그마 유출물
+          const ejAngle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+          const ejSpd = Math.random() * 5.6 + 2.4;
+          vx = Math.cos(ejAngle) * ejSpd;
+          vy = Math.sin(ejAngle) * ejSpd;
+          gravity = 0.16;
+          drag = 0.988;
+          color = Math.random() > 0.3 ? '#f97316' : '#fef08a';
+          size = Math.random() * 3.8 + 1.8;
+          decay = 0.016;
+          trail = true;
+        } else if (kind === 'fireball') {
+          speed = Math.random() * 2.6 + 0.4;
+          vx = Math.cos(angle) * speed;
+          vy = Math.sin(angle) * speed;
+          color = Math.random() > 0.4 ? '#ffffff' : '#fde047';
+          size = Math.random() * 9.0 + 5.0;
+          decay = 0.045;
+        } else if (kind === 'lavaFountain') {
+          // 스트롬볼리식 용암 분수
+          const upA = -Math.PI / 2 + (Math.random() - 0.5) * 0.95;
+          const spd = Math.random() * 5.0 + 2.5;
+          vx = Math.cos(upA) * spd;
+          vy = Math.sin(upA) * spd;
+          gravity = 0.15;
+          drag = 0.99;
+          color = Math.random() > 0.28 ? '#ef4444' : '#facc15';
+          size = Math.random() * 4.2 + 2.0;
+          decay = 0.017;
+          trail = true;
+        } else if (kind === 'ashPlume') {
+          // 성층권까지 피어오르는 화산재 분연주
+          vx = (Math.random() - 0.5) * 1.4;
+          vy = -Math.random() * 2.6 - 1.1;
+          drag = 0.985;
+          color = Math.random() > 0.45 ? '#475569' : '#1e293b';
+          size = Math.random() * 8.0 + 4.5;
+          decay = 0.011;
+        } else if (kind === 'debris') {
+          color = Math.random() > 0.5 ? '#64748b' : '#475569';
+          size = Math.random() * 4.5 + 2.0;
+          gravity = 0.08;
+          shape = 'rock';
+        } else if (kind === 'steam') {
+          speed = Math.random() * 2.0 + 0.6;
+          vx = Math.cos(angle) * speed;
+          vy = Math.sin(angle) * speed - 0.95;
+          color = Math.random() > 0.3 ? '#e0f2fe' : '#bae6fd';
+          size = Math.random() * 6.5 + 3.2;
+          decay = 0.015;
+        } else if (kind === 'frost') {
+          speed = Math.random() * 3.5 + 0.9;
+          vx = Math.cos(angle) * speed;
+          vy = Math.sin(angle) * speed;
+          color = Math.random() > 0.35 ? '#7dd3fc' : '#ffffff';
+          size = Math.random() * 5.2 + 2.8;
+          shape = 'crystal';
+          decay = 0.015;
+        } else if (kind === 'flare') {
+          // 열대류 아지랑이 기둥
+          vx = (Math.random() - 0.5) * 1.8;
+          vy = -Math.random() * 2.5 - 0.8;
+          color = Math.random() > 0.4 ? '#fbbf24' : '#ef4444';
+          size = Math.random() * 4.4 + 2.0;
+          decay = 0.022;
+        } else if (kind === 'nanobot') {
+          const offsetR = 26 + Math.random() * 24;
+          x += Math.cos(angle) * offsetR;
+          y += Math.sin(angle) * offsetR;
+          vx = -Math.cos(angle) * 1.6;
+          vy = -Math.sin(angle) * 1.6 - 0.4;
+          color = Math.random() > 0.4 ? '#34d399' : '#38bdf8';
+          size = Math.random() * 3.5 + 1.8;
+          shape = 'plus';
+          decay = 0.024;
+        } else if (kind === 'shieldHex') {
+          color = Math.random() > 0.4 ? '#34d399' : '#38bdf8';
+          size = Math.random() * 6.0 + 3.5;
+          shape = 'hex';
+          decay = 0.028;
+        }
+
+        state.particles.push({
+          x,
+          y,
+          px: x,
+          py: y,
+          vx,
+          vy,
+          gravity,
+          drag,
+          life: 1.0,
+          decay,
+          size,
+          color,
+          shape,
+          trail,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function handleCelestialImpact(targetX, targetY, kind) {
+      const dx = targetX - state.cx;
+      const dy = targetY - state.cy;
+      const dist = Math.hypot(dx, dy);
+
+      let relX = dx;
+      let relY = dy;
+      if (dist > state.radius * 0.92) {
+        const a = Math.atan2(dy, dx);
+        relX = Math.cos(a) * state.radius * 0.86;
+        relY = Math.sin(a) * state.radius * 0.86;
+      }
+
+      const wx = state.cx + relX;
+      const wy = state.cy + relY;
+      const preset = PLANETS[state.planetKey];
+
+      if (kind === 'asteroid') {
+        sfx.playAsteroidImpact();
+        const shieldFactor = state.magnetActive ? 0.42 : 1.0;
+        state.shakeTimer = 0.38 * shieldFactor;
+        state.shakePower = 8.0 * shieldFactor;
+
+        if (state.magnetActive) {
+          sfx.playShieldDeflect();
+          emitParticles(wx, wy, 14, 'shieldHex');
+          state.shockwaves.push({ x: wx, y: wy, r: 8, maxR: 72, alpha: 0.95, color: '#34d399', isHex: true });
+        }
+
+        let hitCrater = null;
+        for (const c of state.craters) {
+          if (Math.hypot(c.relX - relX, c.relY - relY) < c.r * 0.85) {
+            hitCrater = c;
+            break;
+          }
+        }
+
+        if (hitCrater) {
+          hitCrater.depthLevel = Math.min(4, hitCrater.depthLevel + 1);
+          hitCrater.r = Math.min(state.radius * 0.46, hitCrater.r + 7.5);
+          hitCrater.heat = 1.0;
+          hitCrater.isFrozen = false;
+          const layerObj = preset.layers[hitCrater.depthLevel - 1];
+          setStatusHud(
+            `🌋 내부 단면 탐사 (${hitCrater.depthLevel}단계 노출)`,
+            `반복 충돌로 지층이 깊게 파여 [${layerObj.name} · ${layerObj.detail}] 단면이 드러났습니다!`
+          );
+        } else {
+          state.craters.push({
+            relX,
+            relY,
+            r: 24 + Math.random() * 5,
+            depthLevel: 1,
+            heat: 1.0,
+            isFrozen: false
+          });
+          setStatusHud(
+            state.magnetActive ? '🧲 자기권 반사 + 1단계 지각 노출' : '☄️ 운동 에너지 → 열에너지 전환',
+            state.magnetActive
+              ? '밴 앨런대 자기장이 충돌 에너지를 일부 반사하며 1단계 지각 단면이 열렸습니다.'
+              : '철질 소행성의 운동 에너지가 열에너지와 화쇄류로 전환되어 1단계 지각 단면이 열렸습니다.'
+          );
+        }
+
+        state.temperature = Math.min(1200, state.temperature + 48 * shieldFactor);
+        state.stability = Math.max(0, state.stability - 9.5 * shieldFactor);
+        state.glaciation = Math.max(0, state.glaciation - 0.12);
+
+        emitParticles(wx, wy, 8, 'fireball');
+        emitParticles(wx, wy, 24, 'ejecta');
+        emitParticles(wx, wy, 14, 'debris');
+        // 3D 원근 화쇄류(Base Surge) 충격파
+        state.shockwaves.push({ x: wx, y: wy, r: 6, maxR: 98, alpha: 0.95, color: '#fb923c', perspective: 0.56 });
+        state.shockwaves.push({ x: wx, y: wy, r: 4, maxR: 68, alpha: 0.85, color: '#fef08a', perspective: 0.56 });
+      } else if (kind === 'comet') {
+        sfx.playCometImpact();
+        state.shakeTimer = 0.24;
+        state.shakePower = 4.2;
+
+        state.temperature = Math.max(preset.baseTemp - 40, state.temperature - 38);
+        state.stability = Math.max(0, state.stability - 3.5);
+        state.glaciation = Math.min(1, state.glaciation + 0.14);
+
+        for (const c of state.craters) {
+          if (Math.hypot(c.relX - relX, c.relY - relY) < c.r + 44) {
+            c.heat = Math.max(0, c.heat - 0.85);
+            c.isFrozen = true;
+          }
+        }
+
+        emitParticles(wx, wy, 28, 'steam');
+        emitParticles(wx, wy, 20, 'frost');
+        // 3D 원근 서리 파동
+        state.shockwaves.push({ x: wx, y: wy, r: 5, maxR: 88, alpha: 0.9, color: '#7dd3fc', perspective: 0.56 });
+        setStatusHud(
+          '❄️ 얼음 혜성 잠열 흡수 및 냉각',
+          '얼음이 기화하며 주변 열에너지를 흡수해 표면 온도를 낮추고 수증기와 얼음 결정을 퍼뜨립니다.'
+        );
+      }
+    }
+
+    function triggerGravityShockwave(x, y) {
+      sfx.playGravityWave();
+      state.shakeTimer = 0.54;
+      state.shakePower = 9.5;
+      state.warpTimer = 0.65;
+      state.warpX = x;
+      state.warpY = y;
+
+      state.shockwaves.push({ x, y, r: 10, maxR: state.radius * 2.05, alpha: 1.0, color: '#c084fc', isWarp: true });
+      state.shockwaves.push({ x, y, r: 4, maxR: state.radius * 1.55, alpha: 0.9, color: '#38bdf8' });
+
+      // 방사형 단층 균열선 생성
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.4;
+        const d = Math.random() * (state.radius * 0.35);
+        const sx = Math.cos(a) * d;
+        const sy = Math.sin(a) * d;
+        const ex = sx + Math.cos(a) * (35 + Math.random() * 25);
+        const ey = sy + Math.sin(a) * (35 + Math.random() * 25);
+        state.cracks.push({ sx, sy, ex, ey });
+        emitParticles(state.cx + sx, state.cy + sy, 4, 'debris');
+      }
+      if (state.cracks.length > 36) state.cracks.splice(0, 6);
+
+      state.stability = Math.max(0, state.stability - 14.0);
+      state.temperature = Math.min(1200, state.temperature + 12.0);
+      setStatusHud(
+        '🌀 중력 충격파 & 시공간 렌즈 왜곡',
+        '강력한 조석력과 지진파(P파·S파)가 시공간 격자와 행성 지각을 흔들어 방사형 단층 균열을 만들었습니다.'
+      );
+    }
+
+    function triggerMagmaPlume(x, y) {
+      const dx = x - state.cx;
+      const dy = y - state.cy;
+      const dist = Math.hypot(dx, dy);
+      let relX = dx;
+      let relY = dy;
+      if (dist > state.radius * 0.86) {
+        const a = Math.atan2(dy, dx);
+        relX = Math.cos(a) * state.radius * 0.8;
+        relY = Math.sin(a) * state.radius * 0.8;
+      }
+      const wx = state.cx + relX;
+      const wy = state.cy + relY;
+
+      sfx.playMagmaPlume();
+      state.shakeTimer = 0.44;
+      state.shakePower = 6.8;
+
+      state.plumes.push({ relX, relY, life: 1.0 });
+      if (state.plumes.length > 8) state.plumes.shift();
+
+      state.craters.push({
+        relX,
+        relY,
+        r: 21,
+        depthLevel: 2,
+        heat: 1.0,
+        isFrozen: false
+      });
+
+      emitParticles(wx, wy, 28, 'lavaFountain');
+      emitParticles(wx, wy, 22, 'ashPlume');
+      state.shockwaves.push({ x: wx, y: wy, r: 6, maxR: 80, alpha: 0.9, color: '#ef4444', perspective: 0.56 });
+
+      state.temperature = Math.min(1200, state.temperature + 55);
+      state.stability = Math.max(0, state.stability - 8.5);
+      state.glaciation = Math.max(0, state.glaciation - 0.18);
+      setStatusHud(
+        '🌋 마그마 플룸 열점 화산 분출',
+        '맨틀 심부 열기둥이 지각을 뚫고 상승해 스트롬볼리식 용암 분수와 성층권 화산재 분연주를 분출합니다.'
+      );
+    }
+
+    function triggerIceAgeWave(x, y) {
+      const preset = PLANETS[state.planetKey];
+      sfx.playIceAgeWave();
+      state.aerosolAlpha = Math.min(0.45, state.aerosolAlpha + 0.32);
+
+      // 3D 원근 빙하 전선 파동
+      state.shockwaves.push({ x: state.cx, y: state.cy - state.radius * 0.55, r: 10, maxR: state.radius * 2.1, alpha: 0.95, color: '#bae6fd', perspective: 0.48 });
+      state.shockwaves.push({ x, y, r: 6, maxR: state.radius * 1.45, alpha: 0.88, color: '#ffffff', perspective: 0.56 });
+
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        const px = state.cx + Math.cos(a) * (state.radius * 0.48);
+        const py = state.cy + Math.sin(a) * (state.radius * 0.48);
+        emitParticles(px, py, 7, 'frost');
+      }
+
+      for (const c of state.craters) {
+        c.heat = 0;
+        c.isFrozen = true;
+      }
+
+      state.glaciation = Math.min(1.0, state.glaciation + 0.38);
+      state.temperature = Math.max(preset.baseTemp - 65, state.temperature - 68);
+      setStatusHud(
+        '🧊 빙하기 냉각파 (알베도 증가 피드백)',
+        '성층권 에어로졸과 빙하 전선 확장으로 태양 빛 반사율(알베도)이 상승해 행성 전체가 급속 냉각됩니다.'
+      );
+    }
+
+    function triggerTectonicOrogeny(x, y) {
+      const dx = x - state.cx;
+      const dy = y - state.cy;
+      const dist = Math.hypot(dx, dy);
+      let relX = dx;
+      let relY = dy;
+      if (dist > state.radius * 0.82) {
+        const a = Math.atan2(dy, dx);
+        relX = Math.cos(a) * state.radius * 0.76;
+        relY = Math.sin(a) * state.radius * 0.76;
+      }
+      const wx = state.cx + relX;
+      const wy = state.cy + relY;
+
+      sfx.playTectonicsGrind();
+      state.shakeTimer = 0.5;
+      state.shakePower = 8.2;
+
+      state.mountains.push({
+        relX,
+        relY,
+        w: 38 + Math.random() * 12,
+        h: 22 + Math.random() * 8,
+        progress: 0.1
+      });
+      if (state.mountains.length > 14) state.mountains.shift();
+
+      state.cracks.push({
+        sx: relX - 26,
+        sy: relY + 6,
+        ex: relX + 26,
+        ey: relY - 6
+      });
+
+      emitParticles(wx, wy, 24, 'debris');
+      state.shockwaves.push({ x: wx, y: wy, r: 6, maxR: 90, alpha: 0.92, color: '#fbbf24', perspective: 0.56 });
+
+      state.stability = Math.max(0, state.stability - 7.5);
+      setStatusHud(
+        '🏔️ 판 구조론 수렴형 경계 & 습곡 산맥 융기',
+        '맨틀 대류로 이동한 두 대륙판이 수렴·충돌하며 3D 입체 습곡 산맥이 융기하고 지진파가 발생합니다.'
+      );
+    }
+
+    function applyDragTool(x, y, dt) {
+      const dx = x - state.cx;
+      const dy = y - state.cy;
+      if (Math.hypot(dx, dy) > state.radius * 1.1) return;
+
+      if (state.selectedTool === 'flare') {
+        if (state.magnetActive) {
+          if (Math.random() < 0.35) {
+            sfx.playShieldDeflect();
+            emitParticles(x, y, 4, 'shieldHex');
+          }
+          setStatusHud(
+            '🧲 밴 앨런대 자기권이 태양 플레어 차단!',
+            '행성 자기장이 코로나 질량 방출 플라즈마를 극지방으로 편향시켜 지각 가열을 막아내고 있습니다.'
+          );
+          return;
+        }
+
+        state.temperature = Math.min(1200, state.temperature + 115 * dt);
+        state.stability = Math.max(0, state.stability - 11 * dt);
+        state.glaciation = Math.max(0, state.glaciation - 0.35 * dt);
+
+        if (Math.random() < 0.42) {
+          sfx.playFlareTick();
+          emitParticles(x, y, 4, 'flare');
+        }
+
+        let nearCrater = null;
+        for (const c of state.craters) {
+          if (Math.hypot(c.relX - dx, c.relY - dy) < 25) {
+            nearCrater = c;
+            break;
+          }
+        }
+        if (nearCrater) {
+          nearCrater.heat = Math.min(1.0, nearCrater.heat + 1.5 * dt);
+          nearCrater.isFrozen = false;
+          if (nearCrater.heat > 0.95 && Math.random() < 0.04) {
+            nearCrater.depthLevel = Math.min(3, nearCrater.depthLevel + 1);
+          }
+        } else if (Math.random() < 0.16) {
+          state.craters.push({
+            relX: dx,
+            relY: dy,
+            r: 18,
+            depthLevel: 2,
+            heat: 1.0,
+            isFrozen: false
+          });
+        }
+        setStatusHud(
+          '☀️ 태양 플레어 코로나 플라즈마 가열 중',
+          '고에너지 플라즈마 스트림이 지각을 용융시켜 백열 마그마 웅덩이와 열대류 아지랑이를 만듭니다.'
+        );
+      } else if (state.selectedTool === 'repair') {
+        const preset = PLANETS[state.planetKey];
+        state.temperature += (preset.baseTemp - state.temperature) * Math.min(1, 2.4 * dt);
+        state.stability = Math.min(100, state.stability + 26 * dt);
+        state.glaciation = Math.max(0, state.glaciation - 0.45 * dt);
+
+        const now = performance.now();
+        if (now - lastRepairSoundTime > 260) {
+          sfx.playRepairArpeggio();
+          lastRepairSoundTime = now;
+        }
+        if (Math.random() < 0.45) {
+          emitParticles(x, y, 3, 'nanobot');
+        }
+
+        for (let i = state.craters.length - 1; i >= 0; i--) {
+          const c = state.craters[i];
+          if (Math.hypot(c.relX - dx, c.relY - dy) < 50) {
+            c.heat = Math.max(0, c.heat - 2.2 * dt);
+            c.r -= 20 * dt;
+            if (c.r < 14 && c.depthLevel > 1) {
+              c.depthLevel = 1;
+            }
+            if (c.r <= 5) {
+              state.craters.splice(i, 1);
+            }
+          }
+        }
+        if (state.cracks.length > 0 && Math.random() < 0.35) {
+          state.cracks.pop();
+        }
+        if (state.mountains.length > 0 && Math.random() < 0.25) {
+          state.mountains.pop();
+        }
+        setStatusHud(
+          '🛠️ 홀로그램 지각 복구 나노봇 가동 중',
+          '스캔 광선과 나노봇 군집이 노출된 내부 단면과 단층 균열을 단계적으로 복원하고 평형 온도를 회복합니다.'
+        );
+      }
+    }
+
+    /* ========================================================================
+       [12] 프레임 물리 업데이트 루프
+       ======================================================================== */
+    function updatePhysics(rawDt) {
+      const dt = Math.min(0.05, rawDt) * state.speed;
+      const preset = PLANETS[state.planetKey];
+
+      state.rotation = (state.rotation + 0.18 * dt) % (Math.PI * 2);
+
+      if (state.shakeTimer > 0) {
+        state.shakeTimer = Math.max(0, state.shakeTimer - rawDt);
+      }
+      if (state.warpTimer > 0) {
+        state.warpTimer = Math.max(0, state.warpTimer - rawDt);
+      }
+      if (state.aerosolAlpha > 0) {
+        state.aerosolAlpha = Math.max(0, state.aerosolAlpha - 0.04 * dt);
+      }
+
+      if (state.isPointerDown && (state.selectedTool === 'flare' || state.selectedTool === 'repair')) {
+        applyDragTool(state.pointerX, state.pointerY, dt);
+      }
+
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.x += p.vx * dt * 60;
+        p.y += p.vy * dt * 60;
+
+        if (p.kind === 'asteroid') {
+          emitParticles(p.x, p.y, 2, 'flare');
+        } else {
+          emitParticles(p.x, p.y, 1, 'steam');
+          if (Math.random() < 0.5) emitParticles(p.x, p.y, 1, 'frost');
+        }
+
+        if (Math.hypot(p.tx - p.x, p.ty - p.y) < 14) {
+          handleCelestialImpact(p.tx, p.ty, p.kind);
+          state.projectiles.splice(i, 1);
+        }
+      }
+
+      for (const mt of state.mountains) {
+        if (mt.progress < 1) {
+          mt.progress = Math.min(1, mt.progress + 2.5 * dt);
+        }
+      }
+
+      for (let i = state.plumes.length - 1; i >= 0; i--) {
+        state.plumes[i].life -= 0.36 * dt;
+        if (state.plumes[i].life <= 0) {
+          state.plumes.splice(i, 1);
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.px = pt.x;
+        pt.py = pt.y;
+        pt.vx *= pt.drag;
+        pt.vy = pt.vy * pt.drag + (pt.gravity || 0) * dt * 60;
+        pt.x += pt.vx * dt * 60;
+        pt.y += pt.vy * dt * 60;
+        pt.rot += 0.06 * dt * 60;
+        pt.life -= pt.decay * dt * 60;
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+        }
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.r += 170 * dt;
+        sw.alpha = Math.max(0, 1 - sw.r / sw.maxR);
+        if (sw.r >= sw.maxR) {
+          state.shockwaves.splice(i, 1);
+        }
+      }
+
+      state.temperature += (preset.baseTemp - state.temperature) * 0.038 * dt;
+      if (state.temperature > preset.baseTemp + 20) {
+        state.glaciation = Math.max(0, state.glaciation - 0.05 * dt);
+      }
+
+      for (const c of state.craters) {
+        c.heat = Math.max(0, c.heat - 0.05 * dt);
+      }
+
+      if (state.stability < 100 && state.craters.length === 0 && state.cracks.length === 0) {
+        state.stability = Math.min(100, state.stability + 1.5 * dt);
+      }
+
+      const tempGap = Math.abs(state.temperature - preset.baseTemp);
+      const habitability = Math.max(0, 1 - tempGap / 145) * (state.stability / 100);
+      const targetPop = preset.maxPop * habitability;
+      state.population += (targetPop - state.population) * Math.min(1, 0.9 * dt);
+
+      updateTelemetry();
+    }
+
+    /* ========================================================================
+       [13] 물리 기반 캔버스 렌더링 루프
+       ======================================================================== */
+    function renderStage(nowMs) {
+      const t = nowMs * 0.001;
+      ctx.clearRect(0, 0, state.width, state.height);
+
+      // 1. 시공간 배경 격자 (중력 충격파 시 렌즈 왜곡 효과 적용)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.065)';
+      ctx.lineWidth = 1;
+      const warpStrength = state.warpTimer > 0 ? Math.sin((state.warpTimer / 0.65) * Math.PI) * 24 : 0;
+
+      for (let gx = 0; gx <= state.width; gx += 40) {
+        ctx.beginPath();
+        for (let gy = 0; gy <= state.height; gy += 20) {
+          let px = gx;
+          let py = gy;
+          if (warpStrength > 0.1) {
+            const dx = gx - state.warpX;
+            const dy = gy - state.warpY;
+            const d = Math.hypot(dx, dy) + 1;
+            const pull = (warpStrength * 45) / (d + 45);
+            px -= (dx / d) * pull;
+            py -= (dy / d) * pull;
+          }
+          if (gy === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      for (let gy = 0; gy <= state.height; gy += 40) {
+        ctx.beginPath();
+        for (let gx = 0; gx <= state.width; gx += 20) {
+          let px = gx;
+          let py = gy;
+          if (warpStrength > 0.1) {
+            const dx = gx - state.warpX;
+            const dy = gy - state.warpY;
+            const d = Math.hypot(dx, dy) + 1;
+            const pull = (warpStrength * 45) / (d + 45);
+            px -= (dx / d) * pull;
+            py -= (dy / d) * pull;
+          }
+          if (gx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // 반짝이는 우주 별빛
+      for (const s of state.stars) {
+        const sx = s.x % state.width;
+        const sy = s.y % state.height;
+        const alpha = s.alpha * (0.65 + 0.35 * Math.sin(t * s.speed + s.x));
+        ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 화면 진동 적용
+      ctx.save();
+      if (state.shakeTimer > 0) {
+        const mag = state.shakePower * (state.shakeTimer / 0.5);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
+      const preset = PLANETS[state.planetKey];
+      const { cx, cy, radius } = state;
+
+      // 2. 행성 대기권 글로우
+      const atmo = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.25);
+      atmo.addColorStop(0, preset.atmoColor);
+      atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = atmo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. 자기장 방어막 (밴 앨런대 쌍극자 자기력선 & 극지방 커튼형 오로라)
+      if (state.magnetActive) {
+        ctx.save();
+        const pulse = 0.85 + 0.15 * Math.sin(t * 4);
+        ctx.strokeStyle = `rgba(52, 211, 153, ${0.44 * pulse})`;
+        ctx.lineWidth = 2;
+
+        for (let loop = 1; loop <= 2; loop++) {
+          const rx = radius * (1.28 + loop * 0.24);
+          const ry = radius * (1.06 + loop * 0.14);
+          ctx.beginPath();
+          ctx.ellipse(cx - radius * 0.12, cy, rx, ry, 0, Math.PI * 0.55, Math.PI * 1.45);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.ellipse(cx + radius * 0.12, cy, rx, ry, 0, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+        }
+
+        // 커튼형 오로라 (북극 & 남극 물결 광채)
+        for (let wave = -3; wave <= 3; wave++) {
+          const ox = cx + wave * 11 + Math.sin(t * 3 + wave) * 4;
+          const h = 14 + Math.cos(t * 4 + wave) * 4;
+
+          const gradN = ctx.createLinearGradient(ox, cy - radius + 4, ox, cy - radius - h);
+          gradN.addColorStop(0, 'rgba(52, 211, 153, 0.85)');
+          gradN.addColorStop(0.6, 'rgba(168, 85, 247, 0.45)');
+          gradN.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.strokeStyle = gradN;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(ox, cy - radius + 3);
+          ctx.lineTo(ox + Math.sin(t * 5 + wave) * 3, cy - radius - h);
+          ctx.stroke();
+
+          const gradS = ctx.createLinearGradient(ox, cy + radius - 4, ox, cy + radius + h);
+          gradS.addColorStop(0, 'rgba(52, 211, 153, 0.85)');
+          gradS.addColorStop(0.6, 'rgba(168, 85, 247, 0.45)');
+          gradS.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.strokeStyle = gradS;
+          ctx.beginPath();
+          ctx.moveTo(ox, cy + radius - 3);
+          ctx.lineTo(ox + Math.sin(t * 5 + wave) * 3, cy + radius + h);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4. 행성 구체 내부 클리핑 렌더링
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = preset.oceanColor;
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+      // 자전 대륙
+      ctx.fillStyle = preset.continentColor;
+      for (const cont of state.continents) {
+        const phase = (cont.lon + state.rotation) % (Math.PI * 2);
+        const xNorm = Math.sin(phase);
+        const zDepth = Math.cos(phase);
+        if (zDepth > -0.35) {
+          const px = cx + xNorm * radius * 0.82;
+          const py = cy + cont.lat * radius;
+          const scaleX = Math.max(0.25, Math.abs(zDepth));
+          ctx.beginPath();
+          ctx.ellipse(px, py, cont.rx * radius * scaleX, cont.ry * radius, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 빙하기 덮임층
+      if (state.glaciation > 0.02) {
+        ctx.fillStyle = `rgba(224, 242, 254, ${state.glaciation * 0.74})`;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      }
+
+      // 구름/먼지 띠
+      if (state.temperature < 180) {
+        ctx.fillStyle = preset.cloudColor;
+        for (const cl of state.clouds) {
+          const phase = (cl.lon + state.rotation * 1.35) % (Math.PI * 2);
+          const xNorm = Math.sin(phase);
+          if (Math.cos(phase) > -0.2) {
+            ctx.beginPath();
+            ctx.ellipse(
+              cx + xNorm * radius * 0.85,
+              cy + cl.lat * radius,
+              cl.w * radius,
+              cl.h * radius,
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+        }
+      }
+
+      // 성층권 에어로졸 차광 구름
+      if (state.aerosolAlpha > 0.01) {
+        ctx.fillStyle = `rgba(148, 163, 184, ${state.aerosolAlpha})`;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      }
+
+      // 극관
+      if (state.planetKey !== 'ice' && state.temperature < 80) {
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - radius * 0.94, radius * 0.45, radius * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 고온 적열 오버레이
+      if (state.temperature > 85) {
+        const heatAlpha = Math.min(0.65, (state.temperature - 85) / 880);
+        ctx.fillStyle = `rgba(239, 68, 68, ${heatAlpha})`;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      }
+
+      // 단층 균열
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)';
+      ctx.lineWidth = 2;
+      for (const cr of state.cracks) {
+        ctx.beginPath();
+        ctx.moveTo(cx + cr.sx, cy + cr.sy);
+        ctx.lineTo(cx + cr.ex, cy + cr.ey);
+        ctx.stroke();
+      }
+
+      // 3D 입체 습곡 산맥 (그림자 + 양지 암석면 + 만년설 봉우리)
+      for (const mt of state.mountains) {
+        const mx = cx + mt.relX;
+        const my = cy + mt.relY;
+        const h = mt.h * mt.progress;
+        const w = mt.w;
+
+        ctx.save();
+        // 어두운 그림자 사면
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.moveTo(mx - w * 0.55, my + 6);
+        ctx.lineTo(mx - w * 0.16, my - h);
+        ctx.lineTo(mx + w * 0.04, my + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // 밝은 암석 사면
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.moveTo(mx - w * 0.16, my - h);
+        ctx.lineTo(mx + w * 0.08, my - h * 0.55);
+        ctx.lineTo(mx + w * 0.26, my - h * 0.86);
+        ctx.lineTo(mx + w * 0.55, my + 6);
+        ctx.lineTo(mx + w * 0.04, my + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // 만년설 봉우리
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(mx - w * 0.26, my - h * 0.54);
+        ctx.lineTo(mx - w * 0.16, my - h);
+        ctx.lineTo(mx - w * 0.06, my - h * 0.54);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 행성 내부 단면 (1단계 지각 → 2단계 맨틀 → 3단계 외핵 → 4단계 내핵)
+      for (const c of state.craters) {
+        const wx = cx + c.relX;
+        const wy = cy + c.relY;
+
+        ctx.beginPath();
+        ctx.arc(wx, wy, c.r + 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = c.isFrozen ? 'rgba(186, 230, 253, 0.85)' : 'rgba(15, 23, 42, 0.85)';
+        ctx.fill();
+
+        for (let lvl = 0; lvl < c.depthLevel; lvl++) {
+          const layerInfo = preset.layers[lvl];
+          const layerR = c.r * (1 - lvl * 0.22);
+          if (layerR <= 2) continue;
+
+          ctx.beginPath();
+          ctx.arc(wx, wy, layerR, 0, Math.PI * 2);
+          ctx.fillStyle = c.isFrozen && lvl === 0 ? '#bae6fd' : layerInfo.color;
+          ctx.fill();
+
+          if (c.heat > 0.15 || lvl >= 1) {
+            ctx.strokeStyle = c.isFrozen ? '#ffffff' : layerInfo.rim;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 마그마 플룸 열기둥
+      for (const pl of state.plumes) {
+        const px = cx + pl.relX;
+        const py = cy + pl.relY;
+        const plumeGrad = ctx.createRadialGradient(px, py, 2, px, py, 28);
+        plumeGrad.addColorStop(0, `rgba(254, 240, 138, ${pl.life})`);
+        plumeGrad.addColorStop(0.5, `rgba(239, 68, 68, ${pl.life * 0.85})`);
+        plumeGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = plumeGrad;
+        ctx.beginPath();
+        ctx.arc(px, py, 28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 입체 구형 명암
+      const shade = ctx.createRadialGradient(
+        cx - radius * 0.36,
+        cy - radius * 0.36,
+        radius * 0.1,
+        cx,
+        cy,
+        radius
+      );
+      shade.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+      shade.addColorStop(0.65, 'rgba(0, 0, 0, 0.05)');
+      shade.addColorStop(1, 'rgba(2, 6, 23, 0.7)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+      ctx.restore();
+
+      // 행성 외곽 스캔 링
+      ctx.strokeStyle = state.magnetActive ? 'rgba(52, 211, 153, 0.58)' : 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 노출된 내부 단면 상세 라벨 (지층명 + 깊이/상태)
+      for (const c of state.craters) {
+        if (c.depthLevel >= 1 && c.r >= 20) {
+          const wx = cx + c.relX;
+          const wy = cy + c.relY;
+          const exposed = preset.layers[c.depthLevel - 1];
+          const labelText = c.depthLevel >= 2 ? `${exposed.short} · ${exposed.detail.split('·')[1].trim()}` : exposed.short;
+
+          ctx.save();
+          ctx.font = 'bold 10.5px Malgun Gothic, sans-serif';
+          const textW = ctx.measureText(labelText).width + 10;
+          ctx.fillStyle = 'rgba(8, 14, 26, 0.88)';
+          ctx.strokeStyle = exposed.rim;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(wx - textW / 2, wy - c.r - 19, textW, 16, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, wx, wy - c.r - 11);
+          ctx.restore();
+        }
+      }
+
+      // 5. 비행 중인 천체 (소행성 마하 콘 플라스마 / 혜성 이온·먼지 이중 꼬리)
+      for (const p of state.projectiles) {
+        ctx.save();
+        const isAst = p.kind === 'asteroid';
+        const angle = Math.atan2(p.vy, p.vx);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(angle);
+
+        if (isAst) {
+          // 대기권 돌파 마하 콘(Mach Cone) 플라스마 압축파
+          ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(-22, -14);
+          ctx.moveTo(10, 0);
+          ctx.lineTo(-22, 14);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#f97316';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 16;
+          ctx.fill();
+        } else {
+          // 얼음 혜성 푸른 이온 꼬리 + 흰색 먼지 꼬리
+          const ionGrad = ctx.createLinearGradient(0, 0, -48, 0);
+          ionGrad.addColorStop(0, 'rgba(56, 189, 248, 0.88)');
+          ionGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = ionGrad;
+          ctx.beginPath();
+          ctx.moveTo(4, -3);
+          ctx.lineTo(-48, -9);
+          ctx.lineTo(-48, 9);
+          ctx.lineTo(4, 3);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 6. 3D 원근 충격파 링 (Base Surge / 서리 파동 / 육각 자기장 파문)
+      for (const sw of state.shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = sw.alpha;
+        ctx.lineWidth = sw.isWarp ? 3.8 : 2.5;
+        if (sw.isWarp) ctx.setLineDash([10, 6]);
+
+        ctx.beginPath();
+        if (sw.perspective) {
+          ctx.ellipse(sw.x, sw.y, sw.r, sw.r * sw.perspective, 0, 0, Math.PI * 2);
+        } else {
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. 물리 입자 렌더링 (탄도 궤적선 포함)
+      for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.strokeStyle = pt.color;
+
+        if (pt.trail) {
+          ctx.lineWidth = pt.size * 0.7;
+          ctx.beginPath();
+          ctx.moveTo(pt.px, pt.py);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+        }
+
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+
+        if (pt.shape === 'crystal') {
+          ctx.lineWidth = 1.4;
+          for (let k = 0; k < 3; k++) {
+            ctx.rotate(Math.PI / 3);
+            ctx.beginPath();
+            ctx.moveTo(-pt.size, 0);
+            ctx.lineTo(pt.size, 0);
+            ctx.stroke();
+          }
+        } else if (pt.shape === 'rock') {
+          ctx.fillRect(-pt.size * 0.7, -pt.size * 0.5, pt.size * 1.4, pt.size);
+        } else if (pt.shape === 'plus') {
+          ctx.fillRect(-pt.size, -pt.size * 0.3, pt.size * 2, pt.size * 0.6);
+          ctx.fillRect(-pt.size * 0.3, -pt.size, pt.size * 0.6, pt.size * 2);
+        } else if (pt.shape === 'hex') {
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let h = 0; h < 6; h++) {
+            const ha = (Math.PI / 3) * h;
+            const hx = Math.cos(ha) * pt.size;
+            const hy = Math.sin(ha) * pt.size;
+            if (h === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 8. 태양 플레어(일렁이는 코로나 플라스마 스트림) / 지각 복구(홀로그램 육각 스캔 광선)
+      if (state.isPointerDown && (state.selectedTool === 'flare' || state.selectedTool === 'repair')) {
+        const isFlare = state.selectedTool === 'flare';
+        const ox = isFlare ? 0 : state.width;
+        const oy = 0;
+
+        ctx.save();
+        if (isFlare) {
+          // 일렁이는 코로나 질량 방출 플라즈마 스트림
+          const midX = (ox + state.pointerX) * 0.5 + Math.sin(t * 24) * 18;
+          const midY = (oy + state.pointerY) * 0.5 + Math.cos(t * 21) * 18;
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.88)';
+          ctx.lineWidth = 7.5;
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 20;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo(midX, midY, state.pointerX, state.pointerY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo(midX, midY, state.pointerX, state.pointerY);
+          ctx.stroke();
+        } else {
+          // 홀로그램 스캔 복구 광선 & 육각 스캔 타겟
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+          ctx.lineWidth = 4.5;
+          ctx.shadowColor = '#10b981';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(state.pointerX, state.pointerY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let h = 0; h < 6; h++) {
+            const ha = (Math.PI / 3) * h + t * 2;
+            const hx = state.pointerX + Math.cos(ha) * 24;
+            const hy = state.pointerY + Math.sin(ha) * 24;
+            if (h === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(state.pointerX, state.pointerY, isFlare ? 8.5 : 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /* ========================================================================
+       [14] 메인 60fps 루프 및 사용자 입력 이벤트
+       ======================================================================== */
+    let prevTime = performance.now();
+    function tick(now) {
+      const rawDt = (now - prevTime) / 1000;
+      prevTime = now;
+
+      if (state.started) {
+        updatePhysics(rawDt);
+      }
+      renderStage(now);
+      requestAnimationFrame(tick);
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: cx - rect.left, y: cy - rect.top };
+    }
+
+    function onPointerDown(e) {
+      if (!state.started) return;
+      const pos = getCanvasCoords(e);
+      state.isPointerDown = true;
+      state.pointerX = pos.x;
+      state.pointerY = pos.y;
+
+      const dist = Math.hypot(pos.x - state.cx, pos.y - state.cy);
+
+      if (state.selectedTool === 'asteroid' || state.selectedTool === 'comet') {
+        if (state.selectedTool === 'asteroid') {
+          sfx.playAsteroidSwoosh();
+        }
+        const angle = Math.atan2(pos.y - state.cy, pos.x - state.cx) + (Math.random() - 0.5) * 0.45;
+        const spawnDist = Math.max(state.width, state.height) * 0.65;
+        const sx = state.cx + Math.cos(angle) * spawnDist;
+        const sy = state.cy + Math.sin(angle) * spawnDist;
+
+        let tx = pos.x;
+        let ty = pos.y;
+        if (dist > state.radius * 0.9) {
+          const clampA = Math.atan2(pos.y - state.cy, pos.x - state.cx);
+          tx = state.cx + Math.cos(clampA) * state.radius * 0.84;
+          ty = state.cy + Math.sin(clampA) * state.radius * 0.84;
+        }
+
+        const flyA = Math.atan2(ty - sy, tx - sx);
+        const speed = state.selectedTool === 'asteroid' ? 11.5 : 9.2;
+        state.projectiles.push({
+          x: sx,
+          y: sy,
+          tx,
+          ty,
+          vx: Math.cos(flyA) * speed,
+          vy: Math.sin(flyA) * speed,
+          kind: state.selectedTool
+        });
+      } else if (state.selectedTool === 'gravity') {
+        triggerGravityShockwave(pos.x, pos.y);
+      } else if (state.selectedTool === 'plume') {
+        triggerMagmaPlume(pos.x, pos.y);
+      } else if (state.selectedTool === 'iceage') {
+        triggerIceAgeWave(pos.x, pos.y);
+      } else if (state.selectedTool === 'tectonics') {
+        triggerTectonicOrogeny(pos.x, pos.y);
+      } else if (state.selectedTool === 'magnetosphere') {
+        state.magnetActive = !state.magnetActive;
+        sfx.playShieldToggle(state.magnetActive);
+        updateShieldHud();
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!state.started) return;
+      const pos = getCanvasCoords(e);
+      state.pointerX = pos.x;
+      state.pointerY = pos.y;
+    }
+
+    function onPointerUp() {
+      state.isPointerDown = false;
+    }
+
+    canvas.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      onPointerDown(e);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      onPointerMove(e);
+    }, { passive: false });
+
+    window.addEventListener('touchend', onPointerUp);
+
+    // 시작 버튼
+    document.getElementById('startBtn').addEventListener('click', () => {
+      state.started = true;
+      sfx.unlock();
+      sfx.playSystemReset();
+      document.getElementById('startModal').classList.add('hidden');
+    });
+
+    // 안전 가이드 모달
+    document.getElementById('guideOpenBtn').addEventListener('click', () => {
+      sfx.playUiClick();
+      document.getElementById('guideModal').classList.remove('hidden');
+    });
+
+    document.getElementById('guideCloseBtn').addEventListener('click', () => {
+      sfx.playUiClick();
+      document.getElementById('guideModal').classList.add('hidden');
+    });
+
+    // 효과음 토글
+    const soundBtn = document.getElementById('soundBtn');
+    soundBtn.addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      if (state.soundOn) {
+        sfx.unlock();
+        sfx.playUiClick();
+        soundBtn.textContent = '🔊 효과음 ON';
+      } else {
+        soundBtn.textContent = '🔇 효과음 OFF';
+      }
+    });
+
+    // 행성 선택 버튼
+    document.querySelectorAll('.planet-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.playUiClick();
+        document.querySelectorAll('.planet-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        resetSimulation(btn.dataset.planet);
+      });
+    });
+
+    // 배속 선택 버튼
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.playUiClick();
+        document.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.speed = Number(btn.dataset.speed);
+      });
+    });
+
+    // 9가지 실험 도구 버튼
+    document.querySelectorAll('.tool-card[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const toolKey = btn.dataset.tool;
+        document.querySelectorAll('.tool-card[data-tool]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.selectedTool = toolKey;
+
+        if (toolKey === 'magnetosphere') {
+          state.magnetActive = !state.magnetActive;
+          sfx.playShieldToggle(state.magnetActive);
+          updateShieldHud();
+          setStatusHud(
+            state.magnetActive ? '🧲 밴 앨런대 자기장 방어막 가동!' : '🧲 밴 앨런대 자기장 방어막 해제',
+            state.magnetActive
+              ? '외핵 다이나모 자기권과 극지방 커튼형 오로라가 활성화되어 태양 플레어를 차단하고 소행성 충격을 반사합니다.'
+              : '자기장 방어막이 해제되어 태양 플레어 복사열이 행성 표면에 직접 도달합니다.'
+          );
+        } else {
+          sfx.playUiClick();
+        }
+
+        const info = TOOLS[state.selectedTool];
+        sciHeader.textContent = info.header;
+        sciFormula.textContent = info.formula;
+        sciBody.textContent = info.body;
+      });
+    });
+
+    // 10. 행성 초기화 버튼
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      sfx.playSystemReset();
+      state.magnetActive = false;
+      resetSimulation(state.planetKey);
+    });
+
+    window.addEventListener('resize', resizeStage);
+    resizeStage();
+    createStars();
+    resetSimulation('earth');
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

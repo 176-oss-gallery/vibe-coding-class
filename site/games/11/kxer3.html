@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>세포 키우기 - 감수분열 아케이드</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    :root {
+      --cabinet-blue: #2e86de;
+      --cabinet-light: #54a0ff;
+      --cabinet-dark: #1b4f72;
+      --banner-yellow: #feca57;
+      --arcade-red: #ee5253;
+      --neon-cyan: #00f5d4;
+      --neon-yellow: #fee440;
+      --screen-bg: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+      position: relative;
+      /* 파스텔 퍼플·블루 모자이크 타일 벽면 배경 */
+      background-color: #7c6fe0;
+      background-image:
+        linear-gradient(90deg, rgba(255,255,255,0.14) 50%, rgba(75,56,179,0.16) 50%),
+        linear-gradient(rgba(255,255,255,0.12) 50%, rgba(56,41,148,0.18) 50%),
+        linear-gradient(135deg, #98a2f7 0%, #6c5ce7 55%, #5b4bc4 100%);
+      background-size: 96px 96px, 96px 96px, 100% 100%;
+    }
+
+    /* 코발트 블루 바닥 면 */
+    body::after {
+      content: "";
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 22vh;
+      background: linear-gradient(180deg, #273c75 0%, #192a56 15%, #1e3799 100%);
+      border-top: 4px solid #130f40;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 오른쪽 상단 형광 초록 픽셀 외계인 장식 */
+    .pixel-aliens {
+      position: fixed;
+      top: 18px;
+      right: 26px;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+    }
+
+    .alien-one {
+      transform: rotate(-14deg);
+    }
+
+    .alien-two {
+      transform: translateX(22px) rotate(12deg) scale(1.15);
+    }
+
+    /* 미니 오락실 기기 전체 래퍼 */
+    .arcade-cabinet {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 840px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      filter: drop-shadow(0 24px 36px rgba(15, 12, 41, 0.55));
+    }
+
+    /* 오락기 상단 간판 (헤더) */
+    .cabinet-marquee {
+      width: 96%;
+      background: linear-gradient(180deg, #74b9ff 0%, #2e86de 65%, #1e6bb8 100%);
+      border: 4px solid #0c2461;
+      border-bottom: none;
+      border-radius: 28px 28px 0 0;
+      padding: 12px 20px 10px;
+      text-align: center;
+      position: relative;
+      box-shadow: inset 0 4px 10px rgba(255, 255, 255, 0.45);
+    }
+
+    .marquee-sub-top {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #192a56;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .marquee-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #ff3f34;
+      letter-spacing: 1px;
+      text-shadow:
+        -2px -2px 0 #ffffff,
+         2px -2px 0 #ffffff,
+        -2px  2px 0 #ffffff,
+         2px  2px 0 #ffffff,
+         0px  4px 0 #192a56;
+      margin: 2px 0;
+    }
+
+    .marquee-sub-bottom {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffffff;
+      background: #192a56;
+      display: inline-block;
+      padding: 2px 12px;
+      border-radius: 999px;
+    }
+
+    /* 오락기 모니터 본체 몸통 */
+    .cabinet-upper-body {
+      width: 96%;
+      background: linear-gradient(180deg, #54a0ff 0%, #2e86de 100%);
+      border-left: 4px solid #0c2461;
+      border-right: 4px solid #0c2461;
+      padding: 10px 16px 14px;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    /* 좌우 베젤 픽셀 스티커 장식 */
+    .bezel-side {
+      width: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      font-size: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 0;
+      border: 2px solid rgba(12, 36, 97, 0.35);
+    }
+
+    /* 모니터 스크린 안쪽 */
+    .monitor-frame {
+      flex: 1;
+      background: #0c1427;
+      border: 5px solid #0a1931;
+      border-radius: 16px;
+      box-shadow:
+        inset 0 0 24px rgba(0, 0, 0, 0.9),
+        0 0 0 3px #feca57;
+      overflow: hidden;
+      position: relative;
+      min-height: 490px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 브라운관 미세 스캔라인 효과 */
+    .monitor-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* ================= 1. 시작 화면 ================= */
+    .start-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      text-align: center;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 75%);
+      z-index: 5;
+    }
+
+    .hero-badge {
+      background: #feca57;
+      color: #192a56;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      box-shadow: 0 3px 0 #b7791f;
+    }
+
+    .hero-logo {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: #00f5d4;
+      text-shadow: 0 3px 0 #0284c7, 0 0 18px rgba(0, 245, 212, 0.45);
+      margin-bottom: 10px;
+    }
+
+    .hero-sub {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      max-width: 540px;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .rule-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 660px;
+      margin-bottom: 22px;
+    }
+
+    .rule-card {
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: left;
+    }
+
+    .rule-card h4 {
+      font-size: 13px;
+      color: #feca57;
+      margin-bottom: 6px;
+    }
+
+    .rule-card p {
+      font-size: 11.5px;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+
+    .start-btn {
+      background: linear-gradient(180deg, #ff6b6b 0%, #ee5253 100%);
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      border-radius: 14px;
+      padding: 14px 34px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #991b1b, 0 10px 20px rgba(238, 82, 83, 0.45);
+      transition: transform 0.1s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .start-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #991b1b;
+    }
+
+    /* ================= 2. 메인 게임 화면 ================= */
+    .game-screen {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      background: #0f172a;
+      z-index: 5;
+    }
+
+    .game-screen.active {
+      display: flex;
+    }
+
+    /* 상단 HUD 바 */
+    .hud-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 4px 6px;
+      border: 1px solid #1e293b;
+    }
+
+    .hud-label {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: 15px;
+      font-weight: 900;
+      color: #f8fafc;
+      margin-top: 1px;
+    }
+
+    .hud-value.timer {
+      color: #00f5d4;
+    }
+
+    .hud-value.timer.urgent {
+      color: #ff6b6b;
+      animation: pulseText 0.6s infinite alternate;
+    }
+
+    .hud-value.score {
+      color: #feca57;
+    }
+
+    .hud-value.atp {
+      color: #38bdf8;
+    }
+
+    @keyframes pulseText {
+      from { transform: scale(1); }
+      to { transform: scale(1.1); }
+    }
+
+    /* 알림 토스트 배너 */
+    .toast-banner {
+      background: linear-gradient(90deg, #1e3a8a, #0369a1, #1e3a8a);
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fef08a;
+      text-align: center;
+      min-height: 29px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 중앙 2단 레이아웃 (왼쪽 배양기 / 오른쪽 업그레이드+도감) */
+    .game-body-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 10px;
+      flex: 1;
+    }
+
+    /* 배양기 영역 */
+    .incubator-box {
+      background: #162032;
+      border: 2px solid #2563eb;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .incubator-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+
+    /* 3x3 세포 배양 그리드 */
+    .cell-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .cell-slot {
+      aspect-ratio: 1 / 0.92;
+      background: #0b1322;
+      border: 2px dashed #334155;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .cell-slot.occupied {
+      border-style: solid;
+      border-color: #38bdf8;
+      background: radial-gradient(circle, #1e293b 0%, #0f172a 100%);
+    }
+
+    .cell-slot.occupied:hover {
+      transform: translateY(-2px);
+      border-color: #feca57;
+    }
+
+    .cell-slot.selected {
+      border-color: #00f5d4 !important;
+      box-shadow: 0 0 0 3px rgba(0, 245, 212, 0.45);
+      background: #132a3e;
+      transform: scale(1.03);
+    }
+
+    .cell-slot.merge-hint {
+      border-color: #feca57 !important;
+      box-shadow: 0 0 10px rgba(254, 202, 87, 0.5);
+    }
+
+    .slot-badge {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #00f5d4;
+      border: 1px solid rgba(0, 245, 212, 0.4);
+    }
+
+    .cell-svg-wrap {
+      width: 54px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cell-name-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 2px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* 현재 선택/진화 세포 과학 설명 박스 */
+    .science-info-bar {
+      background: #0b1322;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      min-height: 48px;
+    }
+
+    .science-info-bar strong {
+      color: #00f5d4;
+    }
+
+    /* 배양기 하단 액션 버튼 */
+    .incubator-actions {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 8px;
+    }
+
+    .spawn-btn {
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      border: 2px solid #6ee7b7;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #065f46;
+    }
+
+    .spawn-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #065f46;
+    }
+
+    .auto-merge-btn {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      border: 2px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #92400e;
+    }
+
+    .auto-merge-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #92400e;
+    }
+
+    /* 오른쪽 패널 (업그레이드 + 도감) */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-card {
+      background: #162032;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #feca57;
+    }
+
+    .upgrade-info {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .upgrade-highlight {
+      color: #00f5d4;
+      font-weight: 800;
+    }
+
+    .upgrade-btn {
+      width: 100%;
+      margin-top: 4px;
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: 2px solid #93c5fd;
+      border-radius: 9px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #1e3a8a;
+    }
+
+    .upgrade-btn:disabled {
+      background: #334155;
+      border-color: #475569;
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .upgrade-btn:not(:disabled):active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1e3a8a;
+    }
+
+    /* 단계 도감 리스트 */
+    .dex-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 235px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .dex-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .dex-list::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+
+    .dex-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0b1322;
+      border: 1px solid #1e293b;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .dex-item.unlocked {
+      border-color: #0284c7;
+      background: #0f213a;
+    }
+
+    .dex-item.locked {
+      opacity: 0.45;
+    }
+
+    .dex-step-name {
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .dex-step-desc {
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    .dex-ploidy {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: #1e293b;
+      color: #00f5d4;
+    }
+
+    /* ================= 오락기 하단 컨트롤 데크 (조이스틱 & 버튼) ================= */
+    .cabinet-control-deck {
+      width: 100%;
+      background: linear-gradient(180deg, #54a0ff 0%, #2e86de 100%);
+      border: 4px solid #0c2461;
+      border-radius: 16px 16px 8px 8px;
+      padding: 10px 24px 0;
+      box-shadow: inset 0 4px 8px rgba(255, 255, 255, 0.35);
+      position: relative;
+    }
+
+    .deck-surface {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 4px 16px 8px;
+    }
+
+    /* 빨간 볼 조이스틱 */
+    .joystick-unit {
+      position: relative;
+      width: 64px;
+      height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .joystick-ball {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff7675, #d63031 70%, #831818);
+      border: 2px solid #2d3436;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
+      z-index: 2;
+      transition: transform 0.15s ease;
+    }
+
+    .joystick-shaft {
+      width: 8px;
+      height: 16px;
+      background: linear-gradient(90deg, #b2bec3, #dfe6e9, #636e72);
+      margin-top: -3px;
+      z-index: 1;
+    }
+
+    .joystick-washer {
+      width: 44px;
+      height: 10px;
+      background: #192a56;
+      border-radius: 50%;
+      border: 2px solid #0c2461;
+    }
+
+    /* 오락기 데크 물리 버튼들 */
+    .deck-buttons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .arcade-push-btn {
+      border: 2px solid #0c2461;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0c2461;
+      transition: transform 0.08s ease;
+    }
+
+    .arcade-push-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0c2461;
+    }
+
+    .btn-red {
+      background: linear-gradient(180deg, #ff6b6b, #ee5253);
+    }
+
+    .btn-yellow {
+      background: linear-gradient(180deg, #feca57, #ff9f43);
+      color: #192a56;
+    }
+
+    .btn-cyan {
+      background: linear-gradient(180deg, #48dbfb, #0abde3);
+      color: #0c2461;
+    }
+
+    /* 노란색 8bit MINI GAME MACHINE 배너 */
+    .deck-front-banner {
+      background: linear-gradient(180deg, #ffeaa7 0%, #feca57 100%);
+      border: 3px solid #0c2461;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      padding: 5px 14px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      text-shadow:
+        -1.5px -1.5px 0 #192a56,
+         1.5px -1.5px 0 #192a56,
+        -1.5px  1.5px 0 #192a56,
+         1.5px  1.5px 0 #192a56;
+    }
+
+    /* ================= 오락기 하단 코인 투입구 & 스피커 베이스 ================= */
+    .cabinet-lower-base {
+      width: 94%;
+      background: repeating-linear-gradient(
+        90deg,
+        #3898ec 0px,
+        #3898ec 18px,
+        #2e86de 18px,
+        #2e86de 36px
+      );
+      border: 4px solid #0c2461;
+      border-top: none;
+      border-radius: 0 0 18px 18px;
+      padding: 10px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .coin-slot-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid #0c2461;
+      border-radius: 10px;
+      padding: 4px 10px;
+    }
+
+    .coin-door {
+      width: 24px;
+      height: 34px;
+      background: #ff9ff3;
+      border: 2px solid #0c2461;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .coin-slit {
+      width: 4px;
+      height: 16px;
+      background: #192a56;
+      border-radius: 2px;
+    }
+
+    .coin-tag {
+      background: #ffffff;
+      color: #192a56;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 2px solid #0c2461;
+    }
+
+    /* 원형 스피커 그릴 */
+    .speaker-grill {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background-color: #192a56;
+      background-image: radial-gradient(#050a18 2px, transparent 2.5px);
+      background-size: 8px 8px;
+      border: 3px solid #0c2461;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* 오른쪽 스마일 스티커 */
+    .smile-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 0 #0c2461;
+    }
+
+    .smile-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #feca57;
+      border: 2px solid #0c2461;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    /* ================= 모달 팝업 (종료 리포트 & 핵심 노트) ================= */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 26, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #1e293b;
+      border: 3px solid #feca57;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 460px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: #ee5253;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #f8fafc;
+      margin-bottom: 12px;
+    }
+
+    .modal-science-hint {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      margin-bottom: 14px;
+    }
+
+    .modal-primary-btn {
+      background: linear-gradient(180deg, #10b981, #059669);
+      color: #ffffff;
+      border: 2px solid #6ee7b7;
+      border-radius: 10px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* 반응형 대응 (800px 이하 화면 최적화) */
+    @media (max-width: 760px) {
+      .bezel-side {
+        display: none;
+      }
+      .rule-cards {
+        grid-template-columns: 1fr;
+      }
+      .game-body-grid {
+        grid-template-columns: 1fr;
+      }
+      .hud-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .cabinet-lower-base {
+        padding: 8px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 배경 우측 상단 형광 초록 픽셀 외계인 장식 -->
+  <div class="pixel-aliens" aria-hidden="true">
+    <svg class="alien-one" width="54" height="40" viewBox="0 0 11 8" shape-rendering="crispEdges">
+      <path fill="#1eff00" d="M2 0h1v1H2zm6 0h1v1H8zM3 1h1v1H3zm4 0h1v1H7zM2 2h7v1H2zM1 3h2v1H1zm3 0h3v1H4zm4 0h2v1H8zM0 4h11v1H0zM0 5h1v2H0zm2 0h7v1H2zm8 0h1v2h-1zM2 6h1v1H2zm6 0h1v1H8zM3 7h2v1H3zm3 0h2v1H6z"/>
+    </svg>
+    <svg class="alien-two" width="58" height="42" viewBox="0 0 11 8" shape-rendering="crispEdges">
+      <path fill="#1eff00" d="M2 0h1v1H2zm6 0h1v1H8zM3 1h1v1H3zm4 0h1v1H7zM2 2h7v1H2zM1 3h2v1H1zm3 0h3v1H4zm4 0h2v1H8zM0 4h11v1H0zM0 5h1v2H0zm2 0h7v1H2zm8 0h1v2h-1zM2 6h1v1H2zm6 0h1v1H8zM3 7h2v1H3zm3 0h2v1H6z"/>
+    </svg>
+  </div>
+
+  <!-- 레트로 미니 오락실 기기 전체 프레임 -->
+  <div class="arcade-cabinet">
+    <!-- 상단 간판 -->
+    <header class="cabinet-marquee">
+      <div class="marquee-sub-top">★ ★ RETRO SCIENCE ARCADE ★ ★</div>
+      <div class="marquee-title">세포 키우기 : 미니오락실</div>
+      <div class="marquee-sub-bottom">MEIOSIS CELL MERGE MACHINE</div>
+    </header>
+
+    <!-- 모니터 본체 -->
+    <div class="cabinet-upper-body">
+      <!-- 왼쪽 픽셀 스티커 베젤 -->
+      <div class="bezel-side" aria-hidden="true">
+        <span>❤️</span>
+        <span>💎</span>
+        <span>✨</span>
+        <span>🧬</span>
+      </div>
+
+      <!-- 오락실 브라운관 스크린 -->
+      <div class="monitor-frame">
+
+        <!-- 1. 첫 시작 화면 -->
+        <section class="start-screen" id="startScreen">
+          <div class="hero-badge">🧬 중·고등 생명과학 시험 대비 아케이드</div>
+          <h1 class="hero-logo">세포 키우기<br>감수분열 아케이드</h1>
+          <p class="hero-sub">
+            DNA 복제 세포부터 감수 1분열과 감수 2분열을 거쳐 생식세포가 만들어지는 과정을 <strong>3분 안에</strong> 직접 합치며 마스터해 보세요!
+          </p>
+
+          <div class="rule-cards">
+            <div class="rule-card">
+              <h4>1️⃣ 같은 세포 합치기</h4>
+              <p>같은 단계의 세포 두 개를 연속 클릭하거나 드래그해서 합치면 다음 분열 단계로 진화합니다.</p>
+            </div>
+            <div class="rule-card">
+              <h4>2️⃣ 감수 1·2분열 순서</h4>
+              <p>DNA 복제 세포 → 간기 → 전기Ⅰ·중기Ⅰ·후기Ⅰ·말기Ⅰ → 전기Ⅱ·중기Ⅱ·후기Ⅱ·말기Ⅱ 순서로 진행됩니다.</p>
+            </div>
+            <div class="rule-card">
+              <h4>3️⃣ 3분 제한 & ATP 상점</h4>
+              <p>점수로 모은 <strong>ATP 코인</strong>으로 생성 버튼에서 나오는 초기 세포를 간기, 전기 Ⅰ 등으로 업그레이드하세요.</p>
+            </div>
+          </div>
+
+          <button type="button" class="start-btn" id="btnStartGame">🕹️ 게임 시작 (3분 도전)</button>
+        </section>
+
+        <!-- 2. 메인 게임 화면 -->
+        <main class="game-screen" id="gameScreen">
+          <!-- 상단 상태 표시줄 (HUD) -->
+          <div class="hud-bar">
+            <div class="hud-item">
+              <span class="hud-label">남은 시간</span>
+              <span class="hud-value timer" id="hudTimer">03:00</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">현재 점수</span>
+              <span class="hud-value score" id="hudScore">0</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">보유 ATP 재화</span>
+              <span class="hud-value atp" id="hudAtp">0 ATP</span>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">최고 도달 단계</span>
+              <span class="hud-value" id="hudMaxStage">DNA 복제 세포</span>
+            </div>
+          </div>
+
+          <!-- 실시간 안내 배너 -->
+          <div class="toast-banner" id="toastBanner">
+            [세포 생성] 버튼을 눌러 배양기에 세포를 만들고, 같은 세포 2개를 합쳐 보세요!
+          </div>
+
+          <!-- 본문 2열 레이아웃 -->
+          <div class="game-body-grid">
+            <!-- 왼쪽: 3x3 배양기 -->
+            <section class="incubator-box">
+              <div class="incubator-header">
+                <span>🧫 세포 배양기 (9칸)</span>
+                <span id="slotCountText">0 / 9 칸 사용 중</span>
+              </div>
+
+              <div class="cell-grid" id="cellGrid"></div>
+
+              <div class="science-info-bar" id="scienceInfoBar">
+                <strong>💡 과학 포인트:</strong> 아래 초록색 버튼을 눌러 <strong>DNA 복제 세포(S기)</strong>를 생성하세요!
+              </div>
+
+              <div class="incubator-actions">
+                <button type="button" class="spawn-btn" id="btnSpawnCell">
+                  🧬 세포 생성 (DNA 복제 세포)
+                </button>
+                <button type="button" class="auto-merge-btn" id="btnAutoMerge">
+                  ⚡ 자동 합치기
+                </button>
+              </div>
+            </section>
+
+            <!-- 오른쪽: ATP 업그레이드 & 감수분열 도감 -->
+            <aside class="side-panel">
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>⚗️ 초기 세포 업그레이드</span>
+                  <span style="font-size: 11px; color: #94a3b8;" id="upgradeLevelText">Lv.0</span>
+                </div>
+                <div class="upgrade-info" id="upgradeDesc">
+                  현재 생성 세포: <span class="upgrade-highlight">DNA 복제 세포 (S기)</span><br>
+                  다음 업그레이드: <span class="upgrade-highlight">간기</span>부터 바로 생성!
+                </div>
+                <button type="button" class="upgrade-btn" id="btnUpgrade">
+                  ⚡ 업그레이드 (비용: 100 ATP)
+                </button>
+              </div>
+
+              <div class="panel-card" style="flex: 1;">
+                <div class="panel-title">
+                  <span>📖 감수분열 단계 도감</span>
+                  <span style="font-size: 11px; color: #38bdf8;" id="dexProgress">1 / 10단계</span>
+                </div>
+                <div class="dex-list" id="dexList"></div>
+              </div>
+            </aside>
+          </div>
+        </main>
+
+        <!-- 게임 종료 결과 모달 -->
+        <div class="modal-backdrop" id="gameOverModal">
+          <div class="modal-box">
+            <span class="modal-badge">TIME OVER! 3분 종료</span>
+            <h2 class="modal-title">🕹️ 감수분열 실험 결과 리포트</h2>
+            <div class="modal-science-hint" id="finalStatsBox" style="text-align: left;"></div>
+            <button type="button" class="modal-primary-btn" id="btnRestartRound">
+              🔄 업그레이드 유지하고 다시 도전
+            </button>
+          </div>
+        </div>
+
+        <!-- 감수분열 핵심 정리 모달 -->
+        <div class="modal-backdrop" id="helpModal">
+          <div class="modal-box">
+            <span class="modal-badge" style="background:#0284c7;">시험 대비 핵심 노트</span>
+            <h2 class="modal-title">📖 감수분열 한눈에 정리</h2>
+            <div class="modal-science-hint" style="text-align: left; font-size: 12.5px;">
+              <p style="margin-bottom:6px;"><strong>• DNA 복제(S기) → 간기:</strong> 간기의 S기에서 DNA양이 2배로 복제되며 분열을 준비합니다.</p>
+              <p style="margin-bottom:6px;"><strong>• 감수 1분열 (2n → n):</strong> 상동 염색체가 접합해 <strong>2가 염색체</strong>를 형성(전기Ⅰ)하고, 중앙 배열(중기Ⅰ) 후 <strong>상동 염색체가 분리</strong>(후기Ⅰ)되어 염색체 수와 DNA양이 반감됩니다.</p>
+              <p style="margin-bottom:6px;"><strong>• 감수 2분열 (n → n):</strong> 간기(DNA 복제) 없이 바로 진행되며, <strong>염색 분체가 분리</strong>되어 총 <strong>4개의 생식세포(n)</strong>가 형성됩니다.</p>
+              <p style="color:#fde047;"><strong>💡 조작 팁:</strong> 같은 단계 세포를 연속 클릭하거나 드래그하여 겹치면 즉시 다음 단계로 진화합니다!</p>
+            </div>
+            <button type="button" class="modal-primary-btn" id="btnCloseHelp">닫기 (계속 플레이)</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 오른쪽 픽셀 스티커 베젤 -->
+      <div class="bezel-side" aria-hidden="true">
+        <span>☁️</span>
+        <span>🛸</span>
+        <span>🌱</span>
+        <span>⚡</span>
+      </div>
+    </div>
+
+    <!-- 오락기 컨트롤 데크 (조이스틱 & 물리 버튼) -->
+    <div class="cabinet-control-deck">
+      <div class="deck-surface">
+        <!-- 빨간 조이스틱 -->
+        <div class="joystick-unit" title="아케이드 스틱">
+          <div class="joystick-ball" id="joystickBall"></div>
+          <div class="joystick-shaft"></div>
+          <div class="joystick-washer"></div>
+        </div>
+
+        <!-- 오락기 물리 버튼 -->
+        <div class="deck-buttons">
+          <button type="button" class="arcade-push-btn btn-yellow" id="btnOpenHelp">📖 핵심 노트</button>
+          <button type="button" class="arcade-push-btn btn-cyan" id="btnToggleSound">🔊 효과음 ON</button>
+          <button type="button" class="arcade-push-btn btn-red" id="btnQuickSpawn">🔴 세포 투입</button>
+        </div>
+      </div>
+      <div class="deck-front-banner">8bit MINI GAME MACHINE</div>
+    </div>
+
+    <!-- 오락기 하단 코인 투입구 & 스피커 베이스 -->
+    <div class="cabinet-lower-base">
+      <div class="coin-slot-box">
+        <div class="coin-door"><div class="coin-slit"></div></div>
+        <span class="coin-tag">₩ 1000</span>
+      </div>
+
+      <div class="speaker-grill" aria-hidden="true"></div>
+
+      <div class="smile-badge">
+        <span>❤️</span>
+        <div class="smile-circle">😊</div>
+        <span>Good!</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+       * 1. 감수분열 10단계 과학 데이터 (순서 및 과학적 개념 정확 반영)
+       * ===================================================================== */
+      const STAGES = [
+        {
+          id: 0,
+          name: "DNA 복제 세포",
+          shortName: "DNA 복제(S기)",
+          phase: "간기 준비 (S기)",
+          ploidy: "2n (DNA 2배)",
+          points: 10,
+          atp: 15,
+          summary: "간기의 S기에서 유전물질(DNA)이 복제되어 DNA 상대량이 2배가 된 상태입니다."
+        },
+        {
+          id: 1,
+          name: "간기",
+          shortName: "간기",
+          phase: "간기 (G2기)",
+          ploidy: "2n (핵막 뚜렷)",
+          points: 25,
+          atp: 25,
+          summary: "핵막과 인이 뚜렷하며 염색사가 풀려 있고, 세포가 생장하며 감수분열을 준비합니다."
+        },
+        {
+          id: 2,
+          name: "전기 Ⅰ",
+          shortName: "전기 Ⅰ",
+          phase: "감수 1분열",
+          ploidy: "2n (2가 염색체)",
+          points: 50,
+          atp: 40,
+          summary: "핵막이 사라지고 상동 염색체끼리 접합하여 2가 염색체(4분 염색체)를 형성합니다."
+        },
+        {
+          id: 3,
+          name: "중기 Ⅰ",
+          shortName: "중기 Ⅰ",
+          phase: "감수 1분열",
+          ploidy: "2n (중앙 배열)",
+          points: 90,
+          atp: 65,
+          summary: "2가 염색체가 세포의 중앙(적도판)에 배열되며 방추사가 동원체에 부착됩니다."
+        },
+        {
+          id: 4,
+          name: "후기 Ⅰ",
+          shortName: "후기 Ⅰ",
+          phase: "감수 1분열",
+          ploidy: "2n → n 진행",
+          points: 150,
+          atp: 100,
+          summary: "방추사에 의해 상동 염색체가 분리되어 양극으로 이동합니다. (염색체 수 반감의 핵심!)"
+        },
+        {
+          id: 5,
+          name: "말기 Ⅰ",
+          shortName: "말기 Ⅰ",
+          phase: "감수 1분열",
+          ploidy: "n (딸세포 2개)",
+          points: 240,
+          atp: 150,
+          summary: "세포질 분열이 일어나 핵상이 n인 딸세포 2개가 형성됩니다. 이후 간기(DNA 복제) 없이 2분열로 넘어갑니다."
+        },
+        {
+          id: 6,
+          name: "전기 Ⅱ",
+          shortName: "전기 Ⅱ",
+          phase: "감수 2분열",
+          ploidy: "n (2개 세포)",
+          points: 380,
+          atp: 220,
+          summary: "DNA 복제 없이 바로 감수 2분열이 시작되며, 염색체가 응축하고 방추사가 나타납니다."
+        },
+        {
+          id: 7,
+          name: "중기 Ⅱ",
+          shortName: "중기 Ⅱ",
+          phase: "감수 2분열",
+          ploidy: "n (중앙 배열)",
+          points: 600,
+          atp: 320,
+          summary: "각 딸세포(n)의 염색체가 세포 중앙(적도판)에 일렬로 배열됩니다."
+        },
+        {
+          id: 8,
+          name: "후기 Ⅱ",
+          shortName: "후기 Ⅱ",
+          phase: "감수 2분열",
+          ploidy: "n (염색분체 분리)",
+          points: 950,
+          atp: 480,
+          summary: "방추사에 의해 각 염색체의 염색 분체가 분리되어 양극으로 이동합니다."
+        },
+        {
+          id: 9,
+          name: "말기 Ⅱ",
+          shortName: "말기 Ⅱ (완성)",
+          phase: "감수 2분열 완료",
+          ploidy: "n (생식세포 4개)",
+          points: 1500,
+          atp: 750,
+          summary: "핵막이 다시 나타나고 세포질이 분열하여 핵상이 n인 4개의 생식세포(정자·난자 등)가 완성됩니다!"
+        }
+      ];
+
+      /* 업그레이드 비용 테이블 (최대 Lv.5 = 말기 Ⅰ까지 초기 생성 단계 상승) */
+      const UPGRADE_COSTS = [100, 220, 420, 750, 1200];
+
+      /* =====================================================================
+       * 2. 게임 상태 변수
+       * ===================================================================== */
+      const state = {
+        isPlaying: false,
+        timeLeft: 180, // 3분 = 180초
+        timerId: null,
+        score: 0,
+        atp: 0,
+        upgradeLevel: 0, // 0이면 STAGES[0](DNA 복제 세포) 생성
+        maxStageReached: 0,
+        unlockedStages: new Set([0]),
+        slots: Array(9).fill(null), // 9칸 배양기 (null 또는 stageId 숫자)
+        selectedIndex: null,
+        dragFromIndex: null,
+        mergeCount: 0,
+        soundEnabled: true,
+        audioCtx: null
+      };
+
+      /* =====================================================================
+       * 3. DOM 요소 캐싱
+       * ===================================================================== */
+      const el = {
+        startScreen: document.getElementById("startScreen"),
+        gameScreen: document.getElementById("gameScreen"),
+        btnStartGame: document.getElementById("btnStartGame"),
+        hudTimer: document.getElementById("hudTimer"),
+        hudScore: document.getElementById("hudScore"),
+        hudAtp: document.getElementById("hudAtp"),
+        hudMaxStage: document.getElementById("hudMaxStage"),
+        toastBanner: document.getElementById("toastBanner"),
+        slotCountText: document.getElementById("slotCountText"),
+        cellGrid: document.getElementById("cellGrid"),
+        scienceInfoBar: document.getElementById("scienceInfoBar"),
+        btnSpawnCell: document.getElementById("btnSpawnCell"),
+        btnAutoMerge: document.getElementById("btnAutoMerge"),
+        upgradeLevelText: document.getElementById("upgradeLevelText"),
+        upgradeDesc: document.getElementById("upgradeDesc"),
+        btnUpgrade: document.getElementById("btnUpgrade"),
+        dexProgress: document.getElementById("dexProgress"),
+        dexList: document.getElementById("dexList"),
+        gameOverModal: document.getElementById("gameOverModal"),
+        finalStatsBox: document.getElementById("finalStatsBox"),
+        btnRestartRound: document.getElementById("btnRestartRound"),
+        helpModal: document.getElementById("helpModal"),
+        btnOpenHelp: document.getElementById("btnOpenHelp"),
+        btnCloseHelp: document.getElementById("btnCloseHelp"),
+        btnToggleSound: document.getElementById("btnToggleSound"),
+        btnQuickSpawn: document.getElementById("btnQuickSpawn"),
+        joystickBall: document.getElementById("joystickBall")
+      };
+
+      /* =====================================================================
+       * 4. Web Audio API 기반 8비트 오락실 효과음 (외부 파일 없음)
+       * ===================================================================== */
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!state.audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            state.audioCtx = new AudioContextClass();
+          }
+          if (state.audioCtx.state === "suspended") {
+            state.audioCtx.resume();
+          }
+
+          const ctx = state.audioCtx;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          if (type === "spawn") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          } else if (type === "merge") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(587.33, now + 0.07);
+            osc.frequency.setValueAtTime(880, now + 0.14);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } else if (type === "upgrade") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.08);
+            osc.frequency.setValueAtTime(783.99, now + 0.16);
+            osc.frequency.setValueAtTime(1046.5, now + 0.24);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+            osc.start(now);
+            osc.stop(now + 0.34);
+          } else if (type === "error") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(170, now);
+            osc.frequency.linearRampToValueAtTime(120, now + 0.14);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          }
+        } catch (err) {
+          // 오디오 권한 제한 환경 무시
+        }
+      }
+
+      /* 조이스틱 시각 피드백 애니메이션 */
+      function wiggleJoystick(dirX) {
+        if (!el.joystickBall) return;
+        el.joystickBall.style.transform = `translateX(${dirX}px) rotate(${dirX * 2}deg)`;
+        setTimeout(() => {
+          el.joystickBall.style.transform = "translateX(0px) rotate(0deg)";
+        }, 160);
+      }
+
+      /* =====================================================================
+       * 5. 각 감수분열 단계별 세포 인라인 SVG 그래픽 생성
+       * ===================================================================== */
+      function getCellSVG(stageId) {
+        switch (stageId) {
+          case 0: // DNA 복제 세포 (S기) - 이중 나선 복제 표현
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="32" cy="32" r="27" fill="#1e3a8a" stroke="#60a5fa" stroke-width="3"/>
+                <circle cx="32" cy="32" r="16" fill="#172554" stroke="#93c5fd" stroke-width="2" stroke-dasharray="4 2"/>
+                <path d="M22 24 Q32 18 42 24 Q32 30 22 24 Z" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+                <path d="M22 38 Q32 32 42 38 Q32 44 22 38 Z" fill="none" stroke="#f472b6" stroke-width="2.5"/>
+                <text x="32" y="34" font-size="8" font-weight="bold" fill="#fef08a" text-anchor="middle">2x DNA</text>
+              </svg>`;
+          case 1: // 간기 - 핵막과 염색사
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="32" cy="32" r="27" fill="#065f46" stroke="#34d399" stroke-width="3"/>
+                <circle cx="32" cy="32" r="16" fill="#064e3b" stroke="#a7f3d0" stroke-width="2.5"/>
+                <circle cx="36" cy="28" r="4" fill="#fde047"/>
+                <path d="M23 30 C27 24, 34 38, 39 32 M25 38 C30 33, 35 41, 40 36" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>
+              </svg>`;
+          case 2: // 전기 Ⅰ - 핵막 소실 + 2가 염색체 형성
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="32" cy="32" r="27" fill="#312e81" stroke="#818cf8" stroke-width="3"/>
+                <circle cx="32" cy="32" r="19" fill="none" stroke="#a5b4fc" stroke-width="1.5" stroke-dasharray="3 4"/>
+                <!-- 2가 염색체 (파랑+분홍 접합) -->
+                <path d="M21 21 L27 33 M27 21 L21 33" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+                <path d="M28 21 L34 33 M34 21 L28 33" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>
+                <path d="M31 35 L37 45 M37 35 L31 45" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M38 35 L44 45 M44 35 L38 45" stroke="#f472b6" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>`;
+          case 3: // 중기 Ⅰ - 2가 염색체 중앙(적도판) 배열
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="32" cy="32" r="27" fill="#3b0764" stroke="#c084fc" stroke-width="3"/>
+                <!-- 방추사 -->
+                <line x1="10" y1="32" x2="27" y2="23" stroke="#94a3b8" stroke-width="1.2"/>
+                <line x1="10" y1="32" x2="27" y2="41" stroke="#94a3b8" stroke-width="1.2"/>
+                <line x1="54" y1="32" x2="37" y2="23" stroke="#94a3b8" stroke-width="1.2"/>
+                <line x1="54" y1="32" x2="37" y2="41" stroke="#94a3b8" stroke-width="1.2"/>
+                <!-- 중앙 배열된 2가 염색체 -->
+                <path d="M25 18 L30 28 M30 18 L25 28" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+                <path d="M34 18 L39 28 M39 18 L34 28" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>
+                <path d="M25 36 L30 46 M30 36 L25 46" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+                <path d="M34 36 L39 46 M39 36 L34 46" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>
+              </svg>`;
+          case 4: // 후기 Ⅰ - 상동 염색체 분리 이동
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <ellipse cx="32" cy="32" rx="29" ry="24" fill="#701a75" stroke="#f472b6" stroke-width="3"/>
+                <!-- 왼쪽으로 끌려가는 상동 염색체 -->
+                <path d="M16 20 L22 28 M22 20 L16 28" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+                <path d="M16 36 L22 44 M22 36 L16 44" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+                <!-- 오른쪽으로 끌려가는 상동 염색체 -->
+                <path d="M42 20 L48 28 M48 20 L42 28" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>
+                <path d="M42 36 L48 44 M48 36 L42 44" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>
+              </svg>`;
+          case 5: // 말기 Ⅰ - 딸세포 2개 형성 (n)
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="20" cy="32" r="16" fill="#1e3a8a" stroke="#38bdf8" stroke-width="2.5"/>
+                <circle cx="44" cy="32" r="16" fill="#831843" stroke="#f472b6" stroke-width="2.5"/>
+                <path d="M16 26 L22 36 M22 26 L16 36" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M42 26 L48 36 M48 26 L42 36" stroke="#fbcfe8" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>`;
+          case 6: // 전기 Ⅱ - 2개 세포 각각에서 응축
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="20" cy="32" r="16" fill="#0f766e" stroke="#2dd4bf" stroke-width="2.5"/>
+                <circle cx="44" cy="32" r="16" fill="#0f766e" stroke="#2dd4bf" stroke-width="2.5"/>
+                <path d="M17 24 L23 32 M23 24 L17 32" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M41 24 L47 32 M47 24 L41 32" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>`;
+          case 7: // 중기 Ⅱ - 각 세포 중앙 배열
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="20" cy="32" r="16" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.5"/>
+                <circle cx="44" cy="32" r="16" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.5"/>
+                <line x1="20" y1="18" x2="20" y2="46" stroke="#fde047" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <line x1="44" y1="18" x2="44" y2="46" stroke="#fde047" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <path d="M17 27 L23 37 M23 27 L17 37" stroke="#feca57" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M41 27 L47 37 M47 27 L41 37" stroke="#feca57" stroke-width="2.8" stroke-linecap="round"/>
+              </svg>`;
+          case 8: // 후기 Ⅱ - 염색 분체 분리
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <ellipse cx="20" cy="32" rx="15" ry="18" fill="#b45309" stroke="#fbbf24" stroke-width="2.5"/>
+                <ellipse cx="44" cy="32" rx="15" ry="18" fill="#b45309" stroke="#fbbf24" stroke-width="2.5"/>
+                <!-- 염색 분체 위아래 분리 -->
+                <path d="M16 24 L20 20 L24 24" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M16 40 L20 44 L24 40" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M40 24 L44 20 L48 24" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M40 40 L44 44 L48 40" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>`;
+          case 9: // 말기 Ⅱ - 4개의 생식세포(n) 완성!
+          default:
+            return `
+              <svg viewBox="0 0 64 64" width="52" height="52">
+                <circle cx="20" cy="20" r="12" fill="#047857" stroke="#6ee7b7" stroke-width="2.2"/>
+                <circle cx="44" cy="20" r="12" fill="#047857" stroke="#6ee7b7" stroke-width="2.2"/>
+                <circle cx="20" cy="44" r="12" fill="#047857" stroke="#6ee7b7" stroke-width="2.2"/>
+                <circle cx="44" cy="44" r="12" fill="#047857" stroke="#6ee7b7" stroke-width="2.2"/>
+                <circle cx="20" cy="20" r="4" fill="#fde047"/>
+                <circle cx="44" cy="20" r="4" fill="#fde047"/>
+                <circle cx="20" cy="44" r="4" fill="#fde047"/>
+                <circle cx="44" cy="44" r="4" fill="#fde047"/>
+              </svg>`;
+        }
+      }
+
+      /* =====================================================================
+       * 6. UI 렌더링 및 알림 함수
+       * ===================================================================== */
+      function showToast(msg) {
+        el.toastBanner.textContent = msg;
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      function updateHUD() {
+        el.hudTimer.textContent = formatTime(state.timeLeft);
+        if (state.timeLeft <= 30 && state.isPlaying) {
+          el.hudTimer.classList.add("urgent");
+        } else {
+          el.hudTimer.classList.remove("urgent");
+        }
+
+        el.hudScore.textContent = state.score.toLocaleString();
+        el.hudAtp.textContent = `${state.atp.toLocaleString()} ATP`;
+        el.hudMaxStage.textContent = STAGES[state.maxStageReached].name;
+
+        const used = state.slots.filter((v) => v !== null).length;
+        el.slotCountText.textContent = `${used} / 9 칸 사용 중`;
+
+        // 생성 버튼 텍스트 갱신
+        const spawnStage = STAGES[state.upgradeLevel];
+        el.btnSpawnCell.textContent = `🧬 세포 생성 (${spawnStage.shortName})`;
+
+        // 업그레이드 패널 갱신
+        el.upgradeLevelText.textContent = `Lv.${state.upgradeLevel}`;
+        if (state.upgradeLevel < UPGRADE_COSTS.length) {
+          const cost = UPGRADE_COSTS[state.upgradeLevel];
+          const nextStage = STAGES[state.upgradeLevel + 1];
+          el.upgradeDesc.innerHTML = `
+            현재 생성 세포: <span class="upgrade-highlight">${spawnStage.name}</span><br>
+            다음 업그레이드: <span class="upgrade-highlight">${nextStage.name}</span>부터 바로 생성!
+          `;
+          el.btnUpgrade.textContent = `⚡ 업그레이드 (비용: ${cost} ATP)`;
+          el.btnUpgrade.disabled = state.atp < cost;
+        } else {
+          el.upgradeDesc.innerHTML = `
+            현재 생성 세포: <span class="upgrade-highlight">${spawnStage.name}</span><br>
+            <span style="color:#fde047;">★ 최고 단계 업그레이드 완료!</span>
+          `;
+          el.btnUpgrade.textContent = "✅ MAX 업그레이드 달성";
+          el.btnUpgrade.disabled = true;
+        }
+      }
+
+      function renderGrid() {
+        el.cellGrid.innerHTML = "";
+        const selectedStage = state.selectedIndex !== null ? state.slots[state.selectedIndex] : null;
+
+        state.slots.forEach((stageId, idx) => {
+          const slotDiv = document.createElement("div");
+          slotDiv.className = "cell-slot";
+          slotDiv.dataset.index = idx;
+
+          if (stageId !== null) {
+            const stage = STAGES[stageId];
+            slotDiv.classList.add("occupied");
+            slotDiv.draggable = true;
+
+            if (state.selectedIndex === idx) {
+              slotDiv.classList.add("selected");
+            } else if (
+              selectedStage !== null &&
+              selectedStage === stageId &&
+              stageId < STAGES.length - 1
+            ) {
+              slotDiv.classList.add("merge-hint");
+            }
+
+            slotDiv.innerHTML = `
+              <span class="slot-badge">${stage.ploidy.split(" ")[0]}</span>
+              <div class="cell-svg-wrap">${getCellSVG(stageId)}</div>
+              <div class="cell-name-tag">${stage.name}</div>
+            `;
+          } else {
+            slotDiv.innerHTML = `<span style="font-size:11px; color:#475569;">빈 칸</span>`;
+          }
+
+          // 클릭 이벤트
+          slotDiv.addEventListener("click", () => handleSlotClick(idx));
+
+          // 데스크톱 드래그 앤 드롭 이벤트
+          slotDiv.addEventListener("dragstart", (e) => {
+            if (stageId === null) {
+              e.preventDefault();
+              return;
+            }
+            state.dragFromIndex = idx;
+            state.selectedIndex = idx;
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(idx));
+            }
+          });
+
+          slotDiv.addEventListener("dragover", (e) => {
+            e.preventDefault();
+          });
+
+          slotDiv.addEventListener("drop", (e) => {
+            e.preventDefault();
+            if (state.dragFromIndex !== null && state.dragFromIndex !== idx) {
+              handleSlotInteraction(state.dragFromIndex, idx);
+            }
+            state.dragFromIndex = null;
+          });
+
+          el.cellGrid.appendChild(slotDiv);
+        });
+      }
+
+      function renderDex() {
+        el.dexProgress.textContent = `${state.unlockedStages.size} / ${STAGES.length}단계`;
+        el.dexList.innerHTML = "";
+
+        STAGES.forEach((stage) => {
+          const unlocked = state.unlockedStages.has(stage.id);
+          const item = document.createElement("div");
+          item.className = `dex-item ${unlocked ? "unlocked" : "locked"}`;
+          item.innerHTML = `
+            <div>
+              <div class="dex-step-name">${stage.id + 1}. ${unlocked ? stage.name : "??? (미발견)"}</div>
+              <div class="dex-step-desc">${unlocked ? stage.phase : "합치기를 통해 단계를 해금하세요"}</div>
+            </div>
+            <span class="dex-ploidy">${unlocked ? stage.ploidy.split(" ")[0] : "?"}</span>
+          `;
+          el.dexList.appendChild(item);
+        });
+      }
+
+      /* =====================================================================
+       * 7. 핵심 게임 액션 (생성, 클릭/드래그 합치기, 자동 합치기, 업그레이드)
+       * ===================================================================== */
+      function spawnCell() {
+        if (!state.isPlaying) return;
+
+        const emptyIndices = [];
+        state.slots.forEach((val, idx) => {
+          if (val === null) emptyIndices.push(idx);
+        });
+
+        if (emptyIndices.length === 0) {
+          playSound("error");
+          showToast("⚠️ 배양기가 가득 찼습니다! 같은 세포 2개를 합쳐 자리를 비워주세요.");
+          return;
+        }
+
+        const targetIdx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+        const spawnStageId = state.upgradeLevel;
+        const stage = STAGES[spawnStageId];
+
+        state.slots[targetIdx] = spawnStageId;
+        state.unlockedStages.add(spawnStageId);
+        state.selectedIndex = targetIdx;
+
+        playSound("spawn");
+        wiggleJoystick(-10);
+
+        el.scienceInfoBar.innerHTML = `<strong>[${stage.name}]</strong> (${stage.ploidy}) — ${stage.summary}`;
+        showToast(`🧬 새로운 '${stage.name}' 세포가 배양기에 생성되었습니다!`);
+
+        renderGrid();
+        renderDex();
+        updateHUD();
+      }
+
+      function handleSlotClick(idx) {
+        if (!state.isPlaying) return;
+
+        const clickedStage = state.slots[idx];
+
+        // 1) 선택된 칸이 없는 경우
+        if (state.selectedIndex === null) {
+          if (clickedStage !== null) {
+            state.selectedIndex = idx;
+            const st = STAGES[clickedStage];
+            el.scienceInfoBar.innerHTML = `<strong>[${st.name}]</strong> (${st.ploidy}) — ${st.summary}`;
+            renderGrid();
+          }
+          return;
+        }
+
+        // 2) 같은 칸을 다시 클릭한 경우 선택 해제
+        if (state.selectedIndex === idx) {
+          state.selectedIndex = null;
+          renderGrid();
+          return;
+        }
+
+        // 3) 다른 칸을 클릭한 경우 합치기 또는 이동/선택 전환
+        handleSlotInteraction(state.selectedIndex, idx);
+      }
+
+      function handleSlotInteraction(fromIdx, toIdx) {
+        const fromStage = state.slots[fromIdx];
+        const toStage = state.slots[toIdx];
+
+        if (fromStage === null) {
+          state.selectedIndex = null;
+          renderGrid();
+          return;
+        }
+
+        // 빈 칸으로 이동
+        if (toStage === null) {
+          state.slots[toIdx] = fromStage;
+          state.slots[fromIdx] = null;
+          state.selectedIndex = toIdx;
+          renderGrid();
+          return;
+        }
+
+        // 같은 단계의 두 세포를 합치는 경우!
+        if (fromStage === toStage) {
+          if (fromStage >= STAGES.length - 1) {
+            playSound("error");
+            state.selectedIndex = toIdx;
+            showToast("🎉 이미 최종 단계인 [말기 Ⅱ - 생식세포 4개]입니다!");
+            renderGrid();
+            return;
+          }
+
+          const nextStageId = fromStage + 1;
+          const nextStage = STAGES[nextStageId];
+
+          state.slots[fromIdx] = null;
+          state.slots[toIdx] = nextStageId;
+          state.selectedIndex = toIdx;
+          state.mergeCount += 1;
+          state.score += nextStage.points;
+          state.atp += nextStage.atp;
+
+          if (nextStageId > state.maxStageReached) {
+            state.maxStageReached = nextStageId;
+          }
+          state.unlockedStages.add(nextStageId);
+
+          playSound("merge");
+          wiggleJoystick(12);
+
+          el.scienceInfoBar.innerHTML = `<strong>✨ 진화 성공! [${nextStage.name}]</strong> (${nextStage.ploidy}) — ${nextStage.summary}`;
+          showToast(`✨ [${nextStage.name}] 진화! +${nextStage.points}점 / +${nextStage.atp} ATP 획득!`);
+
+          renderGrid();
+          renderDex();
+          updateHUD();
+          return;
+        }
+
+        // 다른 단계의 세포를 누른 경우 선택 대상 변경
+        state.selectedIndex = toIdx;
+        const st = STAGES[toStage];
+        el.scienceInfoBar.innerHTML = `<strong>[${st.name}]</strong> (${st.ploidy}) — ${st.summary}`;
+        renderGrid();
+      }
+
+      function autoMergeOnePair() {
+        if (!state.isPlaying) return;
+
+        // 같은 단계 쌍 찾기 (가장 낮은 단계부터 우선 합치기)
+        for (let s = 0; s < STAGES.length - 1; s++) {
+          const indices = [];
+          state.slots.forEach((val, idx) => {
+            if (val === s) indices.push(idx);
+          });
+          if (indices.length >= 2) {
+            handleSlotInteraction(indices[0], indices[1]);
+            return;
+          }
+        }
+
+        playSound("error");
+        showToast("🔍 합칠 수 있는 같은 단계의 세포 짝이 없습니다. 세포를 더 생성해 보세요!");
+      }
+
+      function buyUpgrade() {
+        if (!state.isPlaying) return;
+        if (state.upgradeLevel >= UPGRADE_COSTS.length) return;
+
+        const cost = UPGRADE_COSTS[state.upgradeLevel];
+        if (state.atp < cost) {
+          playSound("error");
+          showToast(`⚠️ ATP가 부족합니다! (필요: ${cost} ATP)`);
+          return;
+        }
+
+        state.atp -= cost;
+        state.upgradeLevel += 1;
+        state.unlockedStages.add(state.upgradeLevel);
+        if (state.upgradeLevel > state.maxStageReached) {
+          state.maxStageReached = state.upgradeLevel;
+        }
+
+        const newBaseStage = STAGES[state.upgradeLevel];
+        playSound("upgrade");
+        wiggleJoystick(14);
+
+        showToast(`⚗️ 업그레이드 완료! 이제 처음부터 [${newBaseStage.name}] 세포가 생성됩니다!`);
+        el.scienceInfoBar.innerHTML = `<strong>⚗️ 연구실 업그레이드:</strong> 이제 버튼 클릭 시 <strong>${newBaseStage.name}</strong>부터 바로 배양됩니다!`;
+
+        renderDex();
+        updateHUD();
+      }
+
+      /* =====================================================================
+       * 8. 게임 시작, 타이머 진행 및 3분 종료 처리
+       * ===================================================================== */
+      function startRound(keepUpgrades) {
+        if (!keepUpgrades) {
+          state.atp = 0;
+          state.upgradeLevel = 0;
+          state.maxStageReached = 0;
+          state.unlockedStages = new Set([0]);
+        }
+
+        state.isPlaying = true;
+        state.timeLeft = 180;
+        state.score = 0;
+        state.mergeCount = 0;
+        state.slots = Array(9).fill(null);
+        state.selectedIndex = null;
+        state.dragFromIndex = null;
+
+        // 시작 시 초기 세포 2개를 바로 배양기에 배치해 즉시 합쳐볼 수 있도록 지원
+        const baseId = state.upgradeLevel;
+        state.slots[0] = baseId;
+        state.slots[1] = baseId;
+        state.unlockedStages.add(baseId);
+
+        el.startScreen.style.display = "none";
+        el.gameOverModal.classList.remove("open");
+        el.gameScreen.classList.add("active");
+
+        playSound("upgrade");
+        showToast(`🕹️ 3분 도전 시작! 배양기의 [${STAGES[baseId].name}] 두 개를 합쳐 보세요!`);
+        el.scienceInfoBar.innerHTML = `<strong>[${STAGES[baseId].name}]</strong> (${STAGES[baseId].ploidy}) — ${STAGES[baseId].summary}`;
+
+        renderGrid();
+        renderDex();
+        updateHUD();
+
+        if (state.timerId) clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          if (!state.isPlaying) return;
+          state.timeLeft -= 1;
+          updateHUD();
+
+          if (state.timeLeft <= 0) {
+            endRound();
+          }
+        }, 1000);
+      }
+
+      function endRound() {
+        state.isPlaying = false;
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+
+        const maxStageObj = STAGES[state.maxStageReached];
+        el.finalStatsBox.innerHTML = `
+          <p style="margin-bottom:6px;">🏆 <strong>최종 획득 점수:</strong> <span style="color:#feca57;">${state.score.toLocaleString()} 점</span></p>
+          <p style="margin-bottom:6px;">⚡ <strong>누적 보유 ATP 재화:</strong> <span style="color:#38bdf8;">${state.atp.toLocaleString()} ATP</span></p>
+          <p style="margin-bottom:6px;">🧬 <strong>총 세포 진화 횟수:</strong> ${state.mergeCount}회</p>
+          <p style="margin-bottom:6px;">🔬 <strong>최고 도달 분열 단계:</strong> <span style="color:#00f5d4;">${maxStageObj.name}</span> (${maxStageObj.phase})</p>
+          <p style="margin-top:10px; font-size:12px; color:#94a3b8;">💡 모은 ATP와 업그레이드 단계는 다음 라운드에서도 그대로 유지됩니다!</p>
+        `;
+
+        el.gameOverModal.classList.add("open");
+      }
+
+      /* =====================================================================
+       * 9. 이벤트 바인딩 (마우스, 터치, 오락기 물리 버튼)
+       * ===================================================================== */
+      el.btnStartGame.addEventListener("click", () => startRound(false));
+      el.btnRestartRound.addEventListener("click", () => startRound(true));
+      el.btnSpawnCell.addEventListener("click", spawnCell);
+      el.btnAutoMerge.addEventListener("click", autoMergeOnePair);
+      el.btnUpgrade.addEventListener("click", buyUpgrade);
+
+      // 오락기 하단 데크 물리 버튼 연동
+      el.btnQuickSpawn.addEventListener("click", () => {
+        if (!state.isPlaying) {
+          startRound(false);
+        } else {
+          spawnCell();
+        }
+      });
+
+      el.btnOpenHelp.addEventListener("click", () => {
+        el.helpModal.classList.add("open");
+      });
+
+      el.btnCloseHelp.addEventListener("click", () => {
+        el.helpModal.classList.remove("open");
+      });
+
+      el.btnToggleSound.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        el.btnToggleSound.textContent = state.soundEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF";
+        if (state.soundEnabled) playSound("spawn");
+      });
+
+      // 초기 도감 렌더링
+      renderDex();
+    })();
+  </script>
+</body>
+</html>
