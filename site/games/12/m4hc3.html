@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>체세포 분열 키우기 (중3 과학 에디션)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; }
+    body { background-color: #FFFFFF; color: #1E293B; line-height: 1.5; }
+    
+    /* 헤더 */
+    header {
+      background: #FFFFFF;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .title-area { display: flex; align-items: center; gap: 10px; }
+    .title-area h1 { font-size: 1.25rem; font-weight: 800; color: #0F172A; }
+    .badge { background: #EFF6FF; color: #1D4ED8; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid #BFDBFE; }
+    
+    .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      color: #334155;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #F8FAFC; border-color: #94A3B8; }
+    .btn-primary { background: #2563EB; color: #FFFFFF; border-color: #2563EB; }
+    .btn-primary:hover { background: #1D4ED8; }
+    .btn-active { background: #ECFDF5; color: #047857; border-color: #6EE7B7; }
+
+    /* 상단 상태바 */
+    .stats-bar {
+      max-width: 1120px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .stat-label { font-size: 0.8rem; color: #64748B; font-weight: 600; }
+    .stat-value { font-size: 1.4rem; font-weight: 800; color: #0F172A; margin-top: 2px; }
+    .stat-sub { font-size: 0.78rem; color: #2563EB; font-weight: 600; margin-top: 2px; }
+
+    /* 메인 레이아웃 */
+    main {
+      max-width: 1120px;
+      margin: 16px auto 40px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    /* 단계 표시기 */
+    .phase-steps {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .step-pill {
+      flex: 1;
+      text-align: center;
+      padding: 7px 6px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: #F8FAFC;
+      color: #94A3B8;
+      border: 1px solid #E2E8F0;
+      white-space: nowrap;
+    }
+    .step-pill.active {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border-color: #3B82F6;
+    }
+    .step-pill.done {
+      background: #F0FDF4;
+      color: #15803D;
+      border-color: #86EFAC;
+    }
+
+    /* 캔버스 영역 */
+    .canvas-wrapper {
+      position: relative;
+      background: #FFFFFF;
+      border: 2px solid #E2E8F0;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 360px; background: #FFFFFF; }
+    .canvas-hint {
+      position: absolute;
+      bottom: 12px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #CBD5E1;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #0F172A;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      pointer-events: none;
+    }
+
+    /* 진행 게이지 & 액션 버튼 */
+    .progress-wrap { margin-top: 14px; }
+    .progress-header { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; }
+    .progress-bar-bg { width: 100%; height: 12px; background: #F1F5F9; border-radius: 999px; overflow: hidden; border: 1px solid #E2E8F0; }
+    .progress-bar-fill { height: 100%; width: 0%; background: #2563EB; transition: width 0.15s ease; }
+
+    .action-row { display: flex; gap: 10px; margin-top: 14px; }
+    .action-btn {
+      flex: 1;
+      padding: 13px;
+      border-radius: 10px;
+      border: none;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    .action-btn:hover { background: #1D4ED8; }
+    .action-btn:active { transform: scale(0.98); }
+
+    /* 우측 학습 가이드 & 업그레이드 */
+    .section-title { font-size: 1rem; font-weight: 800; color: #0F172A; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .note-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .note-phase { font-size: 0.95rem; font-weight: 800; color: #1D4ED8; margin-bottom: 4px; }
+    .note-desc { font-size: 0.88rem; color: #334155; line-height: 1.55; }
+
+    .upgrade-list { display: flex; flex-direction: column; gap: 10px; }
+    .upgrade-item {
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #FFFFFF;
+    }
+    .upg-info h4 { font-size: 0.9rem; font-weight: 700; color: #0F172A; }
+    .upg-info p { font-size: 0.78rem; color: #64748B; margin-top: 2px; }
+    .upg-btn {
+      background: #FFFFFF;
+      border: 1px solid #2563EB;
+      color: #2563EB;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .upg-btn:hover:not(:disabled) { background: #EFF6FF; }
+    .upg-btn:disabled { border-color: #CBD5E1; color: #94A3B8; cursor: not-allowed; }
+
+    /* 모달 (게임 방법 / 도감 / 엔딩) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 18px;
+      max-width: 540px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { font-size: 1.2rem; font-weight: 800; color: #0F172A; }
+    .close-btn { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #64748B; }
+    .guide-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; color: #334155; }
+    .guide-list li { background: #F8FAFC; border: 1px solid #E2E8F0; padding: 11px 14px; border-radius: 10px; }
+    .ending-banner {
+      text-align: center;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .ending-banner h3 { font-size: 1.3rem; font-weight: 800; color: #1D4ED8; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-area">
+      <h1>🔬 체세포 분열 키우기</h1>
+      <span class="badge">중3 과학 교과서 표준판</span>
+    </div>
+    <div class="header-controls">
+      <button class="btn btn-active" id="btn-animal" onclick="setCellType('animal')">🐾 동물 세포</button>
+      <button class="btn" id="btn-plant" onclick="setCellType('plant')">🌱 식물 세포</button>
+      <button class="btn" onclick="openModal('guide-modal')">❓ 게임 방법</button>
+      <button class="btn" onclick="openModal('book-modal')">📖 교과서 도감</button>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">총 세포 수 (목표: 256개)</div>
+      <div class="stat-value" id="stat-cells">1 개</div>
+      <div class="stat-sub" id="stat-stage">성장 단계: 수정란 (모세포)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">보유 양분 (에너지)</div>
+      <div class="stat-value" id="stat-energy">0</div>
+      <div class="stat-sub" id="stat-rate">클릭당 +10 양분</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">체세포 분열 횟수</div>
+      <div class="stat-value" id="stat-cycles">0 회</div>
+      <div class="stat-sub">분열할 때마다 세포 수 2배 증가!</div>
+    </div>
+  </div>
+
+  <main>
+    <!-- 좌측: 현미경 관찰 & 조작 -->
+    <div class="panel">
+      <div class="phase-steps" id="phase-steps">
+        <div class="step-pill active" data-idx="0">1. 간기</div>
+        <div class="step-pill" data-idx="1">2. 전기</div>
+        <div class="step-pill" data-idx="2">3. 중기</div>
+        <div class="step-pill" data-idx="3">4. 후기</div>
+        <div class="step-pill" data-idx="4">5. 말기</div>
+        <div class="step-pill" data-idx="5">6. 세포질 분열</div>
+      </div>
+
+      <div class="canvas-wrapper" onclick="advanceAction()">
+        <canvas id="cellCanvas" width="600" height="360"></canvas>
+        <div class="canvas-hint" id="canvas-hint">화면을 클릭해 세포에 양분을 공급하세요!</div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span id="phase-title-label">현재 단계: 간기 (준비 단계)</span>
+          <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn" id="main-action-btn" onclick="advanceAction()">✨ 양분 공급 및 분열 진행하기 (클릭 / 스페이스바)</button>
+      </div>
+    </div>
+
+    <!-- 우측: 교과서 개념 & 업그레이드 -->
+    <div class="panel">
+      <div class="section-title">📌 현재 단계 교과서 핵심 노트</div>
+      <div class="note-box">
+        <div class="note-phase" id="note-phase">1. 간기 (세포 성장 및 유전 물질 복제)</div>
+        <div class="note-desc" id="note-desc">
+          세포 주기의 대부분을 차지하는 준비 단계입니다. 세포가 커지고, 다음 분열을 위해 핵 속의 유전 물질이 2배로 복제됩니다.
+        </div>
+      </div>
+
+      <div class="section-title">⚡ 세포 성장 업그레이드</div>
+      <div class="upgrade-list">
+        <div class="upgrade-item">
+          <div class="upg-info">
+            <h4>양분 흡수 촉진 (Lv.<span id="lv-click">1</span>)</h4>
+            <p>클릭당 진행도와 양분 획득량이 증가합니다.</p>
+          </div>
+          <button class="upg-btn" id="upg-click" onclick="buyUpgrade('click')">양분 20</button>
+        </div>
+        <div class="upgrade-item">
+          <div class="upg-info">
+            <h4>유전 물질 복제 가속 (Lv.<span id="lv-auto">0</span>)</h4>
+            <p>1초마다 자동으로 세포 분열이 진행됩니다.</p>
+          </div>
+          <button class="upg-btn" id="upg-auto" onclick="buyUpgrade('auto')">양분 40</button>
+        </div>
+        <div class="upgrade-item">
+          <div class="upg-info">
+            <h4>방추사 형성 강화 (Lv.<span id="lv-bonus">1</span>)</h4>
+            <p>분열 완료 시 얻는 보너스 양분이 2배씩 늘어납니다.</p>
+          </div>
+          <button class="upg-btn" id="upg-bonus" onclick="buyUpgrade('bonus')">양분 60</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 게임 방법 모달 -->
+  <div class="modal-backdrop open" id="guide-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>❓ 체세포 분열 키우기 — 게임 방법</h2>
+        <button class="close-btn" onclick="closeModal('guide-modal')">✕</button>
+      </div>
+      <ul class="guide-list">
+        <li><strong>🎯 게임 목표:</strong> 1개의 모세포에서 시작해 체세포 분열을 거듭하여 <strong>총 256개의 세포</strong>를 만들고 완전한 생물체를 완성하세요!</li>
+        <li><strong>🖱️ 조작 방법:</strong> 하얀 현미경 화면이나 파란색 버튼을 클릭(또는 <code>스페이스바</code>)하면 세포에 양분이 공급되며 <strong>간기 → 전기 → 중기 → 후기 → 말기 → 세포질 분열</strong> 순서로 진행됩니다.</li>
+        <li><strong>🐾 동물 vs 🌱 식물 세포 비교:</strong> 상단 버튼으로 세포 종류를 바꾸면 <strong>세포막 함입(동물)</strong>과 <strong>세포판 형성(식물)</strong>의 차이를 직접 관찰할 수 있습니다.</li>
+        <li><strong>⚡ 업그레이드:</strong> 분열로 모은 양분으로 우측 업그레이드를 구매하면 훨씬 빠르게 세포를 증식시킬 수 있습니다.</li>
+      </ul>
+      <div style="margin-top: 16px; text-align: right;">
+        <button class="btn btn-primary" onclick="closeModal('guide-modal')">게임 시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 교과서 도감 모달 -->
+  <div class="modal-backdrop" id="book-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📖 중3 과학 체세포 분열 핵심 도감</h2>
+        <button class="close-btn" onclick="closeModal('book-modal')">✕</button>
+      </div>
+      <ul class="guide-list">
+        <li><strong>1. 간기:</strong> 핵막이 뚜렷하고 유전 물질이 실처럼 풀어져 있으며, 유전 물질이 2배로 복제됩니다.</li>
+        <li><strong>2. 전기:</strong> 핵막이 사라지고 유전 물질이 뭉쳐 막대 모양의 <strong>염색체</strong>가 나타나며 <strong>방추사</strong>가 생깁니다.</li>
+        <li><strong>3. 중기:</strong> 염색체가 세포의 <strong>가운데(적도면)에 나란히 배열</strong>합니다. 염색체를 관찰하기 가장 좋은 시기입니다.</li>
+        <li><strong>4. 후기:</strong> 염색체가 방추사에 끌려 <strong>세포의 양쪽 끝(양극)으로 이동</strong>합니다.</li>
+        <li><strong>5. 말기:</strong> 양극에 모인 염색체가 다시 풀어지고 <strong>핵막이 다시 나타나 2개의 딸핵</strong>이 만들어집니다.</li>
+        <li><strong>6. 세포질 분열:</strong> 동물 세포는 바깥쪽에서 안쪽으로 <strong>세포막이 함입</strong>되고, 식물 세포는 안쪽에서 바깥쪽으로 <strong>세포판이 형성</strong>되며 2개의 딸세포가 완성됩니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 엔딩(결말) 모달 -->
+  <div class="modal-backdrop" id="ending-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🎉 축하합니다! 생물체 성장 완료!</h2>
+        <button class="close-btn" onclick="closeModal('ending-modal')">✕</button>
+      </div>
+      <div class="ending-banner">
+        <h3>세포 256개 달성 — 완전한 개체 완성!</h3>
+        <p style="font-size: 0.9rem; color: #334155;">
+          1개의 모세포에서 시작된 체세포 분열을 통해 모세포와 유전 정보가 완전히 같은 256개의 딸세포가 모여 건강한 생물체가 완성되었습니다!
+        </p>
+      </div>
+      <ul class="guide-list" style="margin-bottom: 16px;">
+        <li><strong>총 체세포 분열 횟수:</strong> <span id="end-cycles">8</span>회 ($2^8 = 256$개 세포)</li>
+        <li><strong>핵심 정리:</strong> 체세포 분열 결과 만들어진 딸세포는 모세포와 <strong>염색체 수와 유전 정보가 모두 같습니다.</strong></li>
+      </ul>
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button class="btn" onclick="closeModal('ending-modal')">계속 관찰하기</button>
+        <button class="btn btn-primary" onclick="resetGame()">처음부터 다시 키우기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PHASES = [
+      {
+        name: "1. 간기",
+        title: "현재 단계: 간기 (세포 성장과 유전 물질 복제)",
+        hint: "클릭하여 세포를 키우고 유전 물질을 2배로 복제하세요!",
+        desc: "분열을 준비하는 시기로 세포 주기의 대부분을 차지합니다. 핵막이 뚜렷하게 보이며, 세포가 커지고 유전 물질이 2배로 복제됩니다."
+      },
+      {
+        name: "2. 전기",
+        title: "현재 단계: 전기 (염색체와 방추사 등장)",
+        hint: "핵막이 사라지고 염색체가 뭉치는 중입니다. 계속 클릭하세요!",
+        desc: "핵막이 사라지고, 풀어져 있던 유전 물질이 굵게 뭉쳐 막대 모양의 염색체가 나타납니다. 염색체를 이동시킬 방추사도 형성됩니다."
+      },
+      {
+        name: "3. 중기",
+        title: "현재 단계: 중기 (세포 가운데 배열)",
+        hint: "염색체가 세포 가운데(적도면)에 일렬로 줄을 섭니다!",
+        desc: "염색체가 세포의 가운데(적도면)에 나란히 배열하고 방추사가 염색체에 붙습니다. 염색체의 수와 모양을 관찰하기 가장 좋은 시기입니다."
+      },
+      {
+        name: "4. 후기",
+        title: "현재 단계: 후기 (양쪽 끝으로 이동)",
+        hint: "방추사가 염색체를 세포의 양쪽 끝(양극)으로 끌어당깁니다!",
+        desc: "각 염색체가 둘로 나뉘어 방추사에 끌려 세포의 양쪽 끝(양극)으로 이동합니다."
+      },
+      {
+        name: "5. 말기",
+        title: "현재 단계: 말기 (핵막 재형성 · 2개의 딸핵)",
+        hint: "양쪽 끝에서 핵막이 다시 생겨 2개의 딸핵이 만들어집니다!",
+        desc: "양쪽 끝에 모인 염색체가 다시 실처럼 풀어지고 핵막이 나타나 2개의 딸핵이 만들어집니다. 방추사는 사라집니다."
+      },
+      {
+        name: "6. 세포질 분열",
+        title: "현재 단계: 세포질 분열 (2개의 딸세포 완성)",
+        hint: "세포질이 둘로 나뉘어 똑같은 2개의 딸세포가 완성됩니다!",
+        desc: "동물 세포는 바깥에서 안으로 세포막이 함입되고, 식물 세포는 안에서 바깥으로 세포판이 형성되면서 2개의 딸세포로 나뉩니다."
+      }
+    ];
+
+    let state = {
+      cells: 1,
+      cycles: 0,
+      energy: 0,
+      phaseIdx: 0,
+      progress: 0,
+      cellType: 'animal',
+      endingShown: false,
+      upgrades: {
+        click: { level: 1, cost: 20 },
+        auto: { level: 0, cost: 40 },
+        bonus: { level: 1, cost: 60 }
+      }
+    };
+
+    const canvas = document.getElementById('cellCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function setCellType(type) {
+      state.cellType = type;
+      document.getElementById('btn-animal').classList.toggle('btn-active', type === 'animal');
+      document.getElementById('btn-plant').classList.toggle('btn-active', type === 'plant');
+      drawCell();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function advanceAction(autoAmount = 0) {
+      const isAuto = autoAmount > 0;
+      const gainStep = isAuto ? autoAmount : (12 + state.upgrades.click.level * 6);
+      const gainEnergy = isAuto ? Math.ceil(autoAmount * 0.5) : (10 + (state.upgrades.click.level - 1) * 5);
+
+      state.progress += gainStep;
+      state.energy += gainEnergy;
+
+      if (state.progress >= 100) {
+        state.progress = 0;
+        state.phaseIdx++;
+
+        if (state.phaseIdx >= PHASES.length) {
+          state.phaseIdx = 0;
+          state.cycles++;
+          state.cells *= 2;
+          state.energy += 25 * state.upgrades.bonus.level;
+
+          if (state.cells >= 256 && !state.endingShown) {
+            state.endingShown = true;
+            document.getElementById('end-cycles').textContent = state.cycles;
+            openModal('ending-modal');
+          }
+        }
+      }
+      updateUI();
+      drawCell();
+    }
+
+    function buyUpgrade(key) {
+      const upg = state.upgrades[key];
+      if (state.energy >= upg.cost) {
+        state.energy -= upg.cost;
+        upg.level++;
+        upg.cost = Math.round(upg.cost * 1.7);
+        updateUI();
+      }
+    }
+
+    function getStageLabel(cells) {
+      if (cells < 4) return "수정란 (모세포)";
+      if (cells < 16) return "초기 세포 덩어리";
+      if (cells < 64) return "조직 형성 단계";
+      if (cells < 256) return "기관 발달 단계";
+      return "완전한 생물체 (목표 달성!)";
+    }
+
+    function updateUI() {
+      document.getElementById('stat-cells').textContent = state.cells.toLocaleString() + " 개";
+      document.getElementById('stat-stage').textContent = "성장 단계: " + getStageLabel(state.cells);
+      document.getElementById('stat-energy').textContent = state.energy.toLocaleString();
+      document.getElementById('stat-rate').textContent = `클릭당 +${10 + (state.upgrades.click.level - 1) * 5} 양분`;
+      document.getElementById('stat-cycles').textContent = state.cycles + " 회";
+
+      const p = PHASES[state.phaseIdx];
+      document.getElementById('phase-title-label').textContent = p.title;
+      document.getElementById('canvas-hint').textContent = p.hint;
+      document.getElementById('note-phase').textContent = p.name;
+      document.getElementById('note-desc').textContent = p.desc;
+
+      const pct = Math.min(100, Math.round(state.progress));
+      document.getElementById('progress-percent').textContent = pct + "%";
+      document.getElementById('progress-fill').style.width = pct + "%";
+
+      document.querySelectorAll('.step-pill').forEach((el, idx) => {
+        el.classList.remove('active', 'done');
+        if (idx < state.phaseIdx) el.classList.add('done');
+        else if (idx === state.phaseIdx) el.classList.add('active');
+      });
+
+      ['click', 'auto', 'bonus'].forEach(k => {
+        const upg = state.upgrades[k];
+        document.getElementById(`lv-${k}`).textContent = upg.level;
+        const btn = document.getElementById(`upg-${k}`);
+        btn.textContent = `양분 ${upg.cost}`;
+        btn.disabled = state.energy < upg.cost;
+      });
+    }
+
+    function drawCell() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const t = state.progress / 100;
+      const phase = state.phaseIdx;
+
+      // 세포 외형 그리기 (동물: 원형 함입 / 식물: 둥근 사각형 세포벽 + 세포판)
+      ctx.save();
+      if (state.cellType === 'animal') {
+        const pinch = phase === 5 ? t * 48 : 0;
+        const stretch = phase >= 3 ? 25 : 0;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.strokeStyle = '#3B82F6';
+        ctx.lineWidth = 4;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 110 + pinch);
+        ctx.bezierCurveTo(cx + 140 + stretch, cy - 110, cx + 140 + stretch, cy + 110, cx, cy + 110 - pinch);
+        ctx.bezierCurveTo(cx - 140 - stretch, cy + 110, cx - 140 - stretch, cy - 110, cx, cy - 110 + pinch);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        const w = phase >= 3 ? 290 : 250;
+        const h = 210;
+        ctx.fillStyle = '#F0FDF4';
+        ctx.strokeStyle = '#16A34A';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        // 식물 세포질 분열: 안쪽에서 바깥쪽으로 세포판 형성
+        if (phase === 5) {
+          const plateH = (h - 12) * t;
+          ctx.strokeStyle = '#15803D';
+          ctx.lineWidth = 5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - plateH / 2);
+          ctx.lineTo(cx, cy + plateH / 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // 단계별 핵막, 방추사, 염색체 시각화
+      if (phase === 0) {
+        // 간기: 뚜렷한 핵막 + 풀어져 있는 유전 물질
+        const r = 52 + t * 12;
+        ctx.fillStyle = '#EFF6FF';
+        ctx.strokeStyle = '#6366F1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#EC4899';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < (t > 0.5 ? 10 : 5); i++) {
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(i * 1.3) * 18, cy + Math.sin(i * 1.7) * 18, 14, 0, Math.PI * 1.4);
+          ctx.stroke();
+        }
+      } else if (phase === 1) {
+        // 전기: 점선으로 사라지는 핵막 + 뭉친 X자 염색체 + 양극 방추사
+        ctx.strokeStyle = `rgba(99, 102, 241, ${1 - t})`;
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawSpindles(cx, cy, t * 0.6);
+        drawChromosome(cx - 22, cy - 20, '#EF4444');
+        drawChromosome(cx + 24, cy - 15, '#2563EB');
+        drawChromosome(cx - 18, cy + 24, '#10B981');
+        drawChromosome(cx + 20, cy + 22, '#F59E0B');
+      } else if (phase === 2) {
+        // 중기: 중앙 적도면 일렬 배열
+        drawSpindles(cx, cy, 1);
+        const offsets = [-54, -18, 18, 54];
+        const colors = ['#EF4444', '#2563EB', '#10B981', '#F59E0B'];
+        offsets.forEach((dy, i) => drawChromosome(cx, cy + dy, colors[i]));
+      } else if (phase === 3) {
+        // 후기: 양극으로 끌려가는 염색분체
+        drawSpindles(cx, cy, 1);
+        const dist = 20 + t * 55;
+        const offsets = [-54, -18, 18, 54];
+        const colors = ['#EF4444', '#2563EB', '#10B981', '#F59E0B'];
+        offsets.forEach((dy, i) => {
+          drawHalfChromosome(cx - dist, cy + dy, colors[i], -1);
+          drawHalfChromosome(cx + dist, cy + dy, colors[i], 1);
+        });
+      } else if (phase === 4 || phase === 5) {
+        // 말기 & 세포질 분열: 양극의 2개 딸핵 형성
+        const spread = phase === 4 ? 75 : 75 + t * 15;
+        const alpha = phase === 4 ? t : 1;
+        [-spread, spread].forEach(dx => {
+          ctx.fillStyle = `rgba(239, 246, 255, ${alpha})`;
+          ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy, 42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#EC4899';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.arc(cx + dx + Math.cos(i * 1.5) * 12, cy + Math.sin(i * 1.5) * 12, 10, 0, Math.PI * 1.3);
+            ctx.stroke();
+          }
+        });
+      }
+      ctx.restore();
+    }
+
+    function drawSpindles(cx, cy, opacity) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(148, 163, 184, ${opacity})`;
+      ctx.lineWidth = 1.5;
+      [-54, -18, 18, 54].forEach(dy => {
+        ctx.beginPath();
+        ctx.moveTo(cx - 115, cy);
+        ctx.lineTo(cx, cy + dy);
+        ctx.lineTo(cx + 115, cy);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawChromosome(x, y, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y - 12);
+      ctx.lineTo(x + 8, y + 12);
+      ctx.moveTo(x + 8, y - 12);
+      ctx.lineTo(x - 8, y + 12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawHalfChromosome(x, y, color, dir) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - dir * 7, y - 10);
+      ctx.lineTo(x + dir * 4, y);
+      ctx.lineTo(x - dir * 7, y + 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function resetGame() {
+      state = {
+        cells: 1,
+        cycles: 0,
+        energy: 0,
+        phaseIdx: 0,
+        progress: 0,
+        cellType: state.cellType,
+        endingShown: false,
+        upgrades: {
+          click: { level: 1, cost: 20 },
+          auto: { level: 0, cost: 40 },
+          bonus: { level: 1, cost: 60 }
+        }
+      };
+      closeModal('ending-modal');
+      updateUI();
+      drawCell();
+    }
+
+    // 스페이스바 단축키 및 자동 진행 타이머
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        advanceAction();
+      }
+    });
+
+    setInterval(() => {
+      if (state.upgrades.auto.level > 0) {
+        advanceAction(state.upgrades.auto.level * 5);
+      }
+    }, 1000);
+
+    updateUI();
+    drawCell();
+  </script>
+</body>
+</html>

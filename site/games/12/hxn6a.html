@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>실험실 원소 퀴즈</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            background: linear-gradient(160deg, #e0f2fe 0%, #f0f9ff 50%, #ede9fe 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #334155;
+            padding: 16px 14px 115px;
+            overflow-x: hidden;
+        }
+
+        @keyframes jellyPop {
+            0% { transform: scale(0.92); }
+            55% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            50% { transform: translateX(7px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        /* 상단 헤더 */
+        .header {
+            width: 100%;
+            max-width: 820px;
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 14px 20px;
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.12);
+            border: 3px solid #bae6fd;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .title-area h1 {
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: #0284c7;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .guide-open-btn {
+            background: #e0e7ff;
+            border: 2px solid #818cf8;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.86rem;
+            font-weight: 900;
+            color: #3730a3;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #6366f1;
+        }
+
+        .stat-pill {
+            background: #f0f9ff;
+            border: 2px solid #bae6fd;
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 0.86rem;
+            font-weight: 800;
+            color: #0369a1;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* 보유 원소 인벤토리 바 */
+        .inventory-bar {
+            width: 100%;
+            max-width: 820px;
+            background: #ffffff;
+            border: 3px solid #bae6fd;
+            border-radius: 26px;
+            padding: 12px 14px;
+            box-shadow: 0 6px 16px rgba(14, 165, 233, 0.08);
+            margin-bottom: 16px;
+        }
+
+        .inventory-title {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #0284c7;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 6px;
+        }
+
+        .element-slots {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+
+        .el-slot {
+            background: #f8fafc;
+            border: 2px solid #e0f2fe;
+            border-radius: 18px;
+            padding: 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 원소 구슬 */
+        .el-orb {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 0.95rem;
+            color: #ffffff;
+            margin-bottom: 4px;
+            position: relative;
+            box-shadow: inset 0 -4px 6px rgba(0, 0, 0, 0.16), 0 3px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        .el-orb::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            width: 10px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.65);
+            transform: rotate(-25deg);
+        }
+
+        .orb-H  { background: linear-gradient(135deg, #38bdf8, #0284c7); }
+        .orb-O  { background: linear-gradient(135deg, #fb7185, #e11d48); }
+        .orb-C  { background: linear-gradient(135deg, #64748b, #334155); }
+        .orb-N  { background: linear-gradient(135deg, #818cf8, #4f46e5); }
+        .orb-Na { background: linear-gradient(135deg, #fbbf24, #d97706); }
+        .orb-Cl { background: linear-gradient(135deg, #34d399, #059669); }
+        .orb-Ca { background: linear-gradient(135deg, #c084fc, #9333ea); }
+
+        .el-name {
+            font-size: 0.72rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        .el-count {
+            font-size: 0.84rem;
+            font-weight: 900;
+            color: #0284c7;
+            background: #e0f2fe;
+            padding: 1px 8px;
+            border-radius: 999px;
+            margin-top: 2px;
+        }
+
+        /* 기본 퀴즈 메인 카드 */
+        .main-card {
+            width: 100%;
+            max-width: 820px;
+            background: #ffffff;
+            border: 3px solid #bae6fd;
+            border-radius: 30px;
+            padding: 22px 20px;
+            box-shadow: 0 12px 28px rgba(14, 165, 233, 0.12);
+            min-height: 390px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .q-badge {
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 7px 15px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 900;
+        }
+
+        .reward-badge {
+            background: #fef9c3;
+            color: #a16207;
+            padding: 7px 15px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .question-box {
+            background: #f8fafc;
+            border-radius: 22px;
+            padding: 22px 18px;
+            margin-bottom: 16px;
+            border: 2px dashed #bae6fd;
+        }
+
+        .question-text {
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #1e293b;
+            line-height: 1.55;
+            word-break: keep-all;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .option-btn {
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 14px 16px;
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #334155;
+            text-align: left;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: transform 0.12s;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #f0f9ff;
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+        }
+
+        .option-btn.correct {
+            background: #dcfce7;
+            border-color: #22c55e;
+            color: #15803d;
+            box-shadow: 0 4px 0 #86efac;
+        }
+
+        .option-btn.wrong {
+            background: #ffe4e6;
+            border-color: #f43f5e;
+            color: #be123c;
+            box-shadow: 0 4px 0 #fda4af;
+            animation: shake 0.35s ease;
+        }
+
+        .opt-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #e0f2fe;
+            color: #0284c7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.86rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        .feedback-box {
+            border-radius: 20px;
+            padding: 14px 16px;
+            font-size: 0.94rem;
+            font-weight: 700;
+            line-height: 1.5;
+            display: none;
+            margin-bottom: 12px;
+        }
+
+        .feedback-box.show { display: block; }
+        .feedback-correct {
+            background: #f0fdf4;
+            color: #15803d;
+            border: 2px solid #86efac;
+        }
+        .feedback-wrong {
+            background: #fff1f2;
+            color: #be123c;
+            border: 2px solid #fda4af;
+        }
+
+        /* 공통 액션 버튼 */
+        .action-btn {
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 26px;
+            font-size: 1rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #0369a1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .action-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #0369a1;
+        }
+
+        .action-btn.secondary {
+            background: linear-gradient(135deg, #94a3b8, #64748b);
+            box-shadow: 0 5px 0 #475569;
+        }
+
+        /* 하단 원형 도크 (실험실 & 도감 2개 버튼) */
+        .bottom-circle-dock {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 90;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            background: #ffffff;
+            padding: 9px 26px;
+            border-radius: 999px;
+            border: 3px solid #bae6fd;
+            box-shadow: 0 10px 24px rgba(2, 132, 199, 0.2);
+        }
+
+        .circle-dock-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 3px solid #bae6fd;
+            background: linear-gradient(145deg, #ffffff, #e0f2fe);
+            color: #0369a1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 5px 0 #7dd3fc;
+        }
+
+        .circle-dock-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #7dd3fc;
+        }
+
+        .circle-dock-btn .dock-label {
+            font-size: 0.76rem;
+            font-weight: 900;
+            line-height: 1.1;
+        }
+
+        .dock-badge {
+            position: absolute;
+            top: -5px;
+            right: -6px;
+            background: #e11d48;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 900;
+            padding: 2px 7px;
+            border-radius: 999px;
+            border: 2px solid #ffffff;
+        }
+
+        /* 전체 화면 전환 오버레이 공통 */
+        .fullscreen-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .fullscreen-overlay.active {
+            display: flex;
+        }
+
+        /* 왼쪽 상단 X 닫기 버튼 */
+        .btn-close-overlay {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 260;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 3px solid #ffffff;
+            background: #e11d48;
+            color: #ffffff;
+            font-size: 1.45rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #9f1239;
+        }
+
+        /* [전체화면 1] 밝은 햇살 과학 실험실 */
+        #lab-overlay {
+            background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 48%, #f0f9ff 100%);
+            color: #1e293b;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 18px 16px 60px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .lab-bg-decor {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .lab-window {
+            position: absolute;
+            top: 22px;
+            right: 5%;
+            width: 155px;
+            height: 135px;
+            background: #ffffff;
+            border: 5px solid #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.14);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 5px;
+            padding: 5px;
+        }
+
+        .lab-window-pane {
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 100%);
+            border-radius: 8px;
+        }
+
+        .lab-shelf {
+            position: absolute;
+            top: 84px;
+            left: 5%;
+            width: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .shelf-items {
+            display: flex;
+            align-items: flex-end;
+            gap: 9px;
+            padding-bottom: 4px;
+        }
+
+        .test-tube {
+            width: 15px;
+            height: 44px;
+            border-radius: 0 0 9px 9px;
+            border: 2.5px solid #0284c7;
+            background: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .test-tube::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60%;
+        }
+
+        .tube-pink::after { background: #fb7185; }
+        .tube-yellow::after { background: #facc15; }
+        .tube-mint::after { background: #34d399; }
+
+        .shelf-board {
+            width: 100%;
+            height: 11px;
+            background: #ffffff;
+            border: 2px solid #7dd3fc;
+            border-radius: 999px;
+        }
+
+        /* 실험실 아래쪽 실험 책상 */
+        #lab-overlay::after {
+            content: '';
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 225px;
+            background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 26%, #bae6fd 100%);
+            border-top: 7px solid #ffffff;
+            box-shadow: 0 -8px 24px rgba(14, 165, 233, 0.16);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .lab-room-header {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            margin-top: 4px;
+        }
+
+        .lab-room-badge {
+            display: inline-block;
+            background: #ffffff;
+            border: 2px solid #7dd3fc;
+            color: #0284c7;
+            font-size: 0.84rem;
+            font-weight: 900;
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin-bottom: 4px;
+        }
+
+        .lab-room-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #0369a1;
+        }
+
+        .lab-layout {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 780px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            margin: 8px 0 24px;
+        }
+
+        .flask-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+
+        .flask-box.drag-over {
+            transform: scale(1.06);
+        }
+
+        .erlenmeyer-stage {
+            position: relative;
+            width: 280px;
+            height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .erlenmeyer-stage.shake {
+            animation: shake 0.4s ease;
+        }
+
+        .erlenmeyer-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .flask-contents {
+            position: relative;
+            z-index: 2;
+            width: 175px;
+            height: 112px;
+            margin-top: 102px;
+            border-radius: 24px 24px 36px 36px;
+            padding: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            align-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .flask-placeholder {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #0369a1;
+            text-align: center;
+            line-height: 1.4;
+            background: rgba(255, 255, 255, 0.88);
+            padding: 6px 12px;
+            border-radius: 14px;
+        }
+
+        /* 실험 책상 위 원소 구슬 트레이 */
+        .lab-bench-tray {
+            width: 100%;
+            background: #ffffff;
+            border: 3px solid #7dd3fc;
+            border-radius: 26px;
+            padding: 12px 14px;
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.14);
+        }
+
+        .bench-guide {
+            text-align: center;
+            font-size: 0.88rem;
+            font-weight: 900;
+            color: #0284c7;
+            margin-bottom: 10px;
+        }
+
+        .add-elements-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .draggable-el-slot {
+            background: #f0f9ff;
+            border: 2px solid #bae6fd;
+            border-radius: 999px;
+            padding: 6px 12px 6px 8px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .draggable-el-slot.empty {
+            opacity: 0.42;
+            cursor: not-allowed;
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+
+        .drag-el-info {
+            font-size: 0.84rem;
+            font-weight: 900;
+            color: #1e293b;
+        }
+
+        .drag-ghost-orb {
+            position: fixed;
+            z-index: 9999;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.05rem;
+            color: #ffffff;
+            pointer-events: none;
+            transform: translate(-50%, -50%) scale(1.12);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .lab-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .lab-result-toast {
+            min-height: 46px;
+            width: 100%;
+            max-width: 540px;
+            border-radius: 20px;
+            padding: 11px 18px;
+            font-size: 0.94rem;
+            font-weight: 800;
+            text-align: center;
+            line-height: 1.45;
+            display: none;
+        }
+
+        .lab-result-toast.show { display: block; }
+        .lab-success {
+            background: #dcfce7;
+            border: 2px solid #22c55e;
+            color: #15803d;
+        }
+        .lab-fail {
+            background: #ffe4e6;
+            border: 2px solid #f43f5e;
+            color: #be123c;
+        }
+
+        /* [전체화면 2] 실험 도감 오버레이 */
+        #dex-overlay {
+            background: linear-gradient(160deg, #e0f2fe 0%, #f0f9ff 50%, #ede9fe 100%);
+            padding: 80px 16px 36px;
+            align-items: center;
+        }
+
+        .dex-container {
+            width: 100%;
+            max-width: 840px;
+            background: #ffffff;
+            border: 3px solid #bae6fd;
+            border-radius: 30px;
+            padding: 22px 20px;
+            box-shadow: 0 12px 28px rgba(14, 165, 233, 0.14);
+        }
+
+        .dex-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .dex-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .dex-card {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .dex-card.unlocked {
+            background: #f0f9ff;
+            border-color: #38bdf8;
+        }
+
+        .dex-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dex-formula {
+            background: #0284c7;
+            color: #ffffff;
+            font-size: 0.84rem;
+            font-weight: 900;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+        .dex-name {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #1e293b;
+        }
+
+        .dex-desc {
+            font-size: 0.84rem;
+            color: #475569;
+            line-height: 1.45;
+            word-break: keep-all;
+        }
+
+        /* 설명서 & 결과 모달 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 400;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border: 4px solid #38bdf8;
+            border-radius: 30px;
+            padding: 24px 20px;
+            max-width: 460px;
+            width: 100%;
+            max-height: 88vh;
+            overflow-y: auto;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(2, 132, 199, 0.3);
+            animation: jellyPop 0.25s ease;
+        }
+
+        .guide-section {
+            background: #f0f9ff;
+            border: 2px solid #bae6fd;
+            border-radius: 20px;
+            padding: 13px 15px;
+            margin-bottom: 11px;
+            text-align: left;
+        }
+
+        .guide-section h3 {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #0284c7;
+            margin-bottom: 5px;
+        }
+
+        .guide-section p, .guide-section li {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #334155;
+            line-height: 1.5;
+            word-break: keep-all;
+        }
+
+        .guide-section ul {
+            padding-left: 18px;
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 640px) {
+            .lab-window, .lab-shelf {
+                display: none;
+            }
+            .element-slots {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            .options-grid {
+                grid-template-columns: 1fr;
+            }
+            .erlenmeyer-stage {
+                width: 245px;
+                height: 220px;
+            }
+            .flask-contents {
+                width: 155px;
+                height: 98px;
+                margin-top: 90px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 상단 대시보드 -->
+    <header class="header">
+        <div class="title-area">
+            <h1>🧪 실험실 원소 퀴즈</h1>
+        </div>
+        <div class="stats-bar">
+            <button class="guide-open-btn" onclick="openGuideModal()">📜 설명서</button>
+            <div class="stat-pill">🏆 <span id="score-display">0</span>점</div>
+            <div class="stat-pill">📝 <span id="progress-display">1</span>/50</div>
+            <div class="stat-pill">📖 <span id="dex-count-display">0</span>/30</div>
+        </div>
+    </header>
+
+    <!-- 보유 원소 인벤토리 -->
+    <section class="inventory-bar">
+        <div class="inventory-title">
+            <span>🎒 내 실험 가방 (원소 구슬)</span>
+            <span>정답을 맞히면 구슬이 쏙!</span>
+        </div>
+        <div class="element-slots">
+            <div class="el-slot">
+                <div class="el-orb orb-H">H</div>
+                <span class="el-name">수소</span>
+                <span class="el-count" id="inv-H">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-O">O</div>
+                <span class="el-name">산소</span>
+                <span class="el-count" id="inv-O">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-C">C</div>
+                <span class="el-name">탄소</span>
+                <span class="el-count" id="inv-C">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-N">N</div>
+                <span class="el-name">질소</span>
+                <span class="el-count" id="inv-N">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-Na">Na</div>
+                <span class="el-name">나트륨</span>
+                <span class="el-count" id="inv-Na">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-Cl">Cl</div>
+                <span class="el-name">염소</span>
+                <span class="el-count" id="inv-Cl">0</span>
+            </div>
+            <div class="el-slot">
+                <div class="el-orb orb-Ca">Ca</div>
+                <span class="el-name">칼슘</span>
+                <span class="el-count" id="inv-Ca">0</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 기본 메인 배경: 원소 퀴즈 카드 -->
+    <main class="main-card">
+        <div id="quiz-screen">
+            <div>
+                <div class="quiz-header">
+                    <span class="q-badge" id="q-number-badge">1번 문제 (총 50문제)</span>
+                    <span class="reward-badge" id="q-reward-badge">🎁 맞히면 선물: 수소 (H)</span>
+                </div>
+                <div class="question-box">
+                    <p class="question-text" id="question-text">문제를 불러오는 중...</p>
+                </div>
+                <div class="options-grid" id="options-container"></div>
+                <div class="feedback-box" id="feedback-box"></div>
+            </div>
+            <div style="text-align: right; margin-top: 8px;">
+                <button class="action-btn hidden" id="next-btn" onclick="nextQuestion()">다음 문제 ➡️</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 하단 원형 버튼 도크 (삼각 플라스크 & 도감 2개만 배치) -->
+    <div class="bottom-circle-dock" aria-label="실험실 및 도감 열기">
+        <button id="btn-open-lab" class="circle-dock-btn" title="합성 실험실 열기">
+            <svg width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M14 5H22V12L30 27C30.8 28.5 29.7 30.5 28 30.5H8C6.3 30.5 5.2 28.5 6 27L14 12V5Z" fill="#7dd3fc" stroke="#0284c7" stroke-width="2.6" stroke-linejoin="round"/>
+                <path d="M9.5 21H26.5L29.5 26.8C30.1 28 29.2 29.5 27.8 29.5H8.2C6.8 29.5 5.9 28 6.5 26.8L9.5 21Z" fill="#0ea5e9"/>
+                <line x1="12" y1="5" x2="24" y2="5" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="16" cy="25" r="1.5" fill="#ffffff"/>
+                <circle cx="20.5" cy="23.5" r="1.2" fill="#ffffff"/>
+            </svg>
+            <span class="dock-label">실험실</span>
+        </button>
+
+        <button id="btn-open-dex" class="circle-dock-btn" title="실험 도감 열기">
+            <span style="font-size: 1.6rem; line-height: 1;">📖</span>
+            <span class="dock-label">도감</span>
+            <span class="dock-badge" id="tab-dex-count">0/30</span>
+        </button>
+    </div>
+
+    <!-- [전체 화면 1] 밝은 과학 실험실 & 유리 삼각 플라스크 합성 오버레이 -->
+    <div id="lab-overlay" class="fullscreen-overlay" aria-label="합성 실험실 전체 화면">
+        <div class="lab-bg-decor">
+            <div class="lab-window">
+                <div class="lab-window-pane"></div>
+                <div class="lab-window-pane"></div>
+                <div class="lab-window-pane"></div>
+                <div class="lab-window-pane"></div>
+            </div>
+            <div class="lab-shelf">
+                <div class="shelf-items">
+                    <div class="test-tube tube-pink"></div>
+                    <div class="test-tube tube-yellow"></div>
+                    <div class="test-tube tube-mint"></div>
+                    <span style="font-size: 1.7rem; line-height: 1;">🔬</span>
+                </div>
+                <div class="shelf-board"></div>
+            </div>
+        </div>
+
+        <button id="btn-close-lab" class="btn-close-overlay" title="퀴즈 화면으로 돌아가기">✕</button>
+
+        <div class="lab-room-header">
+            <div class="lab-room-badge">☀️ 햇살 가득 과학 실험실</div>
+            <div class="lab-room-title">원소 합성 실험대</div>
+        </div>
+
+        <div class="lab-layout">
+            <div id="flask-dropzone" class="flask-box">
+                <div style="font-weight: 900; color: #0284c7; font-size: 0.96rem; background: #ffffff; border: 2px solid #bae6fd; padding: 5px 16px; border-radius: 999px; margin-bottom: 4px;">
+                    🧪 유리 삼각 플라스크 (최대 6개)
+                </div>
+
+                <div id="flask-visual" class="erlenmeyer-stage">
+                    <svg class="erlenmeyer-svg" viewBox="0 0 280 250" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse cx="140" cy="233" rx="92" ry="9" fill="#0284c7" fill-opacity="0.16"/>
+                        <path d="M112 24H168V78L238 202C246 215 236 232 220 232H60C44 232 34 215 42 202L112 78V24Z" fill="#ffffff" fill-opacity="0.82"/>
+                        <path d="M76 144C102 136 124 152 146 144C168 136 186 148 204 144L234 199C241 211 232 226 218 226H62C48 226 39 211 46 199L76 144Z" fill="#38bdf8" fill-opacity="0.52"/>
+                        <circle cx="115" cy="195" r="5" fill="#ffffff" fill-opacity="0.8"/>
+                        <circle cx="158" cy="202" r="4" fill="#ffffff" fill-opacity="0.8"/>
+                        <circle cx="138" cy="184" r="3.5" fill="#ffffff" fill-opacity="0.85"/>
+                        <path d="M112 24H168V78L238 202C246 215 236 232 220 232H60C44 232 34 215 42 202L112 78V24Z" stroke="#0284c7" stroke-width="5" stroke-linejoin="round"/>
+                        <rect x="100" y="15" width="80" height="13" rx="6.5" fill="#ffffff" stroke="#0284c7" stroke-width="4.5"/>
+                        <path d="M104 92L62 188" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.92"/>
+                        <line x1="186" y1="154" x2="202" y2="154" stroke="#0369a1" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="195" y1="176" x2="213" y2="176" stroke="#0369a1" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="204" y1="198" x2="224" y2="198" stroke="#0369a1" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+
+                    <div id="flask-contents" class="flask-contents">
+                        <span class="flask-placeholder">원소 구슬을 끌어서<br>플라스크에 넣어보세요!</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lab-bench-tray">
+                <div class="bench-guide">👆 원소 구슬을 손으로 끌어서 플라스크 안에 넣으세요! (클릭해도 들어가요)</div>
+                <div class="add-elements-row" id="lab-add-buttons"></div>
+            </div>
+
+            <div class="lab-controls">
+                <button class="action-btn secondary" onclick="clearFlask()">🔄 구슬 다시 꺼내기</button>
+                <button class="action-btn" onclick="synthesizeCompound()">✨ 합성하기</button>
+            </div>
+
+            <div class="lab-result-toast" id="lab-result"></div>
+        </div>
+    </div>
+
+    <!-- [전체 화면 2] 실험 도감 오버레이 -->
+    <div id="dex-overlay" class="fullscreen-overlay" aria-label="실험 도감 전체 화면">
+        <button id="btn-close-dex" class="btn-close-overlay" title="퀴즈 화면으로 돌아가기">✕</button>
+
+        <div class="dex-container">
+            <div class="dex-header">
+                <h2 style="font-size: 1.4rem; font-weight: 900; color: #0284c7;">📖 나의 비밀 실험 도감</h2>
+                <span style="font-size: 0.88rem; font-weight: 800; color: #0369a1; background: #e0f2fe; padding: 6px 14px; border-radius: 999px;">
+                    30가지를 모두 모아보세요!
+                </span>
+            </div>
+            <div class="dex-grid" id="dex-grid"></div>
+        </div>
+    </div>
+
+    <!-- 게임 설명서 모달 -->
+    <div class="modal-overlay hidden" id="guide-modal" onclick="if(event.target === this) closeGuideModal()">
+        <div class="modal-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <h2 style="font-size:1.4rem; font-weight:900; color:#0284c7;">📜 실험실 원소 퀴즈 설명서</h2>
+                <button onclick="closeGuideModal()" style="background:#ffe4e6; color:#e11d48; border:2px solid #fda4af; width:34px; height:34px; border-radius:50%; font-weight:900; font-size:1rem; cursor:pointer;">✕</button>
+            </div>
+
+            <div class="guide-section">
+                <h3>🎯 1. 게임 목표</h3>
+                <p>중학교 과학 퀴즈 <strong>50문제</strong>를 풀며 원소 구슬을 모으고, 실험실에서 구슬들을 조합해 <strong>30가지 물질 도감</strong>을 100% 완성해 보세요!</p>
+            </div>
+
+            <div class="guide-section">
+                <h3>❓ 2. 퀴즈 & 점수 규칙</h3>
+                <ul>
+                    <li><strong>정답 (+10점):</strong> 점수가 10점 오르고, 문제 상단에 표시된 <strong>원소 구슬 1개</strong>를 획득합니다.</li>
+                    <li><strong>오답 (-5점):</strong> 점수가 5점 깎이며, 원소 구슬은 받을 수 없습니다.</li>
+                </ul>
+            </div>
+
+            <div class="guide-section">
+                <h3>🧪 3. 실험실 합성 방법</h3>
+                <ul>
+                    <li>화면 아래쪽 왼쪽의 <strong>동그란 [실험실] 버튼</strong>을 누르면 과학 실험실로 이동합니다.</li>
+                    <li>책상 위의 원소 구슬을 <strong>손가락이나 마우스로 끌어</strong> 유리 삼각 플라스크 안에 넣으세요(최대 6개).</li>
+                    <li>비율이 맞으면 합성 성공! <strong>처음 만든 물질은 +30점</strong>, 이미 만든 물질은 +10점을 얻습니다.</li>
+                    <li>비율이 틀리면 구슬이 흩어지니 <strong>[도감]의 힌트</strong>를 참고해 보세요!</li>
+                </ul>
+            </div>
+
+            <div class="guide-section" style="margin-bottom:16px;">
+                <h3>🧭 4. 화면 이동 안내</h3>
+                <p>실험실이나 도감 화면에서는 언제든 <strong>왼쪽 상단의 빨간 [✕] 버튼</strong>을 눌러 기본 퀴즈 화면으로 돌아올 수 있어요.</p>
+            </div>
+
+            <button class="action-btn" style="width:100%;" onclick="closeGuideModal()">👍 알겠어요! 닫기</button>
+        </div>
+    </div>
+
+    <!-- 최종 결과 모달 -->
+    <div class="modal-overlay hidden" id="end-modal">
+        <div class="modal-card">
+            <h2 id="end-title" style="font-size:1.5rem; font-weight:900; color:#0284c7; margin-bottom:10px;">🎉 와아! 실험 완료!</h2>
+            <p id="end-summary" style="font-size:1rem; font-weight:700; color:#334155; line-height:1.6; margin-bottom:18px;"></p>
+            <button class="action-btn" style="width: 100%;" onclick="location.reload()">🔄 처음부터 다시 놀기</button>
+        </div>
+    </div>
+
+    <script>
+        const ELEMENTS = {
+            H:  { name: '수소',   symbol: 'H' },
+            O:  { name: '산소',   symbol: 'O' },
+            C:  { name: '탄소',   symbol: 'C' },
+            N:  { name: '질소',   symbol: 'N' },
+            Na: { name: '나트륨', symbol: 'Na' },
+            Cl: { name: '염소',   symbol: 'Cl' },
+            Ca: { name: '칼슘',   symbol: 'Ca' }
+        };
+
+        const RECIPES = [
+            { id: 'H2O',     formula: 'H₂O',      name: '물',           recipe: { H: 2, O: 1 },        desc: '수소 2개와 산소 1개가 결합한 생명의 근원 물질입니다.' },
+            { id: 'CO2',     formula: 'CO₂',      name: '이산화 탄소',   recipe: { C: 1, O: 2 },        desc: '탄소 1개와 산소 2개로 이루어진 기체로, 석회수를 뿌옇게 만듭니다.' },
+            { id: 'NaCl',    formula: 'NaCl',     name: '염화 나트륨',   recipe: { Na: 1, Cl: 1 },      desc: '나트륨 이온과 염화 이온이 결합한 소금의 주성분입니다.' },
+            { id: 'NH3',     formula: 'NH₃',      name: '암모니아',     recipe: { N: 1, H: 3 },        desc: '질소 1개와 수소 3개로 이루어진 자극적인 냄새의 기체입니다.' },
+            { id: 'CH4',     formula: 'CH₄',      name: '메테인',       recipe: { C: 1, H: 4 },        desc: '탄소 1개와 수소 4개로 이루어진 천연가스의 주성분입니다.' },
+            { id: 'CaCO3',   formula: 'CaCO₃',    name: '탄산 칼슘',     recipe: { Ca: 1, C: 1, O: 3 }, desc: '달걀 껍데기, 조개껍데기, 석회암의 주성분인 흰색 앙금입니다.' },
+            { id: 'HCl',     formula: 'HCl',      name: '염화 수소',     recipe: { H: 1, Cl: 1 },       desc: '수소 1개와 염소 1개가 결합한 기체로, 물에 녹으면 염산이 됩니다.' },
+            { id: 'O2',      formula: 'O₂',       name: '산소 기체',     recipe: { O: 2 },              desc: '산소 원자 2개가 결합한 분자로, 물질의 연소를 돕습니다.' },
+            { id: 'H2',      formula: 'H₂',       name: '수소 기체',     recipe: { H: 2 },              desc: '수소 원자 2개가 결합한 가장 가벼운 기체로, 불을 붙이면 퍽 소리를 내며 탑니다.' },
+            { id: 'N2',      formula: 'N₂',       name: '질소 기체',     recipe: { N: 2 },              desc: '질소 원자 2개가 결합한 분자로, 공기의 약 78%를 차지합니다.' },
+            { id: 'O3',      formula: 'O₃',       name: '오존',         recipe: { O: 3 },              desc: '산소 원자 3개가 결합한 기체로, 태양의 해로운 자외선을 막아줍니다.' },
+            { id: 'CO',      formula: 'CO',       name: '일산화 탄소',   recipe: { C: 1, O: 1 },        desc: '탄소가 불완전 연소할 때 생기는 유독성 기체입니다.' },
+            { id: 'CaO',     formula: 'CaO',      name: '산화 칼슘',     recipe: { Ca: 1, O: 1 },       desc: '생석회라고 부르며, 물과 만나면 열을 내면서 수산화 칼슘이 됩니다.' },
+            { id: 'CaCl2',   formula: 'CaCl₂',    name: '염화 칼슘',     recipe: { Ca: 1, Cl: 2 },      desc: '겨울철 눈을 녹이는 제설제나 습기 제거제로 널리 쓰입니다.' },
+            { id: 'NaOH',    formula: 'NaOH',     name: '수산화 나트륨', recipe: { Na: 1, O: 1, H: 1 }, desc: '비누나 세제를 만들 때 사용하는 대표적인 염기성 물질입니다.' },
+            { id: 'Ca(OH)2', formula: 'Ca(OH)₂',  name: '수산화 칼슘',   recipe: { Ca: 1, O: 2, H: 2 }, desc: '물에 녹여 이산화 탄소를 검출하는 석회수를 만듭니다.' },
+            { id: 'Na2CO3',  formula: 'Na₂CO₃',   name: '탄산 나트륨',   recipe: { Na: 2, C: 1, O: 3 }, desc: '유리 제조나 세탁용 소다로 쓰이는 흰색 가루입니다.' },
+            { id: 'NO',      formula: 'NO',       name: '일산화 질소',   recipe: { N: 1, O: 1 },        desc: '질소와 산소가 결합한 기체로, 공기 중에서 쉽게 이산화 질소로 변합니다.' },
+            { id: 'NO2',     formula: 'NO₂',      name: '이산화 질소',   recipe: { N: 1, O: 2 },        desc: '적갈색을 띠는 기체로, 산성비의 원인이 되기도 합니다.' },
+            { id: 'H2O2',    formula: 'H₂O₂',     name: '과산화 수소',   recipe: { H: 2, O: 2 },        desc: '물에 녹여 상처 소독약으로 사용하는 물질입니다.' },
+            { id: 'H2CO3',   formula: 'H₂CO₃',    name: '탄산',          recipe: { H: 2, C: 1, O: 3 },  desc: '이산화 탄소가 물에 녹아 생기는 약한 산으로, 탄산음료의 톡 쏘는 맛을 냅니다.' },
+            { id: 'HNO3',    formula: 'HNO₃',     name: '질산',          recipe: { H: 1, N: 1, O: 3 },  desc: '비료나 화약 제조에 쓰이는 강한 산성 물질입니다.' },
+            { id: 'NaHCO3',  formula: 'NaHCO₃',   name: '탄산수소 나트륨', recipe: { Na: 1, H: 1, C: 1, O: 3 }, desc: '베이킹소다의 주성분으로, 가열하면 이산화 탄소가 나와 빵을 부풀립니다.' },
+            { id: 'C2H2',    formula: 'C₂H₂',     name: '아세틸렌',      recipe: { C: 2, H: 2 },        desc: '금속을 용접하거나 절단할 때 높은 열을 내기 위해 사용하는 기체입니다.' },
+            { id: 'C2H4',    formula: 'C₂H₄',     name: '에틸렌',        recipe: { C: 2, H: 4 },        desc: '과일이 잘 익도록 돕는 식물 호르몬 기체이자 플라스틱 원료입니다.' },
+            { id: 'HClO',    formula: 'HClO',     name: '차아염소산',    recipe: { H: 1, Cl: 1, O: 1 }, desc: '염소가 물에 녹을 때 생기며, 강력한 살균·표백 작용을 합니다.' },
+            { id: 'HCN',     formula: 'HCN',      name: '사이안화 수소', recipe: { H: 1, C: 1, N: 1 },  desc: '수소, 탄소, 질소가 결합한 기체 분자입니다.' },
+            { id: 'ClO2',    formula: 'ClO₂',     name: '이산화 염소',   recipe: { Cl: 1, O: 2 },       desc: '수돗물 정수나 공간 살균 소독에 활용되는 기체입니다.' },
+            { id: 'N2O',     formula: 'N₂O',      name: '일산화 이질소', recipe: { N: 2, O: 1 },        desc: '의료용 마취제나 휘핑크림 제조용 가스로 쓰이는 기체입니다.' },
+            { id: 'CH2O',    formula: 'CH₂O',     name: '폼알데하이드',  recipe: { C: 1, H: 2, O: 1 },  desc: '새집증후군의 원인이 되는 자극성 기체로, 접착제 원료 등에 쓰입니다.' }
+        ];
+
+        const QUESTIONS = [
+            { q: "원소 기호 'H'가 나타내는 원소의 이름은 무엇인가요?", options: ["수소", "헬륨", "산소", "질소"], ans: 0, reward: "H", exp: "H는 가장 가벼운 원소인 수소(Hydrogen)의 원소 기호입니다." },
+            { q: "원소 기호 'O'가 나타내는 원소의 이름은 무엇인가요?", options: ["오존", "산소", "은", "금"], ans: 1, reward: "O", exp: "O는 생물의 호흡과 물질의 연소에 꼭 필요한 산소(Oxygen)입니다." },
+            { q: "원소 기호 'C'가 나타내는 원소의 이름은 무엇인가요?", options: ["칼슘", "염소", "구리", "탄소"], ans: 3, reward: "C", exp: "C는 흑연, 다이아몬드, 숯 등을 이루는 탄소(Carbon)입니다." },
+            { q: "원소 기호 'N'이 나타내는 원소의 이름은 무엇인가요?", options: ["나트륨", "네온", "질소", "니켈"], ans: 2, reward: "N", exp: "N은 공기의 약 78%를 차지하는 질소(Nitrogen)의 원소 기호입니다." },
+            { q: "원소 기호 'Na'가 나타내는 원소의 이름은 무엇인가요?", options: ["질소", "나트륨", "네온", "납"], ans: 1, reward: "Na", exp: "Na는 불꽃 반응 색이 노란색인 나트륨(Natrium)입니다." },
+            { q: "원소 기호 'Cl'이 나타내는 원소의 이름은 무엇인가요?", options: ["칼슘", "탄소", "구리", "염소"], ans: 3, reward: "Cl", exp: "Cl은 수돗물 소독이나 소금의 성분이 되는 염소(Chlorine)입니다." },
+            { q: "원소 기호 'Ca'가 나타내는 원소의 이름은 무엇인가요?", options: ["칼슘", "탄소", "칼륨", "카드뮴"], ans: 0, reward: "Ca", exp: "Ca는 뼈와 이, 달걀 껍데기에 많이 들어 있는 칼슘(Calcium)입니다." },
+            { q: "원소 기호를 쓰는 올바른 규칙으로 옳은 것은?", options: ["모두 소문자로 쓴다", "첫 글자는 대문자, 둘째 글자는 소문자로 쓴다", "첫 글자와 둘째 글자 모두 대문자로 쓴다", "한글 초성으로 쓴다"], ans: 1, reward: "H", exp: "원소 기호는 알파벳 첫 글자를 대문자로 쓰고, 같을 경우 중간 글자를 택해 소문자로 씁니다." },
+            { q: "다음 중 더 이상 다른 물질로 분해되지 않는 물질의 기본 성분은?", options: ["분자", "원소", "혼합물", "앙금"], ans: 1, reward: "O", exp: "원소는 물질을 이루는 기본 성분으로, 더 이상 다른 물질로 분해되지 않습니다." },
+            { q: "옛날 과학자 아리스토텔레스가 주장한 '4원소설'에 포함되지 않는 것은?", options: ["물", "불", "흙", "금"], ans: 3, reward: "C", exp: "아리스토텔레스는 모든 물질이 물, 불, 흙, 공기의 4가지 원소로 이루어졌다고 생각했습니다." },
+
+            { q: "물(H₂O)을 전기 분해했을 때 얻어지는 두 가지 기체는 무엇인가요?", options: ["수소와 질소", "산소와 이산화 탄소", "수소와 산소", "질소와 산소"], ans: 2, reward: "H", exp: "물(H₂O)은 수소와 산소로 이루어져 있어 전기 분해하면 수소와 산소 기체가 나옵니다." },
+            { q: "가장 가벼운 기체로, 성냥불을 갖다 대면 '퍽' 소리를 내며 타는 원소는?", options: ["수소", "산소", "질소", "이산화 탄소"], ans: 0, reward: "H", exp: "수소 기체는 매우 가볍고 가연성이 있어 불꽃을 대면 '퍽' 소리를 내며 탑니다." },
+            { q: "꺼져가는 불씨를 다시 활활 타오르게 만드는 기체를 이루는 원소는?", options: ["질소", "수소", "산소", "헬륨"], ans: 2, reward: "O", exp: "산소는 다른 물질이 잘 타도록 돕는 성질이 있어 꺼져가는 불씨를 되살립니다." },
+            { q: "과자 봉지 속에 과자가 부서지지 않고 상하지 않게 채워 넣는 기체의 원소는?", options: ["산소", "수소", "염소", "질소"], ans: 3, reward: "N", exp: "질소는 다른 물질과 잘 반응하지 않는 안정한 기체여서 과자 봉지 충전제로 쓰입니다." },
+            { q: "연필심의 흑연과 보석인 다이아몬드를 공통으로 이루고 있는 원소는?", options: ["탄소", "칼슘", "나트륨", "철"], ans: 0, reward: "C", exp: "흑연과 다이아몬드는 모두 탄소(C) 원자로만 이루어진 물질입니다." },
+            { q: "수영장 물이나 수돗물을 살균·소독하는 데 이용되는 원소는?", options: ["나트륨", "염소", "칼슘", "질소"], ans: 1, reward: "Cl", exp: "염소(Cl)는 살균 작용이 뛰어나 수돗물이나 수영장 물 소독에 쓰입니다." },
+            { q: "우유, 멸치, 뼈, 조개껍데기 등에 공통으로 많이 들어 있는 원소는?", options: ["나트륨", "칼슘", "염소", "질소"], ans: 1, reward: "Ca", exp: "칼슘(Ca)은 뼈와 이, 조개껍데기 등을 이루는 필수 원소입니다." },
+            { q: "물에 넣으면 격렬하게 반응하며 수소 기체를 발생시키는 금속 원소는?", options: ["나트륨", "탄소", "산소", "염소"], ans: 0, reward: "Na", exp: "나트륨(Na)은 반응성이 매우 큰 금속으로 물과 격렬하게 반응합니다." },
+            { q: "지구 대기(공기) 중에서 가장 많은 부피(약 78%)를 차지하는 원소는?", options: ["산소", "탄소", "질소", "수소"], ans: 2, reward: "N", exp: "공기는 약 78%의 질소와 약 21%의 산소 등으로 이루어져 있습니다." },
+            { q: "식물이 광합성을 할 때 흡수하는 이산화 탄소(CO₂)를 이루는 두 원소는?", options: ["칼슘과 산소", "탄소와 산소", "탄소와 수소", "질소와 산소"], ans: 1, reward: "C", exp: "이산화 탄소(CO₂)는 탄소(C) 1개와 산소(O) 2개로 이루어진 분자입니다." },
+
+            { q: "일부 금속 원소를 겉불꽃에 넣었을 때 특정한 불꽃색이 나타나는 현상은?", options: ["앙금 생성 반응", "불꽃 반응", "중화 반응", "광합성"], ans: 1, reward: "Na", exp: "금속 원소나 금속 원소를 포함한 물질을 불꽃에 넣으면 고유한 색이 나타나는 불꽃 반응이 일어납니다." },
+            { q: "나트륨(Na) 원소가 포함된 물질의 불꽃 반응 색은 무엇인가요?", options: ["빨간색", "노란색", "청록색", "보라색"], ans: 1, reward: "Na", exp: "나트륨(Na)은 선명한 노란색 불꽃 반응 색을 나타냅니다." },
+            { q: "칼슘(Ca) 원소가 포함된 물질의 불꽃 반응 색은 무엇인가요?", options: ["주황색", "노란색", "보라색", "청록색"], ans: 0, reward: "Ca", exp: "칼슘(Ca)의 불꽃 반응 색은 주황색입니다." },
+            { q: "구리(Cu) 원소가 포함된 물질의 불꽃 반응 색은 무엇인가요?", options: ["노란색", "빨간색", "청록색", "주황색"], ans: 2, reward: "Cl", exp: "구리(Cu)는 푸른빛이 도는 청록색 불꽃색을 띱니다." },
+            { q: "염화 나트륨(NaCl)과 질산 나트륨(NaNO₃)의 불꽃 반응 색이 같은 이유는?", options: ["비금속 원소가 같아서", "나트륨(Na) 원소를 공통으로 포함해서", "둘 다 흰색 가루여서", "물에 잘 녹아서"], ans: 1, reward: "Na", exp: "불꽃 반응 색은 물질의 종류가 달라도 같은 금속 원소(Na)를 포함하면 똑같이 나타납니다." },
+            { q: "리튬(Li)과 스트론튬(Sr)처럼 불꽃색이 비슷한 원소를 구별할 때 사용하는 도구는?", options: ["현미경", "분광기", "온도계", "돋보기"], ans: 1, reward: "Ca", exp: "불꽃색이 비슷할 때는 분광기로 빛을 나누어 스펙트럼의 선 위치와 개수를 비교합니다." },
+            { q: "원소마다 고유하게 나타나는 선 모양의 스펙트럼을 무엇이라고 하나요?", options: ["무지개 스펙트럼", "연속 스펙트럼", "선 스펙트럼", "그림자 스펙트럼"], ans: 2, reward: "O", exp: "원소마다 고유한 위치와 굵기의 선 스펙트럼이 나타나므로 원소를 구별할 수 있습니다." },
+            { q: "불꽃 반응 실험에서 시료를 묻히는 니크롬선을 먼저 묽은 염산으로 씻는 이유는?", options: ["니크롬선을 녹이기 위해", "불순물을 제거하기 위해", "불꽃색을 노랗게 만들기 위해", "온도를 낮추기 위해"], ans: 1, reward: "Cl", exp: "니크롬선에 묻어 있는 다른 금속 불순물을 깨끗이 없애 정확한 불꽃색을 보기 위함입니다." },
+            { q: "원자의 중심에 있으며 (+)전하를 띠는 입자는 무엇인가요?", options: ["전자", "원자핵", "분자", "이온"], ans: 1, reward: "H", exp: "원자는 중심의 (+)전하를 띤 원자핵과 주위를 도는 (-)전하를 띤 전자로 이루어져 있습니다." },
+            { q: "원자핵 주위를 움직이며 (-)전하를 띠는 매우 가벼운 입자는?", options: ["전자", "양성자", "중성자", "원자핵"], ans: 0, reward: "H", exp: "전자는 (-)전하를 띠며 원자핵 주위를 돌고 있습니다." },
+
+            { q: "원자에서 (+)전하량과 (-)전하량이 같아 전체적으로 전기적 중성을 띠는 이유는?", options: ["원자핵의 전하량과 전자의 총 전하량이 같아서", "전자가 움직이지 않아서", "원자핵이 없기 때문에", "전자가 (+)전하를 띠어서"], ans: 0, reward: "C", exp: "원자핵의 (+)전하량과 모든 전자의 (-)전하량의 합이 같아 원자는 전기적으로 중성입니다." },
+            { q: "원자가 전자를 잃어 (+)전하를 띠게 된 입자를 무엇이라고 하나요?", options: ["음이온", "양이온", "분자", "원소"], ans: 1, reward: "Na", exp: "전기적으로 중성인 원자가 (-)전하를 띤 전자를 잃으면 (+)전하를 띠는 양이온이 됩니다." },
+            { q: "원자가 전자를 얻어 (-)전하를 띠게 된 입자를 무엇이라고 하나요?", options: ["양이온", "음이온", "원자핵", "홑원소 물질"], ans: 1, reward: "Cl", exp: "원자가 (-)전하를 띤 전자를 얻으면 (-)전하를 띠는 음이온이 됩니다." },
+            { q: "나트륨 원자(Na)가 전자 1개를 잃고 만들어진 양이온의 이온식은?", options: ["Na⁻", "Na⁺", "Na²⁺", "Na²⁻"], ans: 1, reward: "Na", exp: "나트륨 원자는 전자 1개를 잃어 1가 양이온인 Na⁺가 됩니다." },
+            { q: "염소 원자(Cl)가 전자 1개를 얻어 만들어진 음이온의 이온식은?", options: ["Cl⁺", "Cl⁻", "Cl²⁻", "ClO⁻"], ans: 1, reward: "Cl", exp: "염소 원자는 전자 1개를 얻어 1가 음이온인 Cl⁻(염화 이온)가 됩니다." },
+            { q: "칼슘 원자(Ca)가 전자 2개를 잃고 만들어진 양이온의 이온식은?", options: ["Ca⁺", "Ca⁻", "Ca²⁺", "Ca²⁻"], ans: 2, reward: "Ca", exp: "칼슘 원자는 전자 2개를 잃어 2가 양이온인 Ca²⁺가 됩니다." },
+            { q: "음이온의 이름을 부를 때 원소 이름 뒤에 붙이는 말은?", options: ["~이온", "~화 이온", "~산 이온", "~금속 이온"], ans: 1, reward: "Cl", exp: "음이온은 보통 원소 이름 끝에 '~화 이온'을 붙여 부릅니다(예: 염화 이온, 산화 이온)." },
+            { q: "이온이 들어 있는 수용액에 전원을 연결했을 때 전류가 흐르는 이유는?", options: ["물 분자가 이동하기 때문에", "이온이 전하를 띠고 이동하기 때문에", "원자핵이 이동하기 때문에", "기체가 발생하기 때문에"], ans: 1, reward: "Na", exp: "양이온은 (-)극으로, 음이온은 (+)극으로 이동하면서 전류를 흐르게 합니다." },
+            { q: "전해질 수용액에 전류를 흘려줄 때 양이온(Na⁺, Ca²⁺ 등)이 이동하는 방향은?", options: ["(+)극 쪽", "(-)극 쪽", "이동하지 않는다", "위쪽으로 뜬다"], ans: 1, reward: "Ca", exp: "양이온은 (+)전하를 띠므로 서로 끌어당기는 (-)극 쪽으로 이동합니다." },
+            { q: "두 수용액을 섞었을 때 이온들이 반응하여 물에 녹지 않는 고체가 가라앉는 반응은?", options: ["불꽃 반응", "앙금 생성 반응", "연소 반응", "증발 현상"], ans: 1, reward: "Ca", exp: "양이온과 음이온이 결합해 물에 녹지 않는 고체(앙금)를 만드는 것을 앙금 생성 반응이라고 합니다." },
+
+            { q: "염화 나트륨 수용액과 질산 은 수용액을 섞었을 때 생기는 흰색 앙금은?", options: ["염화 은(AgCl)", "탄산 칼슘(CaCO₃)", "아이오딘화 납(PbI₂)", "황화 구리(CuS)"], ans: 0, reward: "Cl", exp: "은 이온(Ag⁺)과 염화 이온(Cl⁻)이 만나면 흰색 앙금인 염화 은(AgCl)이 생깁니다." },
+            { q: "염화 칼슘 수용액과 탄산 나트륨 수용액을 섞었을 때 생기는 흰색 앙금은?", options: ["염화 은(AgCl)", "탄산 칼슘(CaCO₃)", "황산 바륨(BaSO₄)", "아이오딘화 납(PbI₂)"], ans: 1, reward: "Ca", exp: "칼슘 이온(Ca²⁺)과 탄산 이온(CO₃²⁻)이 만나면 흰색 앙금인 탄산 칼슘(CaCO₃)이 만들어집니다." },
+            { q: "물 분자 1개를 이루고 있는 원자의 종류와 개수를 바르게 나타낸 화학식은?", options: ["HO₂", "H₂O", "H₂O₂", "OH"], ans: 1, reward: "H", exp: "물 분자 1개는 수소(H) 원자 2개와 산소(O) 원자 1개로 이루어져 H₂O로 씁니다." },
+            { q: "이산화 탄소 분자 1개를 바르게 나타낸 화학식은?", options: ["CO", "C₂O", "CO₂", "CaO"], ans: 2, reward: "O", exp: "이산화 탄소는 탄소(C) 1개와 산소(O) 2개로 이루어진 분자로 CO₂라고 씁니다." },
+            { q: "질소 원자 1개와 수소 원자 3개로 이루어진 암모니아의 화학식은?", options: ["NH₃", "N₃H", "NO₂", "NaH"], ans: 0, reward: "N", exp: "암모니아는 질소(N) 1개와 수소(H) 3개가 결합한 NH₃입니다." },
+            { q: "도시가스나 천연가스의 주성분으로 탄소 1개와 수소 4개로 이루어진 메테인의 화학식은?", options: ["C₄H", "CH₄", "CO₂", "C₂H₆"], ans: 1, reward: "C", exp: "메테인은 탄소(C) 1개와 수소(H) 4개로 이루어진 CH₄입니다." },
+            { q: "우리가 음식의 간을 맞출 때 쓰는 소금(염화 나트륨)의 화학식은?", options: ["NaCl", "Na₂Cl", "CaCl₂", "HCl"], ans: 0, reward: "Na", exp: "염화 나트륨은 나트륨(Na)과 염소(Cl)가 1:1로 결합한 NaCl입니다." },
+            { q: "화학식 '3H₂O'에서 앞에 쓰인 숫자 '3'이 의미하는 것은 무엇인가요?", options: ["수소 원자의 개수", "산소 원자의 개수", "물 분자의 총 개수", "원소의 종류 수"], ans: 2, reward: "O", exp: "화학식 맨 앞의 큰 숫자는 그 분자가 몇 개 있는지를 나타냅니다. 3H₂O는 물 분자 3개입니다." },
+            { q: "겨울철 눈길에 뿌리는 제설제나 옷장 속 제습제로 쓰이는 '염화 칼슘'의 화학식은?", options: ["CaCl", "CaCl₂", "Ca₂Cl", "NaCl"], ans: 1, reward: "Ca", exp: "염화 칼슘은 칼슘(Ca) 1개와 염소(Cl) 2개가 결합한 CaCl₂입니다." },
+            { q: "태양의 해로운 자외선을 막아주는 오존층의 기체 '오존'의 화학식은?", options: ["O", "O₂", "O₃", "H₂O₂"], ans: 2, reward: "O", exp: "오존(O₃)은 산소 원자 3개가 결합하여 만들어진 기체 분자입니다." }
+        ];
+
+        let gameState = {
+            score: 0,
+            currentQIndex: 0,
+            answered: false,
+            inventory: { H: 0, O: 0, C: 0, N: 0, Na: 0, Cl: 0, Ca: 0 },
+            flask: [],
+            unlockedDex: new Set()
+        };
+
+        let dragState = {
+            active: false,
+            element: null,
+            ghostEl: null
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateAllUI();
+            loadQuestion();
+            initLabDragAndDrop();
+            setupOverlayListeners();
+        });
+
+        function openGuideModal() {
+            document.getElementById('guide-modal').classList.remove('hidden');
+        }
+
+        function closeGuideModal() {
+            document.getElementById('guide-modal').classList.add('hidden');
+        }
+
+        function setupOverlayListeners() {
+            const labOverlay = document.getElementById('lab-overlay');
+            const dexOverlay = document.getElementById('dex-overlay');
+
+            document.getElementById('btn-open-lab').addEventListener('click', () => {
+                dexOverlay.classList.remove('active');
+                labOverlay.classList.add('active');
+                renderLabAddButtons();
+                renderFlaskUI();
+            });
+
+            document.getElementById('btn-open-dex').addEventListener('click', () => {
+                labOverlay.classList.remove('active');
+                dexOverlay.classList.add('active');
+                renderPokedex();
+            });
+
+            document.getElementById('btn-close-lab').addEventListener('click', closeOverlaysToQuiz);
+            document.getElementById('btn-close-dex').addEventListener('click', closeOverlaysToQuiz);
+        }
+
+        function closeOverlaysToQuiz() {
+            document.getElementById('lab-overlay').classList.remove('active');
+            document.getElementById('dex-overlay').classList.remove('active');
+        }
+
+        function updateAllUI() {
+            document.getElementById('score-display').textContent = gameState.score;
+            document.getElementById('progress-display').textContent = Math.min(gameState.currentQIndex + 1, QUESTIONS.length);
+            document.getElementById('dex-count-display').textContent = gameState.unlockedDex.size;
+            document.getElementById('tab-dex-count').textContent = `${gameState.unlockedDex.size}/30`;
+
+            for (const key of Object.keys(ELEMENTS)) {
+                const invEl = document.getElementById(`inv-${key}`);
+                if (invEl) invEl.textContent = gameState.inventory[key];
+            }
+
+            renderLabAddButtons();
+        }
+
+        function loadQuestion() {
+            if (gameState.currentQIndex >= QUESTIONS.length) {
+                showEndModal();
+                return;
+            }
+
+            gameState.answered = false;
+            const qData = QUESTIONS[gameState.currentQIndex];
+            const rewardInfo = ELEMENTS[qData.reward];
+
+            document.getElementById('q-number-badge').textContent = `${gameState.currentQIndex + 1}번 문제 (총 50문제)`;
+            document.getElementById('q-reward-badge').innerHTML = `🎁 맞히면 선물: <strong>${rewardInfo.name} (${rewardInfo.symbol})</strong>`;
+            document.getElementById('question-text').textContent = qData.q;
+
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.className = 'feedback-box';
+            feedbackBox.innerHTML = '';
+
+            document.getElementById('next-btn').classList.add('hidden');
+
+            const optContainer = document.getElementById('options-container');
+            optContainer.innerHTML = '';
+
+            qData.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<span class="opt-num">${idx + 1}</span><span>${optText}</span>`;
+                btn.onclick = () => checkAnswer(idx, btn);
+                optContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedIdx, clickedBtn) {
+            if (gameState.answered) return;
+            gameState.answered = true;
+
+            const qData = QUESTIONS[gameState.currentQIndex];
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach(b => b.disabled = true);
+
+            const feedbackBox = document.getElementById('feedback-box');
+            const rewardInfo = ELEMENTS[qData.reward];
+
+            if (selectedIdx === qData.ans) {
+                clickedBtn.classList.add('correct');
+                gameState.score += 10;
+                gameState.inventory[qData.reward] += 1;
+
+                feedbackBox.className = 'feedback-box show feedback-correct';
+                feedbackBox.innerHTML = `🎉 <strong>정답이에요! (+10점)</strong><br>선물로 <strong>${rewardInfo.name}(${rewardInfo.symbol})</strong> 구슬 1개를 가방에 넣었어요! (+1)<br><span style="font-size:0.86rem; opacity:0.9;">💡 ${qData.exp}</span>`;
+            } else {
+                clickedBtn.classList.add('wrong');
+                allBtns[qData.ans].classList.add('correct');
+                gameState.score = Math.max(0, gameState.score - 5);
+
+                feedbackBox.className = 'feedback-box show feedback-wrong';
+                feedbackBox.innerHTML = `💦 <strong>아쉬워요! 오답 (-5점)</strong><br>정답은 <strong>${qData.ans + 1}번 (${qData.options[qData.ans]})</strong>입니다.<br><span style="font-size:0.86rem; opacity:0.9;">💡 ${qData.exp}</span>`;
+            }
+
+            updateAllUI();
+            const nextBtn = document.getElementById('next-btn');
+            nextBtn.classList.remove('hidden');
+            nextBtn.textContent = (gameState.currentQIndex === QUESTIONS.length - 1) ? '결과 보기 🏁' : '다음 문제 ➡️';
+        }
+
+        function nextQuestion() {
+            gameState.currentQIndex++;
+            updateAllUI();
+            loadQuestion();
+        }
+
+        function renderLabAddButtons() {
+            const container = document.getElementById('lab-add-buttons');
+            if (!container) return;
+            container.innerHTML = '';
+
+            for (const [key, info] of Object.entries(ELEMENTS)) {
+                const count = gameState.inventory[key];
+                const slot = document.createElement('div');
+                slot.className = `draggable-el-slot ${count <= 0 ? 'empty' : ''}`;
+                slot.innerHTML = `
+                    <div class="el-orb orb-${key}" style="margin-bottom:0;">${key}</div>
+                    <div class="drag-el-info">${info.name} (${count})</div>
+                `;
+
+                if (count > 0) {
+                    slot.addEventListener('pointerdown', (e) => startDragElement(e, key));
+                    slot.addEventListener('click', () => {
+                        if (!dragState.active) {
+                            addToFlask(key);
+                        }
+                    });
+                } else {
+                    slot.addEventListener('click', () => {
+                        showLabToast(`가방에 <strong>${info.name}(${key})</strong> 구슬이 없어요! 왼쪽 위 [✕]를 눌러 퀴즈를 풀고 구슬을 모아보세요!`, false);
+                    });
+                }
+
+                container.appendChild(slot);
+            }
+        }
+
+        function initLabDragAndDrop() {
+            window.addEventListener('pointermove', onDragMove);
+            window.addEventListener('pointerup', onDragEnd);
+        }
+
+        function startDragElement(e, elKey) {
+            if (gameState.inventory[elKey] <= 0) return;
+
+            dragState.active = true;
+            dragState.element = elKey;
+
+            const ghost = document.createElement('div');
+            ghost.className = `drag-ghost-orb orb-${elKey}`;
+            ghost.textContent = elKey;
+            ghost.style.left = `${e.clientX}px`;
+            ghost.style.top = `${e.clientY}px`;
+            document.body.appendChild(ghost);
+            dragState.ghostEl = ghost;
+        }
+
+        function onDragMove(e) {
+            if (!dragState.active || !dragState.ghostEl) return;
+
+            dragState.ghostEl.style.left = `${e.clientX}px`;
+            dragState.ghostEl.style.top = `${e.clientY}px`;
+
+            const dropzone = document.getElementById('flask-dropzone');
+            const rect = dropzone.getBoundingClientRect();
+            const isInside = (
+                e.clientX >= rect.left &&
+                e.clientX <= rect.right &&
+                e.clientY >= rect.top &&
+                e.clientY <= rect.bottom
+            );
+
+            if (isInside) {
+                dropzone.classList.add('drag-over');
+            } else {
+                dropzone.classList.remove('drag-over');
+            }
+        }
+
+        function onDragEnd(e) {
+            if (!dragState.active) return;
+
+            const dropzone = document.getElementById('flask-dropzone');
+            const rect = dropzone.getBoundingClientRect();
+            const isInside = (
+                e.clientX >= rect.left &&
+                e.clientX <= rect.right &&
+                e.clientY >= rect.top &&
+                e.clientY <= rect.bottom
+            );
+
+            dropzone.classList.remove('drag-over');
+
+            if (dragState.ghostEl) {
+                dragState.ghostEl.remove();
+                dragState.ghostEl = null;
+            }
+
+            const droppedEl = dragState.element;
+            dragState.active = false;
+            dragState.element = null;
+
+            if (isInside && droppedEl) {
+                addToFlask(droppedEl);
+            }
+        }
+
+        function addToFlask(elKey) {
+            if (gameState.inventory[elKey] <= 0) return;
+            if (gameState.flask.length >= 6) {
+                showLabToast('플라스크 안에는 구슬을 최대 6개까지만 넣을 수 있어요!', false);
+                return;
+            }
+
+            gameState.inventory[elKey] -= 1;
+            gameState.flask.push(elKey);
+            hideLabToast();
+            updateAllUI();
+            renderFlaskUI();
+        }
+
+        function clearFlask() {
+            if (gameState.flask.length === 0) return;
+            gameState.flask.forEach(el => {
+                gameState.inventory[el] += 1;
+            });
+            gameState.flask = [];
+            hideLabToast();
+            updateAllUI();
+            renderFlaskUI();
+        }
+
+        function renderFlaskUI() {
+            const container = document.getElementById('flask-contents');
+            container.innerHTML = '';
+
+            if (gameState.flask.length === 0) {
+                container.innerHTML = '<span class="flask-placeholder">원소 구슬을 끌어서<br>플라스크에 넣어보세요!</span>';
+                return;
+            }
+
+            gameState.flask.forEach(el => {
+                const orb = document.createElement('div');
+                orb.className = `el-orb orb-${el}`;
+                orb.textContent = el;
+                container.appendChild(orb);
+            });
+        }
+
+        function synthesizeCompound() {
+            if (gameState.flask.length === 0) {
+                showLabToast('먼저 플라스크에 원소 구슬을 1개 이상 넣어주세요!', false);
+                return;
+            }
+
+            const counts = {};
+            gameState.flask.forEach(el => {
+                counts[el] = (counts[el] || 0) + 1;
+            });
+
+            let matchedRecipe = null;
+            for (const item of RECIPES) {
+                const recipeKeys = Object.keys(item.recipe);
+                const countKeys = Object.keys(counts);
+
+                if (recipeKeys.length !== countKeys.length) continue;
+
+                let isMatch = true;
+                for (const rk of recipeKeys) {
+                    if (counts[rk] !== item.recipe[rk]) {
+                        isMatch = false;
+                        break;
+                    }
+                }
+
+                if (isMatch) {
+                    matchedRecipe = item;
+                    break;
+                }
+            }
+
+            const flaskVisual = document.getElementById('flask-visual');
+
+            if (matchedRecipe) {
+                const isNew = !gameState.unlockedDex.has(matchedRecipe.id);
+                gameState.unlockedDex.add(matchedRecipe.id);
+                gameState.score += isNew ? 30 : 10;
+                gameState.flask = [];
+
+                renderFlaskUI();
+                updateAllUI();
+
+                const bonusMsg = isNew ? '🆕 새로운 실험 도감 등록! (+30점)' : '✨ 이미 도감에 있는 물질! (+10점)';
+                showLabToast(`🎊 펑! <strong>${matchedRecipe.name} (${matchedRecipe.formula})</strong> 합성 성공!<br>${bonusMsg}`, true);
+            } else {
+                flaskVisual.classList.remove('shake');
+                void flaskVisual.offsetWidth;
+                flaskVisual.classList.add('shake');
+
+                gameState.flask = [];
+                renderFlaskUI();
+                updateAllUI();
+                showLabToast('💨 푸쉬쉬... 알맞은 비율이 아니라 반응하지 않고 흩어졌어요!', false);
+            }
+        }
+
+        function showLabToast(htmlMsg, isSuccess) {
+            const toast = document.getElementById('lab-result');
+            toast.innerHTML = htmlMsg;
+            toast.className = `lab-result-toast show ${isSuccess ? 'lab-success' : 'lab-fail'}`;
+        }
+
+        function hideLabToast() {
+            const toast = document.getElementById('lab-result');
+            toast.className = 'lab-result-toast';
+        }
+
+        function renderPokedex() {
+            const grid = document.getElementById('dex-grid');
+            grid.innerHTML = '';
+
+            RECIPES.forEach((item, idx) => {
+                const unlocked = gameState.unlockedDex.has(item.id);
+                const card = document.createElement('div');
+                card.className = `dex-card ${unlocked ? 'unlocked' : ''}`;
+
+                if (unlocked) {
+                    card.innerHTML = `
+                        <div class="dex-card-top">
+                            <span style="font-size:0.8rem; font-weight:800; color:#0284c7;">No.${String(idx + 1).padStart(2, '0')}</span>
+                            <span class="dex-formula">${item.formula}</span>
+                        </div>
+                        <div class="dex-name">✨ ${item.name}</div>
+                        <div class="dex-desc">${item.desc}</div>
+                    `;
+                } else {
+                    const hintParts = Object.entries(item.recipe).map(([el, cnt]) => `${ELEMENTS[el].name} ${cnt}개`);
+                    card.innerHTML = `
+                        <div class="dex-card-top">
+                            <span style="font-size:0.8rem; font-weight:800; color:#94a3b8;">No.${String(idx + 1).padStart(2, '0')}</span>
+                            <span class="dex-formula" style="background:#e2e8f0; color:#64748b;">???</span>
+                        </div>
+                        <div class="dex-name" style="color:#64748b;">🙈 아직 비밀이에요!</div>
+                        <div class="dex-desc" style="color:#0284c7; font-weight:700;">💡 힌트: ${hintParts.join(' + ')}</div>
+                    `;
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        function showEndModal() {
+            const modal = document.getElementById('end-modal');
+            const dexCount = gameState.unlockedDex.size;
+            let rank = '초보 과학자 🌱';
+            if (dexCount === 30) rank = '전설의 실험실 마스터 👑';
+            else if (dexCount >= 20) rank = '수석 연구원 🔬';
+            else if (dexCount >= 10) rank = '열정 실험가 ⚗️';
+
+            document.getElementById('end-title').textContent = `🎉 50문제 도전 완료!`;
+            document.getElementById('end-summary').innerHTML = `
+                최종 점수: <strong style="color:#0284c7; font-size:1.3rem;">${gameState.score}점</strong><br>
+                완성한 실험 도감: <strong style="color:#0284c7;">${dexCount} / 30종</strong><br><br>
+                획득 칭호: <span style="background:#e0f2fe; color:#0369a1; padding:6px 16px; border-radius:999px; font-weight:900;">${rank}</span>
+            `;
+            modal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
