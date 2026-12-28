@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원소 조합 점프 타워 - 6800층 화학 오비</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    /* 슬림 상단 HUD (크롬북 와이드 최적화) */
+    #hud-top {
+      height: 52px;
+      padding: 0 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 10;
+    }
+    .hud-group { display: flex; align-items: center; gap: 14px; }
+    #stage-badge {
+      background: #2563eb;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    #progress-wrap {
+      width: 140px;
+      height: 8px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #4ade80);
+      transition: width 0.2s ease;
+    }
+    #reaction-box {
+      font-size: 15px;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    #reaction-box span { color: #38bdf8; }
+    #btn-restart {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #btn-restart:hover { background: #475569; }
+
+    /* 중앙 캔버스 영역 */
+    #game-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 시작 오버레이 */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 20;
+    }
+    #overlay h1 {
+      font-size: 32px;
+      color: #38bdf8;
+      letter-spacing: -0.5px;
+    }
+    #overlay p {
+      font-size: 15px;
+      color: #cbd5e1;
+      text-align: center;
+      line-height: 1.6;
+    }
+    #btn-play {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      border: none;
+      padding: 12px 36px;
+      font-size: 18px;
+      font-weight: 800;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35);
+    }
+    #btn-play:hover { transform: scale(1.04); }
+
+    /* 슬림 하단 HUD */
+    #hud-bottom {
+      height: 48px;
+      padding: 0 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border-top: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    #inventory {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .atom-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      font-weight: 700;
+    }
+    .atom-pill.done {
+      border-color: #4ade80;
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+    }
+    #controls-hint {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    #toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 197, 94, 0.92);
+      color: #052e16;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 15;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="hud-top">
+    <div class="hud-group">
+      <div id="stage-badge">1 / 6800층</div>
+      <div id="progress-wrap"><div id="progress-bar"></div></div>
+    </div>
+    <div id="reaction-box">목표: <span id="reaction-name">물 생성</span> (<span id="reaction-eq">2H₂ + O₂ → 2H₂O</span>)</div>
+    <button id="btn-restart" title="R 키로 현재 층 체크포인트 복귀">복귀 (R)</button>
+  </div>
+
+  <div id="game-wrap">
+    <canvas id="game"></canvas>
+    <div id="toast">체크포인트 저장!</div>
+    <div id="overlay">
+      <h1>원소 조합 점프 타워</h1>
+      <p>
+        6,800층 절차적 자동 생성 · 중학교 화학 반응식 오비<br/>
+        <b>← / →</b> 이동 &nbsp;|&nbsp; <b>Space / ↑</b> 점프 &nbsp;|&nbsp; <b>R</b> 체크포인트 복귀<br/>
+        여러 갈래 발판을 점프해 필요한 원소 구슬만 모아 생성물 포털로 들어가세요!
+      </p>
+      <button id="btn-play">PLAY</button>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <div id="inventory"></div>
+    <div id="controls-hint">10층마다 체크포인트 자동 저장 · 방해 원소 없음</div>
+  </div>
+
+  <script>
+    // 중학교 교과서 핵심 화학 반응식 10종
+    const REACTIONS = [
+      { name: "물 생성", eq: "2H₂ + O₂ → 2H₂O", need: { H: 4, O: 2 }, product: "H₂O" },
+      { name: "이산화 탄소 생성", eq: "C + O₂ → CO₂", need: { C: 1, O: 2 }, product: "CO₂" },
+      { name: "암모니아 생성", eq: "N₂ + 3H₂ → 2NH₃", need: { N: 2, H: 6 }, product: "NH₃" },
+      { name: "염화 수소 생성", eq: "H₂ + Cl₂ → 2HCl", need: { H: 2, Cl: 2 }, product: "HCl" },
+      { name: "산화 구리(II) 생성", eq: "2Cu + O₂ → 2CuO", need: { Cu: 2, O: 2 }, product: "CuO" },
+      { name: "산화 마그네슘 생성", eq: "2Mg + O₂ → 2MgO", need: { Mg: 2, O: 2 }, product: "MgO" },
+      { name: "산화 철(III) 생성", eq: "4Fe + 3O₂ → 2Fe₂O₃", need: { Fe: 4, O: 6 }, product: "Fe₂O₃" },
+      { name: "메테인 연소", eq: "CH₄ + 2O₂ → CO₂ + 2H₂O", need: { C: 1, H: 4, O: 4 }, product: "CO₂" },
+      { name: "과산화 수소 분해", eq: "2H₂O₂ → 2H₂O + O₂", need: { H: 4, O: 4 }, product: "H₂O" },
+      { name: "일산화 탄소 연소", eq: "2CO + O₂ → 2CO₂", need: { C: 2, O: 4 }, product: "CO₂" }
+    ];
+
+    const ATOM_COLORS = {
+      H: "#38bdf8",
+      O: "#fb7185",
+      C: "#94a3b8",
+      N: "#a78bfa",
+      Cl: "#4ade80",
+      Cu: "#fb923c",
+      Mg: "#facc15",
+      Fe: "#f87171"
+    };
+
+    const TOTAL_STAGES = 6800;
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    // Web Audio API 합성 효과음 (외부 파일 없음)
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function playTone(freq, duration, type = "sine", vol = 0.12) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+    function sfxCheckpoint() {
+      playTone(659.25, 0.12, "triangle", 0.14);
+      setTimeout(() => playTone(880, 0.18, "triangle", 0.14), 85);
+    }
+    function sfxJump() { playTone(320, 0.09, "sine", 0.08); }
+    function sfxAtom() {
+      playTone(523.25, 0.08, "sine", 0.1);
+      setTimeout(() => playTone(783.99, 0.12, "sine", 0.1), 50);
+    }
+    function sfxClear() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.16, "triangle", 0.14), i * 70);
+      });
+    }
+
+    // 게임 상태
+    let stage = 1;
+    let savedCheckpointStage = 1;
+    let started = false;
+    let currentReaction = REACTIONS[0];
+    let collected = {};
+    let platforms = [];
+    let orbs = [];
+    let portal = null;
+    let checkpointPlat = null;
+    let checkpointPlayedOnLand = false;
+
+    const WORLD_W = 1200;
+    const STEP_Y = 78; // 균일한 수직 층간 간격 (발판 두께 16px 제외 시 실제 높이 62px)
+    const GRAVITY = 1350;
+    const JUMP_VEL = -610; // 최대 점프 높이 약 138px
+    const MOVE_SPEED = 360;
+
+    const player = {
+      x: 600, y: 0, w: 30, h: 36,
+      vx: 0, vy: 0, onGround: false
+    };
+
+    const keys = { left: false, right: false, jump: false };
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 1300);
+    }
+
+    // 시드 기반 난수 (층마다 일관된 절차적 자동 생성)
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function buildStage(num) {
+      stage = Math.min(Math.max(1, num), TOTAL_STAGES);
+      if (stage === 1 || stage % 10 === 0) savedCheckpointStage = stage;
+
+      const rand = seededRandom(stage * 9973 + 17);
+      currentReaction = REACTIONS[(stage - 1) % REACTIONS.length];
+      collected = {};
+      Object.keys(currentReaction.need).forEach(k => collected[k] = 0);
+
+      platforms = [];
+      orbs = [];
+
+      // 하단 출발 체크포인트 발판
+      const baseY = 620;
+      checkpointPlat = { x: WORLD_W / 2 - 140, y: baseY, w: 280, h: 20, type: "checkpoint" };
+      platforms.push(checkpointPlat);
+
+      // 2~3갈래 멀티 루트 생성 (왼쪽 / 중앙 / 오른쪽 + 연결 다리)
+      const lanes = [
+        WORLD_W * 0.22,
+        WORLD_W * 0.50,
+        WORLD_W * 0.78
+      ];
+      const tiers = 5;
+      const orbSlots = [];
+
+      for (let t = 1; t <= tiers; t++) {
+        const y = baseY - t * STEP_Y;
+        const laneWidth = 175;
+        const activeLanes = t === tiers ? [1] : (t % 2 === 1 ? [0, 1, 2] : [0, 2]);
+
+        activeLanes.forEach(idx => {
+          const jitter = (rand() - 0.5) * 32;
+          const px = lanes[idx] - laneWidth / 2 + jitter;
+          const plat = { x: px, y, w: laneWidth, h: 16, type: "normal" };
+          platforms.push(plat);
+          if (t < tiers) {
+            orbSlots.push({ x: px + laneWidth / 2, y: y - 26 });
+          }
+        });
+
+        // 갈래 사이를 자연스럽게 건너뛰는 연결 다리 발판
+        if (t % 2 === 0 && t < tiers) {
+          platforms.push({ x: WORLD_W * 0.36 - 65, y, w: 130, h: 16, type: "bridge" });
+          platforms.push({ x: WORLD_W * 0.64 - 65, y, w: 130, h: 16, type: "bridge" });
+        }
+      }
+
+      // 필수 원소 구슬 목록 생성 (방해 원소 없음)
+      const neededList = [];
+      Object.entries(currentReaction.need).forEach(([el, cnt]) => {
+        for (let i = 0; i < cnt; i++) neededList.push(el);
+      });
+
+      // 구슬을 멀티 루트 발판 위에 분배 배치
+      neededList.forEach((el, i) => {
+        const slot = orbSlots[i % orbSlots.length];
+        const offsetX = Math.floor(i / orbSlots.length) * 30 - (i >= orbSlots.length ? 15 : 0);
+        orbs.push({
+          el,
+          x: slot.x + offsetX,
+          y: slot.y,
+          r: 16,
+          taken: false
+        });
+      });
+
+      // 꼭대기 생성물 포털
+      const topY = baseY - tiers * STEP_Y;
+      portal = { x: WORLD_W / 2, y: topY - 40, r: 28, active: false };
+
+      spawnOnCheckpoint(true);
+      updateHUD();
+    }
+
+    function spawnOnCheckpoint(dropFromSky = true) {
+      player.x = checkpointPlat.x + checkpointPlat.w / 2 - player.w / 2;
+      player.y = dropFromSky ? checkpointPlat.y - 170 : checkpointPlat.y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = false;
+      checkpointPlayedOnLand = false;
+    }
+
+    function allAtomsCollected() {
+      return Object.entries(currentReaction.need).every(([el, cnt]) => (collected[el] || 0) >= cnt);
+    }
+
+    function updateHUD() {
+      document.getElementById("stage-badge").textContent = `${stage} / ${TOTAL_STAGES}층`;
+      document.getElementById("progress-bar").style.width = `${(stage / TOTAL_STAGES) * 100}%`;
+      document.getElementById("reaction-name").textContent = currentReaction.name;
+      document.getElementById("reaction-eq").textContent = currentReaction.eq;
+
+      const inv = document.getElementById("inventory");
+      inv.innerHTML = Object.entries(currentReaction.need).map(([el, cnt]) => {
+        const cur = collected[el] || 0;
+        const done = cur >= cnt ? "done" : "";
+        return `<div class="atom-pill ${done}">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ATOM_COLORS[el] || "#fff"}"></span>
+          ${el}: ${cur} / ${cnt}
+        </div>`;
+      }).join("");
+    }
+
+    function resize() {
+      const wrap = document.getElementById("game-wrap");
+      canvas.width = wrap.clientWidth;
+      canvas.height = wrap.clientHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // 키보드 입력
+    window.addEventListener("keydown", e => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", " "].includes(e.key) || e.code === "Space") {
+        e.preventDefault();
+      }
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if (e.code === "Space" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+        keys.jump = true;
+      }
+      if (e.key === "r" || e.key === "R") {
+        ensureAudio();
+        spawnOnCheckpoint(true);
+      }
+    });
+    window.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      if (e.code === "Space" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+        keys.jump = false;
+      }
+    });
+
+    document.getElementById("btn-restart").addEventListener("click", () => {
+      ensureAudio();
+      spawnOnCheckpoint(true);
+    });
+
+    document.getElementById("btn-play").addEventListener("click", () => {
+      ensureAudio();
+      started = true;
+      document.getElementById("overlay").style.display = "none";
+      buildStage(1);
+    });
+
+    // 게임 루프
+    let lastTime = 0;
+    function loop(ts) {
+      const dt = Math.min(0.033, (ts - lastTime) / 1000 || 0);
+      lastTime = ts;
+
+      if (started) update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      // 좌우 이동
+      let dir = 0;
+      if (keys.left) dir -= 1;
+      if (keys.right) dir += 1;
+      player.vx = dir * MOVE_SPEED;
+      player.x += player.vx * dt;
+      player.x = Math.max(0, Math.min(WORLD_W - player.w, player.x));
+
+      // 점프
+      if (keys.jump && player.onGround) {
+        player.vy = JUMP_VEL;
+        player.onGround = false;
+        sfxJump();
+      }
+
+      // 중력 및 낙하
+      const prevBottom = player.y + player.h;
+      player.vy += GRAVITY * dt;
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      // 발판 충돌 (위에서 아래로 착지할 때만)
+      if (player.vy >= 0) {
+        for (const p of platforms) {
+          const overlapX = player.x + player.w > p.x && player.x < p.x + p.w;
+          const hitTop = prevBottom <= p.y + 8 && player.y + player.h >= p.y;
+          if (overlapX && hitTop) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            if (p.type === "checkpoint" && !checkpointPlayedOnLand) {
+              checkpointPlayedOnLand = true;
+              sfxCheckpoint();
+              showToast(`START CHECKPOINT (${savedCheckpointStage}층 저장됨)`);
+            }
+            break;
+          }
+        }
+      }
+
+      // 원소 구슬 획득
+      const px = player.x + player.w / 2;
+      const py = player.y + player.h / 2;
+      for (const orb of orbs) {
+        if (orb.taken) continue;
+        const dist = Math.hypot(px - orb.x, py - orb.y);
+        if (dist < orb.r + 20) {
+          orb.taken = true;
+          collected[orb.el] = (collected[orb.el] || 0) + 1;
+          sfxAtom();
+          updateHUD();
+        }
+      }
+
+      portal.active = allAtomsCollected();
+
+      // 생성물 포털 진입
+      if (portal.active && Math.hypot(px - portal.x, py - portal.y) < portal.r + 22) {
+        sfxClear();
+        if (stage >= TOTAL_STAGES) {
+          showToast("6,800층 완주 축하합니다!");
+          buildStage(1);
+        } else {
+          buildStage(stage + 1);
+        }
+      }
+
+      // 추락 시 즉시 현재 층 체크포인트 복귀
+      if (player.y > 760) {
+        spawnOnCheckpoint(true);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.min(canvas.width / WORLD_W, canvas.height / 700);
+      const offsetX = (canvas.width - WORLD_W * scale) / 2;
+      const offsetY = (canvas.height - 680 * scale) / 2;
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // 발판 그리기
+      for (const p of platforms) {
+        if (p.type === "checkpoint") {
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = "#86efac";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("START CHECKPOINT", p.x + p.w / 2, p.y - 6);
+        } else if (p.type === "bridge") {
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+        } else {
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(p.x, p.y, p.w, 4);
+        }
+      }
+
+      // 생성물 포털
+      if (portal) {
+        ctx.beginPath();
+        ctx.arc(portal.x, portal.y, portal.r, 0, Math.PI * 2);
+        ctx.fillStyle = portal.active ? "rgba(34, 197, 94, 0.35)" : "rgba(100, 116, 139, 0.25)";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = portal.active ? "#4ade80" : "#64748b";
+        ctx.stroke();
+
+        ctx.fillStyle = portal.active ? "#86efac" : "#cbd5e1";
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(currentReaction.product, portal.x, portal.y);
+      }
+
+      // 원소 구슬
+      for (const orb of orbs) {
+        if (orb.taken) continue;
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+        ctx.fillStyle = ATOM_COLORS[orb.el] || "#e2e8f0";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(orb.el, orb.x, orb.y + 1);
+      }
+
+      // 캐릭터
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(player.x, player.y, player.w, player.h);
+      // 눈
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(player.x + 7, player.y + 10, 4, 4);
+      ctx.fillRect(player.x + 19, player.y + 10, 4, 4);
+
+      ctx.restore();
+    }
+
+    buildStage(1);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
