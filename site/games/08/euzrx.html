@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전구 살리기 대작전</title>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 테마 변수 (기본: 검정 & 보라 / 점등 시: 황금빛 노랑)
+       ========================================================================== */
+    :root {
+      --bg-primary: #090612;
+      --bg-secondary: #130c24;
+      --bg-panel: rgba(24, 15, 46, 0.92);
+      --bg-card: rgba(34, 21, 64, 0.85);
+      --border-color: rgba(168, 85, 247, 0.35);
+      --border-strong: #a855f7;
+      --accent-main: #a855f7;
+      --accent-glow: rgba(168, 85, 247, 0.45);
+      --accent-sub: #c084fc;
+      --text-primary: #f5f3ff;
+      --text-secondary: #c4b5fd;
+      --text-muted: #8b7aa8;
+      --wire-copper: #f97316;
+      --wire-iron: #38bdf8;
+      --wire-carbon: #64748b;
+      --danger: #ef4444;
+      --success: #facc15;
+    }
+
+    /* 전구 점등 성공 시 화면 전체가 노랑색 테마로 물드는 효과 */
+    body.lit-theme {
+      --bg-primary: #291d04;
+      --bg-secondary: #423008;
+      --bg-panel: rgba(66, 48, 8, 0.94);
+      --bg-card: rgba(89, 65, 11, 0.88);
+      --border-color: rgba(250, 204, 21, 0.55);
+      --border-strong: #facc15;
+      --accent-main: #facc15;
+      --accent-glow: rgba(250, 204, 21, 0.65);
+      --accent-sub: #fef08a;
+      --text-primary: #fefce8;
+      --text-secondary: #fef08a;
+      --text-muted: #eab308;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: radial-gradient(circle at 50% 15%, var(--bg-secondary) 0%, var(--bg-primary) 75%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px;
+      transition: background 0.7s ease, color 0.5s ease;
+      overflow-x: hidden;
+    }
+
+    /* 메인 앱 컨테이너 (가로 800px~920px 최적화) */
+    .app-container {
+      width: 100%;
+      max-width: 900px;
+      background: var(--bg-panel);
+      border: 2px solid var(--border-strong);
+      border-radius: 20px;
+      box-shadow: 0 0 35px var(--accent-glow);
+      padding: 20px;
+      transition: all 0.6s ease;
+    }
+
+    /* ==========================================================================
+       2. 시작 화면 (타이틀 및 스테이지 선택)
+       ========================================================================== */
+    .start-screen {
+      text-align: center;
+      padding: 24px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .badge-tag {
+      display: inline-block;
+      background: rgba(168, 85, 247, 0.2);
+      border: 1px solid var(--border-strong);
+      color: var(--accent-sub);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .game-title {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, #f5f3ff 0%, #c084fc 50%, #facc15 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 24px rgba(168, 85, 247, 0.35);
+      line-height: 1.2;
+    }
+
+    .game-subtitle {
+      color: var(--text-secondary);
+      font-size: 1rem;
+      max-width: 620px;
+      line-height: 1.6;
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      width: 100%;
+      margin: 6px 0;
+    }
+
+    .concept-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: left;
+    }
+
+    .concept-card h3 {
+      font-size: 0.95rem;
+      color: var(--accent-sub);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .concept-card p {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .start-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 8px;
+      width: 100%;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #9333ea 0%, #6b21a8 100%);
+      color: #fff;
+      border: 1px solid #c084fc;
+      box-shadow: 0 4px 18px rgba(147, 51, 234, 0.45);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%);
+      box-shadow: 0 6px 24px rgba(168, 85, 247, 0.65);
+    }
+
+    .btn-tutorial {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+      color: #e0e7ff;
+      border: 1px solid #818cf8;
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+    }
+
+    .btn-tutorial:hover {
+      background: linear-gradient(135deg, #312e81 0%, #3730a3 100%);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%);
+      color: #1c1917;
+      border: 1px solid #fef08a;
+      box-shadow: 0 4px 20px rgba(234, 179, 8, 0.5);
+      font-size: 1.05rem;
+      padding: 14px 22px;
+    }
+
+    .btn-success:hover {
+      background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--border-strong);
+    }
+
+    /* ==========================================================================
+       3. 게임 플레이 화면 (상단 HUD + 좌측 보드 + 우측 컨트롤 패널)
+       ========================================================================== */
+    .game-screen {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 상단 상태 표시줄 */
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-timer {
+      font-variant-numeric: tabular-nums;
+      color: #facc15;
+      font-size: 1.05rem;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+
+    .skill-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .skill-badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.25);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* 메인 보드 및 우측 패널 레이아웃 */
+    .play-layout {
+      display: grid;
+      grid-template-columns: 1fr 270px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      .play-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 격자 게임판 영역 */
+    .board-wrapper {
+      background: rgba(6, 4, 14, 0.75);
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .board-grid {
+      display: grid;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 1 / 1;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 6px;
+      border-radius: 12px;
+    }
+
+    /* 개별 타일 스타일 */
+    .tile {
+      position: relative;
+      border-radius: 8px;
+      background: #1b1330;
+      border: 1.5px solid rgba(168, 85, 247, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      overflow: hidden;
+    }
+
+    .tile:hover:not(.tile-empty):not(.tile-fixed) {
+      border-color: #d8b4fe;
+      transform: translateY(-1px);
+    }
+
+    /* 빈 칸 (타일 이동 목적지) */
+    .tile.tile-empty {
+      background: rgba(10, 7, 20, 0.55);
+      border: 1.5px dashed rgba(168, 85, 247, 0.25);
+      cursor: default;
+    }
+
+    .tile.tile-empty.can-move-here {
+      background: rgba(168, 85, 247, 0.22);
+      border: 2px dashed #facc15;
+      cursor: pointer;
+      animation: pulseEmpty 1.2s infinite;
+    }
+
+    @keyframes pulseEmpty {
+      0%, 100% { box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.35); }
+      50% { box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.75); }
+    }
+
+    /* 선택된 타일 강조 */
+    .tile.selected {
+      border: 2.5px solid #facc15 !important;
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
+      z-index: 3;
+    }
+
+    /* 고정 장치 (전지 & 전구) */
+    .tile.tile-fixed {
+      cursor: default;
+      background: #231742;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+
+    /* 재질별 테두리 및 배지 색상 */
+    .tile.mat-copper {
+      background: linear-gradient(145deg, #271724 0%, #1c1229 100%);
+      border-color: rgba(249, 115, 22, 0.55);
+    }
+
+    .tile.mat-iron {
+      background: linear-gradient(145deg, #132238 0%, #17132b 100%);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .tile.mat-carbon {
+      background: linear-gradient(145deg, #1e2029 0%, #14151c 100%);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+
+    /* 전류가 흐르는 도체 타일 하이라이트 */
+    .tile.energized {
+      background: rgba(250, 204, 21, 0.24) !important;
+      border-color: #facc15 !important;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.65);
+    }
+
+    /* 합선 경로 하이라이트 */
+    .tile.short-circuit {
+      background: rgba(239, 68, 68, 0.35) !important;
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.85);
+      animation: shakeTile 0.35s ease-in-out 3;
+    }
+
+    @keyframes shakeTile {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      75% { transform: translateX(3px); }
+    }
+
+    /* 타일 모서리 원소 기호 & 양면 표시 */
+    .tile-symbol {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.1;
+      pointer-events: none;
+    }
+
+    .mat-copper .tile-symbol {
+      background: rgba(249, 115, 22, 0.25);
+      color: #fdba74;
+    }
+
+    .mat-iron .tile-symbol {
+      background: rgba(56, 189, 248, 0.25);
+      color: #7dd3fc;
+    }
+
+    .mat-carbon .tile-symbol {
+      background: rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+    }
+
+    .tile-flip-badge {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: #facc15;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0 3px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .tile svg {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* 우측 컨트롤 및 과학 인스펙터 패널 */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .panel-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--accent-sub);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mission-desc {
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* 튜토리얼 체크리스트 */
+    .tutorial-list {
+      list-style: none;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .tutorial-list li {
+      background: rgba(0, 0, 0, 0.28);
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      border-left: 3px solid #6366f1;
+    }
+
+    .tutorial-list li.done {
+      border-left-color: #22c55e;
+      color: #bbf7d0;
+      text-decoration: line-through;
+      opacity: 0.85;
+    }
+
+    /* 선택된 타일 인스펙터 */
+    .inspector-content {
+      font-size: 0.83rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .inspector-preview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    .mini-tile-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      background: #18122b;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 조작 버튼 그룹 */
+    .tool-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .tool-btn {
+      padding: 10px 8px;
+      font-size: 0.84rem;
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      background: rgba(168, 85, 247, 0.38);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* 범례 (도체 vs 부도체) */
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    /* ==========================================================================
+       4. 모달 알림창 (alert 대체용 과학 피드백 팝업)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 3, 12, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: #170f2e;
+      border: 2px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+      animation: popIn 0.22s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-box.danger {
+      border-color: #ef4444;
+      box-shadow: 0 0 35px rgba(239, 68, 68, 0.55);
+    }
+
+    .modal-box.success {
+      border-color: #facc15;
+      box-shadow: 0 0 35px rgba(250, 204, 21, 0.55);
+    }
+
+    .modal-icon {
+      font-size: 3rem;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .modal-body {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 18px;
+      text-align: left;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 12px 14px;
+      border-radius: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- ======================================================================
+         화면 1: 시작 화면
+         ====================================================================== -->
+    <section id="startScreen" class="start-screen">
+      <span class="badge-tag">중학교 3학년 과학 · 전기와 자기</span>
+      <h1 class="game-title">💡 전구 살리기 대작전</h1>
+      <p class="game-subtitle">
+        전지의 <strong>(+)극</strong>에서 출발한 전류가 도체 전선을 따라 <strong>전구</strong>를 거쳐 <strong>(-)극</strong>으로 안전하게 돌아오도록 회로를 완성하세요!
+        전구를 거치지 않고 (+)극과 (-)극이 바로 연결되면 <strong>합선(단락)</strong>이 발생합니다.
+      </p>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <h3>⚡ 전기 회로 &amp; 합선</h3>
+          <p>전류는 닫힌 회로(폐회로)에서만 흐릅니다. 저항이 큰 전구를 거치지 않고 도선끼리 직결되면 과전류가 흐르는 <strong>합선</strong>이 일어납니다.</p>
+        </div>
+        <div class="concept-card">
+          <h3>🔌 도체 vs 부도체</h3>
+          <p><strong>구리(Cu)·철(Fe)</strong>은 자유 전자가 있어 전류가 흐르는 <strong>도체</strong>이고, <strong>탄소(C)</strong> 전선 타일은 전류를 차단하는 <strong>부도체(절연체)</strong>입니다.</p>
+        </div>
+        <div class="concept-card">
+          <h3>🛠️ 3가지 핵심 기술</h3>
+          <p>Stage 1부터 <strong>이동(빈 칸 클릭/방향키)</strong>, <strong>회전(R키/재클릭)</strong>, <strong>뒤집기(F키·양면 타일 ⇄)</strong> 기술을 모두 활용할 수 있습니다.</p>
+        </div>
+      </div>
+
+      <div class="start-actions">
+        <button id="btnStartTutorial" class="btn btn-tutorial">
+          🎓 연습 스테이지 (Stage 0 · 5×5 튜토리얼)
+        </button>
+        <button id="btnStartMain" class="btn btn-primary">
+          ⚡ 본 작전 시작 (Stage 1 · 6×6)
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         화면 2: 게임 플레이 화면
+         ====================================================================== -->
+    <section id="gameScreen" class="game-screen">
+      <!-- 상단 HUD -->
+      <div class="hud-bar">
+        <div class="hud-group">
+          <div class="hud-pill" id="hudStage">Stage 1 / 10 (6×6)</div>
+          <div class="hud-pill hud-timer" id="hudTimer">⏱️ 00:00</div>
+          <div class="hud-pill" id="hudScore">⭐ 0점</div>
+        </div>
+        <div class="hud-group">
+          <div class="skill-badges">
+            <span class="skill-badge">✥ 이동</span>
+            <span class="skill-badge">↻ 회전(R)</span>
+            <span class="skill-badge">⇄ 뒤집기(F)</span>
+          </div>
+          <button id="btnSoundToggle" class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.82rem;">🔊 소리 ON</button>
+          <button id="btnHome" class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.82rem;">🏠 처음으로</button>
+        </div>
+      </div>
+
+      <!-- 메인 플레이 영역 -->
+      <div class="play-layout">
+        <!-- 좌측: 퍼즐 격자 보드 -->
+        <div class="board-wrapper">
+          <div id="boardGrid" class="board-grid" role="grid" aria-label="전기 회로 퍼즐 판"></div>
+        </div>
+
+        <!-- 우측: 브리핑, 인스펙터, 조작 도구, 완료 버튼 -->
+        <aside class="side-panel">
+          <!-- 스테이지 미션 안내 -->
+          <div class="panel-box">
+            <div class="panel-title">
+              <span id="missionTitle">📋 작전 브리핑</span>
+            </div>
+            <p id="missionDesc" class="mission-desc">
+              (+)극 → 도체 전선 → 💡전구 → 도체 전선 → (-)극 순서로 연결하세요.
+            </p>
+            <ul id="tutorialChecklist" class="tutorial-list" style="display: none;">
+              <li id="tutStepMove">1. 타일 선택 후 인접 빈 칸 클릭하여 <strong>이동</strong>하기</li>
+              <li id="tutStepRotate">2. 전선 타일 선택 후 <strong>회전(R)</strong>하기</li>
+              <li id="tutStepFlip">3. 양면 타일(⇄)을 <strong>뒤집어(F)</strong> 부도체 탄소를 도체 구리로 바꾸기</li>
+            </ul>
+          </div>
+
+          <!-- 선택 타일 인스펙터 & 조작 버튼 -->
+          <div class="panel-box">
+            <div class="panel-title">
+              <span>🔍 선택 타일 인스펙터</span>
+            </div>
+            <div id="inspectorContent" class="inspector-content">
+              격자에서 전선 타일을 클릭하면 재질과 뒷면 정보를 확인할 수 있습니다.
+            </div>
+            <div class="tool-buttons">
+              <button id="btnRotate" class="tool-btn" disabled>↻ 90° 회전 (R)</button>
+              <button id="btnFlip" class="tool-btn" disabled>⇄ 뒤집기 (F)</button>
+            </div>
+          </div>
+
+          <!-- 재질 과학 범례 -->
+          <div class="panel-box">
+            <div class="panel-title"><span>🧪 재질 구분 (과학 노트)</span></div>
+            <div class="legend-list">
+              <div class="legend-item">
+                <span><i class="dot" style="background:#f97316;"></i><strong>구리 (Cu)</strong></span>
+                <span style="color:#fdba74;">도체 (전류 통과)</span>
+              </div>
+              <div class="legend-item">
+                <span><i class="dot" style="background:#38bdf8;"></i><strong>철 (Fe)</strong></span>
+                <span style="color:#7dd3fc;">도체 (전류 통과)</span>
+              </div>
+              <div class="legend-item">
+                <span><i class="dot" style="background:#94a3b8;"></i><strong>탄소 (C)</strong></span>
+                <span style="color:#cbd5e1;">부도체 (전류 차단)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 회로 검사 완료 버튼 -->
+          <button id="btnCheckCircuit" class="btn btn-success" style="width: 100%;">
+            ⚡ 회로 연결 완료! (전원 ON)
+          </button>
+          <button id="btnResetStage" class="btn btn-secondary" style="width: 100%; padding: 9px; font-size: 0.85rem;">
+            🔄 현재 스테이지 다시 배치
+          </button>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       피드백 모달 (합선 경고 / 단선 안내 / 점등 성공)
+       ======================================================================== -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div id="modalBox" class="modal-box">
+      <div id="modalIcon" class="modal-icon">💡</div>
+      <h2 id="modalTitle" class="modal-title">회로 점검 결과</h2>
+      <div id="modalBody" class="modal-body">설명 내용</div>
+      <div id="modalActions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. Web Audio API 효과음 엔진 (외부 오디오 파일 없이 순수 합성)
+       ========================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, gainVal = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      click() { this.playTone(520, 'sine', 0.08, 0.1); }
+      move() { this.playTone(340, 'triangle', 0.12, 0.14); }
+      rotate() { this.playTone(620, 'sine', 0.1, 0.12); }
+      flip() {
+        this.playTone(460, 'triangle', 0.09, 0.13, 0);
+        this.playTone(740, 'triangle', 0.12, 0.13, 0.06);
+      }
+      fail() {
+        this.playTone(260, 'sawtooth', 0.18, 0.12, 0);
+        this.playTone(190, 'sawtooth', 0.25, 0.12, 0.14);
+      }
+      shortCircuit() {
+        for (let i = 0; i < 4; i++) {
+          this.playTone(880, 'square', 0.09, 0.14, i * 0.12);
+          this.playTone(440, 'sawtooth', 0.09, 0.14, i * 0.12 + 0.06);
+        }
+      }
+      success() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'triangle', 0.28, 0.16, idx * 0.1);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /* ==========================================================================
+       2. 과학 시뮬레이션 상수 및 전선 방향 비트마스크 정의
+       ========================================================================== */
+    const DIR_N = 1; // 북 (위)
+    const DIR_E = 2; // 동 (오른쪽)
+    const DIR_S = 4; // 남 (아래)
+    const DIR_W = 8; // 서 (왼쪽)
+
+    const OPPOSITE_DIR = {
+      [DIR_N]: DIR_S,
+      [DIR_E]: DIR_W,
+      [DIR_S]: DIR_N,
+      [DIR_W]: DIR_E
+    };
+
+    const DIR_DELTAS = [
+      { dir: DIR_N, dr: -1, dc: 0 },
+      { dir: DIR_E, dr: 0, dc: 1 },
+      { dir: DIR_S, dr: 1, dc: 0 },
+      { dir: DIR_W, dr: 0, dc: -1 }
+    ];
+
+    // 기본 전선 모양별 연결 방향 (0도 기준)
+    const SHAPES = {
+      straight: DIR_N | DIR_S,          // 직선 (│)
+      corner: DIR_N | DIR_E,            // 꺾임 (└)
+      tee: DIR_N | DIR_E | DIR_S,       // T자 (├)
+      cross: DIR_N | DIR_E | DIR_S | DIR_W // 십자 (┼)
+    };
+
+    const MATERIALS = {
+      copper: { name: '구리', symbol: 'Cu', conductive: true },
+      iron:   { name: '철',   symbol: 'Fe', conductive: true },
+      carbon: { name: '탄소', symbol: 'C',  conductive: false }
+    };
+
+    // 방향 마스크를 시계 방향으로 90도씩 rot번 회전
+    function getRotatedMask(baseMask, rot) {
+      let mask = baseMask;
+      const steps = ((rot % 4) + 4) % 4;
+      for (let i = 0; i < steps; i++) {
+        let next = 0;
+        if (mask & DIR_N) next |= DIR_E;
+        if (mask & DIR_E) next |= DIR_S;
+        if (mask & DIR_S) next |= DIR_W;
+        if (mask & DIR_W) next |= DIR_N;
+        mask = next;
+      }
+      return mask;
+    }
+
+    /* ==========================================================================
+       3. 게임 전역 상태 관리
+       ========================================================================== */
+    const state = {
+      stage: 1,
+      gridSize: 6,
+      grid: [],
+      batteryPos: { r: 2, c: 0 },
+      bulbPos: { r: 2, c: 5 },
+      selectedPos: null,
+      score: 0,
+      secondsElapsed: 0,
+      timerId: null,
+      isLit: false,
+      tutorialDone: { move: false, rotate: false, flip: false }
+    };
+
+    // 스테이지별 격자 크기 계산 (Stage 0: 5x5, Stage 1~2: 6x6, 3~4: 7x7 ... 9~10: 10x10)
+    function getGridSizeForStage(stageNum) {
+      if (stageNum === 0) return 5;
+      return 6 + Math.floor((stageNum - 1) / 2);
+    }
+
+    /* ==========================================================================
+       4. 퍼즐 레벨 생성기 (Stage 0 튜토리얼 & Stage 1~10 가해 퍼즐)
+       ========================================================================== */
+    function makeWireTile(frontShape, frontMat, frontRot = 0, backFace = null) {
+      return {
+        type: 'wire',
+        isFlipped: false,
+        front: { shape: frontShape, material: frontMat, rot: frontRot },
+        back: backFace // null이면 단면 타일, 객체면 양면 타일
+      };
+    }
+
+    function getActiveFace(tile) {
+      if (!tile || tile.type !== 'wire') return null;
+      return (tile.isFlipped && tile.back) ? tile.back : tile.front;
+    }
+
+    // Stage 0: 모든 기능(이동, 회전, 뒤집기, 부도체 탄소->도체 구리)을 익히는 5x5 튜토리얼
+    function buildTutorialStage() {
+      const N = 5;
+      state.gridSize = N;
+      state.batteryPos = { r: 2, c: 0 };
+      state.bulbPos = { r: 2, c: 4 };
+      state.tutorialDone = { move: false, rotate: false, flip: false };
+
+      const g = Array.from({ length: N }, () => Array(N).fill(null));
+      g[2][0] = { type: 'battery' };
+      g[2][4] = { type: 'bulb' };
+
+      // 상단 경로: (2,0)[+] -> (1,0) -> (1,1) -> (1,2) -> (1,3) -> (1,4) -> (2,4)[전구]
+      // 실습 1(이동): (0,0)에 있는 구리 꺾임 타일을 오른쪽 빈 칸 (0,1)이나 아래로 이동 가능하게 배치
+      g[1][0] = makeWireTile('corner', 'copper', 1); // └ (N|E) -> +90도 = ┌ (E|S)
+      g[0][0] = makeWireTile('corner', 'copper', 2); // ┐ (S|W) -> (1,1) 빈 칸으로 이동시키면 연결!
+      // (1,1)은 빈 칸으로 비워둠 -> (0,0) 타일을 (1,1)로 이동시키는 미션!
+      g[1][2] = makeWireTile('straight', 'copper', 0); // │ (세로) -> 회전(R)시켜 ─ (가로)로 연결!
+      // (1,3)은 양면 타일: 앞면 부도체 탄소(─), 뒷면 도체 구리(─) -> 뒤집기(F) 미션!
+      g[1][3] = makeWireTile(
+        'straight', 'carbon', 1,
+        { shape: 'straight', material: 'copper', rot: 1 }
+      );
+      g[1][4] = makeWireTile('corner', 'copper', 2); // ┐ (S|W)
+
+      // 하단 귀환 경로 (전구 -> (-)극): 이미 안전하게 철(Fe) 도체로 연결해 둠
+      g[3][4] = makeWireTile('corner', 'iron', 3);   // ┘ (W|N)
+      g[3][3] = makeWireTile('straight', 'iron', 1); // ─
+      g[3][2] = makeWireTile('straight', 'iron', 1); // ─
+      g[3][1] = makeWireTile('straight', 'iron', 1); // ─
+      g[3][0] = makeWireTile('corner', 'iron', 0);   // └ (N|E)
+
+      // 장식용 부도체 탄소 타일 (합선 함정 예시)
+      g[2][2] = makeWireTile('straight', 'carbon', 1);
+
+      state.grid = g;
+      state.selectedPos = { r: 0, c: 0 };
+    }
+
+    // Stage 1~10: 항상 해답이 존재하는 회로 경로를 먼저 구축한 뒤 섞기
+    function buildProceduralStage(stageNum) {
+      const N = getGridSizeForStage(stageNum);
+      state.gridSize = N;
+
+      const midR = Math.floor(N / 2);
+      state.batteryPos = { r: midR, c: 0 };
+      state.bulbPos = { r: midR, c: N - 1 };
+
+      const g = Array.from({ length: N }, () => Array(N).fill(null));
+      g[midR][0] = { type: 'battery' };
+      g[midR][N - 1] = { type: 'bulb' };
+
+      // 1) 상단 경로: (+)극 (midR, 0)의 북쪽(midR-1, 0) -> 우측 상단 우회 -> 전구(midR, N-1)의 북쪽(midR-1, N-1)
+      const topRow = Math.max(0, midR - (1 + (stageNum % 2)));
+      const upperCells = [];
+      for (let r = midR - 1; r >= topRow; r--) upperCells.push({ r, c: 0 });
+      for (let c = 1; c <= N - 1; c++) upperCells.push({ r: topRow, c });
+      for (let r = topRow + 1; r <= midR - 1; r++) upperCells.push({ r, c: N - 1 });
+
+      // 2) 하단 경로: 전구 (midR, N-1)의 남쪽(midR+1, N-1) -> 좌측 하단 우회 -> (-)극(midR, 0)의 남쪽(midR+1, 0)
+      const botRow = Math.min(N - 1, midR + (1 + Math.floor(stageNum / 4)));
+      const lowerCells = [];
+      for (let r = midR + 1; r <= botRow; r++) lowerCells.push({ r, c: N - 1 });
+      for (let c = N - 2; c >= 0; c--) lowerCells.push({ r: botRow, c });
+      for (let r = botRow - 1; r >= midR + 1; r--) lowerCells.push({ r, c: 0 });
+
+      // 경로 상의 각 좌표에 필요한 연결 방향 마스크 계산 후 타일 생성
+      function placePathTiles(cells, startAnchor, endAnchor, primaryMat) {
+        for (let i = 0; i < cells.length; i++) {
+          const cur = cells[i];
+          const prev = i === 0 ? startAnchor : cells[i - 1];
+          const next = i === cells.length - 1 ? endAnchor : cells[i + 1];
+
+          let reqMask = 0;
+          if (prev.r < cur.r) reqMask |= DIR_N;
+          if (prev.r > cur.r) reqMask |= DIR_S;
+          if (prev.c < cur.c) reqMask |= DIR_W;
+          if (prev.c > cur.c) reqMask |= DIR_E;
+
+          if (next.r < cur.r) reqMask |= DIR_N;
+          if (next.r > cur.r) reqMask |= DIR_S;
+          if (next.c < cur.c) reqMask |= DIR_W;
+          if (next.c > cur.c) reqMask |= DIR_E;
+
+          // 직선인지 꺾임인지 판별
+          const isStraight = (reqMask === (DIR_N | DIR_S)) || (reqMask === (DIR_E | DIR_W));
+          const shape = isStraight ? 'straight' : 'corner';
+
+          // 정답 회전각 찾기
+          let solvedRot = 0;
+          for (let r = 0; r < 4; r++) {
+            if (getRotatedMask(SHAPES[shape], r) === reqMask) {
+              solvedRot = r;
+              break;
+            }
+          }
+
+          // 난이도에 따라 일부 타일을 회전시켜 놓거나 양면(앞면 탄소 부도체 / 뒷면 도체)으로 구성
+          const scrambleRot = (solvedRot + Math.floor(Math.random() * 4)) % 4;
+          const makeDualFace = (i % 3 === 1) && (stageNum >= 1);
+
+          if (makeDualFace) {
+            const dummyShape = Math.random() < 0.5 ? 'straight' : 'corner';
+            g[cur.r][cur.c] = makeWireTile(
+              dummyShape,
+              'carbon',
+              Math.floor(Math.random() * 4),
+              { shape, material: primaryMat, rot: scrambleRot }
+            );
+          } else {
+            g[cur.r][cur.c] = makeWireTile(shape, primaryMat, scrambleRot, null);
+          }
+        }
+      }
+
+      placePathTiles(upperCells, state.batteryPos, state.bulbPos, 'copper');
+      placePathTiles(lowerCells, state.bulbPos, state.batteryPos, 'iron');
+
+      // 3) 나머지 칸 채우기 (이동용 빈 칸 2~3개 확보 + 도체/부도체 탄소 함정 타일 배치)
+      const emptyTargetCount = Math.min(4, 2 + Math.floor(stageNum / 4));
+      const freeCoords = [];
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (!g[r][c]) freeCoords.push({ r, c });
+        }
+      }
+
+      // 셔플
+      for (let i = freeCoords.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [freeCoords[i], freeCoords[j]] = [freeCoords[j], freeCoords[i]];
+      }
+
+      const shapeKeys = ['straight', 'corner', 'tee', 'cross'];
+      const matKeys = ['copper', 'iron', 'carbon', 'carbon']; // 부도체 탄소 비율 50%
+
+      for (let i = emptyTargetCount; i < freeCoords.length; i++) {
+        const { r, c } = freeCoords[i];
+        const s = shapeKeys[Math.floor(Math.random() * shapeKeys.length)];
+        const m = matKeys[Math.floor(Math.random() * matKeys.length)];
+        const rot = Math.floor(Math.random() * 4);
+        let back = null;
+        if (Math.random() < 0.35) {
+          back = {
+            shape: shapeKeys[Math.floor(Math.random() * shapeKeys.length)],
+            material: m === 'carbon' ? 'copper' : 'carbon',
+            rot: Math.floor(Math.random() * 4)
+          };
+        }
+        g[r][c] = makeWireTile(s, m, rot, back);
+      }
+
+      // 4) 슬라이드 이동 퍼즐 요소 추가: 빈 칸 인접 도체 타일 1~2개를 빈 칸으로 살짝 밀어두기
+      const slideMoves = Math.min(3, 1 + Math.floor(stageNum / 3));
+      for (let step = 0; step < slideMoves; step++) {
+        const empties = [];
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            if (!g[r][c]) empties.push({ r, c });
+          }
+        }
+        if (empties.length === 0) break;
+        const emp = empties[Math.floor(Math.random() * empties.length)];
+        const neighbors = DIR_DELTAS
+          .map(d => ({ r: emp.r + d.dr, c: emp.c + d.dc }))
+          .filter(p => p.r >= 0 && p.r < N && p.c >= 0 && p.c < N && g[p.r][p.c] && g[p.r][p.c].type === 'wire');
+
+        if (neighbors.length > 0) {
+          const pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+          g[emp.r][emp.c] = g[pick.r][pick.c];
+          g[pick.r][pick.c] = null;
+        }
+      }
+
+      state.grid = g;
+      state.selectedPos = null;
+    }
+
+    /* ==========================================================================
+       5. SVG 그래픽 렌더링 (전선, 전지 +/-, 전구 점등/소등)
+       ========================================================================== */
+    function renderTileSVG(tile, isLitBulb = false) {
+      if (!tile) return '';
+
+      if (tile.type === 'battery') {
+        return `
+          <svg viewBox="0 0 100 100">
+            <rect x="24" y="18" width="52" height="64" rx="10" fill="#1e1b4b" stroke="#facc15" stroke-width="4"/>
+            <rect x="38" y="8" width="24" height="10" rx="3" fill="#ef4444"/>
+            <text x="50" y="38" text-anchor="middle" fill="#f87171" font-size="22" font-weight="900">(+)</text>
+            <line x1="32" y1="50" x2="68" y2="50" stroke="#a855f7" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="50" y="72" text-anchor="middle" fill="#60a5fa" font-size="22" font-weight="900">(-)</text>
+          </svg>
+        `;
+      }
+
+      if (tile.type === 'bulb') {
+        const glowColor = isLitBulb ? '#fef08a' : '#475569';
+        const coreColor = isLitBulb ? '#facc15' : '#1e293b';
+        return `
+          <svg viewBox="0 0 100 100">
+            ${isLitBulb ? '<circle cx="50" cy="44" r="36" fill="rgba(250,204,21,0.35)"/>' : ''}
+            <path d="M32 44 A18 18 0 1 1 68 44 C68 54 60 58 60 66 L40 66 C40 58 32 54 32 44 Z"
+                  fill="${coreColor}" stroke="${glowColor}" stroke-width="4"/>
+            <rect x="40" y="68" width="20" height="14" rx="4" fill="#94a3b8"/>
+            <path d="M44 46 L48 38 L52 46 L56 38" fill="none" stroke="${isLitBulb ? '#fff' : '#94a3b8'}" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        `;
+      }
+
+      // 전선 타일 렌더링
+      const face = getActiveFace(tile);
+      const mask = getRotatedMask(SHAPES[face.shape], face.rot);
+      const matColor =
+        face.material === 'copper' ? '#f97316' :
+        face.material === 'iron'   ? '#38bdf8' : '#94a3b8';
+      const dashAttr = face.material === 'carbon' ? 'stroke-dasharray="7 5"' : '';
+
+      let lines = '';
+      if (mask & DIR_N) lines += `<line x1="50" y1="50" x2="50" y2="0" stroke="${matColor}" stroke-width="14" stroke-linecap="round" ${dashAttr}/>`;
+      if (mask & DIR_E) lines += `<line x1="50" y1="50" x2="100" y2="50" stroke="${matColor}" stroke-width="14" stroke-linecap="round" ${dashAttr}/>`;
+      if (mask & DIR_S) lines += `<line x1="50" y1="50" x2="50" y2="100" stroke="${matColor}" stroke-width="14" stroke-linecap="round" ${dashAttr}/>`;
+      if (mask & DIR_W) lines += `<line x1="50" y1="50" x2="0" y2="50" stroke="${matColor}" stroke-width="14" stroke-linecap="round" ${dashAttr}/>`;
+
+      return `
+        <svg viewBox="0 0 100 100">
+          ${lines}
+          <circle cx="50" cy="50" r="8" fill="${matColor}"/>
+        </svg>
+      `;
+    }
+
+    /* ==========================================================================
+       6. 화면 렌더링 및 타일 상호작용 (이동 / 회전 / 뒤집기)
+       ========================================================================== */
+    function isAdjacent(p1, p2) {
+      return Math.abs(p1.r - p2.r) + Math.abs(p1.c - p2.c) === 1;
+    }
+
+    function renderBoard(highlightSet = new Set(), highlightClass = '') {
+      const boardEl = document.getElementById('boardGrid');
+      const N = state.gridSize;
+      boardEl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+      boardEl.style.gridTemplateRows = `repeat(${N}, 1fr)`;
+      boardEl.innerHTML = '';
+
+      const sel = state.selectedPos;
+      const selTile = sel ? state.grid[sel.r][sel.c] : null;
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const tile = state.grid[r][c];
+          const cell = document.createElement('div');
+          cell.className = 'tile';
+          const key = `${r},${c}`;
+
+          if (highlightSet.has(key) && highlightClass) {
+            cell.classList.add(highlightClass);
+          }
+
+          if (!tile) {
+            cell.classList.add('tile-empty');
+            if (sel && selTile && selTile.type === 'wire' && isAdjacent(sel, { r, c })) {
+              cell.classList.add('can-move-here');
+              cell.title = '클릭하여 선택한 타일을 이곳으로 이동';
+            }
+          } else if (tile.type === 'battery' || tile.type === 'bulb') {
+            cell.classList.add('tile-fixed');
+            cell.innerHTML = renderTileSVG(tile, tile.type === 'bulb' && state.isLit);
+          } else {
+            const face = getActiveFace(tile);
+            cell.classList.add(`mat-${face.material}`);
+            if (sel && sel.r === r && sel.c === c) {
+              cell.classList.add('selected');
+            }
+            const matInfo = MATERIALS[face.material];
+            cell.innerHTML = `
+              <span class="tile-symbol">${matInfo.symbol}</span>
+              ${tile.back ? '<span class="tile-flip-badge">⇄</span>' : ''}
+              ${renderTileSVG(tile)}
+            `;
+          }
+
+          cell.addEventListener('click', () => handleCellClick(r, c));
+          boardEl.appendChild(cell);
+        }
+      }
+
+      updateInspector();
+    }
+
+    function handleCellClick(r, c) {
+      if (state.isLit) return;
+      const clickedTile = state.grid[r][c];
+      const sel = state.selectedPos;
+
+      // 1) 빈 칸을 클릭한 경우: 선택된 전선 타일이 인접해 있으면 슬라이드 이동
+      if (!clickedTile) {
+        if (sel && state.grid[sel.r][sel.c] && state.grid[sel.r][sel.c].type === 'wire' && isAdjacent(sel, { r, c })) {
+          moveSelectedTileTo(r, c);
+        } else {
+          sfx.click();
+          state.selectedPos = null;
+          renderBoard();
+        }
+        return;
+      }
+
+      // 2) 고정 장치(전지/전구) 클릭
+      if (clickedTile.type !== 'wire') {
+        sfx.click();
+        state.selectedPos = null;
+        renderBoard();
+        return;
+      }
+
+      // 3) 이미 선택된 전선 타일을 다시 클릭하면 90도 회전 편의 제공
+      if (sel && sel.r === r && sel.c === c) {
+        rotateSelectedTile();
+        return;
+      }
+
+      // 4) 새로운 전선 타일 선택
+      sfx.click();
+      state.selectedPos = { r, c };
+      renderBoard();
+    }
+
+    function moveSelectedTileTo(destR, destC) {
+      const sel = state.selectedPos;
+      if (!sel) return;
+      const tile = state.grid[sel.r][sel.c];
+      if (!tile || tile.type !== 'wire') return;
+      if (state.grid[destR][destC] !== null || !isAdjacent(sel, { r: destR, c: destC })) return;
+
+      state.grid[destR][destC] = tile;
+      state.grid[sel.r][sel.c] = null;
+      state.selectedPos = { r: destR, c: destC };
+      sfx.move();
+
+      if (state.stage === 0 && !state.tutorialDone.move) {
+        state.tutorialDone.move = true;
+        updateTutorialUI();
+      }
+      renderBoard();
+    }
+
+    function rotateSelectedTile() {
+      const sel = state.selectedPos;
+      if (!sel || state.isLit) return;
+      const tile = state.grid[sel.r][sel.c];
+      if (!tile || tile.type !== 'wire') return;
+
+      const face = getActiveFace(tile);
+      face.rot = (face.rot + 1) % 4;
+      sfx.rotate();
+
+      if (state.stage === 0 && !state.tutorialDone.rotate) {
+        state.tutorialDone.rotate = true;
+        updateTutorialUI();
+      }
+      renderBoard();
+    }
+
+    function flipSelectedTile() {
+      const sel = state.selectedPos;
+      if (!sel || state.isLit) return;
+      const tile = state.grid[sel.r][sel.c];
+      if (!tile || tile.type !== 'wire' || !tile.back) return;
+
+      tile.isFlipped = !tile.isFlipped;
+      sfx.flip();
+
+      if (state.stage === 0 && !state.tutorialDone.flip) {
+        state.tutorialDone.flip = true;
+        updateTutorialUI();
+      }
+      renderBoard();
+    }
+
+    function updateInspector() {
+      const box = document.getElementById('inspectorContent');
+      const btnRot = document.getElementById('btnRotate');
+      const btnFlip = document.getElementById('btnFlip');
+
+      const sel = state.selectedPos;
+      const tile = sel ? state.grid[sel.r][sel.c] : null;
+
+      if (!tile || tile.type !== 'wire') {
+        btnRot.disabled = true;
+        btnFlip.disabled = true;
+        box.innerHTML = '격자에서 <strong>전선 타일</strong>을 클릭하면 재질(도체/부도체)과 뒷면 미리보기를 볼 수 있습니다.';
+        return;
+      }
+
+      btnRot.disabled = false;
+      btnFlip.disabled = !tile.back;
+
+      const curFace = getActiveFace(tile);
+      const curMat = MATERIALS[curFace.material];
+      const condText = curMat.conductive
+        ? `<span style="color:#4ade80; font-weight:800;">도체 (전류 통과 O)</span>`
+        : `<span style="color:#f87171; font-weight:800;">부도체 (전류 차단 X)</span>`;
+
+      let backHTML = '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">단면 타일 (뒷면 없음)</div>';
+      if (tile.back) {
+        const oppFace = tile.isFlipped ? tile.front : tile.back;
+        const oppMat = MATERIALS[oppFace.material];
+        const previewTile = { type: 'wire', isFlipped: false, front: oppFace, back: null };
+        backHTML = `
+          <div class="inspector-preview-row">
+            <div>
+              <div style="font-size:0.76rem; color:var(--accent-sub); font-weight:700;">⇄ 반대쪽 면 (F키로 전환)</div>
+              <div style="font-size:0.8rem;">${oppMat.name}(${oppMat.symbol}) · ${oppMat.conductive ? '도체' : '부도체'}</div>
+            </div>
+            <div class="mini-tile-box">${renderTileSVG(previewTile)}</div>
+          </div>
+        `;
+      }
+
+      box.innerHTML = `
+        <div>현재 면: <strong>${curMat.name} (${curMat.symbol})</strong> · ${condText}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">주변 점선 빈 칸을 클릭하거나 방향키로 이동 가능</div>
+        ${backHTML}
+      `;
+    }
+
+    /* ==========================================================================
+       7. 과학적 전기 회로 그래프 탐색 (합선 판정 + 폐회로 점등 판정)
+       ========================================================================== */
+    function checkCircuit() {
+      if (state.isLit) return;
+      const N = state.gridSize;
+      const { r: batR, c: batC } = state.batteryPos;
+      const { r: bulbR, c: bulbC } = state.bulbPos;
+
+      // 특정 칸의 도체 연결 마스크 반환 (부도체 탄소는 0을 반환하여 전류 차단!)
+      function getConductiveMask(r, c) {
+        if (r < 0 || r >= N || c < 0 || c >= N) return 0;
+        const t = state.grid[r][c];
+        if (!t) return 0;
+        if (t.type === 'battery') return DIR_N | DIR_S; // 위쪽 (+), 아래쪽 (-)
+        if (t.type === 'bulb') return DIR_N | DIR_S;    // 위/아래 단자 연결
+        if (t.type === 'wire') {
+          const face = getActiveFace(t);
+          if (!MATERIALS[face.material].conductive) return 0; // 부도체 탄소 차단
+          return getRotatedMask(SHAPES[face.shape], face.rot);
+        }
+        return 0;
+      }
+
+      // BFS 탐색 함수: startCell에서 출발해 허용된 노드들로 targetKey에 도달 가능한지 탐색
+      function findConductivePath(startR, startC, allowedMaskFromStart, goalKey, forbidBulb) {
+        const queue = [{ r: startR, c: startC, path: [`${startR},${startC}`] }];
+        const visited = new Set([`${startR},${startC}`]);
+
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          const curKey = `${cur.r},${cur.c}`;
+          if (curKey === goalKey && cur.path.length > 1) {
+            return cur.path;
+          }
+
+          const curMask = (cur.r === startR && cur.c === startC)
+            ? allowedMaskFromStart
+            : getConductiveMask(cur.r, cur.c);
+
+          for (const d of DIR_DELTAS) {
+            if (!(curMask & d.dir)) continue;
+            const nr = cur.r + d.dr;
+            const nc = cur.c + d.dc;
+            if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+
+            const nextKey = `${nr},${nc}`;
+            if (forbidBulb && nr === bulbR && nc === bulbC) continue;
+
+            // 목표 지점 도달 판정 (전지의 (-)극은 남쪽 단자로만 진입 허용)
+            if (nextKey === goalKey) {
+              if (nr === batR && nc === batC && d.dir !== DIR_N) continue;
+              return [...cur.path, nextKey];
+            }
+
+            if (visited.has(nextKey)) continue;
+            const nextMask = getConductiveMask(nr, nc);
+            if (nextMask & OPPOSITE_DIR[d.dir]) {
+              visited.add(nextKey);
+              queue.push({ r: nr, c: nc, path: [...cur.path, nextKey] });
+            }
+          }
+        }
+        return null;
+      }
+
+      // 1단계: 합선(Short Circuit) 검사 — 전구를 거치지 않고 (+)극에서 (-)극으로 직결되는 경로가 있는가?
+      const shortPath = findConductivePath(batR, batC, DIR_N, `${batR},${batC}`, true);
+      if (shortPath) {
+        sfx.shortCircuit();
+        renderBoard(new Set(shortPath), 'short-circuit');
+        showModal({
+          type: 'danger',
+          icon: '💥',
+          title: '⚡ 합선 경고! (Short Circuit)',
+          body: `전지의 <strong>(+)극</strong>과 <strong>(-)극</strong>이 저항이 큰 <strong>전구를 거치지 않고</strong> 도체 전선만으로 직접 연결되었습니다!<br><br>
+                 <strong>[과학 원리]</strong> 저항이 거의 없는 도선만 연결되면 회로에 지나치게 센 전류(과전류)가 흘러 전선이 과열되고 화재의 위험이 발생합니다. 전구를 반드시 경로에 포함시키세요!`,
+          buttons: [{ label: '회로 수정하기', className: 'btn-primary', onClick: closeModal }]
+        });
+        return;
+      }
+
+      // 2단계: 정상 폐회로 검사 — (+)극 -> 전구(북쪽 단자) & 전구(남쪽 단자) -> (-)극
+      const plusToBulb = findConductivePath(batR, batC, DIR_N, `${bulbR},${bulbC}`, false);
+      const bulbToMinus = findConductivePath(bulbR, bulbC, DIR_S, `${batR},${batC}`, false);
+
+      if (plusToBulb && bulbToMinus) {
+        state.isLit = true;
+        document.body.classList.add('lit-theme');
+        sfx.success();
+
+        const fullLitSet = new Set([...plusToBulb, ...bulbToMinus]);
+        renderBoard(fullLitSet, 'energized');
+
+        const stageBonus = Math.max(100, 500 - state.secondsElapsed * 3) + state.stage * 100;
+        state.score += stageBonus;
+        updateHUD();
+
+        const isTutorial = state.stage === 0;
+        const isFinal = state.stage >= 10;
+
+        showModal({
+          type: 'success',
+          icon: '💡',
+          title: isTutorial ? '🎓 튜토리얼 통과! 전구 점등 성공!' : `🎉 Stage ${state.stage} 전구 살리기 성공!`,
+          body: `<strong>(+)극 → 도체 전선 → 💡전구 → 도체 전선 → (-)극</strong>으로 끊김 없는 닫힌 회로(폐회로)가 완성되어 전구에 불이 들어왔습니다!<br><br>
+                 • 획득 점수: <strong>+${stageBonus}점</strong> (누적 ${state.score}점)<br>
+                 • 경과 시간: <strong>${formatTime(state.secondsElapsed)}</strong>`,
+          buttons: isFinal
+            ? [{ label: '🏆 전체 작전 완료! 처음으로', className: 'btn-success', onClick: () => { closeModal(); goHome(); } }]
+            : [{ label: isTutorial ? '⚡ Stage 1 본 작전 시작' : `다음 단계 (Stage ${state.stage + 1}) ➔`, className: 'btn-success', onClick: () => { closeModal(); loadStage(state.stage + 1); } }]
+        });
+      } else {
+        // 3단계: 열린 회로(단선) 안내
+        sfx.fail();
+        const partialSet = new Set([...(plusToBulb || []), `${batR},${batC}`]);
+        renderBoard(partialSet, 'energized');
+
+        let hint = '전선 사이의 연결이 끊어져 있거나 방향이 어긋났습니다.';
+        if (plusToBulb && !bulbToMinus) {
+          hint = '(+)극에서 전구까지는 연결되었지만, 전구 아래쪽에서 (-)극으로 돌아오는 길이 끊겨 있습니다.';
+        } else if (!plusToBulb && bulbToMinus) {
+          hint = '전구에서 (-)극까지는 연결되었지만, (+)극에서 전구 위쪽으로 가는 길이 끊겨 있습니다.';
+        }
+
+        showModal({
+          type: 'normal',
+          icon: '🔌',
+          title: '전구에 불이 들어오지 않아요 (열린 회로)',
+          body: `${hint}<br><br>
+                 <strong>[체크 포인트]</strong><br>
+                 1. 전선이 끊긴 곳 없이 이어져 있나요?<br>
+                 2. 중간에 <strong>부도체 탄소(C)</strong> 전선이 끼어 전류를 막고 있지는 않나요? (양면 타일 ⇄ 은 F키로 뒤집어 보세요!)`,
+          buttons: [{ label: '다시 연결하기', className: 'btn-primary', onClick: closeModal }]
+        });
+      }
+    }
+
+    /* ==========================================================================
+       8. 스테이지 전환, 타이머, 모달 및 UI 업데이트
+       ========================================================================== */
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateHUD() {
+      const size = state.gridSize;
+      const stageLabel = state.stage === 0
+        ? `Stage 0 · 연습 (${size}×${size})`
+        : `Stage ${state.stage} / 10 (${size}×${size})`;
+      document.getElementById('hudStage').textContent = stageLabel;
+      document.getElementById('hudTimer').textContent = `⏱️ ${formatTime(state.secondsElapsed)}`;
+      document.getElementById('hudScore').textContent = `⭐ ${state.score}점`;
+    }
+
+    function updateTutorialUI() {
+      const list = document.getElementById('tutorialChecklist');
+      if (state.stage !== 0) {
+        list.style.display = 'none';
+        return;
+      }
+      list.style.display = 'flex';
+      document.getElementById('tutStepMove').className = state.tutorialDone.move ? 'done' : '';
+      document.getElementById('tutStepRotate').className = state.tutorialDone.rotate ? 'done' : '';
+      document.getElementById('tutStepFlip').className = state.tutorialDone.flip ? 'done' : '';
+    }
+
+    function loadStage(stageNum) {
+      state.stage = stageNum;
+      state.isLit = false;
+      document.body.classList.remove('lit-theme');
+
+      if (stageNum === 0) {
+        buildTutorialStage();
+        document.getElementById('missionTitle').textContent = '🎓 연습 스테이지 미션';
+        document.getElementById('missionDesc').textContent =
+          '아래 3가지 동작(이동·회전·뒤집기)을 모두 사용해 위쪽 구리 회로를 완성한 뒤 완료 버튼을 눌러보세요!';
+      } else {
+        buildProceduralStage(stageNum);
+        document.getElementById('missionTitle').textContent = `📋 Stage ${stageNum} 작전 브리핑`;
+        document.getElementById('missionDesc').textContent =
+          `${state.gridSize}×${state.gridSize} 격자에서 부도체 탄소(C)를 피해 구리(Cu)·철(Fe) 도체로 (+)극 → 전구 → (-)극 회로를 완성하세요.`;
+      }
+
+      updateTutorialUI();
+      updateHUD();
+      renderBoard();
+    }
+
+    function startNewGame(startStage) {
+      sfx.init();
+      sfx.click();
+      state.score = 0;
+      state.secondsElapsed = 0;
+
+      document.getElementById('startScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'flex';
+
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = setInterval(() => {
+        if (!state.isLit) {
+          state.secondsElapsed++;
+          document.getElementById('hudTimer').textContent = `⏱️ ${formatTime(state.secondsElapsed)}`;
+        }
+      }, 1000);
+
+      loadStage(startStage);
+    }
+
+    function goHome() {
+      sfx.click();
+      if (state.timerId) clearInterval(state.timerId);
+      state.isLit = false;
+      document.body.classList.remove('lit-theme');
+      document.getElementById('gameScreen').style.display = 'none';
+      document.getElementById('startScreen').style.display = 'flex';
+    }
+
+    function showModal({ type = 'normal', icon, title, body, buttons }) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const box = document.getElementById('modalBox');
+      box.className = 'modal-box';
+      if (type === 'danger') box.classList.add('danger');
+      if (type === 'success') box.classList.add('success');
+
+      document.getElementById('modalIcon').textContent = icon;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = body;
+
+      const actionsEl = document.getElementById('modalActions');
+      actionsEl.innerHTML = '';
+      buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = `btn ${b.className || 'btn-primary'}`;
+        btn.textContent = b.label;
+        btn.addEventListener('click', b.onClick);
+        actionsEl.appendChild(btn);
+      });
+
+      backdrop.classList.add('show');
+    }
+
+    function closeModal() {
+      sfx.click();
+      document.getElementById('modalBackdrop').classList.remove('show');
+    }
+
+    /* ==========================================================================
+       9. 이벤트 리스너 등록 (버튼 클릭 및 키보드 단축키 R, F, 방향키)
+       ========================================================================== */
+    document.getElementById('btnStartTutorial').addEventListener('click', () => startNewGame(0));
+    document.getElementById('btnStartMain').addEventListener('click', () => startNewGame(1));
+    document.getElementById('btnHome').addEventListener('click', goHome);
+    document.getElementById('btnRotate').addEventListener('click', rotateSelectedTile);
+    document.getElementById('btnFlip').addEventListener('click', flipSelectedTile);
+    document.getElementById('btnCheckCircuit').addEventListener('click', checkCircuit);
+    document.getElementById('btnResetStage').addEventListener('click', () => {
+      sfx.click();
+      loadStage(state.stage);
+    });
+
+    document.getElementById('btnSoundToggle').addEventListener('click', (e) => {
+      sfx.enabled = !sfx.enabled;
+      e.target.textContent = sfx.enabled ? '🔊 소리 ON' : '🔇 소리 OFF';
+      if (sfx.enabled) sfx.click();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('gameScreen').style.display !== 'flex') return;
+      if (document.getElementById('modalBackdrop').classList.contains('show')) {
+        if (e.key === 'Escape' || e.key === 'Enter') closeModal();
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        e.preventDefault();
+        rotateSelectedTile();
+      } else if (key === 'f') {
+        e.preventDefault();
+        flipSelectedTile();
+      } else if (state.selectedPos) {
+        const { r, c } = state.selectedPos;
+        if (e.key === 'ArrowUp' && r > 0 && !state.grid[r - 1][c]) {
+          e.preventDefault();
+          moveSelectedTileTo(r - 1, c);
+        } else if (e.key === 'ArrowDown' && r < state.gridSize - 1 && !state.grid[r + 1][c]) {
+          e.preventDefault();
+          moveSelectedTileTo(r + 1, c);
+        } else if (e.key === 'ArrowLeft' && c > 0 && !state.grid[r][c - 1]) {
+          e.preventDefault();
+          moveSelectedTileTo(r, c - 1);
+        } else if (e.key === 'ArrowRight' && c < state.gridSize - 1 && !state.grid[r][c + 1]) {
+          e.preventDefault();
+          moveSelectedTileTo(r, c + 1);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

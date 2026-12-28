@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아메바 성장 일기</title>
+    <style>
+        /* 전체 기본 스타일 및 폰트 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #eef5f9;
+            color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 12px;
+        }
+
+        /* 메인 게임 컨테이너 */
+        #game-container {
+            width: 100%;
+            max-width: 820px;
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+            border: 3px solid #cbd5e1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 상단 상태 바 */
+        #status-bar {
+            background: linear-gradient(135deg, #0f766e, #0d9488);
+            color: white;
+            padding: 14px 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+            gap: 10px;
+            align-items: center;
+            border-bottom: 3px solid #0f766e;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 8px 12px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.78rem;
+            opacity: 0.92;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .stat-value {
+            font-size: 1.02rem;
+            font-weight: 800;
+        }
+
+        /* 게이지 바 */
+        .gauge-bg {
+            width: 100%;
+            height: 10px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .gauge-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.25s ease, background-color 0.3s ease;
+        }
+
+        #nutrition-fill { background-color: #fbbf24; width: 30%; }
+        #vitality-fill { background-color: #4ade80; width: 100%; }
+        #division-fill { background-color: #38bdf8; width: 0%; }
+
+        /* 중앙 캔버스 영역 */
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 450px;
+            background: radial-gradient(circle at center, #f0fdfa 0%, #ccfbf1 60%, #99f6e4 100%);
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 상단 안내 배지 */
+        #env-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #5eead4;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #0f766e;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        #timer-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #94a3b8;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #334155;
+            pointer-events: none;
+        }
+
+        /* 토스트 알림 메시지 */
+        #toast-message {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(15, 23, 42, 0.9);
+            color: #f8fafc;
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        #toast-message.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* 하단 컨트롤 바 */
+        #control-bar {
+            background-color: #f8fafc;
+            padding: 14px 20px;
+            border-top: 2px solid #e2e8f0;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .action-btn {
+            flex: 1;
+            min-width: 140px;
+            max-width: 210px;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.1s ease, box-shadow 0.2s ease, background-color 0.2s;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+        }
+
+        .action-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.15);
+        }
+
+        #btn-feed { background-color: #f59e0b; color: white; }
+        #btn-feed:hover { background-color: #d97706; }
+
+        #btn-env { background-color: #0284c7; color: white; }
+        #btn-env:hover { background-color: #0369a1; }
+
+        #btn-note { background-color: #10b981; color: white; }
+        #btn-note:hover { background-color: #059669; }
+
+        #btn-sound {
+            flex: 0 0 auto;
+            min-width: 54px;
+            background-color: #e2e8f0;
+            color: #334155;
+        }
+
+        /* 모달 및 오버레이 */
+        .overlay-panel {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 30;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .modal-card {
+            background: white;
+            width: 100%;
+            max-width: 520px;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+            border: 3px solid #0d9488;
+            max-height: 92%;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #0f766e;
+        }
+
+        .close-btn {
+            background: #f1f5f9;
+            border: none;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: #475569;
+        }
+        .close-btn:hover { background: #e2e8f0; }
+
+        #start-screen .modal-card {
+            text-align: center;
+            max-width: 540px;
+        }
+
+        .hero-amoeba {
+            font-size: 4.2rem;
+            margin-bottom: 8px;
+            display: inline-block;
+            animation: floatAmoeba 2.5s ease-in-out infinite;
+        }
+
+        @keyframes floatAmoeba {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-8px) scale(1.06); }
+        }
+
+        .science-intro {
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            border-radius: 14px;
+            padding: 14px;
+            text-align: left;
+            font-size: 0.92rem;
+            line-height: 1.55;
+            color: #1e293b;
+            margin: 14px 0;
+        }
+
+        .science-intro li {
+            margin-left: 18px;
+            margin-bottom: 6px;
+        }
+
+        #btn-start, #btn-restart {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #0d9488, #059669);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #065f46;
+            transition: transform 0.1s;
+        }
+
+        #btn-start:active, #btn-restart:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #065f46;
+        }
+
+        #gameover-screen .modal-card {
+            text-align: center;
+            max-width: 480px;
+            border-color: #ef4444;
+        }
+
+        #btn-restart {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 5px 0 #991b1b;
+        }
+        #btn-restart:active {
+            box-shadow: 0 2px 0 #991b1b;
+        }
+
+        /* 환경 조절 모달 */
+        .env-control-group {
+            margin-bottom: 18px;
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .env-control-group label {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #334155;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #0284c7;
+            height: 8px;
+            cursor: pointer;
+        }
+
+        .env-hint {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin-top: 6px;
+        }
+
+        .pollution-gauge-bg {
+            width: 100%;
+            height: 8px;
+            background-color: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .pollution-gauge-fill {
+            height: 100%;
+            background-color: #84cc16;
+            width: 0%;
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+
+        /* 관찰 노트 */
+        #log-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 14px;
+        }
+
+        .log-item {
+            font-size: 0.88rem;
+            padding: 8px 10px;
+            background: white;
+            border-left: 4px solid #0d9488;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            line-height: 1.4;
+        }
+
+        .log-time {
+            font-weight: 700;
+            color: #0f766e;
+            margin-right: 6px;
+        }
+
+        .concept-card {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 0.86rem;
+            line-height: 1.5;
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 상단 상태 바 -->
+    <header id="status-bar">
+        <div class="stat-box">
+            <div class="stat-label"><span>🔬 세포 단계</span></div>
+            <div class="stat-value" id="stage-display">1단계: 단세포 아메바</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label"><span>🦠 개체 수 / 점수</span></div>
+            <div class="stat-value"><span id="count-display">1</span>마리 (<span id="score-display">0</span>점)</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label"><span>🟡 영양분</span><span id="nutrition-text">30%</span></div>
+            <div class="gauge-bg"><div class="gauge-fill" id="nutrition-fill"></div></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label"><span>💚 활력</span><span id="vitality-text">100%</span></div>
+            <div class="gauge-bg"><div class="gauge-fill" id="vitality-fill"></div></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label"><span>🧬 분열 준비도</span><span id="division-text">0%</span></div>
+            <div class="gauge-bg"><div class="gauge-fill" id="division-fill"></div></div>
+        </div>
+    </header>
+
+    <!-- 중앙 캔버스 영역 -->
+    <main id="canvas-wrapper">
+        <canvas id="amoeba-canvas"></canvas>
+        <div id="env-badge">🌡️ 수온: 25°C (적정) | 💧 영양 상태: 양호</div>
+        <div id="timer-badge">⏱️ 관찰 시간: 00:00</div>
+        <div id="toast-message">알림 메시지</div>
+    </main>
+
+    <!-- 하단 컨트롤 바 -->
+    <footer id="control-bar">
+        <button class="action-btn" id="btn-feed" title="포도당과 미네랄 입자를 떨어뜨립니다">
+            <span>🍬</span> 먹이 주기
+        </button>
+        <button class="action-btn" id="btn-env" title="수온과 환경을 조절합니다">
+            <span>🌡️</span> 환경 조절
+        </button>
+        <button class="action-btn" id="btn-note" title="세포 성장 기록과 과학 개념을 확인합니다">
+            <span>📓</span> 관찰 노트
+        </button>
+        <button class="action-btn" id="btn-sound" title="효과음 켜기/끄기">
+            🔇
+        </button>
+    </footer>
+
+    <!-- 시작 화면 오버레이 -->
+    <div id="start-screen" class="overlay-panel">
+        <div class="modal-card">
+            <div class="hero-amoeba">🦠</div>
+            <h1 style="font-size: 1.75rem; color: #0f766e; margin-bottom: 6px;">아메바 성장 일기</h1>
+            <p style="color: #475569; font-weight: 600;">현미경 속 단세포 생물의 구조와 세포 분열 관찰하기</p>
+            
+            <div class="science-intro">
+                <strong>🔬 이 게임에서 배우는 과학 개념:</strong>
+                <ul>
+                    <li><strong>세포의 구조:</strong> 아메바는 <strong>핵</strong>, <strong>세포질</strong>, <strong>세포막</strong>으로 이루어진 단세포 생물입니다.</li>
+                    <li><strong>물질 출입과 성장:</strong> <strong>세포막</strong>을 통해 포도당과 미네랄을 흡수하여 크기가 자랍니다. ([먹이 주기] 버튼이나 현미경 화면 클릭으로 먹이를 줄 수 있어요!)</li>
+                    <li><strong>이분법(세포 분열):</strong> 영양분이 충분히 쌓이고 수온(20~30°C)이 알맞으면 핵과 세포질이 둘로 나뉘어 개체 수가 늘어납니다.</li>
+                </ul>
+            </div>
+
+            <button id="btn-start">🔬 현미경 관찰 시작하기</button>
+        </div>
+    </div>
+
+    <!-- 게임 오버 화면 오버레이 -->
+    <div id="gameover-screen" class="overlay-panel hidden">
+        <div class="modal-card">
+            <div style="font-size: 4rem; margin-bottom: 8px;">💀</div>
+            <h1 style="font-size: 1.7rem; color: #ef4444; margin-bottom: 6px;">배양 관찰 실패 (Game Over)</h1>
+            <p id="gameover-reason" style="color: #475569; font-weight: 600; margin-bottom: 14px;">세포의 영양분 또는 활력이 0%에 도달하여 생명 활동이 멈췄습니다.</p>
+            
+            <div class="science-intro" style="background: #fef2f2; border-color: #fecaca; color: #7f1d1d;">
+                <strong>💡 과학적 조언:</strong>
+                <p style="margin-top: 4px;">단세포 생물인 아메바가 생존하려면 적절한 수온(20~30°C)을 유지하고 꾸준히 포도당과 미네랄을 공급해야 합니다!</p>
+            </div>
+
+            <button id="btn-restart">🔄 다시 관찰하기</button>
+        </div>
+    </div>
+
+    <!-- 환경 조절 모달 -->
+    <div id="env-modal" class="overlay-panel hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">🌡️ 배양액 환경 조절</h2>
+                <button class="close-btn" data-close="env-modal">✕</button>
+            </div>
+            
+            <div class="env-control-group">
+                <label for="temp-slider">
+                    <span>물 온도 조절</span>
+                    <span id="temp-val-display" style="color: #0284c7;">25°C</span>
+                </label>
+                <input type="range" id="temp-slider" min="5" max="45" value="25">
+                <p class="env-hint">💡 아메바는 <strong>20°C ~ 30°C</strong>에서 효소 활동이 활발해 가장 잘 자랍니다. 너무 차갑거나 뜨거우면 활력이 떨어져요!</p>
+            </div>
+
+            <div class="env-control-group">
+                <label>
+                    <span>배양액 정화 (노폐물 제거)</span>
+                    <span id="pollution-text" style="font-size: 0.85rem; color: #15803d;">오염도: 0% (깨끗함)</span>
+                </label>
+                <div class="pollution-gauge-bg">
+                    <div id="pollution-fill" class="pollution-gauge-fill"></div>
+                </div>
+                <button id="btn-clean-water" style="width: 100%; margin-top: 10px; padding: 10px; background: #0ea5e9; color: white; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;">
+                    💧 깨끗한 배양액으로 교체하기 (오염도 0% 초기화)
+                </button>
+                <p class="env-hint">💡 시간이 지날수록 세포 대사 노폐물로 인해 배양액이 오염됩니다. 오염도가 높으면 활력이 깎이므로 주기적으로 정화해주세요!</p>
+            </div>
+
+            <button class="action-btn" style="width: 100%; max-width: none; background: #0f766e; color: white;" data-close="env-modal">확인 및 관찰 계속하기</button>
+        </div>
+    </div>
+
+    <!-- 관찰 노트 모달 -->
+    <div id="note-modal" class="overlay-panel hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">📓 아메바 성장 관찰 일지</h2>
+                <button class="close-btn" data-close="note-modal">✕</button>
+            </div>
+
+            <ul id="log-list"></ul>
+
+            <div class="concept-card">
+                <strong>📚 핵심 과학 정리 (중학교 과학 - 세포와 생식)</strong><br>
+                - <strong>세포막:</strong> 세포의 가장 바깥쪽을 둘러싸고 있으며, 영양분은 받아들이고 노폐물은 내보내는 물질 출입 조절 역할을 합니다.<br>
+                - <strong>핵:</strong> 유전 물질이 들어 있어 세포의 생명 활동을 조절하고 세포 분열의 중심이 됩니다.<br>
+                - <strong>이분법:</strong> 아메바 같은 단세포 생물이 몸을 둘로 나누어 번식하는 무성 생식 방법입니다.
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const canvas = document.getElementById('amoeba-canvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    let isRunning = false;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let isGameOver = false;
+    let lastTimestamp = 0;
+    let secondAccumulator = 0;
+
+    // 캔버스 크기 동적 조절
+    function resizeCanvas() {
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width));
+        canvas.height = Math.max(250, Math.floor(rect.height));
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // Web Audio API 초기화 및 효과음 재생
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                audioCtx = new AudioContext();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSoundEffect(type) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'feed') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'absorb') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(640, now + 0.08);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'divide') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.08);
+                osc.frequency.setValueAtTime(783.99, now + 0.16);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'gameover') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.4);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(580, now);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+        } catch (e) {}
+    }
+
+    // 게임 상태 객체
+    const state = {
+        elapsedSeconds: 0,
+        score: 0,
+        temperature: 25,
+        nutrition: 30,
+        vitality: 100,
+        pollution: 0,
+        divisionReady: 0,
+        stage: 1,
+        amoebas: [],
+        particles: [],
+        effects: [],
+        logs: []
+    };
+
+    function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(Math.floor(sec % 60)).padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function addLog(msg) {
+        state.logs.unshift({ time: formatTime(state.elapsedSeconds), msg });
+        if (state.logs.length > 30) state.logs.pop();
+        renderLogs();
+    }
+
+    function renderLogs() {
+        const list = document.getElementById('log-list');
+        if (!list) return;
+        list.innerHTML = state.logs.map(item =>
+            `<li class="log-item"><span class="log-time">[${item.time}]</span>${item.msg}</li>`
+        ).join('');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+        const toast = document.getElementById('toast-message');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // 아메바 클래스
+    class Amoeba {
+        constructor(x, y, radius = 34) {
+            this.x = x;
+            this.y = y;
+            this.baseRadius = radius;
+            this.targetRadius = radius;
+            this.vx = (Math.random() - 0.5) * 1.2;
+            this.vy = (Math.random() - 0.5) * 1.2;
+            this.wanderAngle = Math.random() * Math.PI * 2;
+            this.phase = Math.random() * Math.PI * 2;
+            this.numNodes = 14;
+            this.nodeOffsets = Array.from({ length: this.numNodes }, () => Math.random() * Math.PI * 2);
+            this.organelles = Array.from({ length: 6 }, () => ({
+                angle: Math.random() * Math.PI * 2,
+                dist: 0.35 + Math.random() * 0.35,
+                size: 2.5 + Math.random() * 2.5,
+                type: Math.random() > 0.5 ? 'vacuole' : 'mitochondria'
+            }));
+        }
+
+        update(dt) {
+            this.phase += dt * 2.5;
+            this.targetRadius = Math.min(54, 28 + (state.nutrition / 100) * 18);
+            this.baseRadius += (this.targetRadius - this.baseRadius) * 0.05;
+
+            let speedFactor = 1.0;
+            if (state.temperature < 15) speedFactor = 0.4;
+            else if (state.temperature > 35) speedFactor = 1.6;
+            else if (state.temperature >= 20 && state.temperature <= 30) speedFactor = 1.1;
+
+            let nearest = null;
+            let minDist = 360;
+            for (const p of state.particles) {
+                const d = Math.hypot(p.x - this.x, p.y - this.y);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = p;
+                }
+            }
+
+            if (nearest && state.vitality > 15) {
+                const targetX = nearest.x + nearest.vx * 8;
+                const targetY = nearest.y + nearest.vy * 8;
+                const angle = Math.atan2(targetY - this.y, targetX - this.x);
+                const maxSpeed = 1.9 * speedFactor;
+                this.vx += (Math.cos(angle) * maxSpeed - this.vx) * 0.08 * speedFactor;
+                this.vy += (Math.sin(angle) * maxSpeed - this.vy) * 0.08 * speedFactor;
+            } else {
+                this.wanderAngle += (Math.random() - 0.5) * 0.25;
+                this.vx += Math.cos(this.wanderAngle) * 0.04 * speedFactor;
+                this.vy += Math.sin(this.wanderAngle) * 0.04 * speedFactor;
+                this.vx *= 0.96;
+                this.vy *= 0.96;
+            }
+
+            const wallBuffer = this.baseRadius + 45;
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            if (this.x < wallBuffer) {
+                this.vx += ((wallBuffer - this.x) / wallBuffer) * 0.22 * speedFactor;
+                this.wanderAngle = Math.atan2(centerY - this.y, centerX - this.x);
+            } else if (this.x > canvas.width - wallBuffer) {
+                this.vx -= ((this.x - (canvas.width - wallBuffer)) / wallBuffer) * 0.22 * speedFactor;
+                this.wanderAngle = Math.atan2(centerY - this.y, centerX - this.x);
+            }
+            if (this.y < wallBuffer) {
+                this.vy += ((wallBuffer - this.y) / wallBuffer) * 0.22 * speedFactor;
+                this.wanderAngle = Math.atan2(centerY - this.y, centerX - this.x);
+            } else if (this.y > canvas.height - wallBuffer) {
+                this.vy -= ((this.y - (canvas.height - wallBuffer)) / wallBuffer) * 0.22 * speedFactor;
+                this.wanderAngle = Math.atan2(centerY - this.y, centerX - this.x);
+            }
+
+            for (const other of state.amoebas) {
+                if (other === this) continue;
+                const dx = this.x - other.x;
+                const dy = this.y - other.y;
+                const dist = Math.hypot(dx, dy);
+                const safeDist = this.baseRadius + other.baseRadius + 38;
+                if (dist > 0 && dist < safeDist) {
+                    const ratio = (safeDist - dist) / safeDist;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const push = Math.pow(ratio, 1.5) * 1.15 * speedFactor;
+                    this.vx += nx * push;
+                    this.vy += ny * push;
+                    this.wanderAngle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 0.4;
+                }
+            }
+
+            const maxSpeed = 1.9 * speedFactor;
+            const currentSpeed = Math.hypot(this.vx, this.vy);
+            if (currentSpeed > maxSpeed) {
+                this.vx = (this.vx / currentSpeed) * maxSpeed;
+                this.vy = (this.vy / currentSpeed) * maxSpeed;
+            }
+
+            this.x += this.vx;
+            this.y += this.vy;
+
+            const margin = this.baseRadius + 16;
+            if (this.x < margin) { this.x = margin; this.vx = Math.abs(this.vx) * 0.8; }
+            if (this.x > canvas.width - margin) { this.x = canvas.width - margin; this.vx = -Math.abs(this.vx) * 0.8; }
+            if (this.y < margin) { this.y = margin; this.vy = Math.abs(this.vy) * 0.8; }
+            if (this.y > canvas.height - margin) { this.y = canvas.height - margin; this.vy = -Math.abs(this.vy) * 0.8; }
+
+            // 먹이 흡수 판정
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                const d = Math.hypot(p.x - this.x, p.y - this.y);
+                if (d < this.baseRadius + p.radius) {
+                    const gain = p.type === 'glucose' ? 8 : 6;
+                    state.nutrition = Math.min(100, state.nutrition + gain);
+                    state.vitality = Math.min(100, state.vitality + 2);
+                    state.score += p.type === 'glucose' ? 15 : 10;
+                    state.effects.push({ x: p.x, y: p.y, r: 4, alpha: 0.9, color: p.type === 'glucose' ? '#fbbf24' : '#38bdf8' });
+                    state.particles.splice(i, 1);
+                    playSoundEffect('absorb');
+                }
+            }
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            const points = [];
+            for (let i = 0; i < this.numNodes; i++) {
+                const angle = (i / this.numNodes) * Math.PI * 2;
+                const wave = Math.sin(this.phase + this.nodeOffsets[i]) * (this.baseRadius * 0.14)
+                           + Math.cos(this.phase * 0.7 - i) * (this.baseRadius * 0.08);
+                const r = this.baseRadius + wave;
+                points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+            }
+
+            ctx.beginPath();
+            for (let i = 0; i < points.length; i++) {
+                const curr = points[i];
+                const next = points[(i + 1) % points.length];
+                const midX = (curr.x + next.x) / 2;
+                const midY = (curr.y + next.y) / 2;
+                if (i === 0) {
+                    const prev = points[points.length - 1];
+                    ctx.moveTo((prev.x + curr.x) / 2, (prev.y + curr.y) / 2);
+                }
+                ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+            }
+            ctx.closePath();
+
+            const grad = ctx.createRadialGradient(0, 0, this.baseRadius * 0.2, 0, 0, this.baseRadius * 1.15);
+            grad.addColorStop(0, 'rgba(153, 246, 228, 0.78)');
+            grad.addColorStop(0.75, 'rgba(45, 212, 191, 0.65)');
+            grad.addColorStop(1, 'rgba(13, 148, 136, 0.85)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.lineWidth = 2.8;
+            ctx.strokeStyle = '#0f766e';
+            ctx.stroke();
+
+            // 세포 소기관
+            for (const org of this.organelles) {
+                const ox = Math.cos(org.angle + this.phase * 0.15) * (this.baseRadius * org.dist);
+                const oy = Math.sin(org.angle + this.phase * 0.15) * (this.baseRadius * org.dist);
+                ctx.beginPath();
+                if (org.type === 'vacuole') {
+                    ctx.arc(ox, oy, org.size, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.fill();
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = 'rgba(15, 118, 110, 0.45)';
+                    ctx.stroke();
+                } else {
+                    ctx.ellipse(ox, oy, org.size * 1.3, org.size * 0.7, org.angle, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+                    ctx.fill();
+                }
+            }
+
+            // 세포핵
+            const nucRadius = this.baseRadius * 0.27;
+            if (state.divisionReady > 75) {
+                const splitOffset = ((state.divisionReady - 75) / 25) * (nucRadius * 0.85);
+                [-splitOffset, splitOffset].forEach(offsetX => {
+                    ctx.beginPath();
+                    ctx.arc(offsetX, 0, nucRadius * 0.82, 0, Math.PI * 2);
+                    ctx.fillStyle = '#be185d';
+                    ctx.fill();
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = '#831843';
+                    ctx.stroke();
+                });
+            } else {
+                ctx.beginPath();
+                ctx.arc(0, 0, nucRadius, 0, Math.PI * 2);
+                ctx.fillStyle = '#db2777';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#9d174d';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(-nucRadius * 0.25, -nucRadius * 0.25, nucRadius * 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // 영양분 입자 클래스
+    class Particle {
+        constructor(x, y, type) {
+            this.x = x;
+            this.y = y;
+            this.type = type;
+            this.radius = type === 'glucose' ? 5.5 : 4.5;
+            this.vx = (Math.random() - 0.5) * 0.9;
+            this.vy = (Math.random() - 0.5) * 0.9;
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.vx *= 0.985;
+            this.vy *= 0.985;
+            if (this.x < 12 || this.x > canvas.width - 12) this.vx *= -1;
+            if (this.y < 12 || this.y > canvas.height - 12) this.vy *= -1;
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.type === 'glucose' ? '#f59e0b' : '#0284c7';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    function spawnFood(centerX, centerY, count = 6) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 45;
+            const px = Math.max(20, Math.min(canvas.width - 20, (centerX ?? Math.random() * (canvas.width - 80) + 40) + Math.cos(angle) * dist));
+            const py = Math.max(20, Math.min(canvas.height - 20, (centerY ?? Math.random() * (canvas.height - 80) + 40) + Math.sin(angle) * dist));
+            const type = Math.random() < 0.65 ? 'glucose' : 'mineral';
+            state.particles.push(new Particle(px, py, type));
+        }
+        playSoundEffect('feed');
+        showToast('🍬 포도당과 미네랄 먹이를 공급했습니다!');
+    }
+
+    function stepSecond() {
+        state.elapsedSeconds += 1;
+        state.nutrition = Math.max(0, state.nutrition - 1.6);
+        state.pollution = Math.min(100, state.pollution + 1.2 * Math.max(1, state.amoebas.length * 0.5));
+
+        const tempOk = state.temperature >= 20 && state.temperature <= 30;
+        let vitalityDelta = 0;
+
+        if (!tempOk) vitalityDelta -= 2.5;
+        if (state.pollution > 60) vitalityDelta -= 2.2;
+        else if (state.pollution > 30) vitalityDelta -= 0.8;
+        if (state.nutrition <= 5) vitalityDelta -= 3.0;
+        if (tempOk && state.pollution < 35 && state.nutrition > 25) vitalityDelta += 1.2;
+
+        state.vitality = Math.max(0, Math.min(100, state.vitality + vitalityDelta));
+
+        if (tempOk && state.nutrition >= 60 && state.vitality >= 50) {
+            state.divisionReady = Math.min(100, state.divisionReady + 12);
+        } else {
+            state.divisionReady = Math.max(0, state.divisionReady - 4);
+        }
+
+        if (state.divisionReady >= 100 && state.amoebas.length < 12) {
+            state.divisionReady = 0;
+            state.nutrition = Math.max(20, state.nutrition - 25);
+            const parent = state.amoebas[Math.floor(Math.random() * state.amoebas.length)];
+            const child = new Amoeba(parent.x + 18, parent.y + 12, 28);
+            state.amoebas.push(child);
+            state.score += 100;
+            playSoundEffect('divide');
+            addLog(`이분법으로 새 아메바가 탄생했습니다! (총 ${state.amoebas.length}마리)`);
+            showToast('🧬 이분법 분열 성공! 개체 수가 늘었습니다.');
+        }
+
+        state.stage = state.amoebas.length >= 6 ? 3 : (state.amoebas.length >= 3 ? 2 : 1);
+
+        if (state.vitality <= 0 || state.nutrition <= 0) {
+            triggerGameOver(state.nutrition <= 0 ? '영양분이 0%가 되어 생명 활동이 멈췄습니다.' : '세포 활력이 0%에 도달했습니다.');
+        }
+    }
+
+    function triggerGameOver(reason) {
+        isRunning = false;
+        isGameOver = true;
+        playSoundEffect('gameover');
+        document.getElementById('gameover-reason').textContent = reason;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+    }
+
+    function updateUI() {
+        const stageNames = {
+            1: '1단계: 단세포 아메바',
+            2: '2단계: 소규모 군집',
+            3: '3단계: 활발한 번식기'
+        };
+        document.getElementById('stage-display').textContent = stageNames[state.stage] || '1단계: 단세포 아메바';
+        document.getElementById('count-display').textContent = state.amoebas.length;
+        document.getElementById('score-display').textContent = state.score;
+
+        document.getElementById('nutrition-text').textContent = `${Math.round(state.nutrition)}%`;
+        document.getElementById('nutrition-fill').style.width = `${state.nutrition}%`;
+
+        document.getElementById('vitality-text').textContent = `${Math.round(state.vitality)}%`;
+        document.getElementById('vitality-fill').style.width = `${state.vitality}%`;
+
+        document.getElementById('division-text').textContent = `${Math.round(state.divisionReady)}%`;
+        document.getElementById('division-fill').style.width = `${state.divisionReady}%`;
+
+        const tempStatus = (state.temperature >= 20 && state.temperature <= 30) ? '적정' : (state.temperature < 20 ? '저온 주의' : '고온 주의');
+        const nutrStatus = state.nutrition > 40 ? '양호' : (state.nutrition > 15 ? '부족' : '위험');
+        document.getElementById('env-badge').textContent = `🌡️ 수온: ${state.temperature}°C (${tempStatus}) | 💧 영양 상태: ${nutrStatus}`;
+        document.getElementById('timer-badge').textContent = `⏱️ 관찰 시간: ${formatTime(state.elapsedSeconds)}`;
+
+        const polFill = document.getElementById('pollution-fill');
+        const polText = document.getElementById('pollution-text');
+        polFill.style.width = `${state.pollution}%`;
+        polFill.style.backgroundColor = state.pollution > 60 ? '#ef4444' : (state.pollution > 30 ? '#f59e0b' : '#84cc16');
+        polText.textContent = `오염도: ${Math.round(state.pollution)}% (${state.pollution > 60 ? '오염 심함' : (state.pollution > 30 ? '주의' : '깨끗함')})`;
+    }
+
+    function resetGame() {
+        resizeCanvas();
+        state.elapsedSeconds = 0;
+        state.score = 0;
+        state.temperature = 25;
+        state.nutrition = 30;
+        state.vitality = 100;
+        state.pollution = 0;
+        state.divisionReady = 0;
+        state.stage = 1;
+        state.amoebas = [new Amoeba(canvas.width / 2, canvas.height / 2, 34)];
+        state.particles = [];
+        state.effects = [];
+        state.logs = [];
+        secondAccumulator = 0;
+        isGameOver = false;
+        isRunning = true;
+
+        document.getElementById('temp-slider').value = 25;
+        document.getElementById('temp-val-display').textContent = '25°C';
+        document.getElementById('gameover-screen').classList.add('hidden');
+        addLog('현미경 배양 관찰을 시작했습니다.');
+        spawnFood(canvas.width * 0.65, canvas.height * 0.45, 5);
+        updateUI();
+    }
+
+    function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 현미경 격자 배경
+        ctx.strokeStyle = 'rgba(15, 118, 110, 0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += 40) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += 40) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+
+        if (isRunning && !isGameOver) {
+            secondAccumulator += dt;
+            if (secondAccumulator >= 1) {
+                secondAccumulator -= 1;
+                stepSecond();
+            }
+
+            for (const p of state.particles) p.update();
+            for (const a of state.amoebas) a.update(dt);
+            updateUI();
+        }
+
+        for (const p of state.particles) p.draw(ctx);
+        for (const a of state.amoebas) a.draw(ctx);
+
+        for (let i = state.effects.length - 1; i >= 0; i--) {
+            const ef = state.effects[i];
+            ctx.beginPath();
+            ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2);
+            ctx.strokeStyle = ef.color;
+            ctx.globalAlpha = Math.max(0, ef.alpha);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ef.r += 0.9;
+            ef.alpha -= 0.05;
+            if (ef.alpha <= 0) state.effects.splice(i, 1);
+        }
+
+        requestAnimationFrame(loop);
+    }
+
+    // 이벤트 리스너 연결
+    document.getElementById('btn-start').addEventListener('click', () => {
+        initAudio();
+        playSoundEffect('click');
+        document.getElementById('start-screen').classList.add('hidden');
+        resetGame();
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+        initAudio();
+        playSoundEffect('click');
+        resetGame();
+    });
+
+    document.getElementById('btn-feed').addEventListener('click', () => {
+        initAudio();
+        if (!isRunning || isGameOver) return;
+        spawnFood(null, null, 6);
+    });
+
+    canvas.addEventListener('click', (e) => {
+        initAudio();
+        if (!isRunning || isGameOver) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+        spawnFood(x, y, 4);
+    });
+
+    document.getElementById('btn-env').addEventListener('click', () => {
+        initAudio();
+        playSoundEffect('click');
+        document.getElementById('env-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-note').addEventListener('click', () => {
+        initAudio();
+        playSoundEffect('click');
+        renderLogs();
+        document.getElementById('note-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+        initAudio();
+        soundEnabled = !soundEnabled;
+        e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) playSoundEffect('click');
+        showToast(soundEnabled ? '🔊 효과음이 켜졌습니다.' : '🔇 효과음이 꺼졌습니다.');
+    });
+
+    document.getElementById('temp-slider').addEventListener('input', (e) => {
+        state.temperature = Number(e.target.value);
+        document.getElementById('temp-val-display').textContent = `${state.temperature}°C`;
+        updateUI();
+    });
+
+    document.getElementById('btn-clean-water').addEventListener('click', () => {
+        state.pollution = 0;
+        playSoundEffect('absorb');
+        addLog('배양액을 새 것으로 교체하여 오염도를 0%로 정화했습니다.');
+        showToast('💧 배양액이 깨끗하게 정화되었습니다!');
+        updateUI();
+    });
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-close');
+            document.getElementById(targetId).classList.add('hidden');
+        });
+    });
+
+    window.onload = function() {
+        resizeCanvas();
+        requestAnimationFrame(loop);
+    };
+})();
+</script>
+</body>
+</html>

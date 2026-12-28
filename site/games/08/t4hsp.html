@@ -1,0 +1,2670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소화기관 대탈출: 점프 & 닷지 마스터 (Digestive Escape: Dodge Master)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: #160c13;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      color: #ffffff;
+      padding: 8px;
+    }
+
+    #game-wrapper {
+      width: 100%;
+      max-width: 820px;
+      background-color: #24131e;
+      border: 4px solid #ff8fa3;
+      border-radius: 18px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 상태 표시줄 (HUD) */
+    #hud {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr 1.3fr;
+      align-items: center;
+      padding: 10px 18px;
+      background-color: #180b13;
+      border-bottom: 3px solid #ff758f;
+      gap: 8px;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .stage-badge {
+      display: inline-block;
+      background: #ff4d6d;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 12px;
+    }
+
+    .diff-badge {
+      display: inline-block;
+      background: #ffd166;
+      color: #1d0f18;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    .stage-sub {
+      font-size: 11px;
+      color: #ffd6e0;
+      font-weight: bold;
+    }
+
+    .hud-center {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: #ffb3c1;
+      font-weight: bold;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .status-icons {
+      display: flex;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: bold;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .badge-shield {
+      background: rgba(72, 202, 228, 0.25);
+      border: 1px solid #48cae4;
+      color: #90e0ef;
+      padding: 1px 6px;
+      border-radius: 8px;
+    }
+
+    .badge-double {
+      background: rgba(255, 209, 102, 0.25);
+      border: 1px solid #ffd166;
+      color: #ffd166;
+      padding: 1px 6px;
+      border-radius: 8px;
+    }
+
+    .badge-dash {
+      background: rgba(128, 237, 153, 0.25);
+      border: 1px solid #80ed99;
+      color: #80ed99;
+      padding: 1px 6px;
+      border-radius: 8px;
+    }
+
+    .hp-bar-outer {
+      width: 210px;
+      height: 17px;
+      background-color: #3d1e32;
+      border: 2px solid #90e0ef;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #hp-bar-inner {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #00b4d8, #90e0ef);
+      transition: width 0.15s ease, background 0.2s ease;
+    }
+
+    #hp-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 900;
+      color: #03045e;
+    }
+
+    /* 중앙 메인 플레이 화면 */
+    #canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 800 / 520;
+      background-color: #ffccd5;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 시작 & 결과 팝업창 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 11, 19, 0.94);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 16px 20px;
+      text-align: center;
+      z-index: 10;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .title-main {
+      font-size: clamp(22px, 3.6vw, 31px);
+      font-weight: 900;
+      color: #ffccd5;
+      text-shadow: 0 3px 0 #a4133c, 0 6px 14px rgba(0, 0, 0, 0.6);
+      margin-bottom: 2px;
+    }
+
+    .title-sub {
+      font-size: 13px;
+      color: #ffd166;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .stage-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      width: 100%;
+      max-width: 750px;
+      margin-bottom: 10px;
+    }
+
+    .guide-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 204, 213, 0.35);
+      border-radius: 10px;
+      padding: 7px 8px;
+      text-align: left;
+    }
+
+    .guide-card h3 {
+      font-size: 11px;
+      margin-bottom: 3px;
+      font-weight: 900;
+    }
+
+    .guide-card p {
+      font-size: 10px;
+      line-height: 1.35;
+      color: #f8edeb;
+    }
+
+    .control-banner {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid #ff8fa3;
+      padding: 6px 14px;
+      border-radius: 18px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      color: #fff0f3;
+    }
+
+    .key-pill {
+      display: inline-block;
+      background: #ff4d6d;
+      color: #fff;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin: 0 1px;
+      font-size: 11px;
+    }
+
+    /* 난이도 선택 패널 */
+    .difficulty-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      width: 100%;
+      max-width: 720px;
+    }
+
+    .diff-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: #90e0ef;
+    }
+
+    .diff-buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn-diff {
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      border-radius: 12px;
+      padding: 7px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.12s ease;
+    }
+
+    .btn-diff:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-diff.active-easy {
+      background: rgba(128, 237, 153, 0.25);
+      border-color: #80ed99;
+      box-shadow: 0 0 12px rgba(128, 237, 153, 0.4);
+    }
+
+    .btn-diff.active-normal {
+      background: rgba(255, 209, 102, 0.25);
+      border-color: #ffd166;
+      box-shadow: 0 0 12px rgba(255, 209, 102, 0.4);
+    }
+
+    .btn-diff.active-hard {
+      background: rgba(255, 77, 109, 0.28);
+      border-color: #ff4d6d;
+      box-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
+    }
+
+    .btn-diff.active-onehit {
+      background: rgba(199, 125, 255, 0.28);
+      border-color: #e0aaff;
+      box-shadow: 0 0 14px rgba(199, 125, 255, 0.55);
+    }
+
+    .diff-name {
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .diff-info {
+      font-size: 10px;
+      color: #e0fbfc;
+      opacity: 0.9;
+    }
+
+    .mode-buttons {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-mode {
+      border: none;
+      border-radius: 14px;
+      padding: 11px 22px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: transform 0.12s ease;
+      min-width: 225px;
+    }
+
+    .btn-mode:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-mode:active {
+      transform: translateY(2px);
+    }
+
+    .btn-story {
+      background: linear-gradient(180deg, #80ed99 0%, #38b000 100%);
+      color: #081c15;
+      box-shadow: 0 4px 0 #1b4332;
+    }
+
+    .btn-endless {
+      background: linear-gradient(180deg, #ffd166 0%, #f77f00 100%);
+      color: #2b0f18;
+      box-shadow: 0 4px 0 #9e2a2b;
+    }
+
+    .btn-title {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .btn-desc {
+      font-size: 11px;
+      font-weight: bold;
+      opacity: 0.9;
+    }
+
+    /* 결과 화면 스타일 */
+    .result-panel {
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid #ffd166;
+      border-radius: 14px;
+      padding: 12px 24px;
+      margin-bottom: 12px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .result-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .result-big {
+      font-size: 23px;
+      font-weight: 900;
+      color: #ffd166;
+    }
+
+    .science-summary-box {
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid #90e0ef;
+      border-radius: 12px;
+      padding: 10px 14px;
+      max-width: 710px;
+      margin-bottom: 12px;
+      text-align: left;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #e0fbfc;
+    }
+
+    /* 하단 안내 및 모바일 컨트롤바 */
+    #footer-bar {
+      background-color: #180b13;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #ffb3c1;
+      border-top: 2px solid #590d22;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mobile-pad {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pad-btn {
+      background: #3d1828;
+      color: #fff;
+      border: 1.5px solid #ff8fa3;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .pad-btn:active {
+      background: #ff4d6d;
+    }
+
+    .sound-btn {
+      background: #4a1525;
+      color: #ffccd5;
+      border: 1px solid #ff758f;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    @media (max-width: 680px) {
+      .stage-guide-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .diff-buttons {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- 상단 상태 표시줄 -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="badge-row">
+        <span class="stage-badge" id="stage-badge">Stage 1. 입 (구강)</span>
+        <span class="diff-badge" id="diff-badge">보통</span>
+      </div>
+      <span class="stage-sub" id="stage-desc">어금니 저작 프레스 & 침 아밀레이스</span>
+    </div>
+
+    <div class="hud-center">
+      <div class="stat-item">
+        <span class="stat-label" id="time-label">남은 시간</span>
+        <span class="stat-val" id="time-display">70.0s</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">SCORE</span>
+        <span class="stat-val" id="score-display">0</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="status-icons">
+        <span class="badge-dash" id="dash-status">⚡ 대시: 준비됨</span>
+        <span class="badge-shield" id="shield-status">🛡️ 보호막: 없음</span>
+        <span class="badge-double hidden" id="double-status">✨ 영양소 2배!</span>
+      </div>
+      <div class="hp-bar-outer">
+        <div id="hp-bar-inner"></div>
+        <span id="hp-label">💧 수분(체력): 100%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 중앙 메인 플레이 화면 -->
+  <div id="canvas-wrapper">
+    <canvas id="gameCanvas" width="800" height="520"></canvas>
+
+    <!-- 시작 팝업창 -->
+    <div id="start-screen" class="overlay">
+      <div class="title-main">소화기관 대탈출: 점프 & 닷지 마스터</div>
+      <div class="title-sub">7단계 소화기관 풀코스 & 무적 대시 액션</div>
+
+      <div class="stage-guide-grid">
+        <div class="guide-card" style="border-color: #ff8fa3;">
+          <h3 style="color: #ff8fa3;">1.입 & 2.식도</h3>
+          <p><b>어금니 프레스</b>, 위에서 내리누르는 <b>연동 수축 링</b>, 회전하는 <b>후두덮개 바</b>를 점프·대시로 회피!</p>
+        </div>
+        <div class="guide-card" style="border-color: #80ed99;">
+          <h3 style="color: #80ed99;">3.위장</h3>
+          <p>강산성 <b>염산(HCl) 부식 레이저</b>와 바닥을 튀며 쫓아오는 <b>펩신 바운스탄</b> 회피!</p>
+        </div>
+        <div class="guide-card" style="border-color: #ffd166;">
+          <h3 style="color: #ffd166;">4.십이지장 & 5.소장</h3>
+          <p><b>쓸개즙 유화 분수</b>·<b>이자액 십자 레이저</b>·<b>융털 파도</b>를 피하고 <b>효소 게이트</b> 통과!</p>
+        </div>
+        <div class="guide-card" style="border-color: #e0aaff;">
+          <h3 style="color: #e0aaff;">6.대장 & 7.직장·항문</h3>
+          <p><b>메탄가스 버블</b>, <b>괄약근 X-레이저</b>, 벽에 튕기는 <b>고압 충격파</b>를 뚫고 최종 탈출!</p>
+        </div>
+      </div>
+
+      <div class="control-banner">
+        이동: <span class="key-pill">A</span> <span class="key-pill">D</span> / <span class="key-pill">←</span> <span class="key-pill">→</span> &nbsp;|&nbsp;
+        <b>2단 점프</b>: <span class="key-pill">W</span> / <span class="key-pill">↑</span> / <span class="key-pill">Space</span> &nbsp;|&nbsp;
+        <b>무적 대시</b>: <span class="key-pill">Shift</span> / <span class="key-pill">K</span> &nbsp;|&nbsp;
+        하강: <span class="key-pill">S</span> / <span class="key-pill">↓</span>
+      </div>
+
+      <!-- 난이도 선택 섹션 -->
+      <div class="difficulty-box">
+        <span class="diff-title">🎯 난이도 선택 (한방 모드에서는 회복 아이템이 모두 보호막으로 바뀝니다!)</span>
+        <div class="diff-buttons">
+          <button type="button" id="diff-easy" class="btn-diff">
+            <span class="diff-name" style="color: #80ed99;">🟢 쉬움</span>
+            <span class="diff-info">느린 탄막 · 긴 경고</span>
+          </button>
+          <button type="button" id="diff-normal" class="btn-diff active-normal">
+            <span class="diff-name" style="color: #ffd166;">🟡 보통</span>
+            <span class="diff-info">표준 속도 · 표준 경고</span>
+          </button>
+          <button type="button" id="diff-hard" class="btn-diff">
+            <span class="diff-name" style="color: #ff758f;">🔴 어려움</span>
+            <span class="diff-info">빠른 탄막 · 짧은 경고</span>
+          </button>
+          <button type="button" id="diff-onehit" class="btn-diff">
+            <span class="diff-name" style="color: #e0aaff;">💀 한방 모드</span>
+            <span class="diff-info">체력 1 · 회복→보호막</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mode-buttons">
+        <button type="button" id="btn-mode-story" class="btn-mode btn-story">
+          <span class="btn-title">⏱️ 70초 풀코스 탈출 모드</span>
+          <span class="btn-desc">7개 소화기관(각 10초) 완전 돌파!</span>
+        </button>
+        <button type="button" id="btn-mode-endless" class="btn-mode btn-endless">
+          <span class="btn-title">🔥 무한 생존 모드</span>
+          <span class="btn-desc">10초마다 기관 전환! 최고 점수 도전</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 결과 팝업창 -->
+    <div id="result-screen" class="overlay hidden">
+      <div class="title-main" id="result-title">소화기관 탈출 성공!</div>
+      <div class="title-sub" id="result-subtitle">7단계 소화기관의 위기를 모두 통과했습니다</div>
+
+      <div class="result-panel">
+        <div class="result-col">
+          <span class="stat-label">난이도</span>
+          <span class="result-big" id="res-diff" style="font-size: 19px; margin-top: 5px;">보통</span>
+        </div>
+        <div class="result-col">
+          <span class="stat-label">생존 시간</span>
+          <span class="result-big" id="res-time">70.0초</span>
+        </div>
+        <div class="result-col">
+          <span class="stat-label">최종 점수</span>
+          <span class="result-big" id="res-score">0점</span>
+        </div>
+        <div class="result-col">
+          <span class="stat-label">도달 구간</span>
+          <span class="result-big" id="res-stage" style="font-size: 18px; margin-top: 6px;">항문 통과</span>
+        </div>
+      </div>
+
+      <div class="science-summary-box">
+        <b>🔬 소화기관 7단계 핵심 과학 요약:</b><br>
+        • <b>입·식도:</b> 어금니의 저작 운동으로 음식물을 잘게 부수고 침(<b>아밀레이스</b>)이 녹말을 분해하며, 식도의 <b>연동 운동</b>과 후두덮개 작용으로 음식물이 위까지 안전하게 이동합니다.<br>
+        • <b>위·십이지장·소장:</b> 위액의 <b>염산</b>(살균)과 <b>펩신</b>(단백질 분해), 간에서 만들어 쓸개에 저장된 <b>쓸개즙</b>(지방 유화), <b>이자액</b>(3대 영양소 소화 효소)을 거쳐 소장 <b>융털</b>에서 영양소가 흡수됩니다.<br>
+        • <b>대장·직장·항문:</b> 대장에서 남은 찌꺼기의 <b>수분</b>을 흡수해 대변을 만들고, 직장에 모였다가 항문 괄약근을 통해 몸 밖으로 배출됩니다.
+      </div>
+
+      <div class="mode-buttons">
+        <button type="button" id="btn-retry" class="btn-mode btn-story">
+          <span class="btn-title">🔄 같은 설정으로 다시 하기</span>
+          <span class="btn-desc">기록 경신에 다시 도전!</span>
+        </button>
+        <button type="button" id="btn-home" class="btn-mode btn-endless">
+          <span class="btn-title">🏠 난이도 · 모드 선택</span>
+          <span class="btn-desc">한방 모드 / 난이도 변경</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 바 & 보조 터치 컨트롤 -->
+  <div id="footer-bar">
+    <div class="mobile-pad">
+      <button id="pad-left" class="pad-btn" type="button">◀ A/←</button>
+      <button id="pad-down" class="pad-btn" type="button">▼ S/↓ 하강</button>
+      <button id="pad-right" class="pad-btn" type="button">D/→ ▶</button>
+      <button id="pad-jump" class="pad-btn" type="button" style="background:#ff4d6d; border-color:#fff;">▲ 2단점프</button>
+      <button id="pad-dash" class="pad-btn" type="button" style="background:#2b9348; border-color:#80ed99;">⚡ Shift 무적대시</button>
+    </div>
+    <button id="sound-toggle" class="sound-btn" type="button">🔊 효과음: 켜짐</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD 요소
+  const stageBadge = document.getElementById('stage-badge');
+  const diffBadge = document.getElementById('diff-badge');
+  const stageDesc = document.getElementById('stage-desc');
+  const timeLabel = document.getElementById('time-label');
+  const timeDisplay = document.getElementById('time-display');
+  const scoreDisplay = document.getElementById('score-display');
+  const dashStatus = document.getElementById('dash-status');
+  const shieldStatus = document.getElementById('shield-status');
+  const doubleStatus = document.getElementById('double-status');
+  const hpBarInner = document.getElementById('hp-bar-inner');
+  const hpLabel = document.getElementById('hp-label');
+
+  // 화면 및 버튼
+  const startScreen = document.getElementById('start-screen');
+  const resultScreen = document.getElementById('result-screen');
+  const btnModeStory = document.getElementById('btn-mode-story');
+  const btnModeEndless = document.getElementById('btn-mode-endless');
+  const btnRetry = document.getElementById('btn-retry');
+  const btnHome = document.getElementById('btn-home');
+  const soundToggleBtn = document.getElementById('sound-toggle');
+
+  // 난이도 버튼
+  const diffEasyBtn = document.getElementById('diff-easy');
+  const diffNormalBtn = document.getElementById('diff-normal');
+  const diffHardBtn = document.getElementById('diff-hard');
+  const diffOnehitBtn = document.getElementById('diff-onehit');
+
+  // 보조 패드 버튼
+  const padLeft = document.getElementById('pad-left');
+  const padRight = document.getElementById('pad-right');
+  const padDown = document.getElementById('pad-down');
+  const padJump = document.getElementById('pad-jump');
+  const padDash = document.getElementById('pad-dash');
+
+  // 결과 텍스트
+  const resultTitle = document.getElementById('result-title');
+  const resultSubtitle = document.getElementById('result-subtitle');
+  const resDiff = document.getElementById('res-diff');
+  const resTime = document.getElementById('res-time');
+  const resScore = document.getElementById('res-score');
+  const resStage = document.getElementById('res-stage');
+
+  // 물리 상수
+  const WIDTH = 800;
+  const HEIGHT = 520;
+  const FLOOR_Y = 478;
+  const GRAVITY = 0.56;
+  const JUMP_FORCE = -11.4;
+
+  // 공중 부양 발판 (한국 밈 피하기 스타일)
+  const PLATFORMS = [
+    { x: 45,  y: 355, width: 175, height: 15 },
+    { x: 580, y: 355, width: 175, height: 15 },
+    { x: 145, y: 235, width: 165, height: 15 },
+    { x: 490, y: 235, width: 165, height: 15 }
+  ];
+
+  // 난이도 설정
+  let currentDifficulty = 'NORMAL'; // EASY, NORMAL, HARD, ONEHIT
+  const DIFFICULTY_CONFIG = {
+    EASY: {
+      label: '🟢 쉬움',
+      badgeBg: '#80ed99',
+      badgeColor: '#081c15',
+      speedMult: 0.72,
+      warnMult: 1.4,
+      spawnMult: 1.45,
+      scoreMult: 0.9,
+      isOneHit: false
+    },
+    NORMAL: {
+      label: '🟡 보통',
+      badgeBg: '#ffd166',
+      badgeColor: '#1d0f18',
+      speedMult: 0.92,
+      warnMult: 1.12,
+      spawnMult: 1.15,
+      scoreMult: 1.0,
+      isOneHit: false
+    },
+    HARD: {
+      label: '🔴 어려움',
+      badgeBg: '#ff4d6d',
+      badgeColor: '#ffffff',
+      speedMult: 1.22,
+      warnMult: 0.85,
+      spawnMult: 0.82,
+      scoreMult: 1.5,
+      isOneHit: false
+    },
+    ONEHIT: {
+      label: '💀 한방 모드',
+      badgeBg: '#c77dff',
+      badgeColor: '#10002b',
+      speedMult: 1.08,
+      warnMult: 0.95,
+      spawnMult: 0.95,
+      scoreMult: 2.0,
+      isOneHit: true
+    }
+  };
+
+  function selectDifficulty(diff) {
+    currentDifficulty = diff;
+    diffEasyBtn.className = 'btn-diff' + (diff === 'EASY' ? ' active-easy' : '');
+    diffNormalBtn.className = 'btn-diff' + (diff === 'NORMAL' ? ' active-normal' : '');
+    diffHardBtn.className = 'btn-diff' + (diff === 'HARD' ? ' active-hard' : '');
+    diffOnehitBtn.className = 'btn-diff' + (diff === 'ONEHIT' ? ' active-onehit' : '');
+  }
+
+  diffEasyBtn.addEventListener('click', () => selectDifficulty('EASY'));
+  diffNormalBtn.addEventListener('click', () => selectDifficulty('NORMAL'));
+  diffHardBtn.addEventListener('click', () => selectDifficulty('HARD'));
+  diffOnehitBtn.addEventListener('click', () => selectDifficulty('ONEHIT'));
+
+  // Web Audio API 사운드
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playSound(freq, type, duration, vol = 0.11, endFreq = null) {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  const sfx = {
+    jump: (isDouble) => playSound(isDouble ? 540 : 370, 'sine', 0.12, 0.12, isDouble ? 820 : 560),
+    evadeDash: () => playSound(620, 'triangle', 0.16, 0.16, 980),
+    warn: () => playSound(920, 'square', 0.05, 0.04, 680),
+    laser: () => playSound(200, 'sawtooth', 0.22, 0.15, 75),
+    chomp: () => playSound(140, 'square', 0.16, 0.16, 60),
+    item: () => {
+      playSound(587, 'sine', 0.09, 0.14);
+      setTimeout(() => playSound(880, 'sine', 0.14, 0.14), 65);
+    },
+    gate: () => {
+      playSound(523, 'triangle', 0.08, 0.14);
+      setTimeout(() => playSound(659, 'triangle', 0.08, 0.14), 55);
+      setTimeout(() => playSound(1046, 'triangle', 0.15, 0.14), 110);
+    },
+    shieldBlock: () => playSound(320, 'square', 0.18, 0.15, 640),
+    hit: () => playSound(140, 'sawtooth', 0.25, 0.2, 55),
+    stageUp: () => {
+      playSound(440, 'sine', 0.1, 0.13);
+      setTimeout(() => playSound(554, 'sine', 0.1, 0.13), 80);
+      setTimeout(() => playSound(659, 'sine', 0.18, 0.13), 160);
+    },
+    clear: () => {
+      [523, 659, 784, 1046].forEach((f, idx) => {
+        setTimeout(() => playSound(f, 'triangle', 0.2, 0.15), idx * 95);
+      });
+    }
+  };
+
+  // 게임 상태 변수
+  let gameState = 'START';
+  let gameMode = 'STORY';
+  let currentStage = 1; // 1~7단계
+  let elapsedTime = 0;
+  let lastTimestamp = 0;
+  let score = 0;
+  let hp = 100;
+  let frameCount = 0;
+  let shakeTimer = 0;
+  let flashAlpha = 0;
+  let animId = null;
+
+  // 7단계 소화기관 테마
+  const STAGE_THEMES = {
+    1: {
+      name: 'Stage 1. 입 (구강)',
+      desc: '어금니 저작 프레스 & 아밀레이스 침 방울',
+      badgeBg: '#ff4d6d',
+      bgTop: '#ffe5ec',
+      bgBottom: '#ffb3c1',
+      floorColor: '#a4133c',
+      platColor: '#ff758f',
+      platBorder: '#fff0f3'
+    },
+    2: {
+      name: 'Stage 2. 식도',
+      desc: '연동 운동 수축 링 & 후두덮개 스윙 바',
+      badgeBg: '#e63946',
+      bgTop: '#ffd6d6',
+      bgBottom: '#ff8fa3',
+      floorColor: '#800f2f',
+      platColor: '#fb6f92',
+      platBorder: '#ffffff'
+    },
+    3: {
+      name: 'Stage 3. 위장',
+      desc: '염산(HCl) 부식 레이저 & 펩신 바운스탄',
+      badgeBg: '#38b000',
+      bgTop: '#e9edc9',
+      bgBottom: '#ccd5ae',
+      floorColor: '#386641',
+      platColor: '#6a994e',
+      platBorder: '#f2e8cf'
+    },
+    4: {
+      name: 'Stage 4. 십이지장 & 쓸개·이자',
+      desc: '쓸개즙 유화 분수 & 이자액 십자 레이저',
+      badgeBg: '#f77f00',
+      bgTop: '#fff3b0',
+      bgBottom: '#f4a261',
+      floorColor: '#9e2a2b',
+      platColor: '#e09f3e',
+      platBorder: '#fff3b0'
+    },
+    5: {
+      name: 'Stage 5. 소장 융털',
+      desc: '융털 파도 스파이크 & 장내 세균 고속 편대',
+      badgeBg: '#fb8500',
+      bgTop: '#ffe8d6',
+      bgBottom: '#ffb703',
+      floorColor: '#bc6c25',
+      platColor: '#dda15e',
+      platBorder: '#fefae0'
+    },
+    6: {
+      name: 'Stage 6. 대장',
+      desc: '수분 흡수 스펀지 & 분열하는 메탄가스 버블',
+      badgeBg: '#7209b7',
+      bgTop: '#e0aaff',
+      bgBottom: '#9d4edd',
+      floorColor: '#3c096c',
+      platColor: '#7b2cbf',
+      platBorder: '#f3d5ff'
+    },
+    7: {
+      name: 'Stage 7. 직장 & 항문',
+      desc: '괄약근 X-레이저 & 고압 반사 충격파',
+      badgeBg: '#b5179e',
+      bgTop: '#f72585',
+      bgBottom: '#480ca8',
+      floorColor: '#240046',
+      platColor: '#b5179e',
+      platBorder: '#ffccd5'
+    }
+  };
+
+  // 플레이어 캐릭터
+  const player = {
+    x: WIDTH / 2,
+    y: FLOOR_Y - 16,
+    radius: 15,
+    vx: 0,
+    vy: 0,
+    speed: 5.3,
+    facing: 1,
+    dashTimer: 0,
+    dashCooldown: 0,
+    dashDir: 1,
+    isGrounded: false,
+    jumpCount: 0,
+    maxJumps: 2,
+    dropThroughTimer: 0,
+    hasShield: false,
+    nutrientTimer: 0,
+    invulnTimer: 0
+  };
+
+  let telegraphs = [];
+  let hazards = [];
+  let items = [];
+  let gates = [];
+  let particles = [];
+  let popups = [];
+  let afterimages = [];
+
+  const keys = {
+    left: false,
+    right: false,
+    down: false
+  };
+
+  function handleDashInput() {
+    if (gameState !== 'PLAYING') return;
+    if (player.dashCooldown <= 0 && player.dashTimer <= 0) {
+      player.dashDir = keys.left ? -1 : (keys.right ? 1 : player.facing);
+      player.dashTimer = 14;
+      player.dashCooldown = 78;
+      player.vy = 0;
+      sfx.evadeDash();
+      spawnParticles(player.x, player.y, '#80ed99', 12);
+    }
+  }
+
+  function handleJumpInput() {
+    if (gameState !== 'PLAYING') return;
+    if (player.isGrounded || player.jumpCount < player.maxJumps) {
+      const isDouble = !player.isGrounded && player.jumpCount > 0;
+      player.vy = JUMP_FORCE;
+      player.isGrounded = false;
+      player.jumpCount++;
+      sfx.jump(isDouble);
+      spawnParticles(player.x, player.y + player.radius, isDouble ? '#ffd166' : '#ffffff', isDouble ? 10 : 6);
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    const key = e.key ? e.key.toLowerCase() : '';
+
+    if (code === 'KeyA' || code === 'ArrowLeft' || key === 'a') {
+      keys.left = true;
+      player.facing = -1;
+    }
+    if (code === 'KeyD' || code === 'ArrowRight' || key === 'd') {
+      keys.right = true;
+      player.facing = 1;
+    }
+    if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK' || key === 'k') {
+      if (gameState === 'PLAYING') e.preventDefault();
+      if (!e.repeat) handleDashInput();
+    }
+    if (code === 'KeyS' || code === 'ArrowDown' || key === 's') {
+      keys.down = true;
+      if (gameState === 'PLAYING' && player.isGrounded && player.y + player.radius < FLOOR_Y - 5) {
+        player.dropThroughTimer = 12;
+        player.isGrounded = false;
+      }
+    }
+    if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space' || key === 'w' || key === ' ') {
+      if (gameState === 'PLAYING') e.preventDefault();
+      if (!e.repeat) handleJumpInput();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    const key = e.key ? e.key.toLowerCase() : '';
+
+    if (code === 'KeyA' || code === 'ArrowLeft' || key === 'a') keys.left = false;
+    if (code === 'KeyD' || code === 'ArrowRight' || key === 'd') keys.right = false;
+    if (code === 'KeyS' || code === 'ArrowDown' || key === 's') keys.down = false;
+  });
+
+  function bindPadButton(btn, onDown, onUp) {
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); initAudio(); onDown(); });
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); onDown(); }, { passive: false });
+    if (onUp) {
+      btn.addEventListener('mouseup', onUp);
+      btn.addEventListener('mouseleave', onUp);
+      btn.addEventListener('touchend', onUp);
+    }
+  }
+
+  bindPadButton(padLeft, () => { keys.left = true; player.facing = -1; }, () => { keys.left = false; });
+  bindPadButton(padRight, () => { keys.right = true; player.facing = 1; }, () => { keys.right = false; });
+  bindPadButton(padDown, () => {
+    keys.down = true;
+    if (player.isGrounded && player.y + player.radius < FLOOR_Y - 5) {
+      player.dropThroughTimer = 12;
+      player.isGrounded = false;
+    }
+  }, () => { keys.down = false; });
+  bindPadButton(padJump, () => { handleJumpInput(); }, null);
+  bindPadButton(padDash, () => { handleDashInput(); }, null);
+
+  soundToggleBtn.addEventListener('click', () => {
+    initAudio();
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.textContent = soundEnabled ? '🔊 효과음: 켜짐' : '🔇 효과음: 꺼짐';
+  });
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, alpha: 1, vy: -1.15 });
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 1.4 + Math.random() * 3.0;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 2.5 + Math.random() * 2.5,
+        color,
+        alpha: 1
+      });
+    }
+  }
+
+  function updateHUD() {
+    const theme = STAGE_THEMES[currentStage];
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+
+    stageBadge.textContent = theme.name;
+    stageBadge.style.backgroundColor = theme.badgeBg;
+    stageDesc.textContent = theme.desc;
+
+    diffBadge.textContent = diffCfg.label;
+    diffBadge.style.backgroundColor = diffCfg.badgeBg;
+    diffBadge.style.color = diffCfg.badgeColor;
+
+    if (gameMode === 'STORY') {
+      timeLabel.textContent = '탈출까지 남은 시간';
+      const remain = Math.max(0, 70 - elapsedTime);
+      timeDisplay.textContent = remain.toFixed(1) + 's';
+    } else {
+      timeLabel.textContent = '생존 시간';
+      timeDisplay.textContent = elapsedTime.toFixed(1) + 's';
+    }
+
+    scoreDisplay.textContent = Math.floor(score).toLocaleString();
+
+    if (diffCfg.isOneHit) {
+      hpBarInner.style.width = hp > 0 ? '100%' : '0%';
+      hpBarInner.style.background = 'linear-gradient(90deg, #c77dff, #f72585)';
+      hpLabel.textContent = hp > 0 ? '💀 한방 모드 (피격 시 즉사!)' : '💀 게임 오버';
+      hpLabel.style.color = '#ffffff';
+    } else {
+      hp = Math.max(0, Math.min(100, hp));
+      hpBarInner.style.width = hp + '%';
+      hpLabel.textContent = `💧 수분(체력): ${Math.round(hp)}%`;
+      hpLabel.style.color = '#03045e';
+
+      if (hp > 50) {
+        hpBarInner.style.background = 'linear-gradient(90deg, #00b4d8, #90e0ef)';
+      } else if (hp > 25) {
+        hpBarInner.style.background = 'linear-gradient(90deg, #ffd166, #f77f00)';
+      } else {
+        hpBarInner.style.background = 'linear-gradient(90deg, #ff4d6d, #c9184a)';
+      }
+    }
+
+    if (player.hasShield) {
+      shieldStatus.textContent = '🛡️ 뮤신 보호막: 활성';
+      shieldStatus.style.opacity = '1';
+    } else {
+      shieldStatus.textContent = '🛡️ 뮤신 보호막: 없음';
+      shieldStatus.style.opacity = '0.5';
+    }
+
+    if (player.dashTimer > 0) {
+      dashStatus.textContent = '⚡ 대시 무적 중!';
+      dashStatus.style.opacity = '1';
+    } else if (player.dashCooldown <= 0) {
+      dashStatus.textContent = '⚡ 대시: 준비됨';
+      dashStatus.style.opacity = '1';
+    } else {
+      dashStatus.textContent = `⚡ 충전 (${(player.dashCooldown / 60).toFixed(1)}s)`;
+      dashStatus.style.opacity = '0.6';
+    }
+
+    if (player.nutrientTimer > 0) {
+      doubleStatus.classList.remove('hidden');
+      doubleStatus.textContent = `✨ 영양소 2배 (${(player.nutrientTimer / 60).toFixed(1)}s)`;
+    } else {
+      doubleStatus.classList.add('hidden');
+    }
+  }
+
+  function checkStageTransition() {
+    let nextStage = 1;
+    if (gameMode === 'STORY') {
+      // 70초 풀코스: 각 스테이지 10초씩
+      nextStage = Math.min(7, Math.floor(elapsedTime / 10) + 1);
+    } else {
+      // 무한 모드: 10초마다 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 순환
+      nextStage = (Math.floor(elapsedTime / 10) % 7) + 1;
+    }
+
+    if (nextStage !== currentStage) {
+      currentStage = nextStage;
+      sfx.stageUp();
+      addPopup(WIDTH / 2, HEIGHT / 2 - 45, `${STAGE_THEMES[currentStage].name} 진입!`, '#ffffff');
+      telegraphs = [];
+      hazards = hazards.filter(h => h.y > HEIGHT * 0.72);
+    }
+  }
+
+  // 적색 경고 생성 함수
+  function addTelegraph(obj) {
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+    obj.maxTimer = Math.max(18, Math.round(obj.timer * diffCfg.warnMult));
+    obj.timer = obj.maxTimer;
+    telegraphs.push(obj);
+    sfx.warn();
+  }
+
+  // 스테이지별 개성 있는 공격 패턴 생성기 (난이도 및 스테이지 진행도에 맞춘 단계적 밸런스)
+  function spawnStagePatterns() {
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+    const stageFactor = 1 + (currentStage - 1) * 0.06;
+    const spd = diffCfg.speedMult * stageFactor;
+    const calcRate = (base) => Math.max(18, Math.round((base * diffCfg.spawnMult) / stageFactor));
+
+    if (currentStage === 1) {
+      // [Stage 1. 입 (구강)] 플레이어를 추적(타겟팅)하다가 내려치는 어금니 프레스 + 좌우 침(아밀레이스)
+      if (frameCount % calcRate(85) === 0) {
+        const molarW = 92;
+        const initX = Math.max(20, Math.min(WIDTH - molarW - 20, player.x - molarW / 2));
+        addTelegraph({
+          kind: 'molar_warn',
+          x: initX,
+          y: 0,
+          width: molarW,
+          height: FLOOR_Y,
+          trackTarget: true,
+          timer: 54,
+          label: '⚠️ 어금니 저작 추적!'
+        });
+      }
+      if (frameCount % calcRate(46) === 0) {
+        const fromLeft = Math.random() < 0.5;
+        hazards.push({
+          kind: 'saliva_drop',
+          x: fromLeft ? -16 : WIDTH + 16,
+          y: 80 + Math.random() * (FLOOR_Y - 120),
+          vx: (fromLeft ? 1 : -1) * (3.6 + Math.random() * 1.4) * spd,
+          vy: (Math.random() - 0.5) * 1.1,
+          radius: 12
+        });
+      }
+      if (frameCount % 210 === 0) {
+        items.push({ kind: 'amylase', x: 100 + Math.random() * (WIDTH - 200), y: -20, vy: 2.5, radius: 15 });
+      }
+
+    } else if (currentStage === 2) {
+      // [Stage 2. 식도] 넓은 안전 틈새를 남기고 내려오는 연동 수축 링 + 후두덮개 스윙 바 + 거대 식괴
+      if (frameCount % calcRate(115) === 0) {
+        const gapWidth = 185;
+        const gapX = 50 + Math.random() * (WIDTH - gapWidth - 100);
+        addTelegraph({
+          kind: 'esophagus_ring_warn',
+          gapX: gapX,
+          gapWidth: gapWidth,
+          timer: 54
+        });
+      }
+      if (frameCount % calcRate(96) === 0) {
+        const fromLeft = Math.random() < 0.5;
+        const barY = [FLOOR_Y - 36, 325, 205][Math.floor(Math.random() * 3)];
+        addTelegraph({
+          kind: 'epiglottis_warn',
+          fromLeft: fromLeft,
+          y: barY,
+          height: 22,
+          timer: 50,
+          label: '⚠️ 후두덮개(기도 차단) 돌진!'
+        });
+      }
+      if (frameCount % calcRate(95) === 0) {
+        hazards.push({
+          kind: 'bolus',
+          x: 70 + Math.random() * (WIDTH - 140),
+          y: -25,
+          vx: (Math.random() - 0.5) * 1.3,
+          vy: (2.7 + Math.random() * 1.1) * spd,
+          radius: 21
+        });
+      }
+
+    } else if (currentStage === 3) {
+      // [Stage 3. 위장] 강산성 염산(HCl) 부식 레이저 + 바닥을 튀어 오르는 펩신 바운스탄
+      if (frameCount % calcRate(72) === 0) {
+        const isVertical = Math.random() < 0.55;
+        if (isVertical) {
+          const lx = 50 + Math.random() * (WIDTH - 100);
+          addTelegraph({
+            kind: 'hcl_laser_warn',
+            x: lx - 22,
+            y: 0,
+            width: 44,
+            height: FLOOR_Y,
+            timer: 46,
+            label: '⚠️ 염산(HCl) 분사!'
+          });
+        } else {
+          const ly = [FLOOR_Y - 38, 330, 210][Math.floor(Math.random() * 3)];
+          addTelegraph({
+            kind: 'hcl_laser_warn',
+            x: 0,
+            y: ly,
+            width: WIDTH,
+            height: 34,
+            timer: 46,
+            label: '⚠️ 염산(HCl) 수평 분사!'
+          });
+        }
+      }
+      if (frameCount % calcRate(78) === 0) {
+        const fromLeft = Math.random() < 0.5;
+        hazards.push({
+          kind: 'pepsin_bounce',
+          x: fromLeft ? 20 : WIDTH - 20,
+          y: 130,
+          vx: (fromLeft ? 1 : -1) * (3.2 * spd),
+          vy: 0,
+          radius: 15,
+          bounces: 0
+        });
+      }
+      if (frameCount % 220 === 0) {
+        items.push({ kind: 'amylase', x: 100 + Math.random() * (WIDTH - 200), y: -20, vy: 2.5, radius: 15 });
+      }
+
+    } else if (currentStage === 4) {
+      // [Stage 4. 십이지장 & 쓸개·이자] 쓸개즙 유화 분수 + 이자액 십자 레이저 + 소화 효소 게이트
+      if (frameCount % calcRate(88) === 0) {
+        const cx = 160 + Math.random() * (WIDTH - 320);
+        const cy = 200 + Math.random() * 170;
+        addTelegraph({
+          kind: 'pancreas_cross_warn',
+          cx: cx,
+          cy: cy,
+          thickness: 38,
+          timer: 48,
+          label: '⚠️ 이자액 3대 효소 교차 분사!'
+        });
+      }
+      if (frameCount % calcRate(68) === 0) {
+        const gx = 100 + Math.random() * (WIDTH - 200);
+        for (let k = -2; k <= 2; k++) {
+          hazards.push({
+            kind: 'bile_drop',
+            x: gx,
+            y: FLOOR_Y - 10,
+            vx: k * 1.9 * spd,
+            vy: (-9.2 - Math.abs(k) * 0.5) * Math.min(1.25, spd),
+            radius: 11
+          });
+        }
+      }
+      if (frameCount % 200 === 0) {
+        gates.push({
+          x: 150 + Math.random() * (WIDTH - 410),
+          y: -25,
+          width: 115,
+          height: 22,
+          vy: 2.4,
+          passed: false
+        });
+      }
+
+    } else if (currentStage === 5) {
+      // [Stage 5. 소장 융털] 바닥에서 솟구치는 융털 파도 스파이크 + 발판 높이 돌진 장내 세균
+      if (frameCount % calcRate(84) === 0) {
+        const startLeft = Math.random() < 0.5;
+        addTelegraph({
+          kind: 'villi_wave_warn',
+          x: startLeft ? 0 : WIDTH / 2,
+          y: FLOOR_Y - 62,
+          width: WIDTH / 2,
+          height: 62,
+          timer: 44,
+          label: '⚠️ 융털 연동 파도! 반대편·발판으로!'
+        });
+      }
+      if (frameCount % calcRate(60) === 0) {
+        const fromLeft = Math.random() < 0.5;
+        const targetY = [FLOOR_Y - 22, 335, 215][Math.floor(Math.random() * 3)];
+        addTelegraph({
+          kind: 'bacteria_dash_warn',
+          fromLeft: fromLeft,
+          y: targetY - 14,
+          height: 30,
+          timer: 42,
+          label: '⚠️ 장내 세균 고속 돌진!'
+        });
+      }
+      if (frameCount % calcRate(36) === 0) {
+        hazards.push({
+          kind: 'debris',
+          x: 40 + Math.random() * (WIDTH - 80),
+          y: -15,
+          vx: (Math.random() - 0.5) * 2.6,
+          vy: (3.1 + Math.random() * 1.4) * spd,
+          radius: 12,
+          angle: 0
+        });
+      }
+
+    } else if (currentStage === 6) {
+      // [Stage 6. 대장] 수분 자연 감소 + 수분 흡수 스펀지 돌기 + 터지며 분열하는 메탄가스 버블
+      if (!diffCfg.isOneHit && frameCount % 28 === 0) {
+        hp -= 0.7;
+      }
+      if (frameCount % calcRate(72) === 0) {
+        const isLeft = Math.random() < 0.5;
+        const sy = [FLOOR_Y - 42, 330, 210][Math.floor(Math.random() * 3)];
+        addTelegraph({
+          kind: 'sponge_warn',
+          isLeft: isLeft,
+          x: isLeft ? 0 : WIDTH - 195,
+          y: sy,
+          width: 195,
+          height: 38,
+          timer: 42,
+          label: '⚠️ 수분 흡수 돌기!'
+        });
+      }
+      if (frameCount % calcRate(66) === 0) {
+        hazards.push({
+          kind: 'methane_bubble',
+          x: 130 + Math.random() * (WIDTH - 260),
+          y: -20,
+          vy: 2.5 * spd,
+          radius: 20,
+          fuse: Math.round(68 / spd)
+        });
+      }
+      if (frameCount % 120 === 0) {
+        const isFiber = Math.random() < 0.45;
+        items.push({
+          kind: isFiber ? 'fiber' : 'water',
+          x: 130 + Math.random() * (WIDTH - 260),
+          y: -20,
+          vy: 2.6,
+          radius: 15
+        });
+      }
+
+    } else if (currentStage === 7) {
+      // [Stage 7. 직장 & 항문] X자 교차 괄약근 레이저 + 벽 반사 고압 충격파 + 최종 배출 러시
+      if (frameCount % calcRate(74) === 0) {
+        const cx = 220 + Math.random() * (WIDTH - 440);
+        const cy = 200 + Math.random() * 160;
+        addTelegraph({
+          kind: 'sphincter_xlaser_warn',
+          cx: cx,
+          cy: cy,
+          timer: 42,
+          label: '⚠️ 괄약근 X-레이저 교차 압박!'
+        });
+      }
+      if (frameCount % calcRate(92) === 0) {
+        const fromLeft = Math.random() < 0.5;
+        hazards.push({
+          kind: 'ricochet_orb',
+          x: fromLeft ? 25 : WIDTH - 25,
+          y: 70 + Math.random() * 120,
+          vx: (fromLeft ? 1 : -1) * (4.0 * spd),
+          vy: 2.9 * spd,
+          radius: 15,
+          bounces: 0
+        });
+      }
+      if (frameCount % calcRate(55) === 0) {
+        hazards.push({
+          kind: 'final_debris',
+          x: 50 + Math.random() * (WIDTH - 100),
+          y: -15,
+          vx: (Math.random() - 0.5) * 2.0,
+          vy: (3.8 + Math.random() * 1.4) * spd,
+          radius: 13
+        });
+      }
+      if (frameCount % 150 === 0) {
+        items.push({ kind: 'water', x: 140 + Math.random() * (WIDTH - 280), y: -20, vy: 2.6, radius: 15 });
+      }
+    }
+  }
+
+  function damagePlayer(amount, msg) {
+    if (player.dashTimer > 0 || player.invulnTimer > 0) return;
+
+    if (player.hasShield) {
+      player.hasShield = false;
+      player.invulnTimer = 48;
+      sfx.shieldBlock();
+      spawnParticles(player.x, player.y, '#90e0ef', 15);
+      addPopup(player.x, player.y - 22, '🛡️ 뮤신(점액) 보호막으로 방어!', '#90e0ef');
+      updateHUD();
+      return;
+    }
+
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+    if (diffCfg.isOneHit) {
+      hp = 0;
+    } else {
+      hp -= amount;
+    }
+
+    player.invulnTimer = 52;
+    shakeTimer = 14;
+    flashAlpha = 0.42;
+    sfx.hit();
+    spawnParticles(player.x, player.y, '#ff4d6d', 16);
+    addPopup(player.x, player.y - 22, diffCfg.isOneHit ? '💀 한방 피격!' : msg, '#ff4d6d');
+    updateHUD();
+  }
+
+  function rectCircleCollide(rx, ry, rw, rh, cx, cy, cr) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    return Math.hypot(cx - closestX, cy - closestY) < cr - 2;
+  }
+
+  // 선분과 원의 거리 판정 (X-레이저용)
+  function lineCircleCollide(x1, y1, x2, y2, cx, cy, radius) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const projX = x1 + t * dx;
+    const projY = y1 + t * dy;
+    return Math.hypot(cx - projX, cy - projY) < radius;
+  }
+
+  function update(dt) {
+    if (gameState !== 'PLAYING') return;
+
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+    const spd = diffCfg.speedMult;
+
+    frameCount++;
+    elapsedTime += dt;
+
+    if (gameMode === 'STORY' && elapsedTime >= 70) {
+      elapsedTime = 70;
+      endGame(true);
+      return;
+    }
+
+    checkStageTransition();
+
+    const mult = (player.nutrientTimer > 0 ? 2 : 1) * diffCfg.scoreMult;
+    score += dt * 100 * mult;
+
+    if (player.nutrientTimer > 0) player.nutrientTimer--;
+    if (player.invulnTimer > 0) player.invulnTimer--;
+    if (player.dropThroughTimer > 0) player.dropThroughTimer--;
+    if (player.dashCooldown > 0) player.dashCooldown--;
+    if (shakeTimer > 0) shakeTimer--;
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - 0.03);
+
+    // 무적 대시 vs 일반 이동/중력 처리
+    const prevBottom = player.y + player.radius;
+    if (player.dashTimer > 0) {
+      player.dashTimer--;
+      player.vx = player.dashDir * 14.5;
+      player.vy = 0;
+      player.x += player.vx;
+      afterimages.push({ x: player.x, y: player.y, alpha: 0.65 });
+    } else {
+      if (keys.left) player.vx = -player.speed;
+      else if (keys.right) player.vx = player.speed;
+      else player.vx *= 0.72;
+
+      player.x += player.vx;
+
+      // 중력 적용
+      player.vy += GRAVITY;
+      player.y += player.vy;
+    }
+    player.isGrounded = false;
+
+    player.x = Math.max(player.radius + 8, Math.min(WIDTH - player.radius - 8, player.x));
+
+    // 공중 발판 착지 판정
+    if (player.vy >= 0 && player.dropThroughTimer <= 0) {
+      for (const plat of PLATFORMS) {
+        const withinX = player.x + player.radius * 0.65 > plat.x && player.x - player.radius * 0.65 < plat.x + plat.width;
+        const currBottom = player.y + player.radius;
+        if (withinX && prevBottom <= plat.y + 6 && currBottom >= plat.y) {
+          player.y = plat.y - player.radius;
+          player.vy = 0;
+          player.isGrounded = true;
+          player.jumpCount = 0;
+          break;
+        }
+      }
+    }
+
+    // 바닥 착지 판정
+    if (player.y + player.radius >= FLOOR_Y) {
+      player.y = FLOOR_Y - player.radius;
+      player.vy = 0;
+      player.isGrounded = true;
+      player.jumpCount = 0;
+    }
+
+    spawnStagePatterns();
+
+    // 붉은색 경고 영역 업데이트 -> 실제 공격 발동
+    for (let i = telegraphs.length - 1; i >= 0; i--) {
+      const t = telegraphs[i];
+      t.timer--;
+
+      // 어금니 타겟팅 경고: 발동 직전(timer > 12)까지 플레이어 X좌표를 부드럽게 추적
+      if (t.kind === 'molar_warn' && t.trackTarget && t.timer > 12) {
+        const targetX = Math.max(12, Math.min(WIDTH - t.width - 12, player.x - t.width / 2));
+        t.x += (targetX - t.x) * 0.16;
+      }
+
+      if (t.timer <= 0) {
+        if (t.kind === 'molar_warn') {
+          sfx.chomp();
+          hazards.push({
+            kind: 'molar_press',
+            x: t.x,
+            width: t.width,
+            progress: 0,
+            life: 24
+          });
+        } else if (t.kind === 'esophagus_ring_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'esophagus_ring',
+            y: -28,
+            height: 28,
+            gapX: t.gapX,
+            gapWidth: t.gapWidth,
+            vy: 3.4 * spd
+          });
+        } else if (t.kind === 'epiglottis_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'epiglottis_bar',
+            x: t.fromLeft ? -260 : WIDTH,
+            y: t.y,
+            width: 260,
+            height: t.height,
+            vx: (t.fromLeft ? 1 : -1) * (8.4 * spd)
+          });
+        } else if (t.kind === 'hcl_laser_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'hcl_laser',
+            x: t.x,
+            y: t.y,
+            width: t.width,
+            height: t.height,
+            life: 22
+          });
+        } else if (t.kind === 'pancreas_cross_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'pancreas_cross',
+            cx: t.cx,
+            cy: t.cy,
+            thickness: t.thickness,
+            life: 22
+          });
+        } else if (t.kind === 'villi_wave_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'villi_wave',
+            x: t.x,
+            y: t.y,
+            width: t.width,
+            height: t.height,
+            life: 26
+          });
+        } else if (t.kind === 'bacteria_dash_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'bacteria_dash',
+            x: t.fromLeft ? -25 : WIDTH + 25,
+            y: t.y + t.height / 2,
+            vx: (t.fromLeft ? 1 : -1) * (10.2 * spd),
+            radius: 15
+          });
+        } else if (t.kind === 'sponge_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'sponge_thrust',
+            x: t.x,
+            y: t.y,
+            width: t.width,
+            height: t.height,
+            life: 28
+          });
+        } else if (t.kind === 'sphincter_xlaser_warn') {
+          sfx.laser();
+          hazards.push({
+            kind: 'sphincter_xlaser',
+            cx: t.cx,
+            cy: t.cy,
+            life: 22
+          });
+        }
+        telegraphs.splice(i, 1);
+      }
+    }
+
+    // 실제 위험 요소 업데이트 및 충돌 판정
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+
+      if (h.kind === 'molar_press') {
+        h.life--;
+        h.progress = Math.min(1, h.progress + 0.18);
+        const halfGap = (FLOOR_Y / 2) * (1 - h.progress);
+        if (player.x + player.radius - 3 > h.x && player.x - player.radius + 3 < h.x + h.width) {
+          if (player.y - player.radius + 3 < (FLOOR_Y / 2) - halfGap ||
+              player.y + player.radius - 3 > (FLOOR_Y / 2) + halfGap) {
+            damagePlayer(20, '어금니 저작 압박! -20%');
+          }
+        }
+        if (h.life <= 0) hazards.splice(i, 1);
+
+      } else if (h.kind === 'esophagus_ring') {
+        h.y += h.vy;
+        const hitLeft = rectCircleCollide(0, h.y, h.gapX, h.height, player.x, player.y, player.radius);
+        const hitRight = rectCircleCollide(h.gapX + h.gapWidth, h.y, WIDTH - (h.gapX + h.gapWidth), h.height, player.x, player.y, player.radius);
+        if (hitLeft || hitRight) {
+          damagePlayer(20, '식도 연동 수축 압박! -20%');
+        }
+        if (h.y > FLOOR_Y + 20) hazards.splice(i, 1);
+
+      } else if (h.kind === 'epiglottis_bar') {
+        h.x += h.vx;
+        if (rectCircleCollide(h.x, h.y, h.width, h.height, player.x, player.y, player.radius)) {
+          damagePlayer(20, '후두덮개 충돌! -20%');
+        }
+        if (h.x < -300 || h.x > WIDTH + 300) hazards.splice(i, 1);
+
+      } else if (h.kind === 'hcl_laser') {
+        h.life--;
+        if (rectCircleCollide(h.x, h.y, h.width, h.height, player.x, player.y, player.radius)) {
+          damagePlayer(22, '강산성 염산(HCl) 피격! -22%');
+        }
+        if (h.life <= 0) hazards.splice(i, 1);
+
+      } else if (h.kind === 'pancreas_cross') {
+        h.life--;
+        const halfT = h.thickness / 2;
+        const hitH = rectCircleCollide(0, h.cy - halfT, WIDTH, h.thickness, player.x, player.y, player.radius);
+        const hitV = rectCircleCollide(h.cx - halfT, 0, h.thickness, FLOOR_Y, player.x, player.y, player.radius);
+        if (hitH || hitV) {
+          damagePlayer(20, '이자액 십자 분사 피격! -20%');
+        }
+        if (h.life <= 0) hazards.splice(i, 1);
+
+      } else if (h.kind === 'villi_wave' || h.kind === 'sponge_thrust') {
+        h.life--;
+        if (rectCircleCollide(h.x, h.y, h.width, h.height, player.x, player.y, player.radius)) {
+          const msg = h.kind === 'villi_wave' ? '융털 파도 충돌! -18%' : '수분 흡수 돌기! -22%';
+          damagePlayer(h.kind === 'villi_wave' ? 18 : 22, msg);
+        }
+        if (h.life <= 0) hazards.splice(i, 1);
+
+      } else if (h.kind === 'pepsin_bounce') {
+        h.x += h.vx;
+        h.vy += GRAVITY * 0.72;
+        h.y += h.vy;
+        if (h.y + h.radius >= FLOOR_Y) {
+          h.y = FLOOR_Y - h.radius;
+          h.vy = -9.4 * Math.min(1.2, spd);
+          h.bounces++;
+        }
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 3) {
+          damagePlayer(18, '펩신 바운스탄! -18%');
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.x < -30 || h.x > WIDTH + 30) hazards.splice(i, 1);
+
+      } else if (h.kind === 'bile_drop') {
+        h.x += h.vx;
+        h.vy += GRAVITY * 0.52;
+        h.y += h.vy;
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 3) {
+          damagePlayer(18, '쓸개즙 유화 방울! -18%');
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.y > FLOOR_Y + 20) hazards.splice(i, 1);
+
+      } else if (h.kind === 'bacteria_dash') {
+        h.x += h.vx;
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 2) {
+          damagePlayer(20, '장내 세균 돌진 피격! -20%');
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.x < -50 || h.x > WIDTH + 50) hazards.splice(i, 1);
+
+      } else if (h.kind === 'methane_bubble') {
+        h.y += h.vy;
+        h.fuse--;
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 3) {
+          damagePlayer(18, '메탄가스 버블! -18%');
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.fuse <= 0) {
+          spawnParticles(h.x, h.y, '#80ed99', 10);
+          for (let a = 0; a < 8; a++) {
+            const ang = (Math.PI * 2 * a) / 8;
+            hazards.push({
+              kind: 'gas_shard',
+              x: h.x,
+              y: h.y,
+              vx: Math.cos(ang) * 3.1 * spd,
+              vy: Math.sin(ang) * 3.1 * spd,
+              radius: 7
+            });
+          }
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.y > FLOOR_Y + 20) hazards.splice(i, 1);
+
+      } else if (h.kind === 'sphincter_xlaser') {
+        h.life--;
+        const hitDiag1 = lineCircleCollide(h.cx - 420, h.cy - 420, h.cx + 420, h.cy + 420, player.x, player.y, player.radius + 11);
+        const hitDiag2 = lineCircleCollide(h.cx - 420, h.cy + 420, h.cx + 420, h.cy - 420, player.x, player.y, player.radius + 11);
+        if (hitDiag1 || hitDiag2) {
+          damagePlayer(22, '괄약근 X-레이저 피격! -22%');
+        }
+        if (h.life <= 0) hazards.splice(i, 1);
+
+      } else if (h.kind === 'ricochet_orb') {
+        h.x += h.vx;
+        h.y += h.vy;
+        if (h.x - h.radius <= 6 || h.x + h.radius >= WIDTH - 6) {
+          h.vx *= -1;
+          h.bounces++;
+          spawnParticles(h.x, h.y, '#ff758f', 5);
+        }
+        if (h.y - h.radius <= 6 || h.y + h.radius >= FLOOR_Y) {
+          h.vy *= -1;
+          h.bounces++;
+          spawnParticles(h.x, h.y, '#ff758f', 5);
+        }
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 2) {
+          damagePlayer(20, '고압 반사 충격파! -20%');
+          hazards.splice(i, 1);
+          continue;
+        }
+        if (h.bounces >= 6) hazards.splice(i, 1);
+
+      } else {
+        // 일반 투사체 (saliva_drop, bolus, debris, gas_shard, final_debris)
+        h.x += (h.vx || 0);
+        h.y += (h.vy || 0);
+        if (h.angle !== undefined) h.angle += 0.07;
+
+        if (Math.hypot(h.x - player.x, h.y - player.y) < h.radius + player.radius - 3) {
+          const msgMap = {
+            saliva_drop: '침(아밀레이스) 방울 충돌! -14%',
+            bolus: '식괴(음식물 덩어리) 압박! -20%',
+            debris: '소화 찌꺼기! -16%',
+            gas_shard: '유해균 가스 파편! -14%',
+            final_debris: '최종 소화 찌꺼기! -20%'
+          };
+          damagePlayer(h.kind === 'bolus' || h.kind === 'final_debris' ? 20 : 16, msgMap[h.kind] || '피격!');
+          hazards.splice(i, 1);
+          continue;
+        }
+
+        if (h.y > FLOOR_Y + 30 || h.y < -50 || h.x < -50 || h.x > WIDTH + 50) {
+          hazards.splice(i, 1);
+        }
+      }
+    }
+
+    // 소화 효소 게이트 업데이트
+    for (let i = gates.length - 1; i >= 0; i--) {
+      const g = gates[i];
+      g.y += g.vy;
+
+      if (!g.passed &&
+          player.x > g.x && player.x < g.x + g.width &&
+          Math.abs(player.y - (g.y + g.height / 2)) < player.radius + g.height / 2) {
+        g.passed = true;
+        player.nutrientTimer = 360;
+        score += 350 * diffCfg.scoreMult;
+        sfx.gate();
+        spawnParticles(player.x, player.y, '#ffd166', 18);
+        addPopup(player.x, player.y - 20, '영양소 흡수 변신! 점수 2배!', '#ffd166');
+      }
+
+      if (g.y > FLOOR_Y + 30) gates.splice(i, 1);
+    }
+
+    // 아이템 업데이트 (한방 모드에서는 물방울/식이섬유도 모두 보호막으로 변환!)
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy;
+
+      if (Math.hypot(it.x - player.x, it.y - player.y) < it.radius + player.radius + 5) {
+        sfx.item();
+        if (diffCfg.isOneHit || it.kind === 'amylase') {
+          player.hasShield = true;
+          score += 200 * diffCfg.scoreMult;
+          spawnParticles(it.x, it.y, '#90e0ef', 14);
+          addPopup(it.x, it.y - 16, '🛡️ 뮤신(점액) 보호막 획득!', '#90e0ef');
+        } else if (it.kind === 'water') {
+          hp = Math.min(100, hp + 22);
+          score += 150 * diffCfg.scoreMult;
+          spawnParticles(it.x, it.y, '#48cae4', 12);
+          addPopup(it.x, it.y - 16, '수분 보충 +22%!', '#90e0ef');
+        } else if (it.kind === 'fiber') {
+          hp = Math.min(100, hp + 30);
+          score += 250 * diffCfg.scoreMult;
+          spawnParticles(it.x, it.y, '#80ed99', 14);
+          addPopup(it.x, it.y - 16, '식이섬유 장운동 +30%!', '#80ed99');
+        }
+        items.splice(i, 1);
+        continue;
+      }
+
+      if (it.y > FLOOR_Y + 30) items.splice(i, 1);
+    }
+
+    // 파티클 & 팝업 업데이트
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 0.03;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.y += pop.vy;
+      pop.alpha -= 0.02;
+      if (pop.alpha <= 0) popups.splice(i, 1);
+    }
+
+    for (let i = afterimages.length - 1; i >= 0; i--) {
+      afterimages[i].alpha -= 0.08;
+      if (afterimages[i].alpha <= 0) afterimages.splice(i, 1);
+    }
+
+    updateHUD();
+
+    if (hp <= 0) {
+      endGame(false);
+    }
+  }
+
+  function drawBackgroundAndPlatforms() {
+    const theme = STAGE_THEMES[currentStage];
+    const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    grad.addColorStop(0, theme.bgTop);
+    grad.addColorStop(1, theme.bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // 소화기관 점막 주름 배경
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 6;
+    for (let row = 0; row < 4; row++) {
+      const yBase = 85 + row * 110;
+      ctx.beginPath();
+      for (let x = 0; x <= WIDTH; x += 40) {
+        const wave = Math.sin(x * 0.02 + frameCount * 0.03 + row) * 10;
+        if (x === 0) ctx.moveTo(x, yBase + wave);
+        else ctx.lineTo(x, yBase + wave);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 공중 부양 발판 그리기
+    PLATFORMS.forEach((plat) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.beginPath();
+      ctx.roundRect(plat.x + 3, plat.y + 4, plat.width, plat.height, 8);
+      ctx.fill();
+
+      ctx.fillStyle = theme.platColor;
+      ctx.strokeStyle = theme.platBorder;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      for (let vx = plat.x + 16; vx < plat.x + plat.width - 10; vx += 22) {
+        ctx.beginPath();
+        ctx.arc(vx, plat.y, 3, Math.PI, 0);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // 바닥 지형 그리기
+    ctx.fillStyle = theme.floorColor;
+    ctx.fillRect(0, FLOOR_Y, WIDTH, HEIGHT - FLOOR_Y);
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, FLOOR_Y);
+    ctx.lineTo(WIDTH, FLOOR_Y);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.font = 'bold 12px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText(`▼ ${theme.name} 바닥 (W/↑/Space: 2단 점프 · Shift/K: 무적 대시 · S/↓: 아래로 하강) ▼`, WIDTH / 2, HEIGHT - 14);
+  }
+
+  function drawTelegraphs() {
+    telegraphs.forEach((t) => {
+      ctx.save();
+      const ratio = 1 - t.timer / t.maxTimer;
+      const blink = Math.floor(frameCount / 3) % 2 === 0;
+      ctx.fillStyle = blink ? `rgba(255, 0, 40, ${0.18 + ratio * 0.25})` : `rgba(255, 60, 90, ${0.1 + ratio * 0.15})`;
+      ctx.strokeStyle = '#ff002b';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+
+      if (t.kind === 'molar_warn' || t.kind === 'hcl_laser_warn' || t.kind === 'villi_wave_warn' || t.kind === 'sponge_warn') {
+        ctx.fillRect(t.x, t.y, t.width, t.height);
+        ctx.strokeRect(t.x, t.y, t.width, t.height);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff002b';
+        ctx.font = '900 13px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        const lx = t.x + t.width / 2;
+        const ly = Math.max(32, Math.min(FLOOR_Y - 12, t.y + t.height / 2));
+        ctx.strokeText(t.label, lx, ly);
+        ctx.fillText(t.label, lx, ly);
+
+      } else if (t.kind === 'esophagus_ring_warn') {
+        // 좌우 빨간 위험 영역 + 가운데 초록 안전 틈새 표시
+        ctx.fillRect(0, 0, t.gapX, 42);
+        ctx.strokeRect(0, 0, t.gapX, 42);
+        ctx.fillRect(t.gapX + t.gapWidth, 0, WIDTH - (t.gapX + t.gapWidth), 42);
+        ctx.strokeRect(t.gapX + t.gapWidth, 0, WIDTH - (t.gapX + t.gapWidth), 42);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(128, 237, 153, 0.35)';
+        ctx.fillRect(t.gapX, 0, t.gapWidth, 42);
+        ctx.fillStyle = '#081c15';
+        ctx.font = '900 12px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('SAFE 틈새', t.gapX + t.gapWidth / 2, 26);
+
+      } else if (t.kind === 'epiglottis_warn') {
+        ctx.fillRect(0, t.y, WIDTH, t.height);
+        ctx.strokeRect(0, t.y, WIDTH, t.height);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff002b';
+        ctx.font = '900 13px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        const arrow = t.fromLeft ? '▶▶▶' : '◀◀◀';
+        ctx.strokeText(`${arrow} ${t.label} ${arrow}`, WIDTH / 2, t.y - 6);
+        ctx.fillText(`${arrow} ${t.label} ${arrow}`, WIDTH / 2, t.y - 6);
+
+      } else if (t.kind === 'pancreas_cross_warn') {
+        const halfT = t.thickness / 2;
+        ctx.fillRect(0, t.cy - halfT, WIDTH, t.thickness);
+        ctx.fillRect(t.cx - halfT, 0, t.thickness, FLOOR_Y);
+        ctx.strokeRect(0, t.cy - halfT, WIDTH, t.thickness);
+        ctx.strokeRect(t.cx - halfT, 0, t.thickness, FLOOR_Y);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff002b';
+        ctx.font = '900 13px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.strokeText(t.label, t.cx, t.cy - 22);
+        ctx.fillText(t.label, t.cx, t.cy - 22);
+
+      } else if (t.kind === 'bacteria_dash_warn') {
+        ctx.fillRect(0, t.y, WIDTH, t.height);
+        ctx.strokeRect(0, t.y, WIDTH, t.height);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff002b';
+        ctx.font = '900 13px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        const arrow = t.fromLeft ? '▶▶▶' : '◀◀◀';
+        ctx.strokeText(`${arrow} ${t.label} ${arrow}`, WIDTH / 2, t.y + 18);
+        ctx.fillText(`${arrow} ${t.label} ${arrow}`, WIDTH / 2, t.y + 18);
+
+      } else if (t.kind === 'sphincter_xlaser_warn') {
+        ctx.setLineDash([10, 6]);
+        ctx.lineWidth = 22;
+        ctx.strokeStyle = blink ? 'rgba(255, 0, 55, 0.38)' : 'rgba(255, 80, 120, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(t.cx - 420, t.cy - 420);
+        ctx.lineTo(t.cx + 420, t.cy + 420);
+        ctx.moveTo(t.cx - 420, t.cy + 420);
+        ctx.lineTo(t.cx + 420, t.cy - 420);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff002b';
+        ctx.font = '900 13px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.strokeText(t.label, t.cx, t.cy - 25);
+        ctx.fillText(t.label, t.cx, t.cy - 25);
+      }
+
+      ctx.restore();
+    });
+  }
+
+  function drawGatesAndItems() {
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+
+    gates.forEach((g) => {
+      ctx.save();
+      const grad = ctx.createLinearGradient(g.x, g.y, g.x + g.width, g.y);
+      grad.addColorStop(0, '#ff595e');
+      grad.addColorStop(0.33, '#ffca3a');
+      grad.addColorStop(0.66, '#8ac926');
+      grad.addColorStop(1, '#1982c4');
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(g.x, g.y, g.width, g.height, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1d0f18';
+      ctx.font = '900 11px Malgun Gothic';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨ 소화 효소 게이트 ✨', g.x + g.width / 2, g.y + 15);
+      ctx.restore();
+    });
+
+    items.forEach((it) => {
+      ctx.save();
+      ctx.translate(it.x, it.y);
+
+      if (diffCfg.isOneHit || it.kind === 'amylase') {
+        ctx.fillStyle = '#48cae4';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, it.radius + 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#03045e';
+        ctx.font = '900 10px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('뮤신막', 0, 4);
+      } else if (it.kind === 'water') {
+        ctx.fillStyle = '#00b4d8';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -it.radius - 3);
+        ctx.bezierCurveTo(it.radius + 3, 0, it.radius, it.radius + 3, 0, it.radius + 3);
+        ctx.bezierCurveTo(-it.radius, it.radius + 3, -it.radius - 3, 0, 0, -it.radius - 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 10px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('수분', 0, 5);
+      } else if (it.kind === 'fiber') {
+        ctx.fillStyle = '#52b788';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, it.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#081c15';
+        ctx.font = '900 10px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('채소', 0, 4);
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawHazards() {
+    hazards.forEach((h) => {
+      ctx.save();
+
+      if (h.kind === 'molar_press') {
+        const halfGap = (FLOOR_Y / 2) * (1 - h.progress);
+        const topH = (FLOOR_Y / 2) - halfGap;
+        const botY = (FLOOR_Y / 2) + halfGap;
+
+        ctx.fillStyle = '#fffdf9';
+        ctx.strokeStyle = '#8d99ae';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(h.x, 0, h.width, topH, [0, 0, 18, 18]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(h.x, botY, h.width, FLOOR_Y - botY, [18, 18, 0, 0]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1d0f18';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        if (topH > 26) ctx.fillText('어금니(저작)', h.x + h.width / 2, topH - 10);
+        if (FLOOR_Y - botY > 26) ctx.fillText('어금니(저작)', h.x + h.width / 2, botY + 18);
+
+      } else if (h.kind === 'esophagus_ring') {
+        ctx.fillStyle = '#a4133c';
+        ctx.strokeStyle = '#ffccd5';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(0, h.y, h.gapX, h.height, [0, 14, 14, 0]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(h.gapX + h.gapWidth, h.y, WIDTH - (h.gapX + h.gapWidth), h.height, [14, 0, 0, 14]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff0f3';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        if (h.gapX > 55) ctx.fillText('연동 수축', h.gapX / 2, h.y + 18);
+        const rightW = WIDTH - (h.gapX + h.gapWidth);
+        if (rightW > 55) ctx.fillText('연동 수축', h.gapX + h.gapWidth + rightW / 2, h.y + 18);
+
+      } else if (h.kind === 'epiglottis_bar') {
+        ctx.fillStyle = '#ff758f';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(h.x, h.y, h.width, h.height, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1d0f18';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('후두덮개 차단 바', h.x + h.width / 2, h.y + 15);
+
+      } else if (h.kind === 'hcl_laser') {
+        ctx.fillStyle = 'rgba(158, 240, 26, 0.88)';
+        ctx.fillRect(h.x, h.y, h.width, h.height);
+        ctx.fillStyle = '#ffffff';
+        if (h.width > h.height) {
+          ctx.fillRect(h.x, h.y + h.height * 0.3, h.width, h.height * 0.4);
+        } else {
+          ctx.fillRect(h.x + h.width * 0.3, h.y, h.width * 0.4, h.height);
+        }
+
+        ctx.fillStyle = '#081c15';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('염산(HCl)', h.x + h.width / 2, h.y + h.height / 2 + 4);
+
+      } else if (h.kind === 'pancreas_cross') {
+        const halfT = h.thickness / 2;
+        ctx.fillStyle = 'rgba(255, 183, 3, 0.9)';
+        ctx.fillRect(0, h.cy - halfT, WIDTH, h.thickness);
+        ctx.fillRect(h.cx - halfT, 0, h.thickness, FLOOR_Y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, h.cy - halfT * 0.35, WIDTH, h.thickness * 0.35);
+        ctx.fillRect(h.cx - halfT * 0.35, 0, h.thickness * 0.35, FLOOR_Y);
+
+        ctx.fillStyle = '#1d0f18';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('이자액 3대 효소', h.cx, h.cy + 4);
+
+      } else if (h.kind === 'villi_wave') {
+        ctx.fillStyle = '#f4a261';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        const spikeW = 25;
+        for (let sx = h.x; sx < h.x + h.width; sx += spikeW) {
+          ctx.beginPath();
+          ctx.roundRect(sx + 2, h.y, spikeW - 4, h.height, [12, 12, 0, 0]);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#1d0f18';
+        ctx.font = '900 12px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('소장 융털 파도', h.x + h.width / 2, h.y + h.height / 2 + 5);
+
+      } else if (h.kind === 'sponge_thrust') {
+        ctx.fillStyle = '#ffd166';
+        ctx.strokeStyle = '#3c096c';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(h.x, h.y, h.width, h.height, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2b0f18';
+        ctx.font = '900 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('수분 흡수 돌기', h.x + h.width / 2, h.y + 22);
+
+      } else if (h.kind === 'sphincter_xlaser') {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255, 0, 85, 0.92)';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(h.cx - 420, h.cy - 420);
+        ctx.lineTo(h.cx + 420, h.cy + 420);
+        ctx.moveTo(h.cx - 420, h.cy + 420);
+        ctx.lineTo(h.cx + 420, h.cy - 420);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(h.cx - 420, h.cy - 420);
+        ctx.lineTo(h.cx + 420, h.cy + 420);
+        ctx.moveTo(h.cx - 420, h.cy + 420);
+        ctx.lineTo(h.cx + 420, h.cy - 420);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1d0f18';
+        ctx.lineWidth = 3;
+        ctx.font = '900 12px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.strokeText('괄약근 X-레이저', h.cx, h.cy + 4);
+        ctx.fillText('괄약근 X-레이저', h.cx, h.cy + 4);
+
+      } else if (h.kind === 'pepsin_bounce') {
+        ctx.translate(h.x, h.y);
+        ctx.fillStyle = '#38b000';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('펩신', 0, 3);
+
+      } else if (h.kind === 'bile_drop') {
+        ctx.translate(h.x, h.y);
+        ctx.fillStyle = '#9b5de5';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('쓸개즙', 0, -14);
+
+      } else if (h.kind === 'bacteria_dash') {
+        ctx.translate(h.x, h.y);
+        ctx.fillStyle = '#d90429';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 10px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('세균', 0, 3);
+
+      } else if (h.kind === 'methane_bubble') {
+        ctx.translate(h.x, h.y);
+        const pulse = 1 + Math.sin(frameCount * 0.4) * 0.14;
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = 'rgba(112, 224, 0, 0.88)';
+        ctx.strokeStyle = '#004b23';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#004b23';
+        ctx.font = '900 10px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('메탄', 0, 4);
+
+      } else if (h.kind === 'ricochet_orb') {
+        ctx.translate(h.x, h.y);
+        ctx.fillStyle = '#ff0054';
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText('압력', 0, 3);
+
+      } else {
+        ctx.translate(h.x, h.y);
+        ctx.save();
+        if (h.angle) ctx.rotate(h.angle);
+        const colorMap = {
+          saliva_drop: '#48cae4',
+          bolus: '#e07a5f',
+          debris: '#7f4f24',
+          gas_shard: '#80ed99',
+          final_debris: '#590d22'
+        };
+        ctx.fillStyle = colorMap[h.kind] || '#ff4d6d';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        const labelMap = {
+          saliva_drop: '침(아밀레이스)',
+          bolus: '식괴(음식물)',
+          debris: '소화 찌꺼기',
+          gas_shard: '메탄 파편',
+          final_debris: '최종 찌꺼기'
+        };
+        if (labelMap[h.kind]) {
+          ctx.font = '900 10px Malgun Gothic';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#1d0f18';
+          ctx.lineWidth = 3;
+          ctx.strokeText(labelMap[h.kind], 0, -h.radius - 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(labelMap[h.kind], 0, -h.radius - 5);
+        }
+      }
+
+      ctx.restore();
+    });
+  }
+
+  function drawPlayer() {
+    // 무적 대시 잔상 그리기
+    afterimages.forEach((img) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, img.alpha);
+      ctx.fillStyle = '#80ed99';
+      ctx.beginPath();
+      ctx.arc(img.x, img.y, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    if (player.dashTimer > 0) {
+      ctx.strokeStyle = '#80ed99';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    if (player.hasShield) {
+      ctx.strokeStyle = '#48cae4';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7 + Math.sin(frameCount * 0.2) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = '900 10px Malgun Gothic';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#03045e';
+      ctx.lineWidth = 3;
+      ctx.strokeText('🛡️ 뮤신 보호막', 0, -player.radius - 12);
+      ctx.fillStyle = '#90e0ef';
+      ctx.fillText('🛡️ 뮤신 보호막', 0, -player.radius - 12);
+    }
+
+    if (player.nutrientTimer > 0) {
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 11, frameCount * 0.08, frameCount * 0.08 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = player.nutrientTimer > 0 ? '#ffd166' : '#fff0f3';
+    ctx.strokeStyle = '#1d0f18';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#1d0f18';
+    ctx.beginPath();
+    ctx.arc(-5, -2, 2.5, 0, Math.PI * 2);
+    ctx.arc(5, -2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#1d0f18';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 2, 4, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawEffects() {
+    particles.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    popups.forEach((pop) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.alpha);
+      ctx.font = 'bold 14px Malgun Gothic';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1d0f18';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    });
+
+    if (flashAlpha > 0) {
+      ctx.fillStyle = `rgba(255, 0, 55, ${flashAlpha})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+  }
+
+  function draw() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * 10;
+      const sy = (Math.random() - 0.5) * 10;
+      ctx.translate(sx, sy);
+    }
+
+    drawBackgroundAndPlatforms();
+    drawTelegraphs();
+    drawGatesAndItems();
+    drawHazards();
+    drawPlayer();
+    drawEffects();
+
+    ctx.restore();
+  }
+
+  function gameLoop(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    lastTimestamp = timestamp;
+
+    update(dt);
+    draw();
+
+    if (gameState === 'PLAYING') {
+      animId = requestAnimationFrame(gameLoop);
+    }
+  }
+
+  function startGame(mode) {
+    initAudio();
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+
+    gameMode = mode;
+    currentStage = 1;
+    elapsedTime = 0;
+    lastTimestamp = 0;
+    score = 0;
+    hp = diffCfg.isOneHit ? 1 : 100;
+    frameCount = 0;
+    shakeTimer = 0;
+    flashAlpha = 0;
+
+    player.x = WIDTH / 2;
+    player.y = FLOOR_Y - player.radius;
+    player.vx = 0;
+    player.vy = 0;
+    player.isGrounded = true;
+    player.jumpCount = 0;
+    player.dropThroughTimer = 0;
+    player.dashTimer = 0;
+    player.dashCooldown = 0;
+    player.facing = 1;
+    player.hasShield = false;
+    player.nutrientTimer = 0;
+    player.invulnTimer = 0;
+
+    telegraphs = [];
+    hazards = [];
+    items = [];
+    gates = [];
+    particles = [];
+    popups = [];
+    afterimages = [];
+
+    updateHUD();
+    startScreen.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    gameState = 'PLAYING';
+
+    if (animId) cancelAnimationFrame(animId);
+    animId = requestAnimationFrame(gameLoop);
+  }
+
+  function endGame(isClear) {
+    gameState = 'ENDED';
+    updateHUD();
+
+    const diffCfg = DIFFICULTY_CONFIG[currentDifficulty];
+    resDiff.textContent = diffCfg.label;
+
+    if (isClear) {
+      sfx.clear();
+      resultTitle.textContent = '🎉 7단계 소화기관 대탈출 성공!';
+      resultTitle.style.color = '#80ed99';
+      resultSubtitle.textContent = '입부터 항문까지 모든 소화기관의 위기를 돌파했습니다!';
+      resStage.textContent = '최종 탈출 완료!';
+    } else {
+      resultTitle.textContent = diffCfg.isOneHit ? '💀 한방 모드 피격!' : '💧 수분(체력) 고갈!';
+      resultTitle.style.color = '#ff758f';
+      resultSubtitle.textContent = '붉은 경고 영역을 보고 2단 점프·무적 대시로 회피해 보세요!';
+      resStage.textContent = STAGE_THEMES[currentStage].name;
+    }
+
+    resTime.textContent = elapsedTime.toFixed(1) + '초';
+    resScore.textContent = Math.floor(score).toLocaleString() + '점';
+    resultScreen.classList.remove('hidden');
+  }
+
+  btnModeStory.addEventListener('click', () => startGame('STORY'));
+  btnModeEndless.addEventListener('click', () => startGame('ENDLESS'));
+  btnRetry.addEventListener('click', () => startGame(gameMode));
+  btnHome.addEventListener('click', () => {
+    resultScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    gameState = 'START';
+  });
+
+  updateHUD();
+  draw();
+})();
+</script>
+</body>
+</html>

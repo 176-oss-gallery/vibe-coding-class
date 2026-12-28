@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지구: 태양계 마스터 - 지구과학 시험 대비 게임</title>
+    <style>
+        /* ==========================================================================
+           1. 기본 설정 및 레이아웃 (가로 800px 최적화 및 우주 테마)
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: hidden;
+            padding: 10px;
+        }
+
+        /* 배경 별빛 효과 (순수 CSS) */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background-image: 
+                radial-gradient(1.5px 1.5px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 40px 70px, #a8d8ff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 90px 40px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(1.5px 1.5px at 160px 120px, #ffe6a8, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 230px 180px, #ffffff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 250px 250px;
+            opacity: 0.6;
+            z-index: 0;
+        }
+
+        /* 메인 게임 컨테이너 (800px 환경 최적화) */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 800px;
+            background: rgba(16, 24, 40, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 20px rgba(56, 189, 248, 0.1);
+            padding: 18px 22px;
+            backdrop-filter: blur(8px);
+        }
+
+        /* ==========================================================================
+           2. CSS 기반 3D 입체 회전 지구 모형
+           ========================================================================== */
+        .earth-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+        }
+
+        /* 시작 화면용 큰 지구, 게임 화면용 컴팩트 지구 */
+        .earth-globe {
+            position: relative;
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #2b82d9 0%, #104a8e 55%, #051d40 90%);
+            box-shadow: 
+                inset -18px -18px 30px rgba(0, 0, 0, 0.85),
+                inset 8px 8px 20px rgba(135, 206, 250, 0.5),
+                0 0 25px rgba(56, 189, 248, 0.45);
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        .earth-globe.mini {
+            width: 54px;
+            height: 54px;
+            box-shadow: 
+                inset -8px -8px 14px rgba(0, 0, 0, 0.85),
+                inset 4px 4px 10px rgba(135, 206, 250, 0.5),
+                0 0 14px rgba(56, 189, 248, 0.5);
+        }
+
+        /* 회전하는 대륙 패턴 (순수 CSS 도형 조합) */
+        .earth-continents {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200%;
+            height: 100%;
+            display: flex;
+            animation: rotateEarth 16s linear infinite;
+        }
+
+        .continent-group {
+            position: relative;
+            width: 50%;
+            height: 100%;
+        }
+
+        .land {
+            position: absolute;
+            background: linear-gradient(135deg, #4ade80 0%, #16a34a 60%, #14532d 100%);
+            border-radius: 40% 60% 55% 45% / 50% 40% 60% 50%;
+            opacity: 0.9;
+        }
+
+        /* 대륙 배치 (유라시아/아프리카/아메리카 느낌 표현) */
+        .land-1 { width: 38%; height: 32%; top: 18%; left: 12%; border-radius: 50% 40% 60% 30%; }
+        .land-2 { width: 26%; height: 38%; top: 45%; left: 22%; border-radius: 30% 70% 40% 60%; }
+        .land-3 { width: 32%; height: 28%; top: 22%; left: 62%; border-radius: 60% 40% 50% 50%; }
+        .land-4 { width: 22%; height: 34%; top: 52%; left: 68%; border-radius: 40% 50% 30% 70%; }
+        .land-polar { width: 60%; height: 12%; bottom: -2%; left: 20%; background: #f8fafc; border-radius: 50%; opacity: 0.85; }
+
+        /* 회전하는 구름층 */
+        .earth-clouds {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200%;
+            height: 100%;
+            display: flex;
+            animation: rotateEarth 11s linear infinite;
+            pointer-events: none;
+        }
+
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.45);
+            border-radius: 20px;
+            filter: blur(1.5px);
+        }
+
+        .cloud-1 { width: 45%; height: 10%; top: 25%; left: 10%; }
+        .cloud-2 { width: 35%; height: 8%; top: 60%; left: 30%; }
+        .cloud-3 { width: 40%; height: 9%; top: 38%; left: 55%; }
+        .cloud-4 { width: 30%; height: 7%; top: 72%; left: 70%; }
+
+        /* 대기권 빛 반사 오버레이 */
+        .earth-atmosphere {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: radial-gradient(circle at 28% 28%, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,0.65) 100%);
+            pointer-events: none;
+        }
+
+        @keyframes rotateEarth {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* ==========================================================================
+           3. 화면 전환 (시작 화면 / 게임 화면 / 결과 화면)
+           ========================================================================== */
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+            animation: fadeIn 0.35s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- 시작 화면 --- */
+        .start-screen {
+            text-align: center;
+            padding: 15px 10px;
+        }
+
+        .badge-difficulty {
+            display: inline-block;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .game-title {
+            font-size: 2.1rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #38bdf8, #818cf8, #4ade80);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+
+        .game-subtitle {
+            font-size: 1rem;
+            color: #94a3b8;
+            margin-bottom: 20px;
+        }
+
+        .rules-box {
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin: 20px auto;
+            max-width: 580px;
+            text-align: left;
+            font-size: 0.92rem;
+            line-height: 1.65;
+            color: #cbd5e1;
+        }
+
+        .rules-box h3 {
+            color: #38bdf8;
+            font-size: 1rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rules-box ul {
+            list-style: none;
+        }
+
+        .rules-box li {
+            position: relative;
+            padding-left: 18px;
+            margin-bottom: 4px;
+        }
+
+        .rules-box li::before {
+            content: "✦";
+            position: absolute;
+            left: 0;
+            color: #4ade80;
+            font-size: 0.8rem;
+        }
+
+        .highlight-green {
+            color: #4ade80;
+            font-weight: 700;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 36px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(56, 189, 248, 0.6);
+            filter: brightness(1.08);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        /* ==========================================================================
+           4. 게임 화면 상단 HUD (지구 모형, 점수, 타이머, 사운드)
+           ========================================================================== */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 14px;
+            padding: 10px 16px;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-title-group h2 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .header-title-group span {
+            font-size: 0.78rem;
+            color: #f87171;
+            font-weight: 700;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stat-box {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 10px;
+            padding: 6px 14px;
+            text-align: center;
+            min-width: 86px;
+        }
+
+        .stat-label {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            display: block;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #38bdf8;
+        }
+
+        .stat-value.score-val {
+            color: #4ade80;
+        }
+
+        .stat-value.timer-warning {
+            color: #ef4444;
+            animation: pulseWarning 0.8s infinite;
+        }
+
+        @keyframes pulseWarning {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+
+        .btn-icon {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 11px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: rgba(51, 65, 85, 0.9);
+        }
+
+        /* 실시간 과학 피드백 배너 */
+        .feedback-banner {
+            background: rgba(30, 41, 59, 0.75);
+            border-left: 4px solid #38bdf8;
+            border-radius: 8px;
+            padding: 8px 14px;
+            margin-bottom: 12px;
+            font-size: 0.88rem;
+            color: #e2e8f0;
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.25s ease;
+        }
+
+        .feedback-banner.correct {
+            background: rgba(20, 83, 45, 0.75);
+            border-left-color: #22c55e;
+            color: #bbf7d0;
+        }
+
+        .feedback-banner.wrong {
+            background: rgba(127, 29, 29, 0.65);
+            border-left-color: #ef4444;
+            color: #fecaca;
+        }
+
+        /* ==========================================================================
+           5. 5x4 카드 그리드 (조금 더 어려운 난이도: 10쌍 20장)
+           ========================================================================== */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 9px;
+            perspective: 1000px;
+        }
+
+        .card {
+            position: relative;
+            height: 98px;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .card.flipped,
+        .card.matched {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            cursor: default;
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 8px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+            transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* 카드 뒷면 (우주 문양) */
+        .card-back {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .card-back:hover {
+            border-color: #38bdf8;
+            background: linear-gradient(145deg, #26354d 0%, #131d33 100%);
+        }
+
+        .card-back-icon {
+            font-size: 1.5rem;
+            margin-bottom: 2px;
+        }
+
+        .card-back-num {
+            font-size: 0.72rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        /* 카드 앞면 (태양계 이름 또는 심화 과학 개념) */
+        .card-front {
+            background: linear-gradient(145deg, #1e3a8a 0%, #172554 100%);
+            border: 2px solid #60a5fa;
+            transform: rotateY(180deg);
+            color: #f8fafc;
+        }
+
+        .card-type-tag {
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-bottom: 5px;
+            letter-spacing: 0.3px;
+        }
+
+        .tag-name {
+            background: rgba(56, 189, 248, 0.25);
+            color: #7dd3fc;
+        }
+
+        .tag-concept {
+            background: rgba(168, 85, 247, 0.25);
+            color: #d8b4fe;
+        }
+
+        .card-text-name {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .card-text-concept {
+            font-size: 0.72rem;
+            line-height: 1.28;
+            font-weight: 500;
+            color: #e2e8f0;
+            word-break: keep-all;
+        }
+
+        /* 정답 맞혔을 때 초록색 강조 스타일 (요구사항 반영) */
+        .card.matched .card-front {
+            background: linear-gradient(145deg, #15803d 0%, #14532d 100%);
+            border: 2px solid #4ade80;
+            box-shadow: 0 0 18px rgba(74, 222, 128, 0.65);
+            animation: matchPop 0.4s ease;
+        }
+
+        .card.matched .card-type-tag {
+            background: rgba(74, 222, 128, 0.3);
+            color: #bbf7d0;
+        }
+
+        @keyframes matchPop {
+            0% { transform: rotateY(180deg) scale(1); }
+            50% { transform: rotateY(180deg) scale(1.06); }
+            100% { transform: rotateY(180deg) scale(1); }
+        }
+
+        /* 오답 시 흔들림 효과 */
+        .card.wrong-shake .card-front {
+            border-color: #ef4444;
+            background: linear-gradient(145deg, #7f1d1d 0%, #450a0a 100%);
+        }
+
+        /* ==========================================================================
+           6. 결과 화면 (학습 요약 포함)
+           ========================================================================== */
+        .result-screen {
+            text-align: center;
+            padding: 15px 10px;
+        }
+
+        .result-title {
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #38bdf8;
+            margin-bottom: 6px;
+        }
+
+        .result-score-box {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 8px;
+            background: rgba(20, 83, 45, 0.45);
+            border: 2px solid #4ade80;
+            border-radius: 16px;
+            padding: 12px 28px;
+            margin: 12px 0;
+        }
+
+        .result-score-num {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #4ade80;
+        }
+
+        .result-summary-list {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 14px;
+            padding: 14px 18px;
+            margin: 14px auto 20px;
+            text-align: left;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .result-summary-list h4 {
+            font-size: 0.95rem;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+
+        .summary-item {
+            font-size: 0.84rem;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+            color: #cbd5e1;
+            line-height: 1.4;
+        }
+
+        .summary-item:last-child {
+            border-bottom: none;
+        }
+
+        .summary-item strong {
+            color: #4ade80;
+        }
+
+        /* 반응형 대응 (모바일 및 태블릿) */
+        @media (max-width: 640px) {
+            .app-container {
+                padding: 12px;
+            }
+            .card-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+            }
+            .card {
+                height: 92px;
+            }
+            .game-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .hud-stats {
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 우주 별빛 배경 -->
+    <div class="stars"></div>
+
+    <main class="app-container">
+        <!-- ======================================================================
+             [화면 1] 시작 화면
+             ====================================================================== -->
+        <section id="startScreen" class="screen active start-screen">
+            <div class="badge-difficulty">🔥🔥 난이도: 조금 어렵게 (심화 10쌍 챌린지)</div>
+            <h1 class="game-title">🌍 지구: 태양계 마스터</h1>
+            <p class="game-subtitle">중·고등 지구과학 시험 대비 태양계 심화 개념 매칭 게임</p>
+
+            <!-- CSS로 구현된 회전하는 입체 지구 모형 -->
+            <div class="earth-wrapper" style="margin: 16px auto;">
+                <div class="earth-globe" aria-label="회전하는 지구 모형">
+                    <div class="earth-continents">
+                        <div class="continent-group">
+                            <div class="land land-1"></div>
+                            <div class="land land-2"></div>
+                            <div class="land land-3"></div>
+                            <div class="land land-4"></div>
+                            <div class="land land-polar"></div>
+                        </div>
+                        <div class="continent-group">
+                            <div class="land land-1"></div>
+                            <div class="land land-2"></div>
+                            <div class="land land-3"></div>
+                            <div class="land land-4"></div>
+                            <div class="land land-polar"></div>
+                        </div>
+                    </div>
+                    <div class="earth-clouds">
+                        <div class="continent-group">
+                            <div class="cloud cloud-1"></div>
+                            <div class="cloud cloud-2"></div>
+                            <div class="cloud cloud-3"></div>
+                            <div class="cloud cloud-4"></div>
+                        </div>
+                        <div class="continent-group">
+                            <div class="cloud cloud-1"></div>
+                            <div class="cloud cloud-2"></div>
+                            <div class="cloud cloud-3"></div>
+                            <div class="cloud cloud-4"></div>
+                        </div>
+                    </div>
+                    <div class="earth-atmosphere"></div>
+                </div>
+            </div>
+
+            <div class="rules-box">
+                <h3>📘 시험 대비 게임 규칙</h3>
+                <ul>
+                    <li><strong>20장의 카드(10쌍)</strong> 속에서 <strong>태양계 천체 이름</strong>과 <strong>정확한 심화 과학 개념</strong>을 짝지으세요.</li>
+                    <li>게임 시작 후 <strong>20초 동안 모든 카드의 위치를 미리 외울 수 있는 시간</strong>이 주어집니다.</li>
+                    <li>짝을 정확히 맞히면 <span class="highlight-green">+10점</span>을 획득하고 카드가 <span class="highlight-green">초록색</span>으로 고정됩니다.</li>
+                    <li>틀리면 카드가 빠르게(0.85초) 다시 뒤집히며, 본 게임 제한 시간은 <strong>2분(120초)</strong>입니다.</li>
+                </ul>
+            </div>
+
+            <button id="startBtn" class="btn-primary">🚀 게임 시작하기</button>
+        </section>
+
+        <!-- ======================================================================
+             [화면 2] 메인 게임 화면
+             ====================================================================== -->
+        <section id="gameScreen" class="screen">
+            <header class="game-header">
+                <div class="header-left">
+                    <!-- 상단 HUD용 회전하는 미니 지구 모형 -->
+                    <div class="earth-globe mini" title="지구 (Earth)">
+                        <div class="earth-continents">
+                            <div class="continent-group">
+                                <div class="land land-1"></div>
+                                <div class="land land-2"></div>
+                                <div class="land land-3"></div>
+                                <div class="land land-4"></div>
+                            </div>
+                            <div class="continent-group">
+                                <div class="land land-1"></div>
+                                <div class="land land-2"></div>
+                                <div class="land land-3"></div>
+                                <div class="land land-4"></div>
+                            </div>
+                        </div>
+                        <div class="earth-clouds">
+                            <div class="continent-group">
+                                <div class="cloud cloud-1"></div>
+                                <div class="cloud cloud-3"></div>
+                            </div>
+                            <div class="continent-group">
+                                <div class="cloud cloud-1"></div>
+                                <div class="cloud cloud-3"></div>
+                            </div>
+                        </div>
+                        <div class="earth-atmosphere"></div>
+                    </div>
+                    <div class="header-title-group">
+                        <h2>지구: 태양계 마스터</h2>
+                        <span>난이도: 조금 어렵게 (10쌍 매칭)</span>
+                    </div>
+                </div>
+
+                <div class="hud-stats">
+                    <div class="stat-box">
+                        <span class="stat-label">남은 시간</span>
+                        <span id="timerDisplay" class="stat-value">120초</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">현재 점수</span>
+                        <span id="scoreDisplay" class="stat-value score-val">0점</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">완료 쌍</span>
+                        <span id="pairDisplay" class="stat-value">0 / 10</span>
+                    </div>
+                    <button id="soundToggleBtn" class="btn-icon" title="효과음 켜기/끄기">🔊</button>
+                </div>
+            </header>
+
+            <!-- 실시간 과학 해설 및 상태 안내 배너 -->
+            <div id="feedbackBanner" class="feedback-banner">
+                <span>카드를 클릭하여 태양계 천체 이름과 과학 개념을 짝지어 보세요!</span>
+            </div>
+
+            <!-- 4x4 카드 그리드 -->
+            <div id="cardGrid" class="card-grid"></div>
+        </section>
+
+        <!-- ======================================================================
+             [화면 3] 결과 및 오답 노트 요약 화면
+             ====================================================================== -->
+        <section id="resultScreen" class="screen result-screen">
+            <h2 id="resultTitle" class="result-title">⏱️ 시간 종료!</h2>
+            <p id="resultMessage" style="color: #cbd5e1; font-size: 0.95rem;">수고하셨습니다! 오늘 학습한 태양계 개념을 복습해 보세요.</p>
+
+            <div class="result-score-box">
+                <span style="color: #bbf7d0; font-weight: 700;">최종 점수</span>
+                <span id="finalScore" class="result-score-num">0점</span>
+                <span id="bonusText" style="color: #86efac; font-size: 0.85rem;"></span>
+            </div>
+
+            <!-- 시험 대비 핵심 개념 총정리 -->
+            <div class="result-summary-list">
+                <h4>📝 이번 라운드 태양계 핵심 개념 정리</h4>
+                <div id="summaryContent"></div>
+            </div>
+
+            <button id="restartBtn" class="btn-primary">🔄 다른 문제로 다시 도전하기</button>
+        </section>
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. 과학적으로 정확한 태양계 심화 개념 데이터베이스 (어려움 난이도)
+           - 총 12개 세트 중 매 게임마다 무작위로 8쌍(16장)을 출제하여 반복 학습 지원
+           ========================================================================== */
+        const SOLAR_SYSTEM_POOL = [
+            {
+                id: 'mercury',
+                name: '수성 (Mercury)',
+                icon: '🌑',
+                concept: '대기와 위성이 거의 없어 일교차가 가장 크며, 운석 구덩이가 많이 보존된 지구형 행성'
+            },
+            {
+                id: 'venus',
+                name: '금성 (Venus)',
+                icon: '🌕',
+                concept: '두꺼운 CO₂ 대기의 온실 효과로 표면 온도가 가장 높고, 자전 방향이 동→서(역행)인 행성'
+            },
+            {
+                id: 'earth',
+                name: '지구 (Earth)',
+                icon: '🌍',
+                concept: '자전축이 약 23.5° 기울어져 계절 변화가 나타나며, 액체 상태의 물과 생명체가 존재하는 행성'
+            },
+            {
+                id: 'mars',
+                name: '화성 (Mars)',
+                icon: '🔴',
+                concept: '산화철 토양으로 붉게 보이며, 극관의 크기 변화와 과거 물이 흐른 흔적이 발견되는 행성'
+            },
+            {
+                id: 'jupiter',
+                name: '목성 (Jupiter)',
+                icon: '🪐',
+                concept: '태양계에서 질량과 크기가 가장 크고 자전 주기가 가장 빠르며, 대적점이 관측되는 행성'
+            },
+            {
+                id: 'saturn',
+                name: '토성 (Saturn)',
+                icon: '💫',
+                concept: '평균 밀도가 물(1g/cm³)보다 작고, 얼음과 암석 조각으로 이루어진 뚜렷한 고리를 가진 행성'
+            },
+            {
+                id: 'uranus',
+                name: '천왕성 (Uranus)',
+                icon: '🔵',
+                concept: '자전축이 공전 궤도면과 거의 나란하게 누워 자전하며, 메테인 대기로 청록색을 띠는 행성'
+            },
+            {
+                id: 'neptune',
+                name: '해왕성 (Neptune)',
+                icon: '🌀',
+                concept: '태양계 최외곽 행성으로 대기의 소용돌이인 대흑점(대암점)이 관측되었던 목성형 행성'
+            },
+            {
+                id: 'terrestrial_group',
+                name: '지구형 행성 특징',
+                icon: '🪨',
+                concept: '수성·금성·지구·화성이 속하며, 평균 밀도와 표면 중력은 크지만 고리가 없고 위성 수가 적음'
+            },
+            {
+                id: 'jovian_group',
+                name: '목성형 행성 특징',
+                icon: '💨',
+                concept: '목성·토성·천왕성·해왕성이 속하며, 주로 수소·헬륨으로 구성되어 반지름과 질량이 매우 큼'
+            },
+            {
+                id: 'asteroid_belt',
+                name: '소행성대 (Asteroid Belt)',
+                icon: '☄️',
+                concept: '화성과 목성 궤도 사이에 불규칙한 모양의 작은 천체들이 띠 모양으로 모여 공전하는 구역'
+            },
+            {
+                id: 'dwarf_pluto',
+                name: '왜소행성 명왕성',
+                icon: '❄️',
+                concept: '공전 궤도 주변의 다른 천체들을 지배하지 못해 2006년 행성 지위를 잃고 재분류된 천체'
+            }
+        ];
+
+        /* ==========================================================================
+           2. Web Audio API 효과음 합성기 (외부 오디오 파일 미사용, 버튼 클릭 후 활성화)
+           ========================================================================== */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 방구 소리 합성기 (저주파 톱니파 진동 + 밴드패스 공명 필터)
+            playFart(startFreq = 115, endFreq = 52, duration = 0.28, volume = 0.85) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const subOsc = this.ctx.createOscillator();
+                    const lfo = this.ctx.createOscillator();
+                    const lfoGain = this.ctx.createGain();
+                    const filter = this.ctx.createBiquadFilter();
+                    const gain = this.ctx.createGain();
+
+                    // 기본 낮은 톱니파(부르르 떨리는 소리)
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(startFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+
+                    // 웅장한 저음을 더해주는 서브 사각파
+                    subOsc.type = 'square';
+                    subOsc.frequency.setValueAtTime(startFreq * 0.5, now);
+                    subOsc.frequency.exponentialRampToValueAtTime(endFreq * 0.5, now + duration);
+
+                    // 진동감을 더하는 빠른 LFO 모듈레이션
+                    lfo.type = 'sine';
+                    lfo.frequency.setValueAtTime(30, now);
+                    lfoGain.gain.setValueAtTime(16, now);
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(osc.frequency);
+                    lfoGain.connect(subOsc.frequency);
+
+                    // 공명 필터로 묵직한 울림 표현
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(480, now);
+                    filter.Q.setValueAtTime(4.0, now);
+
+                    // 볼륨 엔벨로프 (최대 출력 증폭)
+                    gain.gain.setValueAtTime(0.01, now);
+                    gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(filter);
+                    subOsc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    subOsc.start(now);
+                    lfo.start(now);
+                    osc.stop(now + duration);
+                    subOsc.stop(now + duration);
+                    lfo.stop(now + duration);
+                } catch (e) {
+                    // 오디오 재생 오류 무시
+                }
+            }
+
+            // 카드 뒤집기 효과음 (짧고 가벼운 "뿡!" 소리)
+            playFlip() {
+                this.playFart(135, 75, 0.18, 0.75);
+            }
+
+            // 정답 매칭 효과음 (경쾌한 "뿌~웅!" 2단 방구 소리)
+            playMatch() {
+                this.playFart(120, 80, 0.18, 0.85);
+                setTimeout(() => this.playFart(145, 65, 0.36, 0.95), 140);
+            }
+
+            // 오답 효과음 (축 처지는 길고 낮은 "뿌우우욱..." 소리)
+            playWrong() {
+                this.playFart(95, 38, 0.48, 0.9);
+            }
+
+            // 게임 종료/클리어 효과음 (연속 축하 방구 팡파르!)
+            playFinish(isClear) {
+                if (isClear) {
+                    this.playFart(110, 75, 0.16, 0.85);
+                    setTimeout(() => this.playFart(130, 85, 0.16, 0.9), 160);
+                    setTimeout(() => this.playFart(160, 50, 0.58, 1.0), 320);
+                } else {
+                    this.playFart(90, 42, 0.65, 0.9);
+                }
+            }
+
+            // 카드 뒤집기 효과음 (짧고 가벼운 "뿡!" 소리)
+            playFlip() {
+                this.playFart(135, 75, 0.16, 0.22);
+            }
+
+            // 정답 매칭 효과음 (경쾌한 "뿌~웅!" 2단 방구 소리)
+            playMatch() {
+                this.playFart(120, 80, 0.16, 0.26);
+                setTimeout(() => this.playFart(145, 65, 0.34, 0.32), 140);
+            }
+
+            // 오답 효과음 (축 처지는 길고 낮은 "뿌우우욱..." 소리)
+            playWrong() {
+                this.playFart(95, 38, 0.45, 0.3);
+            }
+
+            // 게임 종료/클리어 효과음 (연속 축하 방구 팡파르!)
+            playFinish(isClear) {
+                if (isClear) {
+                    this.playFart(110, 75, 0.15, 0.25);
+                    setTimeout(() => this.playFart(130, 85, 0.15, 0.28), 160);
+                    setTimeout(() => this.playFart(160, 50, 0.55, 0.36), 320);
+                } else {
+                    this.playFart(90, 42, 0.6, 0.3);
+                }
+            }
+        }
+
+        const sound = new SoundManager();
+
+        /* ==========================================================================
+           3. 게임 상태 변수 및 DOM 요소 참조
+           ========================================================================== */
+        let score = 0;
+        let timeLeft = 120;
+        let timerInterval = null;
+        let previewInterval = null;
+        let selectedPairs = [];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let isBoardLocked = false;
+        const TOTAL_PAIRS = 10; // 10쌍 = 20장 (조금 더 어려운 심화 난이도)
+        const PREVIEW_SECONDS = 20; // 시작 시 카드 암기 시간 (20초)
+        const gameScreen = document.getElementById('gameScreen');
+        const resultScreen = document.getElementById('resultScreen');
+
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+        const timerDisplay = document.getElementById('timerDisplay');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const pairDisplay = document.getElementById('pairDisplay');
+        const feedbackBanner = document.getElementById('feedbackBanner');
+        const cardGrid = document.getElementById('cardGrid');
+
+        const resultTitle = document.getElementById('resultTitle');
+        const resultMessage = document.getElementById('resultMessage');
+        const finalScore = document.getElementById('finalScore');
+        const bonusText = document.getElementById('bonusText');
+        const summaryContent = document.getElementById('summaryContent');
+
+        /* ==========================================================================
+           4. 유틸리티 함수 (피셔-예이츠 셔플 & 화면 전환)
+           ========================================================================== */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function showScreen(screenElement) {
+            startScreen.classList.remove('active');
+            gameScreen.classList.remove('active');
+            resultScreen.classList.remove('active');
+            screenElement.classList.add('active');
+        }
+
+        function setFeedback(text, type = 'normal') {
+            feedbackBanner.className = 'feedback-banner';
+            if (type === 'correct') feedbackBanner.classList.add('correct');
+            if (type === 'wrong') feedbackBanner.classList.add('wrong');
+            feedbackBanner.innerHTML = `<span>${text}</span>`;
+        }
+
+        /* ==========================================================================
+           5. 게임 초기화 및 보드 생성 로직
+           ========================================================================== */
+        function startGame() {
+            sound.init();
+            sound.playFlip();
+
+            clearInterval(timerInterval);
+            clearInterval(previewInterval);
+
+            // 상태 초기화
+            score = 0;
+            timeLeft = 120;
+            flippedCards = [];
+            matchedCount = 0;
+            isBoardLocked = true; // 미리보기 중에는 클릭 잠금
+
+            timerDisplay.classList.remove('timer-warning');
+            updateHUD();
+
+            // 12개 심화 개념 중 10쌍 무작위 추출
+            selectedPairs = shuffleArray(SOLAR_SYSTEM_POOL).slice(0, TOTAL_PAIRS);
+
+            // 20장의 카드 데이터 구성 (천체 이름 10장 + 과학 개념 10장)
+            const deck = [];
+            selectedPairs.forEach((item) => {
+                deck.push({
+                    pairId: item.id,
+                    type: 'name',
+                    icon: item.icon,
+                    content: item.name,
+                    fullItem: item
+                });
+                deck.push({
+                    pairId: item.id,
+                    type: 'concept',
+                    icon: item.icon,
+                    content: item.concept,
+                    fullItem: item
+                });
+            });
+
+            // 카드 섞기 및 DOM 렌더링
+            const shuffledDeck = shuffleArray(deck);
+            renderBoard(shuffledDeck);
+
+            showScreen(gameScreen);
+            startPreviewPhase();
+        }
+
+        // 시작 시 20초 동안 전체 카드를 앞면으로 보여주는 암기 단계
+        function startPreviewPhase() {
+            let previewLeft = PREVIEW_SECONDS;
+            const allCards = document.querySelectorAll('.card');
+            allCards.forEach((card) => card.classList.add('flipped'));
+
+            setFeedback(`👀 암기 시간! ${previewLeft}초 동안 카드 위치를 외우세요...`, 'normal');
+
+            previewInterval = setInterval(() => {
+                previewLeft -= 1;
+                if (previewLeft > 0) {
+                    setFeedback(`👀 암기 시간! ${previewLeft}초 후 카드가 뒤집힙니다...`, 'normal');
+                } else {
+                    clearInterval(previewInterval);
+                    allCards.forEach((card) => card.classList.remove('flipped'));
+                    sound.playFlip();
+                    isBoardLocked = false;
+                    setFeedback('🚀 시작! 카드를 클릭하여 태양계 천체 이름과 과학 개념을 짝지어 보세요!');
+                    startTimer();
+                }
+            }, 1000);
+        }
+
+        function renderBoard(deck) {
+            cardGrid.innerHTML = '';
+            deck.forEach((cardData, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card';
+                cardEl.dataset.pairId = cardData.pairId;
+                cardEl.dataset.type = cardData.type;
+                cardEl.dataset.index = index;
+
+                const tagClass = cardData.type === 'name' ? 'tag-name' : 'tag-concept';
+                const tagText = cardData.type === 'name' ? `${cardData.icon} 천체/분류` : '🔬 과학 개념';
+                const textClass = cardData.type === 'name' ? 'card-text-name' : 'card-text-concept';
+
+                cardEl.innerHTML = `
+                    <div class="card-face card-back">
+                        <div class="card-back-icon">🌌</div>
+                        <div class="card-back-num">CARD #${index + 1}</div>
+                    </div>
+                    <div class="card-face card-front">
+                        <span class="card-type-tag ${tagClass}">${tagText}</span>
+                        <div class="${textClass}">${cardData.content}</div>
+                    </div>
+                `;
+
+                cardEl.addEventListener('click', () => handleCardClick(cardEl, cardData));
+                cardGrid.appendChild(cardEl);
+            });
+        }
+
+        /* ==========================================================================
+           6. 카드 클릭 및 매칭 판정 로직 (정답 시 초록색 고정 & +10점)
+           ========================================================================== */
+        function handleCardClick(cardEl, cardData) {
+            if (isBoardLocked) return;
+            if (cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+
+            sound.init();
+            sound.playFlip();
+
+            cardEl.classList.add('flipped');
+            flippedCards.push({ el: cardEl, data: cardData });
+
+            if (flippedCards.length === 2) {
+                isBoardLocked = true;
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            const [first, second] = flippedCards;
+            const isSamePair = first.data.pairId === second.data.pairId;
+            const isDifferentType = first.data.type !== second.data.type;
+
+            if (isSamePair && isDifferentType) {
+                // 정답 처리: +10점 및 초록색 강조 효과
+                score += 10;
+                matchedCount += 1;
+                updateHUD();
+                sound.playMatch();
+
+                first.el.classList.add('matched');
+                second.el.classList.add('matched');
+
+                const info = first.data.fullItem;
+                setFeedback(`✅ 정답 (+10점)! [${info.name}] ${info.concept}`, 'correct');
+
+                flippedCards = [];
+                isBoardLocked = false;
+
+                // 모든 10쌍을 맞혔는지 확인
+                if (matchedCount === TOTAL_PAIRS) {
+                    setTimeout(() => endGame(true), 650);
+                }
+            } else {
+                // 오답 처리: 붉은색 흔들림 후 빠르게 다시 뒤집기
+                sound.playWrong();
+                first.el.classList.add('wrong-shake');
+                second.el.classList.add('wrong-shake');
+                setFeedback('❌ 개념이 일치하지 않습니다. 천체의 특징을 다시 확인해 보세요!', 'wrong');
+
+                setTimeout(() => {
+                    first.el.classList.remove('flipped', 'wrong-shake');
+                    second.el.classList.remove('flipped', 'wrong-shake');
+                    flippedCards = [];
+                    isBoardLocked = false;
+                }, 850);
+            }
+        }
+
+        /* ==========================================================================
+           7. 120초(2분) 타이머 및 HUD 업데이트
+           ========================================================================== */
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft -= 1;
+                updateHUD();
+
+                if (timeLeft <= 15 && timeLeft > 0) {
+                    timerDisplay.classList.add('timer-warning');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame(false);
+                }
+            }, 1000);
+        }
+
+        function updateHUD() {
+            timerDisplay.textContent = `${timeLeft}초`;
+            scoreDisplay.textContent = `${score}점`;
+            pairDisplay.textContent = `${matchedCount} / ${TOTAL_PAIRS}`;
+        }
+
+        /* ==========================================================================
+           8. 게임 종료 및 학습 개념 요약 화면 처리
+           ========================================================================== */
+        function endGame(isAllMatched) {
+            clearInterval(timerInterval);
+            clearInterval(previewInterval);
+            sound.playFinish(isAllMatched);
+
+            if (isAllMatched) {
+                resultTitle.textContent = '🎉 태양계 마스터 달성!';
+                resultMessage.textContent = `제한 시간(2분) 내에 10쌍의 태양계 심화 개념을 모두 정복했습니다! (남은 시간: ${timeLeft}초)`;
+                bonusText.textContent = `(완주 성공!)`;
+            } else {
+                resultTitle.textContent = '⏱️ 2분(120초) 제한 시간 종료!';
+                resultMessage.textContent = `총 ${TOTAL_PAIRS}쌍 중 ${matchedCount}쌍을 맞혔습니다. 아래 핵심 개념을 복습해 보세요!`;
+                bonusText.textContent = '';
+            }
+
+            finalScore.textContent = `${score}점`;
+
+            // 이번 라운드에 출제된 10개 개념 오답 노트 요약 생성
+            summaryContent.innerHTML = selectedPairs
+                .map(
+                    (item) => `
+                    <div class="summary-item">
+                        <strong>${item.icon} ${item.name}</strong>: ${item.concept}
+                    </div>
+                `
+                )
+                .join('');
+
+            showScreen(resultScreen);
+        }
+
+        /* ==========================================================================
+           9. 버튼 이벤트 리스너 등록
+           ========================================================================== */
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        soundToggleBtn.addEventListener('click', () => {
+            sound.init();
+            sound.enabled = !sound.enabled;
+            soundToggleBtn.textContent = sound.enabled ? '🔊' : '🔇';
+            if (sound.enabled) {
+                sound.playFlip();
+            }
+        });
+    </script>
+</body>
+</html>

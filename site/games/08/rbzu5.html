@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>온도 조절 상태 변신 - 물질의 상태 변화 시뮬레이터</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 10px;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      background: linear-gradient(180deg, #dcf2ff 0%, #f5fbff 60%, #e4f7ec 100%);
+      color: #16324f;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 830px;
+      background: #ffffff;
+      border: 3px solid #72b4e6;
+      border-radius: 20px;
+      box-shadow: 0 12px 30px rgba(22, 50, 79, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 시작 화면 */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, #e7f6ff 0%, #fff9e6 55%, #e6fff0 100%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      text-align: center;
+    }
+
+    .start-overlay.hidden {
+      display: none;
+    }
+
+    .start-title {
+      font-size: 31px;
+      font-weight: 900;
+      color: #0e4b82;
+      margin: 0 0 8px 0;
+    }
+
+    .start-sub {
+      font-size: 14.5px;
+      color: #3a5c7a;
+      max-width: 580px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .rule-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 700px;
+      margin-bottom: 18px;
+    }
+
+    .rule-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #b5daf7;
+      border-radius: 14px;
+      padding: 11px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .player-setup {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      background: #ffffff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 2px solid #9cc9ec;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .player-setup input {
+      border: 1.5px solid #82b5de;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 14px;
+      width: 130px;
+      font-weight: 700;
+      color: #0e4b82;
+    }
+
+    .start-btn {
+      background: linear-gradient(180deg, #28a745, #1e7e34);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 36px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #145c26;
+      transition: transform 0.12s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .start-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #145c26;
+    }
+
+    /* 상단 HUD */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #eef7fe;
+      border-bottom: 2px solid #cde5f8;
+      flex-wrap: wrap;
+    }
+
+    .left-hud {
+      display: flex;
+      gap: 8px;
+      flex: 1.5;
+      min-width: 470px;
+    }
+
+    .thermo-box {
+      background: #ffffff;
+      border: 2px solid #9cc9ec;
+      border-radius: 14px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 118px;
+    }
+
+    .thermo-bar-wrap {
+      width: 15px;
+      height: 80px;
+      background: #e6eff7;
+      border-radius: 999px;
+      border: 2px solid #8cb7d9;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .thermo-fill {
+      width: 100%;
+      height: 40%;
+      background: linear-gradient(180deg, #ff5e57, #ffbe3b, #4ecdc4, #3498db);
+      transition: height 0.1s linear;
+    }
+
+    .thermo-temp {
+      font-size: 19px;
+      font-weight: 900;
+      color: #0e4b82;
+    }
+
+    .thermo-marks {
+      font-size: 10.5px;
+      color: #56738e;
+      line-height: 1.3;
+    }
+
+    .state-box {
+      background: #ffffff;
+      border: 3px solid #5ba4e5;
+      border-radius: 14px;
+      padding: 7px 10px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .state-info {
+      flex: 1;
+    }
+
+    .state-badge {
+      font-size: 15.5px;
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+
+    .state-term {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1f5382;
+    }
+
+    .state-sub {
+      font-size: 11px;
+      color: #4a6680;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    .mini-visuals {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .mini-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f8fbff;
+      border: 1.5px solid #bddbf3;
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .mini-box span {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #365a7a;
+      margin-top: 1px;
+    }
+
+    .right-hud {
+      background: #ffffff;
+      border: 2px solid #9cc9ec;
+      border-radius: 14px;
+      padding: 7px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 225px;
+      flex: 0.8;
+      font-size: 12.5px;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .hud-controls {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .small-btn {
+      padding: 4px 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1.5px solid #7aaed6;
+      background: #f2f9ff;
+      color: #154570;
+      cursor: pointer;
+    }
+
+    .small-btn:hover {
+      background: #dff0fd;
+    }
+
+    /* 스테이지 안내 배너 */
+    .stage-banner {
+      padding: 6px 12px;
+      background: #fffdf4;
+      border-bottom: 1.5px solid #f0e3b6;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #4f4219;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 메인 맵 */
+    .map-wrap {
+      position: relative;
+      width: 100%;
+      height: 350px;
+      background: linear-gradient(180deg, #e7f6ff 0%, #f8fcff 65%, #e5f5eb 100%);
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 하단 조작 및 터치 패드 */
+    .bottom-bar {
+      padding: 10px 12px;
+      background: #eef7fe;
+      border-top: 2px solid #cde5f8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .temp-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .temp-btn {
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 900;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.1s ease;
+    }
+
+    .temp-btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-cool {
+      background: linear-gradient(180deg, #3598db, #2171a8);
+      box-shadow: 0 3px 0 #164f78;
+    }
+
+    .btn-heat {
+      background: linear-gradient(180deg, #ff6b4a, #d94324);
+      box-shadow: 0 3px 0 #942913;
+    }
+
+    .preset-btn {
+      padding: 7px 9px;
+      font-size: 11.5px;
+      font-weight: 800;
+      border-radius: 9px;
+      border: 1.5px solid #82b3d9;
+      background: #ffffff;
+      color: #184975;
+      cursor: pointer;
+    }
+
+    .touch-pad {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pad-btn {
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 900;
+      border-radius: 11px;
+      border: 2px solid #6ba6d6;
+      background: #ffffff;
+      color: #14436b;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #9cc6e8;
+    }
+
+    .pad-btn:active {
+      transform: translateY(2px);
+      background: #dceeff;
+    }
+
+    /* 1회용 세션 순위표 바 */
+    .leaderboard-bar {
+      padding: 7px 12px;
+      background: #f6fbff;
+      border-top: 1.5px solid #d4e8f8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rank-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .rank-chip {
+      background: #ffffff;
+      border: 1.5px solid #a8d0ef;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-weight: 700;
+      color: #154570;
+    }
+
+    /* 관문 퀴즈 모달 */
+    .quiz-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 35, 58, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .quiz-modal.show {
+      display: flex;
+    }
+
+    .quiz-card {
+      background: #ffffff;
+      border: 3px solid #4fa3e3;
+      border-radius: 20px;
+      max-width: 500px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+    }
+
+    .quiz-title {
+      font-size: 19px;
+      font-weight: 900;
+      color: #0e4b82;
+      margin: 0 0 8px 0;
+    }
+
+    .quiz-q {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quiz-opt {
+      text-align: left;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 2px solid #b5d8f3;
+      background: #f5faff;
+      font-size: 14px;
+      font-weight: 700;
+      color: #173a59;
+      cursor: pointer;
+    }
+
+    .quiz-opt:hover {
+      background: #e4f2fd;
+    }
+
+    .quiz-feedback {
+      margin-top: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      min-height: 20px;
+    }
+
+    .quiz-next-btn {
+      margin-top: 12px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #1ea84c;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 시작 화면 -->
+    <div id="startOverlay" class="start-overlay">
+      <div style="font-size: 44px; margin-bottom: 4px;">❄️💧💨</div>
+      <h1 class="start-title">온도 조절 상태 변신</h1>
+      <p class="start-sub">
+        1기압 기준 물(H₂O)의 <strong>0℃·100℃</strong> 상태 변화와 가열·냉각 곡선 원리를 이용해<br />
+        관문 퀴즈를 맞히고 친구들과 기록을 겨루는 중학교 과학 시뮬레이터입니다.
+      </p>
+      <div class="rule-cards">
+        <div class="rule-card">
+          <strong>🧊 얼음 (0℃ 미만)</strong><br />
+          단단하고 무거워서 바닥의 <strong>압력 스위치</strong>를 누를 수 있어요.
+        </div>
+        <div class="rule-card">
+          <strong>💧 물 (0℃ ~ 100℃)</strong><br />
+          유연하게 흘러서 <strong>낮은 배수구·좁은 틈</strong>을 통과해요.
+        </div>
+        <div class="rule-card">
+          <strong>💨 수증기 (100℃ 초과)</strong><br />
+          가볍게 퍼져서 <strong>상승 기류</strong>를 타고 위로 떠올라요.
+        </div>
+      </div>
+      <div class="player-setup">
+        <span>도전자 이름:</span>
+        <input id="playerNameInput" type="text" maxlength="10" value="도전자 1" />
+      </div>
+      <button id="startBtn" class="start-btn">실험 시작하기</button>
+    </div>
+
+    <!-- 상단 HUD -->
+    <div class="top-bar">
+      <div class="left-hud">
+        <div class="thermo-box">
+          <div class="thermo-bar-wrap">
+            <div id="thermoFill" class="thermo-fill"></div>
+          </div>
+          <div>
+            <div id="tempText" class="thermo-temp">20℃</div>
+            <div class="thermo-marks">
+              끓는점 100℃<br />
+              어는점 0℃<br />
+              -30~130℃
+            </div>
+          </div>
+        </div>
+
+        <div id="stateBox" class="state-box">
+          <div class="state-info">
+            <div id="stateBadge" class="state-badge">💧 액체 상태 (물)</div>
+            <div id="stateTerm" class="state-term">관찰 기록: 없음</div>
+            <div id="stateSub" class="state-sub">분자가 서로 밀접하지만 자유롭게 미끄러져 이동해요.</div>
+          </div>
+          <div class="mini-visuals">
+            <div class="mini-box" title="0℃와 100℃에서 온도가 일정하게 유지되는 구간 표시">
+              <canvas id="curveCanvas" width="76" height="58"></canvas>
+              <span>가열·냉각 곡선</span>
+            </div>
+            <div class="mini-box" title="상태별 분자 배열과 운동 모형">
+              <canvas id="moleculeCanvas" width="66" height="58"></canvas>
+              <span>분자 운동</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-hud">
+        <div class="hud-row">
+          <strong id="stageLabel">스테이지 1 / 8</strong>
+          <span id="goalStatus" style="color:#c96a00; font-weight:800;">목표: 미달성</span>
+        </div>
+        <div class="hud-row">
+          <span>⭐ <strong id="coreCount">0/2</strong></span>
+          <span>점수 <strong id="scoreText">0</strong></span>
+          <span>⏱ <strong id="timerText">0s</strong></span>
+        </div>
+        <div class="hud-controls">
+          <button id="restartBtn" class="small-btn">↻ 다시 시작</button>
+          <button id="soundBtn" class="small-btn">🔊 소리</button>
+          <select id="stageSelect" class="small-btn" title="스테이지 이동"></select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 스테이지 안내 배너 -->
+    <div class="stage-banner">
+      <span id="missionText">미션: 얼음을 녹여 물로 만든 뒤 낮은 배수구를 통과해 초록 관문에 닿으세요!</span>
+      <span id="lastChangeText" style="color:#0c6ba8; white-space:nowrap;">변화: 없음</span>
+    </div>
+
+    <!-- 메인 맵 -->
+    <div class="map-wrap">
+      <canvas id="gameCanvas" width="800" height="350"></canvas>
+    </div>
+
+    <!-- 하단 조절 버튼 + 터치 컨트롤 -->
+    <div class="bottom-bar">
+      <div class="temp-btns">
+        <button id="coolHoldBtn" class="temp-btn btn-cool">❄️ 내리기 (-)</button>
+        <button id="heatHoldBtn" class="temp-btn btn-heat">🔥 올리기 (+)</button>
+        <button id="setIceBtn" class="preset-btn">-10℃</button>
+        <button id="setWaterBtn" class="preset-btn">25℃</button>
+        <button id="setSteamBtn" class="preset-btn">110℃</button>
+      </div>
+
+      <div class="touch-pad">
+        <button id="touchLeftBtn" class="pad-btn">◀</button>
+        <button id="touchRightBtn" class="pad-btn">▶</button>
+        <button id="touchJumpBtn" class="pad-btn">▲ 점프</button>
+      </div>
+    </div>
+
+    <!-- 1회용 세션 순위표 (저장 기능 없음) -->
+    <div class="leaderboard-bar">
+      <div class="rank-list" id="rankList">
+        <strong>🏆 이번 수업 기록:</strong>
+        <span style="color:#58748f;">아직 완주 기록이 없어요. 8단계를 클리어해 첫 기록을 남겨보세요!</span>
+      </div>
+      <button id="nextChallengerBtn" class="small-btn">👤 다음 친구 도전하기</button>
+    </div>
+  </div>
+
+  <!-- 관문 퀴즈 모달 -->
+  <div id="quizModal" class="quiz-modal">
+    <div class="quiz-card">
+      <h3 class="quiz-title">🚪 관문 원리 퀴즈!</h3>
+      <div id="quizQuestion" class="quiz-q"></div>
+      <div id="quizOptions" class="quiz-options"></div>
+      <div id="quizFeedback" class="quiz-feedback"></div>
+      <button id="quizNextBtn" class="quiz-next-btn">다음 스테이지로 ▶</button>
+    </div>
+  </div>
+
+  <script>
+    // 1기압 기준 순수한 물(H2O)의 어는점 0℃, 끓는점 100℃ 과학 모델
+    // 참고: 실제 대기압 차이, 불순물 혼합 여부, 표면 증발과 끓음의 세부 조건 등은 교과 모형 수준으로 단순화됨
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const curveCanvas = document.getElementById("curveCanvas");
+    const curveCtx = curveCanvas.getContext("2d");
+    const molCanvas = document.getElementById("moleculeCanvas");
+    const molCtx = molCanvas.getContext("2d");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const restartBtn = document.getElementById("restartBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const stageSelect = document.getElementById("stageSelect");
+    const nextChallengerBtn = document.getElementById("nextChallengerBtn");
+    const rankList = document.getElementById("rankList");
+
+    const thermoFill = document.getElementById("thermoFill");
+    const tempText = document.getElementById("tempText");
+    const stateBox = document.getElementById("stateBox");
+    const stateBadge = document.getElementById("stateBadge");
+    const stateTerm = document.getElementById("stateTerm");
+    const stateSub = document.getElementById("stateSub");
+
+    const stageLabel = document.getElementById("stageLabel");
+    const goalStatus = document.getElementById("goalStatus");
+    const coreCountEl = document.getElementById("coreCount");
+    const scoreText = document.getElementById("scoreText");
+    const timerText = document.getElementById("timerText");
+    const missionText = document.getElementById("missionText");
+    const lastChangeText = document.getElementById("lastChangeText");
+
+    const coolHoldBtn = document.getElementById("coolHoldBtn");
+    const heatHoldBtn = document.getElementById("heatHoldBtn");
+    const setIceBtn = document.getElementById("setIceBtn");
+    const setWaterBtn = document.getElementById("setWaterBtn");
+    const setSteamBtn = document.getElementById("setSteamBtn");
+
+    const touchLeftBtn = document.getElementById("touchLeftBtn");
+    const touchRightBtn = document.getElementById("touchRightBtn");
+    const touchJumpBtn = document.getElementById("touchJumpBtn");
+
+    const quizModal = document.getElementById("quizModal");
+    const quizQuestion = document.getElementById("quizQuestion");
+    const quizOptions = document.getElementById("quizOptions");
+    const quizFeedback = document.getElementById("quizFeedback");
+    const quizNextBtn = document.getElementById("quizNextBtn");
+
+    let started = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let challengerIndex = 1;
+    let currentPlayerName = "도전자 1";
+    const sessionRecords = []; // localStorage 미사용, 현재 페이지 열려 있는 동안만 유지
+
+    function playTone(freq, type = "sine", duration = 0.14, gainVal = 0.08) {
+      if (!started || !soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playChangeSound(kind) {
+      if (kind === "융해") {
+        playTone(360, "triangle", 0.16, 0.09);
+        setTimeout(() => playTone(480, "sine", 0.18, 0.09), 70);
+      } else if (kind === "응고") {
+        playTone(520, "sine", 0.14, 0.09);
+        setTimeout(() => playTone(320, "triangle", 0.18, 0.09), 70);
+      } else if (kind === "기화") {
+        playTone(440, "sine", 0.12, 0.08);
+        setTimeout(() => playTone(660, "sine", 0.16, 0.09), 65);
+        setTimeout(() => playTone(880, "triangle", 0.18, 0.08), 130);
+      } else if (kind === "액화") {
+        playTone(700, "sine", 0.13, 0.08);
+        setTimeout(() => playTone(460, "sine", 0.16, 0.09), 70);
+      }
+    }
+
+    // 8단계 스테이지 구성
+    const stages = [
+      {
+        mission: "7단계: 열기 구역에서 100℃를 넘겨 위층으로 올라간 뒤, 냉기 구역에서 식혀 배수구 안을 통과하세요!",
+        startTemp: 20,
+        playerStart: { x: 50, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 260, y: 165, w: 250, h: 20 },
+          // 배수구 위쪽을 높게 막아 위를 타고 건너가지 못하게 하고 배수구 통로(y: 250~292)만 열려 있게 구성
+          { x: 540, y: 70, w: 115, h: 180 }
+        ],
+        drainGap: { x: 540, y: 250, w: 115, h: 42 },
+        zones: [
+          { x: 130, y: 95, w: 110, h: 197, type: "heat", rate: 30 },
+          { x: 380, y: 85, w: 110, h: 80, type: "cool", rate: 28 }
+        ],
+        spikes: [{ x: 240, y: 274, w: 295, h: 18 }],
+        gate: { x: 700, y: 217, w: 58, h: 75 },
+        cores: [
+          { x: 320, y: 125, collected: false },
+          { x: 595, y: 271, collected: false }
+        ],
+        quiz: {
+          q: "고체(얼음)가 열에너지를 흡수하여 액체(물)로 변하는 현상과 온도 변화로 옳은 것은?",
+          options: [
+            "융해 - 상태가 변하는 동안 온도가 0℃로 일정하게 유지된다",
+            "응고 - 상태가 변하는 동안 온도가 계속 올라간다",
+            "기화 - 열에너지를 방출하며 온도가 내려간다",
+            "액화 - 온도가 100℃로 유지된다"
+          ],
+          answer: 0,
+          explain: "정답! 얼음이 융해하는 동안 흡수한 열에너지는 상태 변화에 쓰이므로 온도가 0℃로 일정하게 유지됩니다."
+        }
+      },
+      {
+        mission: "2단계: 물(20℃)을 0℃ 아래로 냉각해 얼음이 된 뒤, 무거운 압력 스위치를 눌러 문을 여세요!",
+        startTemp: 20,
+        playerStart: { x: 65, y: 245 },
+        platforms: [{ x: 0, y: 292, w: 800, h: 58 }],
+        switchObj: { x: 250, y: 274, w: 64, h: 18, pressed: false },
+        door: { x: 520, y: 162, w: 26, h: 130 },
+        gate: { x: 690, y: 217, w: 58, h: 75 },
+        cores: [
+          { x: 282, y: 228, collected: false },
+          { x: 610, y: 248, collected: false }
+        ],
+        quiz: {
+          q: "액체(물)가 열에너지를 방출하여 고체(얼음)로 변하는 현상은 무엇일까요?",
+          options: ["융해 (열 흡수)", "응고 (열 방출)", "기화 (열 흡수)", "액화 (열 방출)"],
+          answer: 1,
+          explain: "정답! 물이 열을 방출하며 얼음으로 굳는 현상은 '응고'입니다."
+        }
+      },
+      {
+        mission: "3단계: 물(25℃)을 100℃ 넘게 가열해 수증기로 만든 뒤, 상승 기류를 타고 위층 관문으로 가세요!",
+        startTemp: 25,
+        playerStart: { x: 70, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 430, y: 170, w: 340, h: 20 }
+        ],
+        updrafts: [{ x: 270, y: 105, w: 95, h: 187 }],
+        gate: { x: 685, y: 95, w: 58, h: 75 },
+        cores: [
+          { x: 315, y: 135, collected: false },
+          { x: 560, y: 130, collected: false }
+        ],
+        quiz: {
+          q: "액체(물)가 끓어 기체(수증기)로 변하는 '기화'가 일어나는 동안 온도는 어떻게 될까요?",
+          options: [
+            "열을 흡수하지만 끓는점(100℃)에서 온도가 일정하게 유지된다",
+            "열을 방출하며 온도가 0℃까지 떨어진다",
+            "가열하는 대로 온도가 200℃까지 계속 오른다",
+            "분자 사이의 거리가 매우 가까워진다"
+          ],
+          answer: 0,
+          explain: "정답! 물이 끓는 동안 흡수한 열에너지는 분자 배열을 바꾸는 데 쓰여 온도가 100℃로 일정합니다."
+        }
+      },
+      {
+        mission: "4단계: 열기 구역을 지나 수증기(115℃)를 100℃ 아래로 식혀 물로 만든 뒤 낮은 배수구를 통과하세요!",
+        startTemp: 115,
+        playerStart: { x: 65, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 300, y: 180, w: 170, h: 112 }
+        ],
+        drainGap: { x: 300, y: 250, w: 170, h: 42 },
+        zones: [{ x: 140, y: 75, w: 120, h: 217, type: "heat", rate: 18 }],
+        gate: { x: 690, y: 217, w: 58, h: 75 },
+        cores: [
+          { x: 200, y: 205, collected: false },
+          { x: 565, y: 248, collected: false }
+        ],
+        quiz: {
+          q: "기체(수증기)가 열에너지를 방출하여 액체(물)로 변하는 현상은 무엇일까요?",
+          options: ["융해", "기화", "액화", "응고"],
+          answer: 2,
+          explain: "정답! 수증기가 열을 방출하며 물방울이 되는 현상은 '액화'입니다."
+        }
+      },
+      {
+        mission: "5단계: 냉기 구역을 이겨내고 수증기(105℃↑)로 떠올라 가시 함정 위를 건너세요!",
+        startTemp: 15,
+        playerStart: { x: 55, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 470, y: 175, w: 310, h: 20 }
+        ],
+        zones: [{ x: 130, y: 85, w: 130, h: 207, type: "cool", rate: 24 }],
+        spikes: [{ x: 280, y: 274, w: 150, h: 18 }],
+        updrafts: [{ x: 415, y: 105, w: 70, h: 187 }],
+        gate: { x: 690, y: 100, w: 58, h: 75 },
+        cores: [
+          { x: 195, y: 160, collected: false },
+          { x: 580, y: 130, collected: false }
+        ],
+        quiz: {
+          q: "수증기(기체) 상태일 때 분자 배열과 움직임으로 가장 알맞은 설명은?",
+          options: [
+            "분자가 규칙적으로 배열되어 제자리에서 진동한다",
+            "분자가 매우 활발히 움직이며 사방으로 멀리 퍼진다",
+            "분자가 움직이지 않고 한곳에 뭉쳐 있다",
+            "고체보다 부피가 훨씬 작아진다"
+          ],
+          answer: 1,
+          explain: "정답! 기체 상태에서는 분자 운동이 매우 활발해 공간 전체로 자유롭게 퍼집니다."
+        }
+      },
+      {
+        mission: "6단계: 얼음으로 스위치를 눌러 문을 연 뒤, 수증기로 변신해 가시를 넘어 상승 기류를 타세요!",
+        startTemp: 10,
+        playerStart: { x: 50, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 500, y: 180, w: 280, h: 20 }
+        ],
+        switchObj: { x: 180, y: 274, w: 60, h: 18, pressed: false },
+        door: { x: 320, y: 162, w: 24, h: 130 },
+        updrafts: [{ x: 410, y: 105, w: 85, h: 187 }],
+        spikes: [{ x: 355, y: 274, w: 55, h: 18 }],
+        gate: { x: 695, y: 105, w: 58, h: 75 },
+        cores: [
+          { x: 210, y: 228, collected: false },
+          { x: 600, y: 135, collected: false }
+        ],
+        quiz: {
+          q: "얼음(-10℃) → 물(20℃) → 수증기(110℃) 순서로 변할 때 열에너지의 이동은?",
+          options: [
+            "두 변화 모두 주위로부터 열에너지를 흡수한다",
+            "두 변화 모두 주위로 열에너지를 방출한다",
+            "열에너지 출입이 전혀 없다",
+            "첫 변화는 방출, 두 번째는 흡수한다"
+          ],
+          answer: 0,
+          explain: "정답! 고체→액체(융해)와 액체→기체(기화)는 모두 열에너지를 흡수하는 변화입니다."
+        }
+      },
+      {
+        mission: "7단계: 가시 길을 넘은 뒤 안전 구역에서 온도를 낮춰 물(액체)로 변신해 배수구를 통과하세요!",
+        startTemp: 20,
+        playerStart: { x: 50, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          // 가시 길(x: 140~290)과 배수구(x: 545~660) 사이에 거리를 두고, 배수구 위쪽 블록과 바닥 사이에 넉넉한 통로 확보
+          { x: 320, y: 160, w: 170, h: 20 },
+          { x: 545, y: 60, w: 115, h: 178 }
+        ],
+        drainGap: { x: 545, y: 238, w: 115, h: 54 },
+        zones: [
+          { x: 335, y: 80, w: 145, h: 80, type: "cool", rate: 26 }
+        ],
+        spikes: [{ x: 140, y: 274, w: 150, h: 18 }],
+        gate: { x: 700, y: 217, w: 58, h: 75 },
+        cores: [
+          { x: 405, y: 120, collected: false },
+          { x: 602, y: 265, collected: false }
+        ],
+        quiz: {
+          q: "여름철 시원한 음료수 컵 표면에 물방울이 맺히는 현상과 같은 원리의 상태 변화는?",
+          options: ["액화 (공기 중 수증기가 열을 방출해 물이 됨)", "융해", "기화", "응고"],
+          answer: 0,
+          explain: "정답! 차가운 컵 주변의 수증기가 열을 빼앗겨(방출해) 물방울로 액화하는 현상입니다."
+        }
+      },
+      {
+        mission: "8단계(최종): 스위치·상승기류·가시길·냉기구역·배수구 통로를 차례로 공략해 최종 관문에 도달하세요!",
+        startTemp: 5,
+        playerStart: { x: 45, y: 245 },
+        platforms: [
+          { x: 0, y: 292, w: 800, h: 58 },
+          { x: 375, y: 155, w: 170, h: 20 },
+          { x: 585, y: 60, w: 100, h: 178 }
+        ],
+        switchObj: { x: 125, y: 274, w: 54, h: 18, pressed: false },
+        door: { x: 215, y: 162, w: 22, h: 130 },
+        spikes: [{ x: 250, y: 274, w: 95, h: 18 }],
+        updrafts: [{ x: 300, y: 95, w: 65, h: 197 }],
+        drainGap: { x: 585, y: 238, w: 100, h: 54 },
+        zones: [{ x: 405, y: 75, w: 130, h: 80, type: "cool", rate: 30 }],
+        gate: { x: 720, y: 217, w: 58, h: 75 },
+        cores: [
+          { x: 152, y: 228, collected: false },
+          { x: 635, y: 265, collected: false }
+        ],
+        quiz: {
+          q: "물질의 상태가 변할 때 변하는 것과 변하지 않는 것을 바르게 짝지은 것은?",
+          options: [
+            "변하는 것: 분자 배열과 운동 / 변하지 않는 것: 분자의 종류·크기·개수(질량)",
+            "변하는 것: 분자의 종류 / 변하지 않는 것: 부피",
+            "변하는 것: 물질의 성질 / 변하지 않는 것: 분자 사이의 거리",
+            "변하는 것: 질량 / 변하지 않는 것: 분자 운동"
+          ],
+          answer: 0,
+          explain: "정답! 상태 변화는 물리 변화이므로 분자 자체(성질·질량)는 그대로이고 분자 배열과 운동만 변합니다."
+        }
+      }
+    ];
+
+    stages.forEach((_, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = `St.${idx + 1}`;
+      stageSelect.appendChild(opt);
+    });
+
+    let currentStageIdx = 0;
+    let score = 0;
+    let elapsedSec = 0;
+    let gateClearedFlash = 0;
+    let lastTransition = "없음";
+    let transitionTimer = 0;
+    let animTime = 0;
+
+    // 분자 운동 애니메이션용 입자 12개
+    const molecules = Array.from({ length: 12 }, (_, i) => ({
+      baseX: 14 + (i % 4) * 12,
+      baseY: 13 + Math.floor(i / 4) * 14,
+      x: 14 + (i % 4) * 12,
+      y: 13 + Math.floor(i / 4) * 14,
+      vx: (Math.random() - 0.5) * 40,
+      vy: (Math.random() - 0.5) * 40
+    }));
+
+    const player = {
+      x: 70,
+      y: 245,
+      w: 36,
+      h: 36,
+      vx: 0,
+      vy: 0,
+      temp: 20,
+      phase: "liquid",
+      onGround: false
+    };
+
+    const keys = { left: false, right: false, up: false };
+    let coolHeld = false;
+    let heatHeld = false;
+
+    function cloneStage(idx) {
+      return JSON.parse(JSON.stringify(stages[idx]));
+    }
+
+    let activeStage = cloneStage(0);
+
+    function computePhase(t) {
+      if (t < -1.5) return "solid";
+      if (t <= 1.5) return "trans_ice";
+      if (t < 98.5) return "liquid";
+      if (t <= 101.5) return "trans_steam";
+      return "gas";
+    }
+
+    function majorState(t) {
+      if (t < 0) return "solid";
+      if (t <= 100) return "liquid";
+      return "gas";
+    }
+
+    function renderLeaderboard() {
+      if (sessionRecords.length === 0) {
+        rankList.innerHTML =
+          '<strong>🏆 이번 수업 기록:</strong> <span style="color:#58748f;">아직 완주 기록이 없어요. 8단계를 클리어해 첫 기록을 남겨보세요!</span>';
+        return;
+      }
+      const sorted = [...sessionRecords].sort((a, b) => b.score - a.score || a.time - b.time);
+      const chips = sorted
+        .slice(0, 5)
+        .map((r, i) => `<span class="rank-chip">${i + 1}위 ${r.name} (${r.score}점 · ${r.time}초)</span>`)
+        .join("");
+      rankList.innerHTML = `<strong>🏆 이번 수업 기록:</strong> ${chips}`;
+    }
+
+    function loadStage(idx) {
+      currentStageIdx = idx;
+      stageSelect.value = String(idx);
+      activeStage = cloneStage(idx);
+      gateClearedFlash = 0;
+      goalStatus.textContent = "목표: 미달성";
+      goalStatus.style.color = "#c96a00";
+
+      player.x = activeStage.playerStart.x;
+      player.y = activeStage.playerStart.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.temp = activeStage.startTemp;
+      player.phase = computePhase(player.temp);
+
+      stageLabel.textContent = `스테이지 ${idx + 1} / ${stages.length}`;
+      missionText.textContent = activeStage.mission;
+      updateCoreHud();
+      updateStateHud();
+    }
+
+    function updateCoreHud() {
+      const total = activeStage.cores.length;
+      const got = activeStage.cores.filter((c) => c.collected).length;
+      coreCountEl.textContent = `${got}/${total}`;
+    }
+
+    function updateStateHud() {
+      const t = Math.round(player.temp);
+      tempText.textContent = `${t}℃`;
+      const ratio = Math.max(0, Math.min(100, ((player.temp + 30) / 160) * 100));
+      thermoFill.style.height = `${ratio}%`;
+
+      const p = player.phase;
+      if (p === "solid") {
+        stateBadge.textContent = "🧊 고체 상태 (얼음 · 0℃ 미만)";
+        stateSub.textContent = "분자가 규칙적으로 배열되어 단단하고 무거워요.";
+        stateBox.style.borderColor = "#3498db";
+        stateBox.style.backgroundColor = "#f2f9ff";
+      } else if (p === "trans_ice") {
+        stateBadge.textContent = "❄️💧 0℃ 일정 구간 (융해·응고 중)";
+        stateSub.textContent = "상태 변화 중에는 온도가 0℃로 일정하게 유지돼요!";
+        stateBox.style.borderColor = "#2aa198";
+        stateBox.style.backgroundColor = "#effcf9";
+      } else if (p === "liquid") {
+        stateBadge.textContent = "💧 액체 상태 (물 · 0℃~100℃)";
+        stateSub.textContent = "흐르는 성질이 있어 낮은 틈이나 배수구를 통과해요.";
+        stateBox.style.borderColor = "#2980b9";
+        stateBox.style.backgroundColor = "#f5fbff";
+      } else if (p === "trans_steam") {
+        stateBadge.textContent = "💧💨 100℃ 일정 구간 (기화·액화 중)";
+        stateSub.textContent = "상태 변화 중에는 온도가 100℃로 일정하게 유지돼요!";
+        stateBox.style.borderColor = "#e67e22";
+        stateBox.style.backgroundColor = "#fff8ef";
+      } else {
+        stateBadge.textContent = "💨 기체 상태 (수증기 · 100℃ 초과)";
+        stateSub.textContent = "가볍고 퍼지는 성질이 있어 상승 기류를 잘 타요.";
+        stateBox.style.borderColor = "#e74c3c";
+        stateBox.style.backgroundColor = "#fff5f4";
+      }
+
+      stateTerm.textContent = `상태 변화: ${lastTransition}`;
+      lastChangeText.textContent = `변화: ${lastTransition}`;
+    }
+
+    function changeTempBy(delta) {
+      const beforeMajor = majorState(player.temp);
+      player.temp = Math.max(-30, Math.min(130, player.temp + delta));
+      const afterMajor = majorState(player.temp);
+      player.phase = computePhase(player.temp);
+
+      if (beforeMajor !== afterMajor) {
+        if (beforeMajor === "solid" && afterMajor === "liquid") {
+          lastTransition = "융해 (열 흡수)";
+          score += 20;
+          playChangeSound("융해");
+        } else if (beforeMajor === "liquid" && afterMajor === "solid") {
+          lastTransition = "응고 (열 방출)";
+          score += 20;
+          playChangeSound("응고");
+        } else if (beforeMajor === "liquid" && afterMajor === "gas") {
+          lastTransition = "기화 (열 흡수)";
+          score += 25;
+          playChangeSound("기화");
+        } else if (beforeMajor === "gas" && afterMajor === "liquid") {
+          lastTransition = "액화 (열 방출)";
+          score += 25;
+          playChangeSound("액화");
+        }
+        transitionTimer = 1.4;
+        scoreText.textContent = String(score);
+      }
+      updateStateHud();
+    }
+
+    function drawMiniVisuals(dt) {
+      // 1. 가열·냉각 곡선 미니 그래프 (0℃, 100℃ 수평 구간 표현)
+      curveCtx.clearRect(0, 0, curveCanvas.width, curveCanvas.height);
+      curveCtx.strokeStyle = "#b7d3ea";
+      curveCtx.lineWidth = 1;
+      curveCtx.setLineDash([2, 2]);
+      curveCtx.beginPath();
+      curveCtx.moveTo(4, 15);
+      curveCtx.lineTo(72, 15);
+      curveCtx.moveTo(4, 42);
+      curveCtx.lineTo(72, 42);
+      curveCtx.stroke();
+      curveCtx.setLineDash([]);
+
+      // 계단형 상태 변화 곡선
+      curveCtx.strokeStyle = "#2b7ec2";
+      curveCtx.lineWidth = 2;
+      curveCtx.beginPath();
+      curveCtx.moveTo(6, 52);
+      curveCtx.lineTo(18, 42);
+      curveCtx.lineTo(31, 42);
+      curveCtx.lineTo(46, 15);
+      curveCtx.lineTo(59, 15);
+      curveCtx.lineTo(70, 5);
+      curveCtx.stroke();
+
+      let dotX = 38;
+      let dotY = 28;
+      const t = player.temp;
+      if (t < -1.5) {
+        const r = Math.max(0, Math.min(1, (t + 30) / 28.5));
+        dotX = 6 + r * 12;
+        dotY = 52 - r * 10;
+      } else if (t <= 1.5) {
+        const r = (t + 1.5) / 3;
+        dotX = 18 + r * 13;
+        dotY = 42;
+      } else if (t < 98.5) {
+        const r = (t - 1.5) / 97;
+        dotX = 31 + r * 15;
+        dotY = 42 - r * 27;
+      } else if (t <= 101.5) {
+        const r = (t - 98.5) / 3;
+        dotX = 46 + r * 13;
+        dotY = 15;
+      } else {
+        const r = Math.min(1, (t - 101.5) / 28.5);
+        dotX = 59 + r * 11;
+        dotY = 15 - r * 10;
+      }
+
+      curveCtx.fillStyle = "#ff4757";
+      curveCtx.beginPath();
+      curveCtx.arc(dotX, dotY, 3.6, 0, Math.PI * 2);
+      curveCtx.fill();
+
+      // 2. 분자 운동 미니 뷰어
+      molCtx.clearRect(0, 0, molCanvas.width, molCanvas.height);
+      const isSolid = player.phase === "solid";
+      const isGas = player.phase === "gas" || player.phase === "trans_steam";
+
+      molecules.forEach((m, idx) => {
+        if (isSolid) {
+          m.x = m.baseX + Math.sin(animTime * 22 + idx) * 1.1;
+          m.y = m.baseY + Math.cos(animTime * 20 + idx) * 1.1;
+          molCtx.fillStyle = "#2b8a3e";
+        } else if (!isGas) {
+          m.x += m.vx * dt * 0.65;
+          m.y += m.vy * dt * 0.45;
+          if (m.x < 7 || m.x > 59) m.vx *= -1;
+          if (m.y < 24 || m.y > 52) m.vy *= -1;
+          m.x = Math.max(7, Math.min(59, m.x));
+          m.y = Math.max(24, Math.min(52, m.y));
+          molCtx.fillStyle = "#1971c2";
+        } else {
+          m.x += m.vx * dt * 2.1;
+          m.y += m.vy * dt * 2.1;
+          if (m.x < 6 || m.x > 60) m.vx *= -1;
+          if (m.y < 6 || m.y > 52) m.vy *= -1;
+          m.x = Math.max(6, Math.min(60, m.x));
+          m.y = Math.max(6, Math.min(52, m.y));
+          molCtx.fillStyle = "#e8590c";
+        }
+
+        molCtx.beginPath();
+        molCtx.arc(m.x, m.y, 3.1, 0, Math.PI * 2);
+        molCtx.fill();
+      });
+    }
+
+    function rectsOverlap(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function respawnPlayer() {
+      playTone(210, "sawtooth", 0.2, 0.08);
+      score = Math.max(0, score - 15);
+      scoreText.textContent = String(score);
+      player.x = activeStage.playerStart.x;
+      player.y = activeStage.playerStart.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.temp = activeStage.startTemp;
+      player.phase = computePhase(player.temp);
+      updateStateHud();
+    }
+
+    function openQuiz() {
+      const qData = activeStage.quiz;
+      quizQuestion.textContent = qData.q;
+      quizOptions.innerHTML = "";
+      quizFeedback.textContent = "";
+      quizFeedback.style.color = "#173a59";
+      quizNextBtn.style.display = "none";
+
+      qData.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-opt";
+        btn.textContent = `${idx + 1}. ${optText}`;
+        btn.addEventListener("click", () => {
+          if (idx === qData.answer) {
+            playTone(587, "triangle", 0.14, 0.1);
+            setTimeout(() => playTone(880, "triangle", 0.22, 0.1), 100);
+            quizFeedback.style.color = "#128a3e";
+            quizFeedback.textContent = `✅ ${qData.explain} (+100점)`;
+            score += 100;
+            scoreText.textContent = String(score);
+            gateClearedFlash = 1.8;
+            goalStatus.textContent = "목표: 달성(초록 반짝!)";
+            goalStatus.style.color = "#128a3e";
+
+            if (currentStageIdx === stages.length - 1) {
+              sessionRecords.push({
+                name: currentPlayerName,
+                score,
+                time: Math.floor(elapsedSec)
+              });
+              renderLeaderboard();
+              quizNextBtn.textContent = "🎉 전체 완주! 1단계부터 다시 ▶";
+            } else {
+              quizNextBtn.textContent = "다음 스테이지로 ▶";
+            }
+            quizNextBtn.style.display = "inline-block";
+          } else {
+            playTone(170, "sawtooth", 0.18, 0.09);
+            quizFeedback.style.color = "#c0392b";
+            quizFeedback.textContent = "❌ 다시 생각해 보세요! 방금 겪은 상태 변화와 열의 흡·방출을 떠올려 보세요.";
+          }
+        });
+        quizOptions.appendChild(btn);
+      });
+
+      quizModal.classList.add("show");
+    }
+
+    quizNextBtn.addEventListener("click", () => {
+      quizModal.classList.remove("show");
+      if (currentStageIdx < stages.length - 1) {
+        loadStage(currentStageIdx + 1);
+      } else {
+        score = 0;
+        elapsedSec = 0;
+        scoreText.textContent = "0";
+        loadStage(0);
+      }
+    });
+
+    function updatePhysics(dt) {
+      animTime += dt;
+      drawMiniVisuals(dt);
+
+      if (!started || quizModal.classList.contains("show")) return;
+
+      elapsedSec += dt;
+      timerText.textContent = `${Math.floor(elapsedSec)}s`;
+
+      if (gateClearedFlash > 0) {
+        gateClearedFlash = Math.max(0, gateClearedFlash - dt);
+      }
+      if (transitionTimer > 0) {
+        transitionTimer = Math.max(0, transitionTimer - dt);
+        updateStateHud();
+      }
+
+      if (coolHeld) changeTempBy(-28 * dt);
+      if (heatHeld) changeTempBy(28 * dt);
+
+      if (activeStage.zones) {
+        for (const z of activeStage.zones) {
+          if (rectsOverlap(player, z)) {
+            const sign = z.type === "heat" ? 1 : -1;
+            changeTempBy(sign * z.rate * dt);
+          }
+        }
+      }
+
+      const isLiquid = player.phase === "liquid" || player.phase === "trans_ice";
+      const isGas = player.phase === "gas" || player.phase === "trans_steam";
+      const isSolid = player.phase === "solid";
+
+      player.w = isLiquid ? 38 : isGas ? 40 : 36;
+      player.h = isLiquid ? 22 : isGas ? 34 : 36;
+
+      const moveSpeed = isSolid ? 185 : isLiquid ? 230 : 210;
+      player.vx = 0;
+      if (keys.left) player.vx = -moveSpeed;
+      if (keys.right) player.vx = moveSpeed;
+
+      let gravity = isGas ? 190 : isSolid ? 780 : 680;
+
+      let inUpdraft = false;
+      if (activeStage.updrafts) {
+        for (const u of activeStage.updrafts) {
+          if (rectsOverlap(player, u) && player.temp > 100) {
+            inUpdraft = true;
+            player.vy -= 520 * dt;
+            if (player.vy < -220) player.vy = -220;
+          }
+        }
+      }
+
+      if (!inUpdraft) {
+        player.vy += gravity * dt;
+      }
+
+      if (keys.up && player.onGround) {
+        player.vy = isGas ? -260 : isSolid ? -340 : -370;
+        player.onGround = false;
+        playTone(420, "sine", 0.09, 0.06);
+      }
+
+      if (activeStage.switchObj) {
+        const sw = activeStage.switchObj;
+        const touchingSwitch = rectsOverlap(
+          { x: player.x, y: player.y + 2, w: player.w, h: player.h },
+          sw
+        );
+        if (touchingSwitch && isSolid) {
+          if (!sw.pressed) playTone(500, "square", 0.14, 0.07);
+          sw.pressed = true;
+        }
+      }
+
+      const solids = [...activeStage.platforms];
+      if (activeStage.door && !(activeStage.switchObj && activeStage.switchObj.pressed)) {
+        solids.push(activeStage.door);
+      }
+
+      player.x += player.vx * dt;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+
+      for (const s of solids) {
+        if (rectsOverlap(player, s)) {
+          const canPassDrain =
+            isLiquid &&
+            activeStage.drainGap &&
+            player.y + player.h <= activeStage.drainGap.y + activeStage.drainGap.h + 4 &&
+            player.y >= activeStage.drainGap.y - 12 &&
+            player.x + player.w > activeStage.drainGap.x &&
+            player.x < activeStage.drainGap.x + activeStage.drainGap.w;
+
+          if (!canPassDrain) {
+            if (player.vx > 0) player.x = s.x - player.w;
+            else if (player.vx < 0) player.x = s.x + s.w;
+          }
+        }
+      }
+
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      for (const s of solids) {
+        if (rectsOverlap(player, s)) {
+          const insideDrain =
+            isLiquid &&
+            activeStage.drainGap &&
+            player.x + player.w > activeStage.drainGap.x &&
+            player.x < activeStage.drainGap.x + activeStage.drainGap.w &&
+            player.y + player.h > activeStage.drainGap.y;
+
+          if (!insideDrain) {
+            if (player.vy > 0) {
+              player.y = s.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+            } else if (player.vy < 0) {
+              player.y = s.y + s.h;
+              player.vy = 0;
+            }
+          } else if (player.vy > 0 && player.y + player.h > 292) {
+            player.y = 292 - player.h;
+            player.vy = 0;
+            player.onGround = true;
+          }
+        }
+      }
+
+      if (player.y < 10) {
+        player.y = 10;
+        if (player.vy < 0) player.vy = 0;
+      }
+
+      if (activeStage.spikes) {
+        for (const sp of activeStage.spikes) {
+          if (rectsOverlap(player, sp)) {
+            respawnPlayer();
+            return;
+          }
+        }
+      }
+
+      for (const c of activeStage.cores) {
+        if (!c.collected) {
+          const coreBox = { x: c.x - 14, y: c.y - 14, w: 28, h: 28 };
+          if (rectsOverlap(player, coreBox)) {
+            c.collected = true;
+            score += 50;
+            scoreText.textContent = String(score);
+            updateCoreHud();
+            playTone(740, "sine", 0.12, 0.09);
+            setTimeout(() => playTone(980, "sine", 0.14, 0.09), 70);
+          }
+        }
+      }
+
+      if (rectsOverlap(player, activeStage.gate)) {
+        player.vx = 0;
+        player.vy = 0;
+        coolHeld = false;
+        heatHeld = false;
+        openQuiz();
+      }
+    }
+
+    function drawCharacter() {
+      const p = player;
+      ctx.save();
+
+      if (p.phase === "solid") {
+        // 얼음 블록 캐릭터 + 오들오들 진동 & 반짝이
+        const shake = Math.sin(animTime * 28) * 1.1;
+        ctx.translate(shake, 0);
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+        grad.addColorStop(0, "#bae6fd");
+        grad.addColorStop(1, "#38bdf8");
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "#0369a1";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // 얼음 광택선
+        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.beginPath();
+        ctx.moveTo(p.x + 6, p.y + 11);
+        ctx.lineTo(p.x + 13, p.y + 5);
+        ctx.stroke();
+
+        // 표정
+        ctx.fillStyle = "#0c4a6e";
+        ctx.beginPath();
+        ctx.arc(p.x + 12, p.y + 18, 2.3, 0, Math.PI * 2);
+        ctx.arc(p.x + 24, p.y + 18, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(p.x + 14, p.y + 26);
+        ctx.lineTo(p.x + 18, p.y + 24);
+        ctx.lineTo(p.x + 22, p.y + 26);
+        ctx.stroke();
+      } else if (p.phase === "trans_ice") {
+        // 0℃ 전이 단계: 물방울 안에 얼음 조각 공존
+        ctx.fillStyle = "#38d9a9";
+        ctx.strokeStyle = "#087f5b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e6fcf5";
+        ctx.fillRect(p.x + 7, p.y + 5, 8, 8);
+        ctx.fillStyle = "#083344";
+        ctx.beginPath();
+        ctx.arc(p.x + 14, p.y + 13, 2, 0, Math.PI * 2);
+        ctx.arc(p.x + 25, p.y + 13, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.phase === "liquid") {
+        // 물방울 캐릭터 + 출렁이는 물결 윗면
+        const wave = Math.sin(animTime * 9) * 2;
+        ctx.fillStyle = "#228be6";
+        ctx.strokeStyle = "#1864ab";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x + 4, p.y + p.h);
+        ctx.quadraticCurveTo(p.x - 2, p.y + 6, p.x + p.w * 0.3, p.y + 3 + wave);
+        ctx.quadraticCurveTo(p.x + p.w * 0.5, p.y - 2 - wave, p.x + p.w * 0.7, p.y + 3 + wave);
+        ctx.quadraticCurveTo(p.x + p.w + 2, p.y + 6, p.x + p.w - 4, p.y + p.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 웃는 눈과 볼터치
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(p.x + 13, p.y + 12, 2.3, 0, Math.PI * 2);
+        ctx.arc(p.x + 25, p.y + 12, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ff8787";
+        ctx.beginPath();
+        ctx.arc(p.x + 9, p.y + 15, 2.2, 0, Math.PI * 2);
+        ctx.arc(p.x + 29, p.y + 15, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.phase === "trans_steam") {
+        // 100℃ 전이 단계: 물방울 + 기포 보글보글
+        ctx.fillStyle = "#fcc419";
+        ctx.strokeStyle = "#d9480f";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff9db";
+        ctx.beginPath();
+        ctx.arc(p.x + 10, p.y + 9, 3.5, 0, Math.PI * 2);
+        ctx.arc(p.x + 28, p.y + 7, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#5c2b00";
+        ctx.beginPath();
+        ctx.arc(p.x + 15, p.y + 19, 2.2, 0, Math.PI * 2);
+        ctx.arc(p.x + 25, p.y + 19, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 수증기 구름 캐릭터 + 둥실둥실 부유 모션
+        const floatY = Math.sin(animTime * 6) * 2.5;
+        const cx = p.x + p.w / 2;
+        const cy = p.y + p.h / 2 + floatY;
+        ctx.fillStyle = "rgba(235, 246, 255, 0.95)";
+        ctx.strokeStyle = "#5c7cfa";
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.arc(cx - 9, cy + 2, 10, 0, Math.PI * 2);
+        ctx.arc(cx + 9, cy + 2, 10, 0, Math.PI * 2);
+        ctx.arc(cx, cy - 5, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 눈과 입
+        ctx.fillStyle = "#364fc7";
+        ctx.beginPath();
+        ctx.arc(cx - 5, cy - 1, 2.1, 0, Math.PI * 2);
+        ctx.arc(cx + 5, cy - 1, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, 2.8, 0, Math.PI);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 냉기·열기 구역
+      if (activeStage.zones) {
+        for (const z of activeStage.zones) {
+          ctx.save();
+          ctx.fillStyle =
+            z.type === "heat"
+              ? "rgba(255, 112, 67, 0.18)"
+              : "rgba(52, 152, 219, 0.18)";
+          ctx.fillRect(z.x, z.y, z.w, z.h);
+          ctx.strokeStyle =
+            z.type === "heat"
+              ? "rgba(230, 80, 35, 0.6)"
+              : "rgba(35, 130, 200, 0.6)";
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(z.x, z.y, z.w, z.h);
+          ctx.setLineDash([]);
+          ctx.fillStyle = z.type === "heat" ? "#b83214" : "#155c8a";
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText(
+            z.type === "heat" ? `🔥 열기(+${z.rate}℃/s)` : `❄️ 냉기(-${z.rate}℃/s)`,
+            z.x + 8,
+            z.y + 18
+          );
+          ctx.restore();
+        }
+      }
+
+      // 상승 기류 구역 + 움직이는 바람선
+      if (activeStage.updrafts) {
+        for (const u of activeStage.updrafts) {
+          ctx.save();
+          ctx.fillStyle = "rgba(120, 215, 255, 0.22)";
+          ctx.fillRect(u.x, u.y, u.w, u.h);
+          ctx.strokeStyle = "#4dabf7";
+          ctx.strokeRect(u.x, u.y, u.w, u.h);
+
+          // 올라가는 바람 입자 선
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            const lx = u.x + 16 + i * ((u.w - 30) / 3);
+            const offset = ((animTime * 90 + i * 40) % (u.h - 25));
+            const ly = u.y + u.h - 10 - offset;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx, ly - 16);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "#166b96";
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText("💨 상승기류", u.x + 10, u.y + 18);
+          ctx.restore();
+        }
+      }
+
+      // 입체 지형 플랫폼
+      for (const p of activeStage.platforms) {
+        ctx.fillStyle = p.y >= 290 ? "#84b082" : "#96b5cf";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        // 윗면 잔디/하이라이트 테두리
+        ctx.fillStyle = p.y >= 290 ? "#5c945a" : "#bfd6e8";
+        ctx.fillRect(p.x, p.y, p.w, 7);
+        ctx.strokeStyle = "#48657d";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+      }
+
+      // 낮은 배수구 파이프
+      if (activeStage.drainGap) {
+        const dg = activeStage.drainGap;
+        ctx.save();
+        ctx.fillStyle = "rgba(51, 154, 240, 0.22)";
+        ctx.fillRect(dg.x, dg.y, dg.w, dg.h);
+        ctx.strokeStyle = "#1864ab";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dg.x, dg.y, dg.w, dg.h);
+        ctx.fillStyle = "#0b4a8c";
+        ctx.font = "bold 11.5px sans-serif";
+        ctx.fillText("💧 낮은 배수구(물 통과)", dg.x + 12, dg.y + 16);
+        ctx.restore();
+      }
+
+      // 유압 압력 스위치 & 셔터 문
+      if (activeStage.switchObj) {
+        const sw = activeStage.switchObj;
+        ctx.fillStyle = "#495057";
+        ctx.fillRect(sw.x - 4, sw.y + sw.h - 5, sw.w + 8, 5);
+        ctx.fillStyle = sw.pressed ? "#2ecc71" : "#fcc419";
+        ctx.fillRect(sw.x, sw.pressed ? sw.y + 7 : sw.y, sw.w, sw.pressed ? sw.h - 7 : sw.h);
+        ctx.strokeStyle = "#212529";
+        ctx.strokeRect(sw.x, sw.pressed ? sw.y + 7 : sw.y, sw.w, sw.pressed ? sw.h - 7 : sw.h);
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText(sw.pressed ? "스위치 ON" : "얼음 스위치", sw.x - 4, sw.y - 6);
+      }
+
+      if (activeStage.door) {
+        const open = activeStage.switchObj && activeStage.switchObj.pressed;
+        if (!open) {
+          ctx.fillStyle = "#8d6e63";
+          ctx.fillRect(activeStage.door.x, activeStage.door.y, activeStage.door.w, activeStage.door.h);
+          ctx.strokeStyle = "#4e342e";
+          ctx.strokeRect(activeStage.door.x, activeStage.door.y, activeStage.door.w, activeStage.door.h);
+        }
+      }
+
+      // 가시 함정
+      if (activeStage.spikes) {
+        for (const sp of activeStage.spikes) {
+          const count = Math.max(2, Math.floor(sp.w / 15));
+          const step = sp.w / count;
+          for (let i = 0; i < count; i++) {
+            const x0 = sp.x + i * step;
+            ctx.beginPath();
+            ctx.moveTo(x0, sp.y + sp.h);
+            ctx.lineTo(x0 + step / 2, sp.y);
+            ctx.lineTo(x0 + step, sp.y + sp.h);
+            ctx.closePath();
+            ctx.fillStyle = "#fa5252";
+            ctx.fill();
+            ctx.strokeStyle = "#862e2e";
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 수집 코어
+      for (const c of activeStage.cores) {
+        if (!c.collected) {
+          const bob = Math.sin(animTime * 5 + c.x) * 3;
+          ctx.font = "22px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("⭐", c.x, c.y + 8 + bob);
+          ctx.textAlign = "left";
+        }
+      }
+
+      // 목표 관문 (퀴즈 정답 시 초록색으로 반짝!)
+      const g = activeStage.gate;
+      const isGreenFlash = gateClearedFlash > 0;
+      ctx.save();
+      if (isGreenFlash) {
+        ctx.shadowColor = "#00e676";
+        ctx.shadowBlur = 26;
+        ctx.fillStyle = "#2ecc71";
+      } else {
+        ctx.fillStyle = "#8ce99a";
+      }
+      ctx.beginPath();
+      ctx.roundRect(g.x, g.y, g.w, g.h, [14, 14, 0, 0]);
+      ctx.fill();
+      ctx.strokeStyle = isGreenFlash ? "#00b248" : "#2b8a3e";
+      ctx.lineWidth = isGreenFlash ? 4 : 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "#0b3d1c";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(isGreenFlash ? "✨정답!" : "관문", g.x + 12, g.y + 24);
+      ctx.restore();
+
+      drawCharacter();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      updatePhysics(dt);
+      drawScene();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener("click", () => {
+      started = true;
+      currentPlayerName = playerNameInput.value.trim() || `도전자 ${challengerIndex}`;
+      startOverlay.classList.add("hidden");
+      playTone(523, "sine", 0.14, 0.08);
+      loadStage(0);
+    });
+
+    nextChallengerBtn.addEventListener("click", () => {
+      challengerIndex += 1;
+      playerNameInput.value = `도전자 ${challengerIndex}`;
+      score = 0;
+      elapsedSec = 0;
+      scoreText.textContent = "0";
+      started = false;
+      startOverlay.classList.remove("hidden");
+    });
+
+    restartBtn.addEventListener("click", () => {
+      playTone(392, "sine", 0.12, 0.07);
+      loadStage(currentStageIdx);
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "🔊 소리" : "🔇 음소거";
+      if (soundEnabled) playTone(600, "sine", 0.1, 0.07);
+    });
+
+    stageSelect.addEventListener("change", (e) => {
+      const idx = Number(e.target.value);
+      playTone(460, "sine", 0.12, 0.07);
+      loadStage(idx);
+    });
+
+    coolHoldBtn.addEventListener("pointerdown", () => {
+      coolHeld = true;
+      changeTempBy(-4);
+    });
+    heatHoldBtn.addEventListener("pointerdown", () => {
+      heatHeld = true;
+      changeTempBy(4);
+    });
+    window.addEventListener("pointerup", () => {
+      coolHeld = false;
+      heatHeld = false;
+      keys.left = false;
+      keys.right = false;
+      keys.up = false;
+    });
+
+    setIceBtn.addEventListener("click", () => changeTempBy(-10 - player.temp));
+    setWaterBtn.addEventListener("click", () => changeTempBy(25 - player.temp));
+    setSteamBtn.addEventListener("click", () => changeTempBy(110 - player.temp));
+
+    touchLeftBtn.addEventListener("pointerdown", () => (keys.left = true));
+    touchRightBtn.addEventListener("pointerdown", () => (keys.right = true));
+    touchJumpBtn.addEventListener("pointerdown", () => (keys.up = true));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") {
+        keys.up = true;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") {
+        keys.up = false;
+      }
+    });
+
+    loadStage(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

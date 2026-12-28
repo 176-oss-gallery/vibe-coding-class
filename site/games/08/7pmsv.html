@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>돌연변이 좀비 백신 연구소 - 긴급 경보판</title>
+<style>
+  :root {
+    --bg-dark: #060b14;
+    --panel-bg: #0d1726;
+    --panel-border: #1e3a5f;
+    --neon-cyan: #00f0ff;
+    --neon-green: #00ff88;
+    --neon-red: #ff3b5c;
+    --neon-yellow: #ffd60a;
+    --neon-purple: #c084fc;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    transition: background-color 0.3s;
+    background-image: 
+      radial-gradient(circle at 20% 20%, rgba(0, 240, 255, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(0, 255, 136, 0.05) 0%, transparent 40%);
+  }
+
+  /* 경고 상태 테두리 점멸 */
+  body.danger-alert {
+    animation: alarmPulse 0.8s infinite alternate;
+  }
+
+  /* 정전 효과 */
+  body.blackout-mode .sample-geno {
+    color: var(--neon-red) !important;
+    letter-spacing: 3px;
+  }
+  body.blackout-mode .lab-container {
+    filter: brightness(0.72) contrast(1.15);
+    border-color: var(--neon-red);
+  }
+
+  @keyframes alarmPulse {
+    from { box-shadow: inset 0 0 15px rgba(255, 59, 92, 0.15); }
+    to { box-shadow: inset 0 0 70px rgba(255, 59, 92, 0.65); }
+  }
+
+  .lab-container {
+    width: 100%;
+    max-width: 960px;
+    background: var(--panel-bg);
+    border: 2px solid var(--panel-border);
+    border-radius: 16px;
+    box-shadow: 0 0 30px rgba(0, 240, 255, 0.12);
+    overflow: hidden;
+    position: relative;
+    transition: filter 0.3s, border-color 0.3s;
+  }
+
+  /* 돌발 이벤트 팝업 배너 */
+  .event-toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-140%);
+    background: #140c24;
+    border: 2px solid var(--neon-purple);
+    color: #fff;
+    padding: 14px 26px;
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgba(192, 132, 252, 0.45);
+    z-index: 100;
+    text-align: center;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    min-width: 310px;
+    max-width: 90%;
+  }
+
+  .event-toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .event-toast.danger {
+    background: #240911;
+    border-color: var(--neon-red);
+    box-shadow: 0 10px 35px rgba(255, 59, 92, 0.5);
+  }
+
+  .event-toast.bonus {
+    background: #082418;
+    border-color: var(--neon-green);
+    box-shadow: 0 10px 35px rgba(0, 255, 136, 0.45);
+  }
+
+  .event-toast-title {
+    font-weight: bold;
+    font-size: 1.05rem;
+    margin-bottom: 4px;
+  }
+
+  .event-toast-desc {
+    font-size: 0.88rem;
+    color: #e2e8f0;
+  }
+
+  /* 상단 상황실 바 */
+  .top-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 24px;
+    background: #09111e;
+    border-bottom: 1px solid var(--panel-border);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .lab-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lab-title h1 {
+    font-size: 1.25rem;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+  }
+
+  .stage-badge {
+    background: rgba(0, 240, 255, 0.15);
+    border: 1px solid var(--neon-cyan);
+    color: var(--neon-cyan);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 0.88rem;
+  }
+
+  .hud-stats {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .stat-box {
+    background: #111f33;
+    border: 1px solid #264673;
+    padding: 8px 14px;
+    border-radius: 10px;
+    text-align: center;
+    min-width: 105px;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+
+  .stat-value {
+    font-size: 1.2rem;
+    font-weight: bold;
+    font-family: monospace;
+  }
+
+  #timer-display { color: var(--neon-green); }
+  #timer-display.warning { color: var(--neon-red); animation: blinkText 0.5s infinite; }
+  #energy-display { color: var(--neon-yellow); }
+
+  @keyframes blinkText {
+    50% { opacity: 0.35; }
+  }
+
+  /* 미션 모니터 */
+  .mission-banner {
+    margin: 16px 24px 0;
+    padding: 14px 20px;
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.1), rgba(0, 255, 136, 0.08));
+    border: 1px solid var(--neon-cyan);
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .mission-info h2 {
+    font-size: 1rem;
+    color: var(--neon-cyan);
+    margin-bottom: 5px;
+  }
+
+  .mission-desc {
+    font-size: 0.92rem;
+    color: #fff;
+  }
+
+  .target-box {
+    background: #07101d;
+    border: 2px solid var(--neon-green);
+    padding: 8px 20px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 0 15px rgba(0, 255, 136, 0.2);
+  }
+
+  .target-label {
+    font-size: 0.72rem;
+    color: var(--neon-green);
+    margin-bottom: 2px;
+  }
+
+  .target-genotype {
+    font-size: 1.6rem;
+    font-weight: bold;
+    font-family: monospace;
+    color: #fff;
+    letter-spacing: 2px;
+  }
+
+  /* 메인 작업 영역 */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+  }
+
+  @media (max-width: 768px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel-card {
+    background: #091220;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .panel-title {
+    font-size: 0.92rem;
+    color: var(--neon-cyan);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #172a46;
+    padding-bottom: 8px;
+  }
+
+  /* 교배기 슬롯 */
+  .breeder-slots {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 10px;
+    margin: 14px 0;
+  }
+
+  .slot {
+    width: 138px;
+    height: 112px;
+    border: 2px dashed #335c91;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #0d1a2e;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    padding: 8px;
+  }
+
+  .slot.filled {
+    border-style: solid;
+    border-color: var(--neon-cyan);
+    background: rgba(0, 240, 255, 0.08);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
+  }
+
+  .slot-tag {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .slot-geno {
+    font-size: 1.4rem;
+    font-weight: bold;
+    font-family: monospace;
+    color: #fff;
+  }
+
+  .slot-pheno {
+    font-size: 0.7rem;
+    color: var(--neon-green);
+    margin-top: 4px;
+  }
+
+  .cross-symbol {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: var(--neon-cyan);
+  }
+
+  .breed-btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    color: #fff;
+    font-size: 1.02rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 4px 15px rgba(0, 114, 255, 0.4);
+  }
+
+  .breed-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 240, 255, 0.5);
+  }
+
+  .breed-btn:disabled {
+    background: #1e293b;
+    color: #64748b;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* 과학 로그 & 확률 분석 창 */
+  .log-box {
+    height: 190px;
+    overflow-y: auto;
+    background: #050a12;
+    border: 1px solid #162842;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .log-entry {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #1b3152;
+  }
+
+  .log-entry:last-child { border-bottom: none; }
+  .log-highlight { color: var(--neon-green); font-weight: bold; }
+  .log-event { color: var(--neon-purple); font-weight: bold; }
+  .log-prob { color: var(--neon-yellow); font-size: 0.78rem; margin-top: 3px; }
+
+  /* 하단 인벤토리 */
+  .inventory-section {
+    padding: 0 24px 22px;
+  }
+
+  .trait-legend {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    background: #091220;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #162842;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sample-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+  }
+
+  .sample-card {
+    background: #101e33;
+    border: 1px solid #284b7a;
+    border-radius: 10px;
+    padding: 12px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .sample-card:hover {
+    border-color: var(--neon-cyan);
+    transform: translateY(-2px);
+    background: #152844;
+  }
+
+  .sample-card.new-pop {
+    animation: popIn 0.4s ease-out;
+    border-color: var(--neon-green);
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.7); opacity: 0; }
+    70% { transform: scale(1.06); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .sample-geno {
+    font-size: 1.3rem;
+    font-weight: bold;
+    font-family: monospace;
+    color: var(--neon-cyan);
+    margin-bottom: 4px;
+  }
+
+  .sample-pheno {
+    font-size: 0.75rem;
+    color: #cbd5e1;
+    line-height: 1.3;
+  }
+
+  /* 모달 오버레이 */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 8, 16, 0.94);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 28px;
+    z-index: 20;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .overlay h2 {
+    font-size: 1.75rem;
+    margin-bottom: 12px;
+    color: var(--neon-cyan);
+  }
+
+  .overlay p {
+    max-width: 520px;
+    line-height: 1.6;
+    color: #cbd5e1;
+    margin-bottom: 20px;
+    font-size: 0.96rem;
+  }
+
+  .action-btn {
+    padding: 14px 32px;
+    font-size: 1.08rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    background: var(--neon-green);
+    color: #04120a;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+    transition: transform 0.15s;
+  }
+
+  .action-btn:hover { transform: scale(1.04); }
+
+  .rules-box {
+    background: #0d1a2e;
+    border: 1px solid #264673;
+    border-radius: 10px;
+    padding: 14px 18px;
+    text-align: left;
+    font-size: 0.86rem;
+    margin-bottom: 22px;
+    max-width: 530px;
+    line-height: 1.65;
+  }
+</style>
+</head>
+<body>
+
+<!-- 돌발 이벤트 알림 토스트 -->
+<div class="event-toast" id="event-toast">
+  <div class="event-toast-title" id="event-toast-title">⚡ 돌발 상황 발생!</div>
+  <div class="event-toast-desc" id="event-toast-desc">내용</div>
+</div>
+
+<div class="lab-container">
+  <!-- 상단 상황실 -->
+  <header class="top-hud">
+    <div class="lab-title">
+      <h1>🧬 돌연변이 좀비 백신 연구소</h1>
+      <span class="stage-badge" id="stage-badge">STAGE 1 / 3</span>
+    </div>
+    <div class="hud-stats">
+      <div class="stat-box">
+        <div class="stat-label">방어막 남은 시간</div>
+        <div class="stat-value" id="timer-display">45.0s</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">남은 교배 에너지</div>
+        <div class="stat-value" id="energy-display">7회</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 미션 모니터 -->
+  <section class="mission-banner">
+    <div class="mission-info">
+      <h2 id="mission-title">미션 1: 단일 형질 분리 법칙</h2>
+      <div class="mission-desc" id="mission-desc">보유한 샘플을 교배하여 아래 목표 유전자형을 만들어내세요!</div>
+    </div>
+    <div class="target-box">
+      <div class="target-label">목표 백신 유전자형</div>
+      <div class="target-genotype" id="target-genotype">aa</div>
+    </div>
+  </section>
+
+  <!-- 메인 교배기 및 과학 로그 -->
+  <main class="main-grid">
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>⚗️ 유전자 합성 교배기</span>
+        <span style="font-size:0.76rem; color:#94a3b8;">슬롯 클릭 시 해제</span>
+      </div>
+      <div class="breeder-slots">
+        <div class="slot" id="slot-0" onclick="clearSlot(0)">
+          <span class="slot-tag">부모 샘플 A</span>
+          <span class="slot-geno">-</span>
+          <span class="slot-pheno">아래에서 선택</span>
+        </div>
+        <div class="cross-symbol">×</div>
+        <div class="slot" id="slot-1" onclick="clearSlot(1)">
+          <span class="slot-tag">부모 샘플 B</span>
+          <span class="slot-geno">-</span>
+          <span class="slot-pheno">아래에서 선택</span>
+        </div>
+      </div>
+      <button class="breed-btn" id="breed-btn" onclick="executeCross()" disabled>
+        🧬 유전자 교배 실행 (멘델 확률 적용)
+      </button>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>📊 멘델 유전 확률 & 돌발 경보 로그</span>
+        <span style="font-size:0.76rem; color:var(--neon-purple);">돌발 경보 ON</span>
+      </div>
+      <div class="log-box" id="log-box">
+        <div class="log-entry">
+          시스템 가동 완료. 아래 보관함에서 두 개의 샘플을 선택해 교배를 시작하세요.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 샘플 보관함 -->
+  <section class="inventory-section">
+    <div class="trait-legend">
+      <span><strong>🔬 형질 해독:</strong> <strong>A</strong>(항체 있음·우성) / <strong>a</strong>(항체 없음·열성) &nbsp;|&nbsp; <strong>B</strong>(단단한 세포벽·우성) / <strong>b</strong>(약한 세포벽·열성)</span>
+      <span id="status-indicator" style="color:var(--neon-green); font-weight:bold;">● 연구소 전력 정상</span>
+    </div>
+    <div class="panel-title" style="border:none; margin-bottom:8px;">
+      <span>🧪 연구소 보유 유전자 샘플 보관함 (클릭하여 교배기에 장착)</span>
+    </div>
+    <div class="sample-grid" id="sample-grid"></div>
+  </section>
+
+  <!-- 시작 / 스테이지 클리어 / 게임오버 오버레이 -->
+  <div class="overlay" id="overlay">
+    <h2 id="overlay-title">🚨 긴급 경보: 돌발 상황 발생 연구소!</h2>
+    <p id="overlay-desc">
+      좀비 바이러스 침투로 연구소 전력이 불안정합니다!<br>
+      제한 시간 안에 <strong>멘델의 유전 법칙</strong>을 이용해 백신 유전자형을 합성하세요!
+    </p>
+    <div class="rules-box" id="overlay-rules">
+      • <strong>실제 멘델 확률 모드:</strong> 두 샘플을 교배하면 실제 유전 확률에 따라 자손이 탄생합니다.<br>
+      • <strong>⚡ 돌발 이벤트 시스템:</strong> 진행 도중 <strong>긴급 정전(기호 숨김)</strong>, <strong>바이러스 변이(시간 감소+새 샘플 지급)</strong>, <strong>예비 배양액 발견(시간·에너지 보너스)</strong>이 무작위로 터집니다!<br>
+      • <strong>총 3단계:</strong> 1단계(단일 형질) → 2단계(독립의 법칙) → 3단계(이중 열성 순종 합성)
+    </div>
+    <button class="action-btn" id="overlay-btn" onclick="startStage()">연구 시작하기</button>
+  </div>
+</div>
+
+<script>
+  const STAGES = [
+    {
+      stage: 1,
+      title: "미션 1: 단일 형질 분리 법칙",
+      desc: "잡종 샘플(Aa)을 교배하여 열성 순종 백신(aa)을 만들어내세요!",
+      target: "aa",
+      time: 45,
+      energy: 7,
+      initialSamples: ["Aa", "Aa"]
+    },
+    {
+      stage: 2,
+      title: "미션 2: 두 가지 형질의 독립 유전",
+      desc: "두 대립유전자(A/a, B/b)가 독립적으로 유전됩니다. 'Aabb' 샘플을 합성하세요!",
+      target: "Aabb",
+      time: 65,
+      energy: 9,
+      initialSamples: ["AaBb", "aabb"]
+    },
+    {
+      stage: 3,
+      title: "미션 3: 최종 백신(이중 열성 순종) 완성",
+      desc: "시간이 촉박합니다! 두 잡종 샘플을 조합해 최종 백신 'aabb'를 만들어내세요!",
+      target: "aabb",
+      time: 75,
+      energy: 11,
+      initialSamples: ["AaBb", "AaBb"]
+    }
+  ];
+
+  let currentStageIdx = 0;
+  let inventory = [];
+  let slots = [null, null];
+  let timeLeft = 45;
+  let energyLeft = 7;
+  let timerInterval = null;
+  let isPlaying = false;
+  let isBlackout = false;
+  let blackoutTimeout = null;
+  let toastTimeout = null;
+  let crossCount = 0;
+
+  function normalizePair(g1, g2) {
+    return g1 < g2 ? g1 + g2 : g2 + g1;
+  }
+
+  function getPhenotypeText(geno) {
+    let traits = [];
+    if (geno.length >= 2) {
+      traits.push(geno.includes("A") ? "항체 있음(우성)" : "항체 없음(열성)");
+    }
+    if (geno.length === 4) {
+      traits.push(geno.includes("B") ? "단단한 세포벽(우성)" : "약한 세포벽(열성)");
+    }
+    return traits.join(" · ");
+  }
+
+  function crossGenotypes(p1, p2) {
+    if (p1.length === 2) {
+      const alleles1 = [p1[0], p1[1]];
+      const alleles2 = [p2[0], p2[1]];
+      let outcomes = {};
+      let allList = [];
+
+      for (let a1 of alleles1) {
+        for (let a2 of alleles2) {
+          const child = normalizePair(a1, a2);
+          outcomes[child] = (outcomes[child] || 0) + 25;
+          allList.push(child);
+        }
+      }
+      const chosen = allList[Math.floor(Math.random() * allList.length)];
+      return { child: chosen, probs: outcomes };
+    }
+
+    const a1 = [p1[0], p1[1]];
+    const a2 = [p2[0], p2[1]];
+    const b1 = [p1[2], p1[3]];
+    const b2 = [p2[2], p2[3]];
+
+    let outcomes = {};
+    let allList = [];
+
+    for (let x1 of a1) {
+      for (let x2 of a2) {
+        const partA = normalizePair(x1, x2);
+        for (let y1 of b1) {
+          for (let y2 of b2) {
+            const partB = normalizePair(y1, y2);
+            const fullChild = partA + partB;
+            outcomes[fullChild] = (outcomes[fullChild] || 0) + 6.25;
+            allList.push(fullChild);
+          }
+        }
+      }
+    }
+    const chosen = allList[Math.floor(Math.random() * allList.length)];
+    return { child: chosen, probs: outcomes };
+  }
+
+  // 돌발 이벤트 알림 표시
+  function showEventToast(title, desc, type = "normal") {
+    const toast = document.getElementById("event-toast");
+    toast.className = "event-toast show " + type;
+    document.getElementById("event-toast-title").textContent = title;
+    document.getElementById("event-toast-desc").textContent = desc;
+
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toast.classList.remove("show");
+    }, 3500);
+  }
+
+  // 로그 추가 헬퍼
+  function addLog(htmlContent) {
+    const logBox = document.getElementById("log-box");
+    const entry = document.createElement("div");
+    entry.className = "log-entry";
+    entry.innerHTML = htmlContent;
+    logBox.prepend(entry);
+  }
+
+  // 돌발 이벤트 발동 로직
+  function triggerRandomEvent() {
+    if (!isPlaying) return;
+    const roll = Math.random();
+    const target = STAGES[currentStageIdx].target;
+
+    if (roll < 0.36) {
+      // 이벤트 1: 긴급 정전 (5초간 유전자형 숨김)
+      isBlackout = true;
+      document.body.classList.add("blackout-mode");
+      document.getElementById("status-indicator").textContent = "⚡ 긴급 정전! (표현형만 식별 가능)";
+      document.getElementById("status-indicator").style.color = "var(--neon-red)";
+      renderInventory();
+      renderSlots();
+
+      showEventToast("⚡ 돌발 경보: 연구소 긴급 정전!", "5초 동안 유전자형 기호가 가려집니다! 표현형을 보고 판단하세요!", "danger");
+      addLog(`<span class="log-event">⚡ [돌발 이벤트]</span> 연구소 정전 발생! 5초간 유전자 기호가 숨겨집니다.`);
+
+      clearTimeout(blackoutTimeout);
+      blackoutTimeout = setTimeout(() => {
+        isBlackout = false;
+        document.body.classList.remove("blackout-mode");
+        document.getElementById("status-indicator").textContent = "● 연구소 전력 정상";
+        document.getElementById("status-indicator").style.color = "var(--neon-green)";
+        renderInventory();
+        renderSlots();
+      }, 5000);
+
+    } else if (roll < 0.70) {
+      // 이벤트 2: 예비 배양액 발견 (보너스)
+      energyLeft += 2;
+      timeLeft += 7;
+      updateHUD();
+      showEventToast("🧪 행운 발견: 예비 배양액 확보!", "교배 에너지 +2회, 방어막 시간 +7초 추가 충전!", "bonus");
+      addLog(`<span class="log-highlight">🧪 [돌발 행운]</span> 예비 배양액 발견! 에너지 +2회, 시간 +7초 획득!`);
+
+    } else {
+      // 이벤트 3: 바이러스 급속 변이 (시간 -5초 대신 보급 샘플 1개 지급)
+      timeLeft = Math.max(5, timeLeft - 5);
+      const supplyPool = target.length === 2 ? ["AA", "Aa"] : ["AAbb", "aaBB", "Aabb", "aaBb", "AaBB"];
+      const candidates = supplyPool.filter(g => g !== target && !inventory.includes(g));
+      
+      if (candidates.length > 0) {
+        const bonusSample = candidates[Math.floor(Math.random() * candidates.length)];
+        inventory.push(bonusSample);
+        renderInventory(bonusSample);
+        showEventToast("☣️ 바이러스 급속 변이!", `방어막 시간 -5초 감소! 대신 긴급 보급 샘플 [${bonusSample}] 도착!`, "danger");
+        addLog(`<span class="log-event">☣️ [돌발 위기]</span> 바이러스 충격으로 시간 -5초! 긴급 보급 샘플 <span class="log-highlight">${bonusSample}</span> 추가됨.`);
+      } else {
+        energyLeft += 1;
+        showEventToast("☣️ 바이러스 충격파!", "방어막 시간 -5초 감소! 비상 발전기로 에너지 +1회 충전!", "danger");
+        addLog(`<span class="log-event">☣️ [돌발 위기]</span> 바이러스 충격파로 시간 -5초 감소, 비상 에너지 +1회 충전.`);
+      }
+      updateHUD();
+    }
+  }
+
+  function startStage() {
+    const stageData = STAGES[currentStageIdx];
+    inventory = [...stageData.initialSamples];
+    slots = [null, null];
+    timeLeft = stageData.time;
+    energyLeft = stageData.energy;
+    crossCount = 0;
+    isPlaying = true;
+    isBlackout = false;
+
+    clearTimeout(blackoutTimeout);
+    document.body.classList.remove("danger-alert", "blackout-mode");
+    document.getElementById("status-indicator").textContent = "● 연구소 전력 정상";
+    document.getElementById("status-indicator").style.color = "var(--neon-green)";
+    document.getElementById("overlay").classList.add("hidden");
+    document.getElementById("stage-badge").textContent = `STAGE ${stageData.stage} / 3`;
+    document.getElementById("mission-title").textContent = stageData.title;
+    document.getElementById("mission-desc").textContent = stageData.desc;
+    document.getElementById("target-genotype").textContent = stageData.target;
+
+    const logBox = document.getElementById("log-box");
+    logBox.innerHTML = `<div class="log-entry"><strong>[STAGE ${stageData.stage} 시작]</strong> 목표 유전자형 <span class="log-highlight">${stageData.target}</span> 합성을 시작합니다.</div>`;
+
+    updateHUD();
+    renderSlots();
+    renderInventory();
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!isPlaying) return;
+      timeLeft -= 0.1;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        endGame(false, "시간 초과! 연구소 방어막이 바이러스에 뚫렸습니다.");
+        return;
+      }
+      updateHUD();
+    }, 100);
+  }
+
+  function updateHUD() {
+    const timerEl = document.getElementById("timer-display");
+    timerEl.textContent = timeLeft.toFixed(1) + "s";
+
+    if (timeLeft <= 15) {
+      timerEl.classList.add("warning");
+      document.body.classList.add("danger-alert");
+    } else {
+      timerEl.classList.remove("warning");
+      document.body.classList.remove("danger-alert");
+    }
+
+    document.getElementById("energy-display").textContent = `${energyLeft}회`;
+  }
+
+  function renderInventory(newestGeno = null) {
+    const grid = document.getElementById("sample-grid");
+    grid.innerHTML = "";
+
+    inventory.forEach((geno, idx) => {
+      const card = document.createElement("div");
+      card.className = "sample-card" + (geno === newestGeno && idx === inventory.length - 1 ? " new-pop" : "");
+      card.onclick = () => selectSample(geno);
+      const displayGeno = isBlackout ? "????" : geno;
+      card.innerHTML = `
+        <div class="sample-geno">${displayGeno}</div>
+        <div class="sample-pheno">${getPhenotypeText(geno)}</div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function selectSample(geno) {
+    if (!isPlaying) return;
+    if (slots[0] === null) {
+      slots[0] = geno;
+    } else if (slots[1] === null) {
+      slots[1] = geno;
+    } else {
+      slots[0] = slots[1];
+      slots[1] = geno;
+    }
+    renderSlots();
+  }
+
+  function clearSlot(index) {
+    if (!isPlaying) return;
+    slots[index] = null;
+    renderSlots();
+  }
+
+  function renderSlots() {
+    for (let i = 0; i < 2; i++) {
+      const slotEl = document.getElementById(`slot-${i}`);
+      if (slots[i]) {
+        slotEl.classList.add("filled");
+        const displayGeno = isBlackout ? "????" : slots[i];
+        slotEl.innerHTML = `
+          <span class="slot-tag">부모 샘플 ${i === 0 ? "A" : "B"}</span>
+          <span class="slot-geno">${displayGeno}</span>
+          <span class="slot-pheno">${getPhenotypeText(slots[i])}</span>
+        `;
+      } else {
+        slotEl.classList.remove("filled");
+        slotEl.innerHTML = `
+          <span class="slot-tag">부모 샘플 ${i === 0 ? "A" : "B"}</span>
+          <span class="slot-geno">-</span>
+          <span class="slot-pheno">아래에서 선택</span>
+        `;
+      }
+    }
+    document.getElementById("breed-btn").disabled = !(slots[0] && slots[1]);
+  }
+
+  function executeCross() {
+    if (!isPlaying || !slots[0] || !slots[1] || energyLeft <= 0) return;
+
+    energyLeft--;
+    crossCount++;
+    const p1 = slots[0];
+    const p2 = slots[1];
+    const result = crossGenotypes(p1, p2);
+    const child = result.child;
+
+    if (!inventory.includes(child)) {
+      inventory.push(child);
+    }
+
+    const probText = Object.entries(result.probs)
+      .map(([g, p]) => `${g}(${p}%)`)
+      .join(", ");
+
+    addLog(`
+      <div>🔬 <strong>${p1} × ${p2}</strong> 교배 결과 → <span class="log-highlight">${child}</span> 탄생!</div>
+      <div class="log-prob">이론적 멘델 확률: ${probText}</div>
+    `);
+
+    updateHUD();
+    renderInventory(child);
+
+    // 목표 유전자형 달성 확인
+    const target = STAGES[currentStageIdx].target;
+    if (child === target) {
+      setTimeout(() => {
+        if (currentStageIdx < STAGES.length - 1) {
+          stageClear();
+        } else {
+          endGame(true, "모든 돌발 위기를 이겨내고 최종 백신 합성에 성공했습니다!");
+        }
+      }, 350);
+      return;
+    }
+
+    // 2번째 교배부터 약 55% 확률로 돌발 이벤트 발생!
+    if (crossCount >= 2 && Math.random() < 0.55) {
+      triggerRandomEvent();
+    }
+
+    // 에너지 소진 확인
+    if (energyLeft <= 0) {
+      setTimeout(() => {
+        endGame(false, "교배 에너지를 모두 소진하여 백신을 완성하지 못했습니다.");
+      }, 350);
+    }
+  }
+
+  function stageClear() {
+    isPlaying = false;
+    clearInterval(timerInterval);
+    clearTimeout(blackoutTimeout);
+    document.body.classList.remove("danger-alert", "blackout-mode");
+
+    const completedStage = STAGES[currentStageIdx];
+    currentStageIdx++;
+    const nextStage = STAGES[currentStageIdx];
+
+    const overlay = document.getElementById("overlay");
+    document.getElementById("overlay-title").textContent = `✅ STAGE ${completedStage.stage} 백신 합성 성공!`;
+    document.getElementById("overlay-title").style.color = "var(--neon-green)";
+    document.getElementById("overlay-desc").innerHTML = `
+      목표 유전자형 <strong>${completedStage.target}</strong> 합성에 성공했습니다!<br>
+      다음 단계(<strong>STAGE ${nextStage.stage}</strong>)에서도 돌발 경보를 조심하세요!
+    `;
+    document.getElementById("overlay-rules").innerHTML = `
+      • <strong>다음 미션:</strong> ${nextStage.title}<br>
+      • <strong>목표 유전자형:</strong> ${nextStage.target} (${getPhenotypeText(nextStage.target)})
+    `;
+    const btn = document.getElementById("overlay-btn");
+    btn.textContent = `STAGE ${nextStage.stage} 도전하기`;
+    btn.onclick = startStage;
+    overlay.classList.remove("hidden");
+  }
+
+  function endGame(isWin, message) {
+    isPlaying = false;
+    clearInterval(timerInterval);
+    clearTimeout(blackoutTimeout);
+    document.body.classList.remove("danger-alert", "blackout-mode");
+
+    const overlay = document.getElementById("overlay");
+    const titleEl = document.getElementById("overlay-title");
+    titleEl.textContent = isWin ? "🏆 최종 백신 완성! 연구소 방어 성공!" : "☣️ 방어 실패: 연구소 점령됨";
+    titleEl.style.color = isWin ? "var(--neon-green)" : "var(--neon-red)";
+
+    document.getElementById("overlay-desc").textContent = message;
+    document.getElementById("overlay-rules").innerHTML = isWin
+      ? "🎉 <strong>학습 완료:</strong> 긴급 정전과 바이러스 변이 속에서도 멘델의 유전 법칙을 완벽히 활용해냈습니다!"
+      : "💡 <strong>과학 팁:</strong> 정전이 발생해도 카드 아래쪽의 <strong>표현형(항체 유무, 세포벽 강도)</strong>을 보면 어떤 샘플인지 추론할 수 있어요!";
+
+    const btn = document.getElementById("overlay-btn");
+    btn.textContent = "처음부터 다시 도전하기";
+    btn.onclick = () => {
+      currentStageIdx = 0;
+      startStage();
+    };
+    overlay.classList.remove("hidden");
+  }
+</script>
+</body>
+</html>

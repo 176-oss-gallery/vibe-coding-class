@@ -1,0 +1,2880 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>줌인! 태양계 크기 탐정</title>
+  <style>
+    /* ==========================================================================
+       1. 연보라 & 오로라 우주 테마 변수 및 기본 레이아웃
+       ========================================================================== */
+    :root {
+      --bg-cosmos: #130c2e;
+      --bg-panel: rgba(29, 20, 66, 0.84);
+      --bg-panel-soft: rgba(45, 32, 96, 0.78);
+      --border-glow: rgba(196, 181, 253, 0.38);
+      --aurora-purple: #c084fc;
+      --aurora-lavender: #ddd6fe;
+      --aurora-mint: #5eead4;
+      --aurora-pink: #f472b6;
+      --accent-gold: #fde047;
+      --accent-green: #34d399;
+      --accent-red: #fb7185;
+      --text-main: #f8fafc;
+      --text-sub: #e2e8f0;
+      --text-muted: #c4b5fd;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-cosmos);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background-image:
+        radial-gradient(ellipse 85% 55% at 15% 15%, rgba(192, 132, 252, 0.36), transparent 65%),
+        radial-gradient(ellipse 75% 50% at 85% 20%, rgba(94, 234, 212, 0.28), transparent 65%),
+        radial-gradient(ellipse 80% 60% at 50% 90%, rgba(244, 114, 182, 0.28), transparent 70%),
+        linear-gradient(160deg, #160d36 0%, #241454 48%, #18194a 100%);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -15%;
+      background:
+        radial-gradient(circle at 25% 30%, rgba(216, 180, 254, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 75% 40%, rgba(110, 231, 183, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 50% 70%, rgba(249, 168, 212, 0.18) 0%, transparent 50%);
+      filter: blur(28px);
+      animation: auroraDrift 14s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(2px 2px at 28% 72%, rgba(221, 214, 254, 0.75), transparent),
+        radial-gradient(1.5px 1.5px at 46% 24%, rgba(255, 255, 255, 0.85), transparent),
+        radial-gradient(2px 2px at 68% 64%, rgba(94, 234, 212, 0.75), transparent),
+        radial-gradient(1.5px 1.5px at 82% 22%, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(2px 2px at 91% 81%, rgba(244, 114, 182, 0.75), transparent),
+        radial-gradient(1px 1px at 35% 45%, rgba(255, 255, 255, 0.65), transparent);
+      background-size: 340px 340px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes auroraDrift {
+      0% { transform: translate(-2%, -2%) scale(1); }
+      50% { transform: translate(2%, 1.5%) scale(1.04); }
+      100% { transform: translate(-1%, 3%) scale(0.98); }
+    }
+
+    /* ==========================================================================
+       2. 메인 게임 컨테이너 (가로 800px 이상 교실 환경 최적화)
+       ========================================================================== */
+    #app-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1020px;
+      height: 100%;
+      max-height: 730px;
+      background: linear-gradient(180deg, rgba(28, 19, 64, 0.88) 0%, rgba(19, 13, 46, 0.92) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 24px;
+      box-shadow:
+        0 20px 55px rgba(10, 5, 30, 0.65),
+        0 0 35px rgba(192, 132, 252, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      margin: 8px;
+    }
+
+    @media (max-width: 820px) {
+      #app-container {
+        margin: 0;
+        border-radius: 0;
+        max-height: 100vh;
+        border: none;
+      }
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       3. 우주 탐정 마스코트 '코미' 캐릭터 컴포넌트 (순수 CSS + SVG)
+       ========================================================================== */
+    .komi-avatar {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      min-width: 58px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f3e8ff, #c084fc 70%, #7e22ce 100%);
+      border: 2.5px solid #fde047;
+      box-shadow: 0 4px 16px rgba(192, 132, 252, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: komiFloat 3s ease-in-out infinite;
+    }
+
+    .komi-avatar.large {
+      width: 96px;
+      height: 96px;
+      min-width: 96px;
+      border-width: 3px;
+    }
+
+    @keyframes komiFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .komi-svg {
+      width: 88%;
+      height: 88%;
+      overflow: visible;
+    }
+
+    /* ==========================================================================
+       4. 첫 화면 (타이틀 + 코미 소개 + 3단계 안내 + 시작 버튼)
+       ========================================================================== */
+    #start-screen {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 22px 24px;
+      gap: 15px;
+      background: radial-gradient(circle at 50% 28%, rgba(216, 180, 254, 0.22), transparent 65%);
+      overflow-y: auto;
+    }
+
+    .badge-agency {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(216, 180, 254, 0.18);
+      border: 1px solid rgba(233, 213, 255, 0.5);
+      color: #f3e8ff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .title-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .main-title {
+      font-size: clamp(2rem, 4.4vw, 3rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+      background: linear-gradient(135deg, #ffffff 10%, #e9d5ff 45%, #5eead4 80%, #fde047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgba(192, 132, 252, 0.35));
+    }
+
+    .komi-intro-bubble {
+      background: rgba(45, 31, 94, 0.85);
+      border: 1.5px solid rgba(216, 180, 254, 0.45);
+      border-radius: 18px;
+      padding: 12px 20px;
+      max-width: 740px;
+      font-size: 0.98rem;
+      color: #f3e8ff;
+      line-height: 1.55;
+      box-shadow: 0 8px 24px rgba(15, 10, 40, 0.35);
+    }
+
+    .komi-intro-bubble strong {
+      color: var(--accent-gold);
+    }
+
+    .mission-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 840px;
+    }
+
+    @media (max-width: 720px) {
+      .mission-cards {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+    }
+
+    .mission-card {
+      background: rgba(43, 29, 92, 0.72);
+      border: 1px solid rgba(196, 181, 253, 0.35);
+      border-radius: 16px;
+      padding: 13px 15px;
+      text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .mission-card-step {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--aurora-mint);
+      margin-bottom: 4px;
+    }
+
+    .mission-card-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .mission-card-desc {
+      font-size: 0.83rem;
+      color: #ddd6fe;
+      line-height: 1.42;
+    }
+
+    .btn-primary-large {
+      margin-top: 4px;
+      padding: 15px 44px;
+      font-size: 1.2rem;
+      font-weight: 900;
+      color: #1e103c;
+      background: linear-gradient(135deg, #e9d5ff 0%, #5eead4 55%, #fde047 100%);
+      border: none;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(192, 132, 252, 0.45);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-primary-large:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 12px 32px rgba(94, 234, 212, 0.55);
+      filter: brightness(1.05);
+    }
+
+    .btn-primary-large:active {
+      transform: translateY(1px);
+    }
+
+    /* ==========================================================================
+       5. 상단 바 (상태 표시줄)
+       ========================================================================== */
+    #top-bar {
+      height: 62px;
+      min-height: 62px;
+      padding: 0 20px;
+      background: rgba(24, 15, 58, 0.88);
+      border-bottom: 1.5px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-stage {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.06rem;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .stage-pill {
+      padding: 5px 13px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      background: rgba(192, 132, 252, 0.22);
+      border: 1px solid rgba(216, 180, 254, 0.55);
+      color: #f3e8ff;
+    }
+
+    .stage-pill.phase2 {
+      background: rgba(253, 224, 71, 0.2);
+      border-color: rgba(253, 224, 71, 0.6);
+      color: var(--accent-gold);
+    }
+
+    .stage-pill.phase3 {
+      background: rgba(94, 234, 212, 0.2);
+      border-color: rgba(94, 234, 212, 0.6);
+      color: var(--aurora-mint);
+    }
+
+    .status-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .metric-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(46, 31, 98, 0.85);
+      border: 1px solid rgba(196, 181, 253, 0.35);
+      padding: 6px 14px;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      font-size: 0.82rem;
+      color: #ddd6fe;
+      font-weight: 700;
+    }
+
+    .metric-value {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-value.hint-val {
+      color: var(--aurora-mint);
+    }
+
+    /* ==========================================================================
+       6. 중앙 메인 캔버스 & 코미 대화창 (약 62% 핵심 공간)
+       ========================================================================== */
+    #main-stage {
+      position: relative;
+      flex: 1 1 62%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 25%, rgba(192, 132, 252, 0.22), transparent 55%),
+        radial-gradient(circle at 80% 75%, rgba(94, 234, 212, 0.16), transparent 55%),
+        radial-gradient(circle at 50% 50%, #1d1247 0%, #10092b 100%);
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #komi-dialogue-wrap {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 94%;
+      max-width: 890px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    #feedback-banner {
+      position: relative;
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 16px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.4;
+      background: rgba(34, 22, 78, 0.92);
+      border: 1.5px solid rgba(216, 180, 254, 0.55);
+      color: #f8fafc;
+      box-shadow: 0 8px 22px rgba(10, 5, 30, 0.45);
+      transition: all 0.2s ease;
+    }
+
+    #feedback-banner::before {
+      content: "탐정 코미";
+      display: inline-block;
+      margin-right: 8px;
+      padding: 1px 8px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 900;
+      background: rgba(192, 132, 252, 0.3);
+      color: #f3e8ff;
+      vertical-align: middle;
+    }
+
+    #feedback-banner.success {
+      border-color: var(--accent-green);
+      background: rgba(6, 78, 59, 0.92);
+      color: #ecfdf5;
+    }
+
+    #feedback-banner.error {
+      border-color: var(--accent-red);
+      background: rgba(136, 19, 55, 0.92);
+      color: #fff1f2;
+    }
+
+    #feedback-banner.warning {
+      border-color: var(--accent-gold);
+      background: rgba(113, 63, 18, 0.92);
+      color: #fefce8;
+    }
+
+    #science-fact-box {
+      display: none;
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 94%;
+      max-width: 890px;
+      background: rgba(26, 17, 62, 0.94);
+      border: 1.5px solid var(--aurora-mint);
+      border-radius: 16px;
+      padding: 9px 16px;
+      box-shadow: 0 8px 26px rgba(10, 5, 30, 0.65);
+      z-index: 6;
+    }
+
+    #science-fact-box.visible {
+      display: block;
+    }
+
+    .fact-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--accent-gold);
+    }
+
+    .fact-stats {
+      display: flex;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: #e2e8f0;
+    }
+
+    .fact-stats span strong {
+      color: var(--aurora-mint);
+    }
+
+    .fact-desc {
+      font-size: 0.85rem;
+      color: #e9d5ff;
+      line-height: 1.4;
+    }
+
+    /* ==========================================================================
+       7. 하단 컨트롤 패널 (1단계 / 2단계 / 3단계 조작 버튼)
+       ========================================================================== */
+    #bottom-panel {
+      min-height: 132px;
+      padding: 12px 20px;
+      background: rgba(24, 15, 58, 0.94);
+      border-top: 1.5px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-hint {
+      flex: 0 0 210px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(67, 43, 138, 0.9) 0%, rgba(42, 26, 94, 0.95) 100%);
+      border: 1.5px solid var(--aurora-mint);
+      color: var(--aurora-mint);
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(94, 234, 212, 0.22);
+      transition: all 0.15s ease;
+    }
+
+    .btn-hint:hover:not(:disabled) {
+      background: rgba(94, 234, 212, 0.22);
+      transform: translateY(-2px);
+    }
+
+    .btn-hint:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: #64748b;
+      color: #cbd5e1;
+      box-shadow: none;
+    }
+
+    .btn-hint small {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #ddd6fe;
+    }
+
+    #phase1-controls {
+      display: flex;
+      width: 100%;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 720px) {
+      #phase1-controls, #phase2-controls, #phase3-controls {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .btn-hint {
+        flex: none;
+        padding: 8px;
+      }
+    }
+
+    .choices-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .choices-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .btn-choice {
+      padding: 12px 10px;
+      border-radius: 16px;
+      background: rgba(51, 34, 108, 0.85);
+      border: 1.5px solid rgba(196, 181, 253, 0.38);
+      color: #ffffff;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .btn-choice:hover:not(:disabled) {
+      border-color: var(--aurora-mint);
+      background: rgba(76, 51, 153, 0.95);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(192, 132, 252, 0.3);
+    }
+
+    .btn-choice.wrong {
+      border-color: var(--accent-red);
+      background: rgba(136, 19, 55, 0.6);
+      color: #fda4af;
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-choice.correct {
+      border-color: var(--accent-green);
+      background: rgba(6, 95, 70, 0.85);
+      color: #ecfdf5;
+    }
+
+    .choice-name-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .planet-heart-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 6px var(--heart-glow, rgba(255, 255, 255, 0.45)));
+      transition: transform 0.18s ease;
+    }
+
+    .btn-choice:hover:not(:disabled) .planet-heart-icon {
+      transform: scale(1.18);
+    }
+
+    #phase2-controls {
+      display: none;
+      width: 100%;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .slider-wrapper {
+      flex: 1;
+      background: rgba(46, 31, 98, 0.82);
+      border: 1.5px solid rgba(196, 181, 253, 0.38);
+      border-radius: 16px;
+      padding: 9px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #e9d5ff;
+      gap: 8px;
+    }
+
+    .ratio-readout {
+      font-size: 1.08rem;
+      font-weight: 900;
+      color: var(--accent-gold);
+      background: rgba(253, 224, 71, 0.16);
+      padding: 2px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      white-space: nowrap;
+    }
+
+    .slider-track-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-bound {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #c4b5fd;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    input[type="range"]#size-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b277a, #6d28d9);
+      outline: none;
+      border: 1px solid rgba(216, 180, 254, 0.5);
+      cursor: pointer;
+    }
+
+    input[type="range"]#size-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.85);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]#size-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]#size-slider:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .action-btn-gold {
+      flex: 0 0 185px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+      color: #1e103c;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .action-btn-gold:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    .action-btn-gold:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .action-btn-mint {
+      flex: 0 0 185px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #5eead4 0%, #34d399 100%);
+      color: #06281e;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(52, 211, 153, 0.38);
+      transition: transform 0.15s ease, filter 0.15s ease;
+      display: none;
+    }
+
+    .action-btn-mint:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    #phase3-controls {
+      display: none;
+      width: 100%;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .orbit-buttons-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .orbit-guide-line {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #e9d5ff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .orbit-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 7px;
+    }
+
+    @media (max-width: 720px) {
+      .orbit-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .btn-orbit {
+      padding: 10px 4px;
+      border-radius: 12px;
+      background: rgba(51, 34, 108, 0.85);
+      border: 1.5px solid rgba(196, 181, 253, 0.38);
+      color: #f8fafc;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .btn-orbit small {
+      font-size: 0.68rem;
+      color: #c4b5fd;
+      font-weight: 600;
+    }
+
+    .btn-orbit:hover:not(:disabled) {
+      border-color: var(--aurora-mint);
+      background: rgba(76, 51, 153, 0.95);
+      transform: translateY(-2px);
+    }
+
+    .btn-orbit.selected {
+      border-color: var(--accent-gold);
+      background: rgba(253, 224, 71, 0.24);
+      color: var(--accent-gold);
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.35);
+    }
+
+    .btn-orbit.wrong {
+      border-color: var(--accent-red);
+      background: rgba(136, 19, 55, 0.6);
+      color: #fda4af;
+      opacity: 0.65;
+    }
+
+    .btn-orbit.correct {
+      border-color: var(--accent-green);
+      background: rgba(6, 95, 70, 0.85);
+      color: #ecfdf5;
+    }
+
+    /* ==========================================================================
+       8. 최종 결과 화면
+       ========================================================================== */
+    #result-screen {
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 26px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 22%, rgba(216, 180, 254, 0.22), transparent 65%);
+      overflow-y: auto;
+    }
+
+    .result-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rank-badge {
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(253, 224, 71, 0.18);
+      border: 1.5px solid var(--accent-gold);
+      color: var(--accent-gold);
+      font-size: 1.02rem;
+      font-weight: 800;
+    }
+
+    .final-score-display {
+      font-size: clamp(2rem, 4.8vw, 3rem);
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .final-score-display span {
+      color: var(--aurora-mint);
+    }
+
+    .summary-table-wrap {
+      width: 100%;
+      max-width: 880px;
+      background: rgba(34, 22, 78, 0.86);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 18px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    table.summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+
+    .summary-table th {
+      background: rgba(22, 13, 54, 0.95);
+      color: var(--aurora-mint);
+      font-weight: 800;
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border-glow);
+    }
+
+    .summary-table td {
+      padding: 9px 6px;
+      border-bottom: 1px solid rgba(196, 181, 253, 0.22);
+      color: #f1f5f9;
+      font-weight: 600;
+    }
+
+    .summary-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .accuracy-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .acc-great { background: rgba(52, 211, 153, 0.22); color: #6ee7b7; }
+    .acc-good  { background: rgba(94, 234, 212, 0.22); color: #5eead4; }
+    .acc-fair  { background: rgba(253, 224, 71, 0.22); color: #fde047; }
+    .acc-low   { background: rgba(251, 113, 133, 0.22); color: #fda4af; }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <!-- ======================================================================
+         [화면 1] 시작 화면 (코미 캐릭터 소개 + 3단계 안내)
+         ====================================================================== -->
+    <section id="start-screen" class="screen active">
+      <div class="badge-agency">✨ 오로라 우주 과학 관측소 · 탐정 수사 본부</div>
+
+      <div class="title-hero-row">
+        <div class="komi-avatar large" aria-hidden="true">
+          <svg class="komi-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="54" r="36" fill="rgba(255,255,255,0.22)" stroke="#e9d5ff" stroke-width="3" />
+            <polygon points="24,32 18,12 38,24" fill="#fde047" stroke="#7e22ce" stroke-width="2.5" stroke-linejoin="round" />
+            <polygon points="76,32 82,12 62,24" fill="#fde047" stroke="#7e22ce" stroke-width="2.5" stroke-linejoin="round" />
+            <circle cx="50" cy="54" r="27" fill="#fffbeb" />
+            <ellipse cx="50" cy="30" rx="28" ry="6" fill="#7e22ce" stroke="#fde047" stroke-width="2" />
+            <path d="M30,30 Q50,14 70,30 Z" fill="#9333ea" stroke="#fde047" stroke-width="2" />
+            <circle cx="40" cy="52" r="4.2" fill="#1e103c" />
+            <circle cx="38.5" cy="50.5" r="1.5" fill="#ffffff" />
+            <circle cx="60" cy="52" r="4.2" fill="#1e103c" />
+            <circle cx="58.5" cy="50.5" r="1.5" fill="#ffffff" />
+            <ellipse cx="33" cy="58" rx="4.5" ry="2.5" fill="#f472b6" opacity="0.65" />
+            <ellipse cx="67" cy="58" rx="4.5" ry="2.5" fill="#f472b6" opacity="0.65" />
+            <path d="M45,60 Q50,65 55,60" fill="none" stroke="#1e103c" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="77" cy="74" r="10" fill="#bae6fd" stroke="#fde047" stroke-width="3" />
+            <line x1="84" y1="81" x2="93" y2="90" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h1 class="main-title">줌인! 태양계 크기 탐정</h1>
+      </div>
+
+      <div class="komi-intro-bubble">
+        "안녕! 나는 우주 탐정 <strong>코미</strong>야! 🐾✨<br />
+        망원경에 찍힌 <strong>행성 표면의 정체</strong>를 밝히고, <strong>지구와 실제 크기 비율</strong>을 맞힌 뒤,
+        태양계의 몇 번째 <strong>공전 궤도</strong>를 도는지까지 나와 함께 완벽히 추리해 보자!"
+      </div>
+
+      <div class="mission-cards">
+        <div class="mission-card">
+          <div class="mission-card-step">STEP 01 · 표면 정밀 스캔</div>
+          <div class="mission-card-title">확대된 지형으로 행성 추리</div>
+          <div class="mission-card-desc">
+            크레이터, 구름 줄무늬, 대적점 등 표면 특징으로 행성을 맞히세요. 줌아웃 힌트도 쓸 수 있어요!
+          </div>
+        </div>
+        <div class="mission-card">
+          <div class="mission-card-step">STEP 02 · 실제 크기 복원</div>
+          <div class="mission-card-title">지구와 나란히 크기 비교</div>
+          <div class="mission-card-desc">
+            기준 행성(지구) 옆에서 크기 눈금과 코미의 배율 힌트를 참고해 실제 지름 비율을 맞히세요!
+          </div>
+        </div>
+        <div class="mission-card">
+          <div class="mission-card-step">STEP 03 · 태양계 궤도 찾기</div>
+          <div class="mission-card-title">태양으로부터의 순서 추리</div>
+          <div class="mission-card-desc">
+            수성(1번)부터 해왕성(8번)까지 태양계 궤도 지도에서 해당 행성의 자리를 찾아 배치하세요!
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="btn-primary-large">🚀 코미와 함께 수사 시작하기</button>
+    </section>
+
+    <!-- ======================================================================
+         [화면 2] 메인 게임 플레이 화면 (1단계 → 2단계 → 3단계)
+         ====================================================================== -->
+    <section id="game-screen" class="screen">
+      <header id="top-bar">
+        <div class="status-stage">
+          <span id="round-text">문제 1 / 5</span>
+          <span id="phase-badge" class="stage-pill">1단계: 정체 맞히기</span>
+        </div>
+
+        <div class="status-metrics">
+          <div class="metric-box">
+            <span class="metric-label">🔍 남은 힌트</span>
+            <span id="hint-count-text" class="metric-value hint-val">4회</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">🏆 누적 점수</span>
+            <span id="score-text" class="metric-value">0점</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-stage">
+        <div id="komi-dialogue-wrap">
+          <div class="komi-avatar" id="komi-avatar-box" aria-hidden="true">
+            <svg class="komi-svg" viewBox="0 0 100 100">
+              <circle cx="50" cy="54" r="36" fill="rgba(255,255,255,0.22)" stroke="#e9d5ff" stroke-width="3" />
+              <polygon points="24,32 18,12 38,24" fill="#fde047" stroke="#7e22ce" stroke-width="2.5" stroke-linejoin="round" />
+              <polygon points="76,32 82,12 62,24" fill="#fde047" stroke="#7e22ce" stroke-width="2.5" stroke-linejoin="round" />
+              <circle cx="50" cy="54" r="27" fill="#fffbeb" />
+              <ellipse cx="50" cy="30" rx="28" ry="6" fill="#7e22ce" stroke="#fde047" stroke-width="2" />
+              <path d="M30,30 Q50,14 70,30 Z" fill="#9333ea" stroke="#fde047" stroke-width="2" />
+              <g id="komi-face-normal">
+                <circle cx="40" cy="52" r="4.2" fill="#1e103c" />
+                <circle cx="38.5" cy="50.5" r="1.5" fill="#ffffff" />
+                <circle cx="60" cy="52" r="4.2" fill="#1e103c" />
+                <circle cx="58.5" cy="50.5" r="1.5" fill="#ffffff" />
+                <path d="M45,60 Q50,65 55,60" fill="none" stroke="#1e103c" stroke-width="2.5" stroke-linecap="round" />
+              </g>
+              <g id="komi-face-happy" style="display:none;">
+                <path d="M35,52 Q40,46 45,52" fill="none" stroke="#1e103c" stroke-width="2.8" stroke-linecap="round" />
+                <path d="M55,52 Q60,46 65,52" fill="none" stroke="#1e103c" stroke-width="2.8" stroke-linecap="round" />
+                <path d="M43,59 Q50,68 57,59 Z" fill="#f43f5e" stroke="#1e103c" stroke-width="2" />
+              </g>
+              <g id="komi-face-shock" style="display:none;">
+                <line x1="36" y1="48" x2="44" y2="55" stroke="#1e103c" stroke-width="2.6" stroke-linecap="round" />
+                <line x1="44" y1="48" x2="36" y2="55" stroke="#1e103c" stroke-width="2.6" stroke-linecap="round" />
+                <line x1="56" y1="48" x2="64" y2="55" stroke="#1e103c" stroke-width="2.6" stroke-linecap="round" />
+                <line x1="64" y1="48" x2="56" y2="55" stroke="#1e103c" stroke-width="2.6" stroke-linecap="round" />
+                <circle cx="50" cy="62" r="4" fill="none" stroke="#1e103c" stroke-width="2.4" />
+              </g>
+              <ellipse cx="33" cy="58" rx="4.5" ry="2.5" fill="#f472b6" opacity="0.65" />
+              <ellipse cx="67" cy="58" rx="4.5" ry="2.5" fill="#f472b6" opacity="0.65" />
+              <circle cx="77" cy="74" r="10" fill="#bae6fd" stroke="#fde047" stroke-width="3" />
+              <line x1="84" y1="81" x2="93" y2="90" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div id="feedback-banner">스캐너 렌즈 속 표면 특징을 분석해 어떤 행성인지 맞혀보자!</div>
+        </div>
+
+        <canvas id="game-canvas"></canvas>
+
+        <div id="science-fact-box">
+          <div class="fact-header">
+            <span id="fact-title">목성 (Jupiter) 분석 결과</span>
+            <div class="fact-stats" id="fact-stats-row">
+              <span>실제 지름: <strong id="fact-diameter">139,820 km</strong></span>
+              <span>지구 대비: <strong id="fact-ratio">10.97배</strong></span>
+              <span>오차율: <strong id="fact-error">2.1%</strong></span>
+            </div>
+          </div>
+          <p id="fact-desc" class="fact-desc"></p>
+        </div>
+      </main>
+
+      <footer id="bottom-panel">
+        <div id="phase1-controls">
+          <button id="btn-zoom-hint" class="btn-hint">
+            <span>🔍 더 넓게 보기 (힌트)</span>
+            <small id="hint-subtext">배율 축소 + 과학 단서 공개</small>
+          </button>
+          <div id="choices-container" class="choices-grid"></div>
+        </div>
+
+        <div id="phase2-controls">
+          <button id="btn-size-hint" class="btn-hint">
+            <span>💡 코미의 크기 힌트</span>
+            <small id="size-hint-subtext">배율 범위 + 눈금 가이드</small>
+          </button>
+
+          <div class="slider-wrapper">
+            <div class="slider-header">
+              <span id="slider-guide-text">슬라이더를 움직여 대상 행성의 실제 크기를 맞추세요</span>
+              <span id="ratio-readout" class="ratio-readout">지구의 1.00배</span>
+            </div>
+            <div class="slider-track-row">
+              <span id="slider-min-label" class="slider-bound">0.2배</span>
+              <input type="range" id="size-slider" min="0.2" max="12.0" step="0.05" value="1.0" />
+              <span id="slider-max-label" class="slider-bound">12.0배</span>
+            </div>
+          </div>
+
+          <button id="btn-submit-size" class="action-btn-gold">✅ 크기 제출하기</button>
+          <button id="btn-to-phase3" class="action-btn-mint">3단계: 궤도 찾기 ➔</button>
+        </div>
+
+        <div id="phase3-controls">
+          <div class="orbit-buttons-wrap">
+            <div class="orbit-guide-line">
+              <span id="orbit-guide-text">태양(☀️)에서 가까운 순서대로 몇 번째 궤도인지 선택하세요!</span>
+              <span style="color:#fde047;font-size:0.8rem;">힌트: 수·금·지·화 / 목·토·천·해</span>
+            </div>
+            <div id="orbit-choices-grid" class="orbit-grid"></div>
+          </div>
+
+          <button id="btn-submit-orbit" class="action-btn-gold" disabled>🪐 궤도 확정하기</button>
+          <button id="btn-next-round" class="action-btn-mint">다음 문제로 ➔</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         [화면 3] 최종 결과 화면
+         ====================================================================== -->
+    <section id="result-screen" class="screen">
+      <div class="result-header">
+        <div id="detective-rank" class="rank-badge">🌟 전설의 태양계 수석 탐정</div>
+        <div class="final-score-display">최종 점수: <span id="final-score-val">0</span>점 <small style="font-size:1.05rem;color:#ddd6fe;">/ 1,250점</small></div>
+        <p id="final-comment" style="color:#f3e8ff;font-size:0.95rem;">코미와 함께 훌륭한 관찰력과 과학적 추리로 태양계의 비밀을 밝혀냈습니다!</p>
+      </div>
+
+      <div class="summary-table-wrap">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>라운드</th>
+              <th>탐사 행성</th>
+              <th>실제 지름 (지구 대비)</th>
+              <th>내 예측 배율 (오차율)</th>
+              <th>태양계 궤도</th>
+              <th>획득 점수</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody"></tbody>
+        </table>
+      </div>
+
+      <button id="btn-restart-game" class="btn-primary-large">🔄 새로운 사건 수사하기 (다시 도전)</button>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * [모듈 1] Web Audio API 사운드 효과 시스템 (사용자 첫 클릭 이후 활성화)
+     * ============================================================================
+     */
+    const SoundFX = (() => {
+      let ctx = null;
+
+      function init() {
+        if (!ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            ctx = new AudioContextClass();
+          }
+        }
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume();
+        }
+      }
+
+      function playTone(freq, type, duration, startTimeOffset = 0, gainVal = 0.13) {
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + startTimeOffset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      return {
+        init,
+        click() {
+          init();
+          playTone(620, "sine", 0.08, 0, 0.11);
+        },
+        zoomOut() {
+          init();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(280, now + 0.3);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.34);
+          } catch (e) {}
+        },
+        hintChime() {
+          init();
+          playTone(587.33, "sine", 0.12, 0, 0.13);
+          playTone(880.00, "sine", 0.22, 0.08, 0.14);
+        },
+        correct() {
+          init();
+          playTone(523.25, "sine", 0.13, 0, 0.14);
+          playTone(659.25, "sine", 0.13, 0.08, 0.14);
+          playTone(783.99, "sine", 0.24, 0.16, 0.17);
+        },
+        wrong() {
+          init();
+          playTone(230, "sawtooth", 0.16, 0, 0.11);
+          playTone(180, "sawtooth", 0.22, 0.11, 0.11);
+        },
+        scanComplete() {
+          init();
+          playTone(440, "triangle", 0.11, 0, 0.13);
+          playTone(554.37, "triangle", 0.11, 0.07, 0.13);
+          playTone(659.25, "triangle", 0.11, 0.14, 0.13);
+          playTone(880, "sine", 0.32, 0.21, 0.16);
+        }
+      };
+    })();
+
+    /**
+     * ============================================================================
+     * [모듈 2] 태양계 8개 행성 과학 데이터베이스 (정확한 지름, 배율, 궤도 순서, 거리)
+     * ============================================================================
+     */
+    const EARTH_DIAMETER_KM = 12742;
+
+    const PLANETS_DATA = [
+      {
+        id: "mercury",
+        name: "수성",
+        enName: "Mercury",
+        heartColor: "#b8bec8",
+        heartHighlight: "#f1f5f9",
+        heartGlow: "rgba(203, 213, 225, 0.65)",
+        orbitOrder: 1,
+        distanceAU: "0.39 AU (약 5,790만 km)",
+        periodText: "약 88일",
+        diameterKm: 4879,
+        earthRatio: 0.38,
+        category: "terrestrial",
+        focusCandidates: [
+          { x: -0.22, y: 0.14 },
+          { x: 0.18, y: -0.20 },
+          { x: -0.08, y: -0.24 },
+          { x: 0.24, y: 0.16 }
+        ],
+        zoomInScale: 3.9,
+        zoomOutScale: 1.5,
+        clue1Pool: [
+          "대기와 물이 거의 없어 운석 구덩이(크레이터)가 빼곡한 회색 암석 표면이에요.",
+          "밤낮의 온도 차가 약 600℃에 이를 정도로 크며, 달과 비슷한 회색빛 지형이 펼쳐져 있어요.",
+          "풍화·침식 작용이 일어나지 않아 수십억 년 전 충돌 흔적이 그대로 남아 있는 표면이에요."
+        ],
+        clue2: "태양계에서 가장 작고 태양에 가장 가까운 1번째 행성입니다.",
+        factDesc: "수성의 실제 지름은 약 4,879km로 지구(12,742km)의 약 0.38배입니다. 공전 주기는 약 88일로 태양계에서 가장 빠릅니다.",
+        orbitColor: "#94a3b8"
+      },
+      {
+        id: "venus",
+        name: "금성",
+        enName: "Venus",
+        heartColor: "#facc15",
+        heartHighlight: "#fef9c3",
+        heartGlow: "rgba(250, 204, 21, 0.7)",
+        orbitOrder: 2,
+        distanceAU: "0.72 AU (약 1억 820만 km)",
+        periodText: "약 225일",
+        diameterKm: 12104,
+        earthRatio: 0.95,
+        category: "terrestrial",
+        focusCandidates: [
+          { x: 0.16, y: -0.14 },
+          { x: -0.20, y: 0.18 },
+          { x: 0.05, y: 0.22 },
+          { x: -0.15, y: -0.18 }
+        ],
+        zoomInScale: 3.8,
+        zoomOutScale: 1.5,
+        clue1Pool: [
+          "두꺼운 이산화탄소 대기와 황산 구름층이 행성 전체를 노란빛으로 감싸고 있어요.",
+          "강한 온실 효과로 표면 온도가 약 460℃에 달하며, 황금빛 구름 소용돌이가 포착되었어요.",
+          "지구에서 새벽이나 초저녁에 가장 밝게 빛나는 샛별로 불리며, 짙은 황색 대기층을 지녔어요."
+        ],
+        clue2: "크기와 질량이 지구와 매우 비슷해 '지구의 쌍둥이'라고 불리는 2번째 행성입니다.",
+        factDesc: "금성의 지름은 약 12,104km로 지구(12,742km)의 약 0.95배에 달합니다. 태양에서 2번째 궤도를 공전합니다.",
+        orbitColor: "#fbbf24"
+      },
+      {
+        id: "earth",
+        name: "지구",
+        enName: "Earth",
+        heartColor: "#22c55e",
+        heartHighlight: "#86efac",
+        heartGlow: "rgba(56, 189, 248, 0.7)",
+        orbitOrder: 3,
+        distanceAU: "1.00 AU (약 1억 4,960만 km)",
+        periodText: "약 365.25일",
+        diameterKm: 12742,
+        earthRatio: 1.00,
+        category: "terrestrial",
+        focusCandidates: [
+          { x: -0.12, y: -0.08 },
+          { x: 0.20, y: 0.10 },
+          { x: -0.04, y: 0.22 },
+          { x: 0.14, y: -0.20 }
+        ],
+        zoomInScale: 3.7,
+        zoomOutScale: 1.48,
+        clue1Pool: [
+          "푸른 액체 상태의 바다, 초록과 갈색의 대륙, 하얀 수증기 구름 소용돌이가 어우러져 있어요.",
+          "표면의 약 70%가 푸른 물로 덮여 있고 대류에 의한 흰 구름 띠가 역동적으로 움직여요.",
+          "질소와 산소가 풍부한 대기 아래 푸른 해양과 육지, 극지방의 빙하가 함께 관찰돼요."
+        ],
+        clue2: "태양계에서 생명체가 살아가는 유일한 행성으로 알려진 3번째 행성입니다.",
+        factDesc: "지구의 적도 지름은 약 12,742km이며, 태양과 지구 사이의 평균 거리(약 1억 4,960만 km)를 1 AU(천문단위)라고 부릅니다.",
+        orbitColor: "#38bdf8"
+      },
+      {
+        id: "mars",
+        name: "화성",
+        enName: "Mars",
+        heartColor: "#ef4444",
+        heartHighlight: "#fca5a5",
+        heartGlow: "rgba(239, 68, 68, 0.7)",
+        orbitOrder: 4,
+        distanceAU: "1.52 AU (약 2억 2,790만 km)",
+        periodText: "약 687일",
+        diameterKm: 6779,
+        earthRatio: 0.53,
+        category: "terrestrial",
+        focusCandidates: [
+          { x: 0.10, y: 0.12 },
+          { x: -0.16, y: 0.08 },
+          { x: 0.02, y: -0.26 },
+          { x: 0.22, y: -0.04 }
+        ],
+        zoomInScale: 3.8,
+        zoomOutScale: 1.5,
+        clue1Pool: [
+          "토양에 산화철(녹슨 철 성분)이 많아 붉은빛을 띠며, 거대한 협곡과 모래 사막이 펼쳐져 있어요.",
+          "붉은 암석 지대 위쪽으로 물과 드라이아이스가 얼어붙은 하얀 극관의 흔적이 포착되었어요.",
+          "과거에 물이 흘렀던 흔적과 거대한 화산 지형이 남아 있는 붉은빛 행성 표면이에요."
+        ],
+        clue2: "지구 바로 바깥쪽 4번째 궤도를 도는 행성으로 계절 변화가 나타납니다.",
+        factDesc: "화성의 실제 지름은 약 6,779km로 지구 지름의 약 절반(0.53배) 크기입니다. 양극에는 얼음과 드라이아이스로 이루어진 극관이 있습니다.",
+        orbitColor: "#f87171"
+      },
+      {
+        id: "jupiter",
+        name: "목성",
+        enName: "Jupiter",
+        heartColor: "#ea580c",
+        heartHighlight: "#fdba74",
+        heartGlow: "rgba(249, 115, 22, 0.7)",
+        orbitOrder: 5,
+        distanceAU: "5.20 AU (약 7억 7,850만 km)",
+        periodText: "약 11.9년",
+        diameterKm: 139820,
+        earthRatio: 10.97,
+        category: "jovian",
+        focusCandidates: [
+          { x: 0.20, y: 0.20 },
+          { x: -0.18, y: -0.16 },
+          { x: 0.12, y: -0.24 },
+          { x: -0.10, y: 0.24 }
+        ],
+        zoomInScale: 3.6,
+        zoomOutScale: 1.45,
+        clue1Pool: [
+          "빠른 자전으로 생긴 가로 방향의 갈색·흰색 줄무늬와 거대한 붉은 소용돌이 '대적점'이 특징이에요.",
+          "수소와 헬륨 대기가 짙은 적갈색 띠와 밝은 크림색 구름 띠를 번갈아 이루며 소용돌이쳐요.",
+          "지구가 1개 이상 들어갈 만큼 거대한 고기압성 태풍 소용돌이가 대기 한쪽에 자리 잡고 있어요."
+        ],
+        clue2: "태양계 행성 중 가장 크고 무거우며, 90개가 넘는 위성을 거느린 5번째 행성입니다.",
+        factDesc: "목성의 지름은 약 139,820km로 지구의 약 11배(10.97배)에 달합니다. 태양계 나머지 행성을 모두 합친 것보다 무겁습니다.",
+        orbitColor: "#fb923c"
+      },
+      {
+        id: "saturn",
+        name: "토성",
+        enName: "Saturn",
+        heartColor: "#fde047",
+        heartHighlight: "#fefce8",
+        heartGlow: "rgba(253, 224, 71, 0.7)",
+        orbitOrder: 6,
+        distanceAU: "9.58 AU (약 14억 3,400만 km)",
+        periodText: "약 29.5년",
+        diameterKm: 116460,
+        earthRatio: 9.14,
+        category: "jovian",
+        focusCandidates: [
+          { x: 0.30, y: 0.12 },
+          { x: -0.30, y: -0.12 },
+          { x: 0.24, y: -0.06 },
+          { x: -0.24, y: 0.08 }
+        ],
+        zoomInScale: 2.35,
+        zoomOutScale: 1.25,
+        clue1Pool: [
+          "연노란 줄무늬 대기 바깥으로 얼음과 암석 조각이 겹겹이 모여 만든 뚜렷하고 넓은 고리가 펼쳐져 있어요.",
+          "크림색 대기 옆으로 얇고 넓은 고리와 그 사이의 검은 틈(카시니 간극)이 선명하게 관측돼요.",
+          "황금빛 구름 띠와 함께 수십만 km 너비로 뻗은 화려한 얼음 고리 구조가 포착되었어요."
+        ],
+        clue2: "밀도가 물보다 작아 거대한 물통이 있다면 물에 뜰 수 있는 6번째 행성입니다.",
+        factDesc: "토성 본체의 적도 지름은 약 116,460km로 지구의 약 9.14배입니다. 아름다운 고리는 수십억 개의 얼음 알갱이와 암석 조각으로 이루어져 있습니다.",
+        orbitColor: "#fde047"
+      },
+      {
+        id: "uranus",
+        name: "천왕성",
+        enName: "Uranus",
+        heartColor: "#38d9a9",
+        heartHighlight: "#a7f3d0",
+        heartGlow: "rgba(56, 217, 169, 0.78)",
+        orbitOrder: 7,
+        distanceAU: "19.2 AU (약 28억 7,100만 km)",
+        periodText: "약 84년",
+        diameterKm: 50724,
+        earthRatio: 3.98,
+        category: "jovian",
+        focusCandidates: [
+          { x: -0.16, y: -0.12 },
+          { x: 0.18, y: 0.14 },
+          { x: -0.20, y: 0.15 },
+          { x: 0.14, y: -0.18 }
+        ],
+        zoomInScale: 3.4,
+        zoomOutScale: 1.4,
+        clue1Pool: [
+          "대기 속 메탄 기체가 붉은빛을 흡수해 매끄러운 청록색(민트빛) 구슬처럼 보이며 희미한 세로 고리가 있어요.",
+          "얼음과 메탄으로 이루어진 맑은 옥색(청록색) 대기가 잔잔하게 빛나고 있어요.",
+          "짙은 파란색보다 한층 연하고 투명한 민트·청록빛 대기를 지닌 거대 얼음 행성이에요."
+        ],
+        clue2: "자전축이 공전 궤도면과 거의 나란하게 옆으로 누운 채 자전하는 7번째 행성입니다.",
+        factDesc: "천왕성의 지름은 약 50,724km로 지구의 약 4배(3.98배)입니다. 자전축이 약 98도 기울어져 있어 옆으로 누워서 굴러가듯 공전합니다.",
+        orbitColor: "#5eead4"
+      },
+      {
+        id: "neptune",
+        name: "해왕성",
+        enName: "Neptune",
+        heartColor: "#2563eb",
+        heartHighlight: "#93c5fd",
+        heartGlow: "rgba(37, 99, 235, 0.78)",
+        orbitOrder: 8,
+        distanceAU: "30.1 AU (약 44억 9,500만 km)",
+        periodText: "약 165년",
+        diameterKm: 49244,
+        earthRatio: 3.86,
+        category: "jovian",
+        focusCandidates: [
+          { x: 0.16, y: 0.14 },
+          { x: -0.18, y: -0.14 },
+          { x: 0.12, y: -0.20 },
+          { x: -0.15, y: 0.18 }
+        ],
+        zoomInScale: 3.5,
+        zoomOutScale: 1.45,
+        clue1Pool: [
+          "천왕성보다 한층 깊고 선명한 코발트 블루 빛깔 대기에 거센 폭풍 소용돌이(대흑점)와 흰 새털구름이 보여요.",
+          "깊은 심해처럼 진한 파란색 대기 위를 하얀 메탄 얼음 구름 띠가 빠르게 가로지르고 있어요.",
+          "태양계에서 가장 매서운 초강풍이 불며 짙푸른 청색 소용돌이가 관측되는 행성이에요."
+        ],
+        clue2: "태양계 8개 행성 중 태양에서 가장 멀리 떨어진 8번째 행성으로, 공전 주기가 약 165년입니다.",
+        factDesc: "해왕성의 지름은 약 49,244km로 지구의 약 3.86배이며 천왕성과 크기가 매우 비슷합니다. 태양에서 가장 먼 8번째 행성입니다.",
+        orbitColor: "#60a5fa"
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * [모듈 3] 행성 정밀 절차적 렌더링 엔진 (HTML5 Canvas)
+     * ============================================================================
+     */
+    const PlanetRenderer = (() => {
+      function drawPlanet(ctx, planetId, cx, cy, radius, options = {}) {
+        const { showRing = true, ringAngle = -0.32, isGhost = false, alpha = 1.0 } = options;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        if (planetId === "saturn" && showRing) {
+          drawSaturnRingBack(ctx, cx, cy, radius, ringAngle);
+        }
+
+        if (planetId === "uranus" && showRing) {
+          drawUranusRing(ctx, cx, cy, radius, true);
+        }
+
+        if (!isGhost) {
+          const glow = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.25);
+          glow.addColorStop(0, getGlowColor(planetId, 0.35));
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.clip();
+
+        switch (planetId) {
+          case "mercury":
+            renderMercury(ctx, cx, cy, radius);
+            break;
+          case "venus":
+            renderVenus(ctx, cx, cy, radius);
+            break;
+          case "earth":
+            renderEarth(ctx, cx, cy, radius);
+            break;
+          case "mars":
+            renderMars(ctx, cx, cy, radius);
+            break;
+          case "jupiter":
+            renderJupiter(ctx, cx, cy, radius);
+            break;
+          case "saturn":
+            renderSaturnBody(ctx, cx, cy, radius);
+            break;
+          case "uranus":
+            renderUranusBody(ctx, cx, cy, radius);
+            break;
+          case "neptune":
+            renderNeptune(ctx, cx, cy, radius);
+            break;
+        }
+
+        const shadowGrad = ctx.createRadialGradient(
+          cx - radius * 0.35,
+          cy - radius * 0.35,
+          radius * 0.1,
+          cx,
+          cy,
+          radius * 1.05
+        );
+        shadowGrad.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+        shadowGrad.addColorStop(0.65, "rgba(0, 0, 0, 0.06)");
+        shadowGrad.addColorStop(1, "rgba(0, 0, 0, 0.62)");
+        ctx.fillStyle = shadowGrad;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+        ctx.restore();
+
+        if (planetId === "saturn" && showRing) {
+          drawSaturnRingFront(ctx, cx, cy, radius, ringAngle);
+        }
+
+        if (planetId === "uranus" && showRing) {
+          drawUranusRing(ctx, cx, cy, radius, false);
+        }
+
+        ctx.restore();
+      }
+
+      function getGlowColor(id, alpha) {
+        const map = {
+          mercury: `rgba(203, 213, 225, ${alpha})`,
+          venus: `rgba(253, 224, 71, ${alpha})`,
+          earth: `rgba(56, 189, 248, ${alpha})`,
+          mars: `rgba(248, 113, 113, ${alpha})`,
+          jupiter: `rgba(251, 146, 60, ${alpha})`,
+          saturn: `rgba(254, 240, 138, ${alpha})`,
+          uranus: `rgba(94, 234, 212, ${alpha})`,
+          neptune: `rgba(96, 165, 250, ${alpha})`
+        };
+        return map[id] || `rgba(255,255,255,${alpha})`;
+      }
+
+      function renderMercury(ctx, cx, cy, r) {
+        const base = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+        base.addColorStop(0, "#b8b4ae");
+        base.addColorStop(0.5, "#8c8881");
+        base.addColorStop(1, "#57534e");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        const craters = [
+          [-0.35, -0.25, 0.22], [0.25, -0.35, 0.16], [-0.15, 0.15, 0.26],
+          [0.35, 0.22, 0.20], [-0.48, 0.28, 0.14], [0.05, -0.52, 0.13],
+          [-0.08, 0.55, 0.17], [0.52, -0.05, 0.15], [-0.28, -0.55, 0.12],
+          [0.12, 0.38, 0.11], [-0.55, -0.08, 0.15], [0.42, 0.48, 0.13]
+        ];
+        craters.forEach(([ox, oy, cr]) => {
+          const x = cx + ox * r;
+          const y = cy + oy * r;
+          const rad = cr * r;
+          ctx.fillStyle = "rgba(41, 37, 36, 0.45)";
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(231, 229, 228, 0.52)";
+          ctx.lineWidth = Math.max(1, r * 0.018);
+          ctx.beginPath();
+          ctx.arc(x + rad * 0.08, y + rad * 0.08, rad * 0.92, -0.4, Math.PI * 0.85);
+          ctx.stroke();
+        });
+      }
+
+      function renderVenus(ctx, cx, cy, r) {
+        const base = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.1, cx, cy, r);
+        base.addColorStop(0, "#fef08a");
+        base.addColorStop(0.55, "#eab308");
+        base.addColorStop(1, "#a16207");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        const bands = [
+          { y: -0.55, h: 0.22, col: "rgba(254, 249, 195, 0.35)" },
+          { y: -0.25, h: 0.26, col: "rgba(180, 83, 9, 0.28)" },
+          { y: 0.08, h: 0.24, col: "rgba(253, 224, 71, 0.38)" },
+          { y: 0.38, h: 0.25, col: "rgba(161, 98, 7, 0.32)" }
+        ];
+        bands.forEach((b) => {
+          ctx.fillStyle = b.col;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + b.y * r, r * 1.15, b.h * r, -0.12, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      function renderEarth(ctx, cx, cy, r) {
+        const ocean = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+        ocean.addColorStop(0, "#38bdf8");
+        ocean.addColorStop(0.6, "#0284c7");
+        ocean.addColorStop(1, "#1e3a8a");
+        ctx.fillStyle = ocean;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.22, cy - r * 0.15, r * 0.34, r * 0.42, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#16a34a";
+        ctx.beginPath();
+        ctx.ellipse(cx + r * 0.32, cy + r * 0.15, r * 0.28, r * 0.35, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.18, cy - r * 0.05, r * 0.16, r * 0.12, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        const clouds = [
+          [-0.25, -0.38, 0.45, 0.09, -0.2],
+          [0.15, -0.05, 0.52, 0.10, 0.15],
+          [-0.12, 0.34, 0.48, 0.09, -0.1],
+          [0.28, -0.45, 0.32, 0.07, 0.25]
+        ];
+        clouds.forEach(([ox, oy, rx, ry, rot]) => {
+          ctx.beginPath();
+          ctx.ellipse(cx + ox * r, cy + oy * r, rx * r, ry * r, rot, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = "rgba(248, 250, 252, 0.9)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - r * 0.92, r * 0.42, r * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function renderMars(ctx, cx, cy, r) {
+        const base = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.2, r * 0.1, cx, cy, r);
+        base.addColorStop(0, "#fb923c");
+        base.addColorStop(0.55, "#dc2626");
+        base.addColorStop(1, "#7f1d1d");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        ctx.fillStyle = "rgba(127, 29, 29, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.15, cy + r * 0.18, r * 0.42, r * 0.22, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(69, 10, 10, 0.65)";
+        ctx.lineWidth = Math.max(1.5, r * 0.045);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.28, cy + r * 0.08);
+        ctx.quadraticCurveTo(cx + r * 0.05, cy + r * 0.16, cx + r * 0.38, cy + r * 0.04);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - r * 0.92, r * 0.36, r * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function renderJupiter(ctx, cx, cy, r) {
+        const base = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+        base.addColorStop(0, "#9a3412");
+        base.addColorStop(0.18, "#fed7aa");
+        base.addColorStop(0.32, "#c2410c");
+        base.addColorStop(0.48, "#fff7ed");
+        base.addColorStop(0.64, "#b45309");
+        base.addColorStop(0.80, "#ffedd5");
+        base.addColorStop(1, "#7c2d12");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        const stripes = [
+          { y: -0.62, h: 0.10, col: "rgba(124, 45, 18, 0.65)" },
+          { y: -0.34, h: 0.13, col: "rgba(154, 52, 18, 0.72)" },
+          { y: -0.06, h: 0.09, col: "rgba(255, 251, 235, 0.65)" },
+          { y: 0.22, h: 0.15, col: "rgba(146, 64, 14, 0.75)" },
+          { y: 0.54, h: 0.12, col: "rgba(120, 53, 15, 0.68)" }
+        ];
+        stripes.forEach((s) => {
+          ctx.fillStyle = s.col;
+          ctx.fillRect(cx - r, cy + s.y * r, r * 2, s.h * r);
+        });
+
+        const grsX = cx + r * 0.26;
+        const grsY = cy + r * 0.28;
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.ellipse(grsX, grsY, r * 0.24, r * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#fed7aa";
+        ctx.lineWidth = Math.max(1.2, r * 0.025);
+        ctx.beginPath();
+        ctx.ellipse(grsX, grsY, r * 0.17, r * 0.09, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function renderSaturnBody(ctx, cx, cy, r) {
+        const base = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+        base.addColorStop(0, "#a16207");
+        base.addColorStop(0.25, "#fef08a");
+        base.addColorStop(0.5, "#eab308");
+        base.addColorStop(0.75, "#fef9c3");
+        base.addColorStop(1, "#854d0e");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        const bands = [-0.5, -0.22, 0.08, 0.38, 0.64];
+        bands.forEach((by, i) => {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(161, 98, 7, 0.28)" : "rgba(254, 252, 232, 0.32)";
+          ctx.fillRect(cx - r, cy + by * r, r * 2, r * 0.13);
+        });
+      }
+
+      function drawSaturnRingBack(ctx, cx, cy, r, angle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        const rings = [
+          { rx: 2.28, ry: 0.68, w: 0.20, col: "rgba(253, 224, 71, 0.85)" },
+          { rx: 1.98, ry: 0.59, w: 0.24, col: "rgba(254, 249, 195, 0.94)" },
+          { rx: 1.62, ry: 0.48, w: 0.19, col: "rgba(234, 179, 8, 0.78)" },
+          { rx: 1.38, ry: 0.41, w: 0.11, col: "rgba(217, 119, 6, 0.50)" }
+        ];
+        rings.forEach((rg) => {
+          ctx.strokeStyle = rg.col;
+          ctx.lineWidth = r * rg.w;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * rg.rx, r * rg.ry, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function drawSaturnRingFront(ctx, cx, cy, r, angle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        const rings = [
+          { rx: 2.28, ry: 0.68, w: 0.20, col: "rgba(253, 224, 71, 0.88)" },
+          { rx: 1.98, ry: 0.59, w: 0.24, col: "rgba(254, 249, 195, 0.96)" },
+          { rx: 1.62, ry: 0.48, w: 0.19, col: "rgba(234, 179, 8, 0.82)" },
+          { rx: 1.38, ry: 0.41, w: 0.11, col: "rgba(217, 119, 6, 0.54)" }
+        ];
+        rings.forEach((rg) => {
+          ctx.strokeStyle = rg.col;
+          ctx.lineWidth = r * rg.w;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * rg.rx, r * rg.ry, 0, 0, Math.PI);
+          ctx.stroke();
+        });
+
+        ctx.strokeStyle = "rgba(18, 12, 38, 0.92)";
+        ctx.lineWidth = Math.max(1.8, r * 0.048);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.81, r * 0.54, 0, 0, Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function renderUranusBody(ctx, cx, cy, r) {
+        const base = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+        base.addColorStop(0, "#a5f3fc");
+        base.addColorStop(0.55, "#2dd4bf");
+        base.addColorStop(1, "#0f766e");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        ctx.fillStyle = "rgba(204, 251, 241, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 0.24, r * 0.92, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawUranusRing(ctx, cx, cy, r, isBack) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(1.42);
+        ctx.strokeStyle = "rgba(204, 251, 241, 0.42)";
+        ctx.lineWidth = Math.max(1.2, r * 0.04);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.65, r * 0.35, 0, isBack ? Math.PI : 0, isBack ? Math.PI * 2 : Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function renderNeptune(ctx, cx, cy, r) {
+        const base = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+        base.addColorStop(0, "#60a5fa");
+        base.addColorStop(0.55, "#2563eb");
+        base.addColorStop(1, "#1e1b4b");
+        ctx.fillStyle = base;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        ctx.fillStyle = "rgba(30, 58, 138, 0.55)";
+        ctx.fillRect(cx - r, cy - r * 0.35, r * 2, r * 0.18);
+        ctx.fillRect(cx - r, cy + r * 0.18, r * 2, r * 0.22);
+
+        ctx.fillStyle = "#172554";
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.2, cy + r * 0.12, r * 0.22, r * 0.13, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = Math.max(1.2, r * 0.03);
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.35, cy - r * 0.05);
+        ctx.lineTo(cx + r * 0.15, cy - r * 0.08);
+        ctx.stroke();
+      }
+
+      return { drawPlanet };
+    })();
+
+    /**
+     * ============================================================================
+     * [모듈 4] 핵심 게임 상태 및 3단계 수사 흐름 제어
+     * ============================================================================
+     */
+    (() => {
+      const TOTAL_ROUNDS = 5;
+      const INITIAL_HINTS = 4;
+
+      const state = {
+        rounds: [],
+        lastPlayedIds: [],
+        currentRoundIdx: 0,
+        phase: 1,
+        hintsLeft: INITIAL_HINTS,
+        totalScore: 0,
+        currentFocusOffset: { x: 0, y: 0 },
+        currentClue1: "",
+        referencePlanet: null,
+        phase1HintUsed: false,
+        phase1WrongCount: 0,
+        phase1ScoreEarned: 0,
+        phase2HintUsed: false,
+        sliderRatio: 1.0,
+        phase2Submitted: false,
+        phase2ScoreEarned: 0,
+        selectedOrbit: null,
+        phase3Submitted: false,
+        phase3WrongCount: 0,
+        phase3ScoreEarned: 0,
+        history: [],
+        currentZoom: 3.6,
+        targetZoom: 3.6,
+        scanPulse: 0
+      };
+
+      const startScreen = document.getElementById("start-screen");
+      const gameScreen = document.getElementById("game-screen");
+      const resultScreen = document.getElementById("result-screen");
+
+      const roundText = document.getElementById("round-text");
+      const phaseBadge = document.getElementById("phase-badge");
+      const hintCountText = document.getElementById("hint-count-text");
+      const scoreText = document.getElementById("score-text");
+
+      const komiFaceNormal = document.getElementById("komi-face-normal");
+      const komiFaceHappy = document.getElementById("komi-face-happy");
+      const komiFaceShock = document.getElementById("komi-face-shock");
+      const feedbackBanner = document.getElementById("feedback-banner");
+
+      const scienceFactBox = document.getElementById("science-fact-box");
+      const factTitle = document.getElementById("fact-title");
+      const factStatsRow = document.getElementById("fact-stats-row");
+      const factDiameter = document.getElementById("fact-diameter");
+      const factRatio = document.getElementById("fact-ratio");
+      const factError = document.getElementById("fact-error");
+      const factDesc = document.getElementById("fact-desc");
+
+      const phase1Controls = document.getElementById("phase1-controls");
+      const btnZoomHint = document.getElementById("btn-zoom-hint");
+      const hintSubtext = document.getElementById("hint-subtext");
+      const choicesContainer = document.getElementById("choices-container");
+
+      const phase2Controls = document.getElementById("phase2-controls");
+      const btnSizeHint = document.getElementById("btn-size-hint");
+      const sizeHintSubtext = document.getElementById("size-hint-subtext");
+      const sliderGuideText = document.getElementById("slider-guide-text");
+      const ratioReadout = document.getElementById("ratio-readout");
+      const sliderMinLabel = document.getElementById("slider-min-label");
+      const sliderMaxLabel = document.getElementById("slider-max-label");
+      const sizeSlider = document.getElementById("size-slider");
+      const btnSubmitSize = document.getElementById("btn-submit-size");
+      const btnToPhase3 = document.getElementById("btn-to-phase3");
+
+      const phase3Controls = document.getElementById("phase3-controls");
+      const orbitGuideText = document.getElementById("orbit-guide-text");
+      const orbitChoicesGrid = document.getElementById("orbit-choices-grid");
+      const btnSubmitOrbit = document.getElementById("btn-submit-orbit");
+      const btnNextRound = document.getElementById("btn-next-round");
+
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function switchScreen(targetScreen) {
+        [startScreen, gameScreen, resultScreen].forEach((s) => s.classList.remove("active"));
+        targetScreen.classList.add("active");
+        if (targetScreen === gameScreen) {
+          resizeCanvas();
+        }
+      }
+
+      function setKomiFeedback(text, type = "normal", expression = "normal") {
+        feedbackBanner.textContent = text;
+        feedbackBanner.className = "";
+        if (type === "success") feedbackBanner.classList.add("success");
+        else if (type === "error") feedbackBanner.classList.add("error");
+        else if (type === "warning") feedbackBanner.classList.add("warning");
+
+        komiFaceNormal.style.display = expression === "normal" ? "inline" : "none";
+        komiFaceHappy.style.display = expression === "happy" ? "inline" : "none";
+        komiFaceShock.style.display = expression === "shock" ? "inline" : "none";
+      }
+
+      function updateTopBar() {
+        roundText.textContent = `문제 ${state.currentRoundIdx + 1} / ${TOTAL_ROUNDS}`;
+
+        phaseBadge.className = "stage-pill";
+        if (state.phase === 1) {
+          phaseBadge.textContent = "1단계: 정체 맞히기";
+        } else if (state.phase === 2) {
+          phaseBadge.textContent = "2단계: 크기 비율 맞추기";
+          phaseBadge.classList.add("phase2");
+        } else {
+          phaseBadge.textContent = "3단계: 태양계 궤도 찾기";
+          phaseBadge.classList.add("phase3");
+        }
+
+        hintCountText.textContent = `${state.hintsLeft}회`;
+        scoreText.textContent = `${state.totalScore}점`;
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(220, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", () => {
+        if (gameScreen.classList.contains("active")) {
+          resizeCanvas();
+        }
+      });
+
+      function startNewGame() {
+        SoundFX.correct();
+        const unseenPlanets = shuffleArray(
+          PLANETS_DATA.filter((p) => !state.lastPlayedIds.includes(p.id))
+        );
+        const seenPlanets = shuffleArray(
+          PLANETS_DATA.filter((p) => state.lastPlayedIds.includes(p.id))
+        );
+        const selected = shuffleArray([...unseenPlanets, ...seenPlanets].slice(0, TOTAL_ROUNDS));
+        state.lastPlayedIds = selected.map((p) => p.id);
+        state.rounds = selected;
+        state.currentRoundIdx = 0;
+        state.hintsLeft = INITIAL_HINTS;
+        state.totalScore = 0;
+        state.history = [];
+
+        switchScreen(gameScreen);
+        setupRound(0);
+      }
+
+      function setupRound(roundIdx) {
+        state.currentRoundIdx = roundIdx;
+        state.phase = 1;
+        state.phase1HintUsed = false;
+        state.phase1WrongCount = 0;
+        state.phase1ScoreEarned = 0;
+        state.phase2HintUsed = false;
+        state.phase2Submitted = false;
+        state.phase2ScoreEarned = 0;
+        state.selectedOrbit = null;
+        state.phase3Submitted = false;
+        state.phase3WrongCount = 0;
+        state.phase3ScoreEarned = 0;
+
+        const targetPlanet = state.rounds[roundIdx];
+        const randomFocus = targetPlanet.focusCandidates[
+          Math.floor(Math.random() * targetPlanet.focusCandidates.length)
+        ];
+        state.currentFocusOffset = randomFocus;
+
+        const randomClue1 = targetPlanet.clue1Pool[
+          Math.floor(Math.random() * targetPlanet.clue1Pool.length)
+        ];
+        state.currentClue1 = randomClue1;
+
+        const zoomJitter = (Math.random() - 0.5) * 0.35;
+        state.currentZoom = targetPlanet.zoomInScale + zoomJitter;
+        state.targetZoom = state.currentZoom;
+
+        updateTopBar();
+        scienceFactBox.classList.remove("visible");
+
+        phase1Controls.style.display = "flex";
+        phase2Controls.style.display = "none";
+        phase3Controls.style.display = "none";
+
+        setKomiFeedback(
+          `[단서 1] ${state.currentClue1} 과연 어떤 행성일까?`,
+          "normal",
+          "normal"
+        );
+
+        btnZoomHint.disabled = state.hintsLeft <= 0;
+        hintSubtext.textContent = state.hintsLeft > 0
+          ? "배율 축소 + 추가 단서 공개"
+          : "남은 힌트 횟수가 없습니다";
+
+        const distractors = shuffleArray(
+          PLANETS_DATA.filter((p) => p.id !== targetPlanet.id)
+        ).slice(0, 3);
+        const options = shuffleArray([targetPlanet, ...distractors]);
+
+        choicesContainer.innerHTML = "";
+        options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.className = "btn-choice";
+          const gradId = `heart-grad-${opt.id}`;
+          btn.innerHTML = `
+            <span class="choice-name-row">
+              <span>${opt.name}</span>
+              <span class="planet-heart-icon" style="--heart-glow: ${opt.heartGlow};" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20">
+                  <defs>
+                    <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="${opt.heartHighlight}" />
+                      <stop offset="48%" stop-color="${opt.heartColor}" />
+                      <stop offset="100%" stop-color="${opt.heartColor}" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                        fill="url(#${gradId})"
+                        stroke="rgba(255,255,255,0.85)"
+                        stroke-width="1.3" />
+                  <ellipse cx="7.8" cy="7.4" rx="2.1" ry="1.2" transform="rotate(-28 7.8 7.4)" fill="rgba(255,255,255,0.65)" />
+                </svg>
+              </span>
+            </span>
+            <small style="font-size:0.75rem;color:#ddd6fe;font-weight:600;">${opt.enName}</small>
+          `;
+          btn.addEventListener("click", () => handlePlanetChoice(opt, btn));
+          choicesContainer.appendChild(btn);
+        });
+      }
+
+      btnZoomHint.addEventListener("click", () => {
+        if (state.phase !== 1 || state.phase1HintUsed || state.hintsLeft <= 0) return;
+
+        SoundFX.zoomOut();
+        state.hintsLeft -= 1;
+        state.phase1HintUsed = true;
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        state.targetZoom = targetPlanet.zoomOutScale;
+
+        btnZoomHint.disabled = true;
+        hintSubtext.textContent = "스캐너 배율 확장 완료!";
+        updateTopBar();
+
+        setKomiFeedback(
+          `[줌아웃 힌트] ${targetPlanet.clue2}`,
+          "warning",
+          "happy"
+        );
+      });
+
+      function handlePlanetChoice(chosenPlanet, btnEl) {
+        if (state.phase !== 1 || btnEl.disabled) return;
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+
+        if (chosenPlanet.id === targetPlanet.id) {
+          SoundFX.correct();
+          btnEl.classList.add("correct");
+          Array.from(choicesContainer.children).forEach((b) => (b.disabled = true));
+          btnZoomHint.disabled = true;
+
+          const hintPenalty = state.phase1HintUsed ? 20 : 0;
+          const wrongPenalty = state.phase1WrongCount * 20;
+          state.phase1ScoreEarned = Math.max(20, 80 - hintPenalty - wrongPenalty);
+          state.totalScore += state.phase1ScoreEarned;
+          updateTopBar();
+
+          setKomiFeedback(
+            `정답이야! 바로 '${targetPlanet.name}'(${targetPlanet.enName})! (+${state.phase1ScoreEarned}점) 이제 2단계 크기 비교로 넘어가자!`,
+            "success",
+            "happy"
+          );
+
+          setTimeout(() => {
+            if (state.phase === 1) {
+              enterPhase2();
+            }
+          }, 1250);
+        } else {
+          SoundFX.wrong();
+          state.phase1WrongCount += 1;
+          btnEl.classList.add("wrong");
+          btnEl.disabled = true;
+
+          setKomiFeedback(
+            `앗, '${chosenPlanet.name}'은(는) 아니야! 표면 색깔과 무늬를 다시 살펴보자!`,
+            "error",
+            "shock"
+          );
+        }
+      }
+
+      function pickReferencePlanet(targetPlanet) {
+        return PLANETS_DATA.find((p) => p.id === "earth");
+      }
+
+      function enterPhase2() {
+        state.phase = 2;
+        state.phase2HintUsed = false;
+        state.phase2Submitted = false;
+        state.referencePlanet = pickReferencePlanet(state.rounds[state.currentRoundIdx]);
+
+        updateTopBar();
+        scienceFactBox.classList.remove("visible");
+
+        phase1Controls.style.display = "none";
+        phase2Controls.style.display = "flex";
+        phase3Controls.style.display = "none";
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        const refPlanet = state.referencePlanet;
+
+        // 지구형 행성군과 목성형 행성군에 맞게 슬라이더 범위 최적화
+        if (targetPlanet.category === "terrestrial") {
+          sizeSlider.min = "0.20";
+          sizeSlider.max = "1.80";
+          sizeSlider.step = "0.02";
+          sizeSlider.value = "1.00";
+          sliderMinLabel.textContent = "0.2배";
+          sliderMaxLabel.textContent = "1.8배";
+        } else {
+          sizeSlider.min = "1.50";
+          sizeSlider.max = "12.50";
+          sizeSlider.step = "0.05";
+          sizeSlider.value = "5.00";
+          sliderMinLabel.textContent = "1.5배";
+          sliderMaxLabel.textContent = "12.5배";
+        }
+
+        state.sliderRatio = parseFloat(sizeSlider.value);
+        sizeSlider.disabled = false;
+        btnSubmitSize.style.display = "block";
+        btnSubmitSize.disabled = false;
+        btnToPhase3.style.display = "none";
+
+        btnSizeHint.disabled = state.hintsLeft <= 0;
+        sizeHintSubtext.textContent = state.hintsLeft > 0
+          ? "추천 배율 범위 + 점선 가이드"
+          : "남은 힌트 횟수가 없습니다";
+
+        sliderGuideText.textContent = `${refPlanet.name} 기준 '${targetPlanet.name}'의 실제 지름 비율을 맞추세요`;
+        updateRatioReadout();
+
+        setKomiFeedback(
+          `왼쪽의 '${refPlanet.name}'(1.00배)와 비교해서 오른쪽 '${targetPlanet.name}'의 크기를 조절해 보자!`,
+          "normal",
+          "normal"
+        );
+      }
+
+      function updateRatioReadout() {
+        const refName = state.referencePlanet ? state.referencePlanet.name : "지구";
+        ratioReadout.textContent = `${refName}의 ${state.sliderRatio.toFixed(2)}배`;
+      }
+
+      sizeSlider.addEventListener("input", () => {
+        if (state.phase !== 2 || state.phase2Submitted) return;
+        state.sliderRatio = parseFloat(sizeSlider.value);
+        updateRatioReadout();
+      });
+
+      btnSizeHint.addEventListener("click", () => {
+        if (state.phase !== 2 || state.phase2HintUsed || state.phase2Submitted || state.hintsLeft <= 0) return;
+
+        SoundFX.hintChime();
+        state.hintsLeft -= 1;
+        state.phase2HintUsed = true;
+        btnSizeHint.disabled = true;
+        sizeHintSubtext.textContent = "크기 가이드 점선 활성화됨!";
+        updateTopBar();
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        const actual = targetPlanet.earthRatio;
+        const lowBound = Math.max(parseFloat(sizeSlider.min), actual * 0.82).toFixed(2);
+        const highBound = Math.min(parseFloat(sizeSlider.max), actual * 1.18).toFixed(2);
+
+        setKomiFeedback(
+          `[크기 힌트] '${targetPlanet.name}'의 지름은 지구의 약 ${lowBound}배 ~ ${highBound}배 사이야! 캔버스 노란 점선 범위를 참고해 봐!`,
+          "warning",
+          "happy"
+        );
+      });
+
+      btnSubmitSize.addEventListener("click", () => {
+        if (state.phase !== 2 || state.phase2Submitted) return;
+
+        SoundFX.scanComplete();
+        state.phase2Submitted = true;
+        sizeSlider.disabled = true;
+        btnSubmitSize.style.display = "none";
+        btnToPhase3.style.display = "block";
+        btnSizeHint.disabled = true;
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        const actualRatio = targetPlanet.earthRatio;
+        const userRatio = state.sliderRatio;
+        const errorPct = Math.abs((userRatio - actualRatio) / actualRatio) * 100;
+
+        let rawScore = Math.max(10, Math.round(100 - errorPct * 1.8));
+        if (state.phase2HintUsed) {
+          rawScore = Math.max(10, rawScore - 15);
+        }
+        state.phase2ScoreEarned = rawScore;
+        state.totalScore += rawScore;
+        updateTopBar();
+
+        let gradeMsg = "";
+        let mood = "happy";
+        let bannerType = "success";
+        if (errorPct <= 5) {
+          gradeMsg = `완벽해! 오차율 ${errorPct.toFixed(1)}%! 거의 똑같이 맞혔어!`;
+        } else if (errorPct <= 15) {
+          gradeMsg = `아주 훌륭해! 오차율 ${errorPct.toFixed(1)}%! 실제 크기와 매우 가까워!`;
+        } else if (errorPct <= 30) {
+          gradeMsg = `좋은 시도야! 오차율 ${errorPct.toFixed(1)}%! 초록색 점선(실제 크기)과 비교해 보자!`;
+          bannerType = "warning";
+        } else {
+          gradeMsg = `아쉽다! 오차율 ${errorPct.toFixed(1)}%! 초록색 점선 원이 실제 '${targetPlanet.name}'의 크기야!`;
+          mood = "shock";
+          bannerType = "warning";
+        }
+
+        setKomiFeedback(`${gradeMsg} (+${rawScore}점)`, bannerType, mood);
+
+        factTitle.textContent = `${targetPlanet.name} (${targetPlanet.enName}) 크기 비교 결과`;
+        factStatsRow.style.display = "flex";
+        factDiameter.textContent = `${targetPlanet.diameterKm.toLocaleString()} km`;
+        factRatio.textContent = `${actualRatio.toFixed(2)}배 (내 예측: ${userRatio.toFixed(2)}배)`;
+        factError.textContent = `${errorPct.toFixed(1)}%`;
+        factDesc.textContent = targetPlanet.factDesc;
+        scienceFactBox.classList.add("visible");
+      });
+
+      btnToPhase3.addEventListener("click", () => {
+        if (state.phase !== 2 || !state.phase2Submitted) return;
+        SoundFX.click();
+        enterPhase3();
+      });
+
+      /**
+       * ========================================================================
+       * 3단계: 태양계 궤도 찾기
+       * ========================================================================
+       */
+      function enterPhase3() {
+        state.phase = 3;
+        state.selectedOrbit = null;
+        state.phase3Submitted = false;
+        state.phase3WrongCount = 0;
+
+        updateTopBar();
+        scienceFactBox.classList.remove("visible");
+
+        phase1Controls.style.display = "none";
+        phase2Controls.style.display = "none";
+        phase3Controls.style.display = "flex";
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        orbitGuideText.textContent = `태양(☀️)에서 가까운 순서대로 '${targetPlanet.name}'의 공전 궤도를 고르세요!`;
+
+        btnSubmitOrbit.style.display = "block";
+        btnSubmitOrbit.disabled = true;
+        btnNextRound.style.display = "none";
+
+        orbitChoicesGrid.innerHTML = "";
+        for (let i = 1; i <= 8; i++) {
+          const btn = document.createElement("button");
+          btn.className = "btn-orbit";
+          btn.dataset.orbit = String(i);
+          btn.innerHTML = `
+            <span>${i}번 궤도</span>
+            <small>${i <= 4 ? "내행성·지구형" : "외행성·목성형"}</small>
+          `;
+          btn.addEventListener("click", () => {
+            if (state.phase !== 3 || state.phase3Submitted || btn.disabled) return;
+            SoundFX.click();
+            state.selectedOrbit = i;
+            Array.from(orbitChoicesGrid.children).forEach((b) => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            btnSubmitOrbit.disabled = false;
+          });
+          orbitChoicesGrid.appendChild(btn);
+        }
+
+        setKomiFeedback(
+          `마지막 3단계! '${targetPlanet.name}'은(는) 태양에서 몇 번째 궤도를 돌고 있을까?`,
+          "normal",
+          "normal"
+        );
+      }
+
+      btnSubmitOrbit.addEventListener("click", () => {
+        if (state.phase !== 3 || state.phase3Submitted || state.selectedOrbit === null) return;
+
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        const chosenBtn = Array.from(orbitChoicesGrid.children).find(
+          (b) => Number(b.dataset.orbit) === state.selectedOrbit
+        );
+
+        if (state.selectedOrbit === targetPlanet.orbitOrder) {
+          SoundFX.correct();
+          state.phase3Submitted = true;
+          if (chosenBtn) {
+            chosenBtn.classList.remove("selected");
+            chosenBtn.classList.add("correct");
+          }
+          Array.from(orbitChoicesGrid.children).forEach((b) => (b.disabled = true));
+
+          btnSubmitOrbit.style.display = "none";
+          btnNextRound.style.display = "block";
+          btnNextRound.textContent =
+            state.currentRoundIdx + 1 < TOTAL_ROUNDS ? "다음 문제로 ➔" : "🏆 최종 결과 보기";
+
+          const earned = Math.max(20, 70 - state.phase3WrongCount * 20);
+          state.phase3ScoreEarned = earned;
+          state.totalScore += earned;
+          updateTopBar();
+
+          const errorPct = Math.abs(
+            ((state.sliderRatio - targetPlanet.earthRatio) / targetPlanet.earthRatio) * 100
+          );
+          const roundTotal =
+            state.phase1ScoreEarned + state.phase2ScoreEarned + state.phase3ScoreEarned;
+
+          state.history.push({
+            round: state.currentRoundIdx + 1,
+            planet: targetPlanet,
+            userRatio: state.sliderRatio,
+            errorPct,
+            roundScore: roundTotal
+          });
+
+          setKomiFeedback(
+            `딩동댕! '${targetPlanet.name}'은(는) 태양에서 ${targetPlanet.orbitOrder}번째 궤도야! (+${earned}점)`,
+            "success",
+            "happy"
+          );
+
+          factTitle.textContent = `${targetPlanet.name} (${targetPlanet.enName}) 공전 궤도 정보`;
+          factStatsRow.style.display = "flex";
+          factDiameter.textContent = `${targetPlanet.diameterKm.toLocaleString()} km`;
+          factRatio.textContent = `태양 거리: ${targetPlanet.distanceAU}`;
+          factError.textContent = `공전 주기: ${targetPlanet.periodText}`;
+          factDesc.textContent = targetPlanet.factDesc;
+          scienceFactBox.classList.add("visible");
+        } else {
+          SoundFX.wrong();
+          state.phase3WrongCount += 1;
+          if (chosenBtn) {
+            chosenBtn.classList.remove("selected");
+            chosenBtn.classList.add("wrong");
+            chosenBtn.disabled = true;
+          }
+          state.selectedOrbit = null;
+          btnSubmitOrbit.disabled = true;
+
+          const hintDir =
+            Number(chosenBtn?.dataset.orbit || 0) < targetPlanet.orbitOrder
+              ? "태양에서 더 바깥쪽(먼) 궤도야!"
+              : "태양에 더 안쪽(가까운) 궤도야!";
+
+          setKomiFeedback(
+            `앗, 그 궤도가 아니야! 힌트: ${hintDir}`,
+            "error",
+            "shock"
+          );
+        }
+      });
+
+      btnNextRound.addEventListener("click", () => {
+        if (state.phase !== 3 || !state.phase3Submitted) return;
+        SoundFX.click();
+        if (state.currentRoundIdx + 1 < TOTAL_ROUNDS) {
+          setupRound(state.currentRoundIdx + 1);
+        } else {
+          showFinalResult();
+        }
+      });
+
+      /**
+       * ========================================================================
+       * 최종 결과 화면 표시
+       * ========================================================================
+       */
+      function showFinalResult() {
+        SoundFX.scanComplete();
+        switchScreen(resultScreen);
+
+        document.getElementById("final-score-val").textContent = state.totalScore.toLocaleString();
+
+        const rankBadge = document.getElementById("detective-rank");
+        const finalComment = document.getElementById("final-comment");
+
+        if (state.totalScore >= 1050) {
+          rankBadge.textContent = "🌟 전설의 태양계 수석 탐정";
+          finalComment.textContent =
+            "놀라워요! 행성의 지형부터 실제 크기 비율, 태양계 궤도까지 완벽하게 꿰뚫고 있네요!";
+        } else if (state.totalScore >= 800) {
+          rankBadge.textContent = "🔭 은하계 베테랑 과학 탐정";
+          finalComment.textContent =
+            "훌륭한 추리력이에요! 코미와 함께 태양계 행성들의 특징을 정확히 밝혀냈어요!";
+        } else {
+          rankBadge.textContent = "🚀 우주 탐사대 신입 탐정";
+          finalComment.textContent =
+            "수사를 끝까지 완주했어요! 다시 도전하면 더욱 정확한 크기 비율을 맞힐 수 있어요!";
+        }
+
+        const tbody = document.getElementById("summary-tbody");
+        tbody.innerHTML = "";
+
+        state.history.forEach((item) => {
+          const tr = document.createElement("tr");
+          let accClass = "acc-low";
+          if (item.errorPct <= 6) accClass = "acc-great";
+          else if (item.errorPct <= 16) accClass = "acc-good";
+          else if (item.errorPct <= 30) accClass = "acc-fair";
+
+          tr.innerHTML = `
+            <td>${item.round}라운드</td>
+            <td><strong>${item.planet.name}</strong> (${item.planet.enName})</td>
+            <td>${item.planet.diameterKm.toLocaleString()} km (${item.planet.earthRatio.toFixed(2)}배)</td>
+            <td>
+              ${item.userRatio.toFixed(2)}배
+              <span class="accuracy-pill ${accClass}">오차 ${item.errorPct.toFixed(1)}%</span>
+            </td>
+            <td>${item.planet.orbitOrder}번째 궤도</td>
+            <td style="color:#fde047;font-weight:800;">+${item.roundScore}점</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      /**
+       * ========================================================================
+       * [모듈 5] 중앙 메인 캔버스 실시간 렌더링 루프 (1단계 / 2단계 / 3단계)
+       * ========================================================================
+       */
+      function renderLoop() {
+        state.scanPulse += 0.04;
+        state.currentZoom += (state.targetZoom - state.currentZoom) * 0.12;
+
+        if (gameScreen.classList.contains("active")) {
+          const w = canvas.clientWidth;
+          const h = canvas.clientHeight;
+          ctx.clearRect(0, 0, w, h);
+
+          if (state.phase === 1) {
+            renderPhase1Canvas(w, h);
+          } else if (state.phase === 2) {
+            renderPhase2Canvas(w, h);
+          } else if (state.phase === 3) {
+            renderPhase3Canvas(w, h);
+          }
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      // 1단계 캔버스: 원형 스캐너 렌즈 속 확대 행성 표면
+      function renderPhase1Canvas(w, h) {
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        if (!targetPlanet) return;
+
+        const cx = w * 0.5;
+        const cy = h * 0.53;
+        const lensRadius = Math.min(w * 0.34, h * 0.34, 155);
+
+        // 렌즈 외곽 레이더 링
+        ctx.save();
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, lensRadius + 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 원형 스캐너 렌즈 클리핑
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = "#09051a";
+        ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
+
+        const zoom = state.currentZoom;
+        const basePlanetRadius = lensRadius * zoom;
+        const focusX = cx - state.currentFocusOffset.x * basePlanetRadius;
+        const focusY = cy - state.currentFocusOffset.y * basePlanetRadius;
+
+        PlanetRenderer.drawPlanet(ctx, targetPlanet.id, focusX, focusY, basePlanetRadius, {
+          showRing: true
+        });
+
+        // 렌즈 내부 십자선 및 스캔 그리드
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx - lensRadius, cy);
+        ctx.lineTo(cx + lensRadius, cy);
+        ctx.moveTo(cx, cy - lensRadius);
+        ctx.lineTo(cx, cy + lensRadius);
+        ctx.stroke();
+
+        // 스캔 펄스 원
+        const pulseR = ((state.scanPulse * 28) % lensRadius);
+        ctx.strokeStyle = `rgba(94, 234, 212, ${0.35 * (1 - pulseR / lensRadius)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // 렌즈 테두리 메탈 베젤
+        ctx.save();
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = "rgba(94, 234, 212, 0.5)";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 배율 표기 라벨
+        ctx.save();
+        ctx.fillStyle = "#e9d5ff";
+        ctx.font = "bold 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const magText = Math.round(zoom * 120);
+        ctx.fillText(`🔭 광학 스캐너 배율: ${magText}x`, cx, cy + lensRadius + 30);
+        ctx.restore();
+      }
+
+      // 2단계 캔버스: 왼쪽 기준 행성(지구) vs 오른쪽 크기 조절 대상 행성
+      function renderPhase2Canvas(w, h) {
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        const refPlanet = state.referencePlanet || PLANETS_DATA[2];
+        if (!targetPlanet) return;
+
+        const centerY = h * 0.52;
+        const leftX = w * 0.27;
+        const rightX = w * 0.68;
+
+        // 지구형 행성군과 목성형 행성군에 따른 지구 표시 반지름 스케일 조정
+        const earthBaseR =
+          targetPlanet.category === "terrestrial"
+            ? Math.min(w * 0.13, h * 0.24, 92)
+            : Math.min(w * 0.024, h * 0.036, 15);
+
+        const userTargetR = earthBaseR * state.sliderRatio;
+        const actualTargetR = earthBaseR * targetPlanet.earthRatio;
+
+        // 중앙 구분선
+        ctx.save();
+        ctx.strokeStyle = "rgba(196, 181, 253, 0.22)";
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.47, h * 0.2);
+        ctx.lineTo(w * 0.47, h * 0.84);
+        ctx.stroke();
+        ctx.restore();
+
+        // 오른쪽 배율 참고 눈금 동심원
+        ctx.save();
+        const guideTicks =
+          targetPlanet.category === "terrestrial" ? [0.5, 1.0, 1.5] : [4.0, 8.0, 11.0];
+        guideTicks.forEach((tickRatio) => {
+          const tr = earthBaseR * tickRatio;
+          ctx.strokeStyle = "rgba(196, 181, 253, 0.16)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(rightX, centerY, tr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(196, 181, 253, 0.55)";
+          ctx.font = "11px system-ui, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(`${tickRatio.toFixed(1)}x`, rightX + tr + 4, centerY + 4);
+        });
+        ctx.restore();
+
+        // 코미의 크기 힌트 사용 시 추천 범위 점선 원 표시
+        if (state.phase2HintUsed && !state.phase2Submitted) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.78)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(rightX, centerY, actualTargetR * 0.85, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(rightX, centerY, actualTargetR * 1.15, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 왼쪽 기준 행성 (항상 지구)
+        PlanetRenderer.drawPlanet(ctx, refPlanet.id, leftX, centerY, earthBaseR, {
+          showRing: false
+        });
+
+        ctx.save();
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const labelOffsetLeft = Math.max(earthBaseR + 22, 46);
+        ctx.fillText(`기준: ${refPlanet.name} (1.00배)`, leftX, centerY + labelOffsetLeft);
+        ctx.fillStyle = "#93c5fd";
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.fillText(`지름 ${refPlanet.diameterKm.toLocaleString()} km`, leftX, centerY + labelOffsetLeft + 18);
+        ctx.restore();
+
+        // 오른쪽 사용자 조절 행성
+        PlanetRenderer.drawPlanet(ctx, targetPlanet.id, rightX, centerY, userTargetR, {
+          showRing: true
+        });
+
+        // 제출 후 실제 크기 점선 원 겹쳐 표시
+        if (state.phase2Submitted) {
+          ctx.save();
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 5]);
+          ctx.shadowColor = "rgba(52, 211, 153, 0.7)";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(rightX, centerY, actualTargetR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "bold 13px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            `✔ 실제 ${targetPlanet.name} 크기 (${targetPlanet.earthRatio.toFixed(2)}배)`,
+            rightX,
+            Math.max(h * 0.22, centerY - Math.max(userTargetR, actualTargetR) - 14)
+          );
+          ctx.restore();
+        }
+
+        // 오른쪽 행성 라벨
+        ctx.save();
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const maxDisplayedR = state.phase2Submitted
+          ? Math.max(userTargetR, actualTargetR)
+          : userTargetR;
+        const labelOffsetRight = Math.min(h * 0.36, Math.max(maxDisplayedR + 22, 48));
+        ctx.fillText(
+          `${targetPlanet.name} (내 예측: ${state.sliderRatio.toFixed(2)}배)`,
+          rightX,
+          centerY + labelOffsetRight
+        );
+        ctx.restore();
+      }
+
+      // 3단계 캔버스: 태양과 1~8번 공전 궤도 지도
+      function renderPhase3Canvas(w, h) {
+        const targetPlanet = state.rounds[state.currentRoundIdx];
+        if (!targetPlanet) return;
+
+        const sunX = Math.max(54, w * 0.08);
+        const centerY = h * 0.54;
+        const maxOrbitX = w - 48;
+        const stepX = (maxOrbitX - sunX - 36) / 8;
+
+        // 태양 그리기
+        ctx.save();
+        const sunR = Math.min(34, h * 0.11);
+        const sunGlow = ctx.createRadialGradient(sunX, centerY, sunR * 0.3, sunX, centerY, sunR * 2.1);
+        sunGlow.addColorStop(0, "#fef08a");
+        sunGlow.addColorStop(0.45, "rgba(251, 146, 60, 0.65)");
+        sunGlow.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(sunX, centerY, sunR * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(sunX, centerY, sunR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("☀️ 태양", sunX, centerY + sunR + 20);
+        ctx.restore();
+
+        // 1번 ~ 8번 궤도 호 및 슬롯 표시
+        for (let i = 1; i <= 8; i++) {
+          const orbitX = sunX + 26 + stepX * i;
+          const orbitRadius = orbitX - sunX;
+          const isSelected = state.selectedOrbit === i;
+          const isAnswer = state.phase3Submitted && i === targetPlanet.orbitOrder;
+          const planetAtSlot = PLANETS_DATA[i - 1];
+
+          ctx.save();
+          ctx.strokeStyle = isAnswer
+            ? "#34d399"
+            : isSelected
+            ? "#fde047"
+            : "rgba(196, 181, 253, 0.28)";
+          ctx.lineWidth = isAnswer || isSelected ? 2.5 : 1.3;
+          if (!isAnswer && !isSelected) {
+            ctx.setLineDash([4, 4]);
+          }
+          ctx.beginPath();
+          ctx.arc(sunX, centerY, orbitRadius, -0.46, 0.46);
+          ctx.stroke();
+          ctx.restore();
+
+          // 궤도 슬롯 노드
+          const nodeR = isAnswer || isSelected ? 20 : 15;
+          if (isAnswer) {
+            PlanetRenderer.drawPlanet(ctx, targetPlanet.id, orbitX, centerY, 22, {
+              showRing: true
+            });
+          } else {
+            ctx.save();
+            ctx.fillStyle = isSelected
+              ? "rgba(253, 224, 71, 0.35)"
+              : "rgba(46, 31, 98, 0.9)";
+            ctx.strokeStyle = isSelected ? "#fde047" : "rgba(196, 181, 253, 0.65)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(orbitX, centerY, nodeR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isSelected ? "#fde047" : "#f8fafc";
+            ctx.font = "bold 13px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${i}`, orbitX, centerY);
+            ctx.restore();
+          }
+
+          // 궤도 번호 및 정답 공개 시 행성 이름 표시
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.font = "bold 12px system-ui, sans-serif";
+          ctx.fillStyle = isAnswer ? "#6ee7b7" : isSelected ? "#fde047" : "#ddd6fe";
+          ctx.fillText(
+            state.phase3Submitted ? planetAtSlot.name : `${i}번`,
+            orbitX,
+            centerY + 36
+          );
+          ctx.restore();
+        }
+      }
+
+      // 시작 및 다시하기 버튼 이벤트 바인딩
+      document.getElementById("btn-start-game").addEventListener("click", startNewGame);
+      document.getElementById("btn-restart-game").addEventListener("click", startNewGame);
+
+      // 초기 애니메이션 루프 가동
+      requestAnimationFrame(renderLoop);
+    })();
+  </script>
+</body>
+</html>
