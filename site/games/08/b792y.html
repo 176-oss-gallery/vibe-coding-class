@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>흔들려도 냥냥! (Shake & Meow: Quake Lab)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bp-bg: #0b192c;
+      --bp-panel: rgba(13, 30, 54, 0.9);
+      --bp-border: rgba(56, 189, 248, 0.35);
+      --cyan: #38bdf8;
+      --mint: #2dd4bf;
+      --yellow: #facc15;
+      --red: #f43f5e;
+      --green: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bp-bg);
+      font-family: 'Noto Sans KR', sans-serif;
+      color: #f1f5f9;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .title-font {
+      font-family: 'Jua', sans-serif;
+    }
+
+    .glass {
+      background: var(--bp-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid var(--bp-border);
+      border-radius: 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 상단 통합 HUD */
+    #topBar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 13px;
+    }
+
+    .brand-box {
+      display: flex;
+      flex-direction: column;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .brand-title {
+      font-family: 'Jua', sans-serif;
+      font-size: 1.15rem;
+      background: linear-gradient(135deg, #38bdf8, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    /* 모드 스위처 (캠페인 / 자유 실험실) */
+    .mode-switch {
+      display: flex;
+      background: rgba(6, 15, 28, 0.85);
+      border-radius: 10px;
+      padding: 3px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .mode-tab {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-tab.active {
+      background: linear-gradient(135deg, #0284c7, #2dd4bf);
+      color: #061322;
+      box-shadow: 0 2px 10px rgba(45, 212, 191, 0.35);
+    }
+
+    /* 스테이지 네비게이터 */
+    .stage-nav {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .nav-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .nav-arrow:hover {
+      background: rgba(56, 189, 248, 0.28);
+    }
+
+    .stage-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stage-name {
+      font-family: 'Jua', sans-serif;
+      font-size: 14.5px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stars-inline {
+      color: var(--yellow);
+      font-size: 12px;
+      letter-spacing: 1px;
+    }
+
+    .stage-gimmick {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .budget-pill {
+      display: flex;
+      flex-direction: column;
+      padding-left: 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .budget-lbl {
+      font-size: 10.5px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .budget-num {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--yellow);
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.15s;
+    }
+
+    /* 우측 상단 지진계 & 스킨/사운드 */
+    .seismo-card {
+      pointer-events: auto;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seismo-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 112px;
+    }
+
+    .mag-label {
+      font-family: 'Jua', sans-serif;
+      font-size: 14px;
+      color: var(--yellow);
+    }
+
+    .time-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--mint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #seismoCanvas {
+      width: 135px;
+      height: 40px;
+      background: rgba(5, 13, 26, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 8px;
+      display: block;
+    }
+
+    .skin-btn, .mute-btn {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 35, 62, 0.9);
+      color: #fff;
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.12s;
+    }
+
+    .skin-btn:hover, .mute-btn:hover {
+      transform: scale(1.05);
+      border-color: var(--cyan);
+    }
+
+    /* 자유 실험실(샌드박스) 전용 플로팅 컨트롤 패널 */
+    #sandboxControls {
+      position: fixed;
+      top: 74px;
+      right: 12px;
+      width: 245px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 18;
+    }
+
+    .sb-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sb-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    input[type="range"].sb-slider {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .sb-boulder-btn {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #f97316;
+      background: rgba(249, 115, 22, 0.2);
+      color: #ffedd5;
+      font-family: 'Jua', sans-serif;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .sb-boulder-btn:hover {
+      background: rgba(249, 115, 22, 0.38);
+    }
+
+    .sb-boulder-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 상단 팁 배너 */
+    #tipBar {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(13, 30, 54, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 5px 15px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #cbd5e1;
+      z-index: 14;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* 슬로우 모션 인디케이터 */
+    #slowMoBadge {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(244, 63, 94, 0.25);
+      border: 1.5px solid var(--red);
+      color: #ffe4e6;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-family: 'Jua', sans-serif;
+      font-size: 13px;
+      z-index: 16;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    /* 하단 건설 툴바 */
+    #bottomBar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 12px;
+      z-index: 20;
+      max-width: 97vw;
+      overflow-x: auto;
+    }
+
+    .tool-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 76px;
+      padding: 7px 8px;
+      border-radius: 12px;
+      background: rgba(8, 20, 38, 0.88);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+
+    .tool-card:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .tool-card.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.18);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
+    }
+
+    .tool-card.erase.active {
+      border-color: var(--red);
+      background: rgba(244, 63, 94, 0.18);
+    }
+
+    .t-ico { font-size: 18px; }
+    .t-lbl { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .t-prc { font-size: 10.5px; font-weight: 900; color: var(--yellow); }
+
+    .sep {
+      width: 1.5px;
+      height: 40px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+    }
+
+    #quakeActionBtn {
+      font-family: 'Jua', sans-serif;
+      font-size: 1.15rem;
+      padding: 13px 20px;
+      border-radius: 13px;
+      border: none;
+      background: linear-gradient(135deg, #f43f5e, #f97316);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45), inset 0 -3px 0 rgba(0,0,0,0.2);
+      transition: transform 0.14s, box-shadow 0.14s;
+    }
+
+    #quakeActionBtn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 10px 26px rgba(244, 63, 94, 0.65);
+    }
+
+    #quakeActionBtn.running {
+      background: linear-gradient(135deg, #0284c7, #2dd4bf);
+      color: #061322;
+      box-shadow: 0 6px 20px rgba(45, 212, 191, 0.45);
+    }
+
+    /* 오버레이 모달 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 13, 26, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    .modal-box {
+      width: min(460px, 94vw);
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .modal-h1 {
+      font-size: clamp(1.85rem, 4.5vw, 2.4rem);
+      background: linear-gradient(135deg, #38bdf8, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-p {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+
+    .star-display {
+      font-size: 2.4rem;
+      letter-spacing: 6px;
+      filter: drop-shadow(0 4px 12px rgba(250, 204, 21, 0.45));
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .info-pill {
+      font-size: 12px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .cta-btn {
+      font-family: 'Jua', sans-serif;
+      font-size: 1.2rem;
+      padding: 12px 30px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #38bdf8);
+      color: #061322;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4);
+      transition: transform 0.14s;
+    }
+
+    .cta-btn:hover { transform: scale(1.04); }
+
+    @media (max-width: 780px) {
+      #tipBar { display: none; }
+      #seismoCanvas { width: 92px; height: 34px; }
+      .tool-card { min-width: 62px; padding: 6px 5px; }
+      #quakeActionBtn { padding: 11px 14px; font-size: 1rem; }
+      #sandboxControls { top: auto; bottom: 84px; right: 10px; width: 215px; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 상단 통합 HUD -->
+  <div id="topBar">
+    <div class="hud-card glass">
+      <div class="brand-box">
+        <span class="brand-title">흔들려도 냥냥!</span>
+        <span class="brand-sub">SHAKE & MEOW: QUAKE LAB</span>
+      </div>
+
+      <!-- 모드 전환 탭 -->
+      <div class="mode-switch">
+        <button class="mode-tab active" id="tabCampaign">🏆 캠페인</button>
+        <button class="mode-tab" id="tabSandbox">🧪 자유 실험실</button>
+      </div>
+
+      <!-- 캠페인 스테이지 선택 -->
+      <div class="stage-nav" id="campaignNav">
+        <button class="nav-arrow" id="prevStageBtn" title="이전 스테이지">◀</button>
+        <div class="stage-meta">
+          <div class="stage-name">
+            <span id="hudStageTitle">Stage 1: 기초 내진 설계</span>
+            <span class="stars-inline" id="hudStageStars">☆☆☆</span>
+          </div>
+          <span class="stage-gimmick" id="hudStageGimmick">규모 5.2 · 10초 버티기</span>
+        </div>
+        <button class="nav-arrow" id="nextStageBtn" title="다음 스테이지">▶</button>
+      </div>
+
+      <!-- 남은 예산 -->
+      <div class="budget-pill">
+        <span class="budget-lbl">남은 설계 예산</span>
+        <span class="budget-num" id="hudBudget">$1,200</span>
+      </div>
+    </div>
+
+    <!-- 우측 상단 지진계 & 스킨/사운드 -->
+    <div class="seismo-card glass">
+      <div class="seismo-info">
+        <span class="mag-label" id="hudMag">예고: 규모 5.2</span>
+        <span class="time-label" id="hudTimer">생존 목표: 10.0초</span>
+      </div>
+      <canvas id="seismoCanvas" width="135" height="40"></canvas>
+      <button class="skin-btn" id="skinSwitchBtn" title="고양이 스킨 변경">👷‍♂️ 냥이</button>
+      <button class="mute-btn" id="muteBtn" title="효과음 켜기/끄기">🔊</button>
+    </div>
+  </div>
+
+  <!-- 과학 물리 팁 배너 -->
+  <div id="tipBar">💡 <b>내진 과학:</b> 사각형은 가로 흔들림(S파)에 쉽게 꺾입니다. 대각선으로 <b>삼각형(트러스)</b>을 만들어 힘을 분산시키세요!</div>
+
+  <!-- 슬로우 모션 표시 배지 -->
+  <div id="slowMoBadge">🎬 결정적 순간! 0.3x 슬로우 모션</div>
+
+  <!-- 자유 실험실(샌드박스) 전용 조작 패널 -->
+  <div id="sandboxControls" class="glass hidden">
+    <div class="sb-row">
+      <div class="sb-header">
+        <span>🌋 지진 규모 (M)</span>
+        <span id="sbMagVal" style="color: var(--yellow);">M 7.0</span>
+      </div>
+      <input type="range" class="sb-slider" id="sbMagSlider" min="1.0" max="12.0" step="0.1" value="7.0" />
+    </div>
+    <div class="sb-row">
+      <div class="sb-header">
+        <span>💨 강풍 세기</span>
+        <span id="sbWindVal" style="color: var(--cyan);">0 m/s</span>
+      </div>
+      <input type="range" class="sb-slider" id="sbWindSlider" min="0" max="60" step="5" value="0" />
+    </div>
+    <button class="sb-boulder-btn" id="sbDropBoulderBtn">🪨 낙석 투하 (Drop Boulder)</button>
+  </div>
+
+  <!-- 하단 건설 툴바 -->
+  <div id="bottomBar" class="glass">
+    <button class="tool-card active" data-tool="wood">
+      <span class="t-ico">🪵</span>
+      <span class="t-lbl">나무</span>
+      <span class="t-prc">$100</span>
+    </button>
+    <button class="tool-card" data-tool="steel">
+      <span class="t-ico">🏗️</span>
+      <span class="t-lbl">강철</span>
+      <span class="t-prc">$240</span>
+    </button>
+    <button class="tool-card" data-tool="damper">
+      <span class="t-ico">🌀</span>
+      <span class="t-lbl">탄성 댐퍼</span>
+      <span class="t-prc">$180</span>
+    </button>
+    <button class="tool-card erase" data-tool="erase">
+      <span class="t-ico">🧹</span>
+      <span class="t-lbl">철거(환불)</span>
+      <span class="t-prc">100%</span>
+    </button>
+    <button class="tool-card" id="undoBtn">
+      <span class="t-ico">↩️</span>
+      <span class="t-lbl">실행 취소</span>
+      <span class="t-prc">Undo</span>
+    </button>
+    <button class="tool-card" id="clearBtn">
+      <span class="t-ico">🗑️</span>
+      <span class="t-lbl">전체 초기화</span>
+      <span class="t-prc">Clear</span>
+    </button>
+
+    <div class="sep"></div>
+
+    <button id="quakeActionBtn">🚨 지진 발사!</button>
+  </div>
+
+  <!-- 1. 시작 안내 모달 -->
+  <div class="modal-overlay" id="welcomeModal">
+    <div class="modal-box glass">
+      <div style="font-size: 48px;">🐱👷‍♂️🏗️</div>
+      <h1 class="modal-h1 title-font">흔들려도 냥냥!</h1>
+      <p class="modal-p">
+        한정된 예산으로 <b>나무 · 강철 · 탄성 댐퍼</b>를 연결해 튼튼한 건축물을 설계하세요!<br/>
+        <b>‘🚨 지진 발사!’</b>를 눌렀을 때 옥상의 실험용 고양이가 10초 동안 추락하지 않고 버티면 성공입니다.
+      </p>
+      <div class="pill-group">
+        <span class="info-pill">🖱️ 격자 점 드래그: 기둥 연결</span>
+        <span class="info-pill">🔺 삼각형 트러스: S파 횡진동 방어</span>
+        <span class="info-pill">⭐ 예산 절약 시 별 3개 달성!</span>
+      </div>
+      <button class="cta-btn" id="startPlayBtn">📐 내진 설계 시작하기</button>
+    </div>
+  </div>
+
+  <!-- 2. 실험 결과 모달 -->
+  <div class="modal-overlay hidden" id="resultModal">
+    <div class="modal-box glass">
+      <div style="font-size: 50px;" id="resEmoji">😎</div>
+      <h2 class="modal-h1 title-font" id="resTitle">내진 설계 대성공!</h2>
+      <div class="star-display" id="resStars">⭐⭐⭐</div>
+      <p class="modal-p" id="resDesc">완벽한 트러스 구조 덕분에 실험용 고양이가 안전하게 살아남았습니다!</p>
+      <div class="pill-group" id="resPills"></div>
+      <div style="display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; justify-content: center;">
+        <button class="cta-btn" id="retryBtn" style="background: rgba(255,255,255,0.16); color: #fff;">🛠️ 다시 설계하기</button>
+        <button class="cta-btn" id="nextBtn">➡️ 다음 스테이지</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. Web Audio API 신디사이저 효과음 엔진
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.rumbleNode = null;
+        this.rumbleGain = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) this.stopRumble();
+        return this.muted;
+      }
+
+      playTone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      }
+
+      placeBeam(mat) {
+        if (mat === 'steel') {
+          // 금속 챙! 소리
+          this.playTone(760, 1120, 0.11, 'triangle', 0.16);
+          setTimeout(() => this.playTone(1320, 980, 0.08, 'sine', 0.08), 30);
+        } else if (mat === 'damper') {
+          // 탄성 띠용~ 소리
+          this.playTone(260, 580, 0.16, 'sine', 0.16);
+        } else {
+          // 나무 딱! 클릭음
+          this.playTone(320, 170, 0.08, 'square', 0.11);
+        }
+      }
+
+      removeBeam() {
+        this.playTone(420, 200, 0.09, 'sine', 0.11);
+      }
+
+      snapBeam() {
+        // 뚝 부러지는 파단음
+        this.playTone(210, 48, 0.25, 'sawtooth', 0.24);
+      }
+
+      boulderImpact() {
+        this.playTone(130, 38, 0.3, 'triangle', 0.24);
+      }
+
+      catMeow(panic = false) {
+        if (panic) {
+          this.playTone(640, 1020, 0.15, 'triangle', 0.18);
+          setTimeout(() => this.playTone(980, 410, 0.36, 'sawtooth', 0.15), 130);
+        } else {
+          this.playTone(520, 740, 0.14, 'triangle', 0.13);
+          setTimeout(() => this.playTone(740, 580, 0.16, 'triangle', 0.11), 120);
+        }
+      }
+
+      victory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, n * 1.02, 0.24, 'triangle', 0.15), i * 80);
+        });
+      }
+
+      startRumble(mag) {
+        if (this.muted || !this.ctx) return;
+        this.stopRumble();
+        try {
+          const bufferSize = this.ctx.sampleRate * 2;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 65 + mag * 11;
+
+          const gain = this.ctx.createGain();
+          gain.gain.value = Math.min(0.3, 0.05 + mag * 0.022);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start();
+
+          this.rumbleNode = noise;
+          this.rumbleGain = gain;
+        } catch (e) {}
+      }
+
+      updateRumble(mag) {
+        if (this.rumbleGain && this.ctx) {
+          this.rumbleGain.gain.setTargetAtTime(Math.min(0.32, 0.04 + mag * 0.024), this.ctx.currentTime, 0.1);
+        }
+      }
+
+      stopRumble() {
+        try {
+          if (this.rumbleNode) {
+            this.rumbleNode.stop();
+            this.rumbleNode.disconnect();
+            this.rumbleNode = null;
+          }
+        } catch (e) {}
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    /**
+     * ============================================================================
+     * 2. 자재, 고양이 스킨, 5단계 캠페인 데이터
+     * ============================================================================
+     */
+    const MATERIALS = {
+      wood: {
+        name: '나무',
+        cost: 100,
+        stiffness: 0.74,
+        damping: 0.04,
+        maxStrain: 0.12,
+        thickness: 7,
+        color: '#d4a373',
+        nodeMass: 0.85
+      },
+      steel: {
+        name: '강철',
+        cost: 240,
+        stiffness: 0.97,
+        damping: 0.03,
+        maxStrain: 0.22,
+        thickness: 9,
+        color: '#38bdf8',
+        nodeMass: 1.45
+      },
+      damper: {
+        name: '탄성 댐퍼',
+        cost: 180,
+        stiffness: 0.36,
+        damping: 0.32,
+        maxStrain: 0.45,
+        thickness: 10,
+        color: '#fb923c',
+        nodeMass: 1.0
+      }
+    };
+
+    const CAT_SKINS = [
+      { id: 'hardhat', label: '👷‍♂️ 안전모 냥이', fur: '#facc15', ear: '#eab308', scale: 1.0 },
+      { id: 'chief', label: '🎩 건설소장 냥이', fur: '#f8fafc', ear: '#cbd5e1', scale: 1.02 },
+      { id: 'astro', label: '🚀 우주비행사 냥이', fur: '#fb923c', ear: '#ea580c', scale: 1.0 },
+      { id: 'king', label: '👑 왕고양이', fur: '#fde047', ear: '#ca8a04', scale: 1.32 }
+    ];
+
+    const GRID_STEP = 62;
+    const SURVIVAL_GOAL = 10.0;
+
+    const STAGES = [
+      {
+        id: 1,
+        title: 'Stage 1: 기초 내진 설계',
+        gimmickDesc: '규모 5.2 · 10초 버티기',
+        magnitude: 5.2,
+        windForce: 0,
+        boulderInterval: 0,
+        heavyCat: false,
+        budget: 1200,
+        anchors: [{ gx: -2, gy: 0 }, { gx: 0, gy: 0 }, { gx: 2, gy: 0 }],
+        platform: { gx1: -1, gx2: 1, gy: 2 },
+        tip: '💡 기둥을 수직으로만 세우면 옆으로 쓰러집니다! 대각선으로 <b>삼각형 트러스</b>를 연결해 보세요.'
+      },
+      {
+        id: 2,
+        title: 'Stage 2: S파 횡진동 시험',
+        gimmickDesc: '규모 6.5 · 강한 좌우 흔들림',
+        magnitude: 6.5,
+        windForce: 0,
+        boulderInterval: 0,
+        heavyCat: false,
+        budget: 1500,
+        anchors: [{ gx: -2, gy: 0 }, { gx: 2, gy: 0 }],
+        platform: { gx1: -1, gx2: 1, gy: 3 },
+        tip: '💡 S파는 건물을 좌우로 흔듭니다. X자 대각선 교차 트러스를 2단으로 쌓아보세요!'
+      },
+      {
+        id: 3,
+        title: 'Stage 3: 강풍과 지진의 협공',
+        gimmickDesc: '규모 6.8 + 측면 강풍(35m/s)',
+        magnitude: 6.8,
+        windForce: 35,
+        boulderInterval: 0,
+        heavyCat: false,
+        budget: 1800,
+        anchors: [{ gx: -3, gy: 0 }, { gx: -1, gy: 0 }, { gx: 1, gy: 0 }, { gx: 3, gy: 0 }],
+        platform: { gx1: -1, gx2: 1, gy: 3 },
+        tip: '💨 왼쪽에서 강한 돌풍이 불어옵니다! 바람을 버틸 수 있도록 넓게 버팀목을 대세요.'
+      },
+      {
+        id: 4,
+        title: 'Stage 4: 낙석 경보!',
+        gimmickDesc: '규모 7.2 + 상공 낙석 투하',
+        magnitude: 7.2,
+        windForce: 10,
+        boulderInterval: 3.1,
+        heavyCat: false,
+        budget: 2100,
+        anchors: [{ gx: -3, gy: 0 }, { gx: 0, gy: 0 }, { gx: 3, gy: 0 }],
+        platform: { gx1: -1, gx2: 1, gy: 3 },
+        tip: '🪨 하늘에서 낙석이 떨어집니다! 고양이 머리 위로 보호 지붕(삼각 지붕)을 만들거나 댐퍼로 충격을 흡수하세요.'
+      },
+      {
+        id: 5,
+        title: 'Stage 5: 왕고양이 & 대지진',
+        gimmickDesc: '규모 8.5 + 무게 2배 왕고양이 탑승!',
+        magnitude: 8.5,
+        windForce: 20,
+        boulderInterval: 4.2,
+        heavyCat: true,
+        budget: 2600,
+        anchors: [{ gx: -4, gy: 0 }, { gx: -2, gy: 0 }, { gx: 0, gy: 0 }, { gx: 2, gy: 0 }, { gx: 4, gy: 0 }],
+        platform: { gx1: -1, gx2: 1, gy: 4 },
+        tip: '👑 무게가 2배인 왕고양이가 올라탔습니다! 1층 기초는 강철로 튼튼하게, 중간엔 탄성 댐퍼를 배치하세요!'
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 3. 게임 상태 및 물리 시뮬레이션 변수
+     * ============================================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const seismoCanvas = document.getElementById('seismoCanvas');
+    const sCtx = seismoCanvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let originX = width / 2;
+    let originY = height * 0.74;
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      originX = width / 2;
+      originY = Math.min(height - 130, height * 0.75);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let gameMode = 'CAMPAIGN'; // 'CAMPAIGN' | 'SANDBOX'
+    let simState = 'BUILD';    // 'BUILD' | 'RUNNING' | 'ENDED'
+    let stageIdx = 0;
+    let stageStars = [0, 0, 0, 0, 0];
+    let selectedTool = 'wood';
+    let selectedSkinIdx = 0;
+    let budget = 1200;
+    let simTime = 0;
+
+    // 샌드박스 실시간 설정값
+    let sbMag = 7.0;
+    let sbWind = 0;
+
+    // 슬로우 모션 & 카메라 연출
+    let timeScale = 1.0;
+    let slowMoTimer = 0;
+    let firstSnapTriggered = false;
+    let camera = { shakeX: 0, shakeY: 0, zoom: 1.0, focusX: 0, focusY: 0 };
+
+    // 구조물 데이터 & Undo 스택
+    let nodes = [];
+    let beams = [];
+    let undoStack = [];
+    let platformNodeA = null;
+    let platformNodeB = null;
+
+    // 환경 오브젝트 (낙석, 바람 입자, 파편)
+    let boulders = [];
+    let boulderTimer = 0;
+    let windParticles = [];
+    let debris = [];
+    let seismoWave = new Array(70).fill(0);
+
+    // 고양이 상태
+    let cat = {
+      x: 0, y: 0, vx: 0, vy: 0, angle: 0, angVel: 0,
+      detached: false, mood: 'CALM', bubble: '삼각형이 답이다냥!', bubbleTimer: 0
+    };
+
+    // 입력 상태
+    let dragStart = null;
+    let hoverGrid = null;
+    let hoverBeam = null;
+    let pointer = { x: 0, y: 0 };
+
+    /**
+     * ============================================================================
+     * 4. 초기화 및 스테이지/샌드박스 로드
+     * ============================================================================
+     */
+    function gridToWorld(gx, gy) {
+      return { x: originX + gx * GRID_STEP, y: originY - gy * GRID_STEP };
+    }
+
+    function worldToGrid(wx, wy) {
+      const gx = Math.round((wx - originX) / GRID_STEP);
+      const gy = Math.round((originY - wy) / GRID_STEP);
+      if (gx < -6 || gx > 6 || gy < 0 || gy > 6) return null;
+      return { gx, gy };
+    }
+
+    function getOrCreateNode(gx, gy, pinned = false, isPlatform = false) {
+      let node = nodes.find((n) => n.gx === gx && n.gy === gy);
+      if (node) {
+        if (pinned) node.pinned = true;
+        if (isPlatform) node.isPlatform = true;
+        return node;
+      }
+      const pos = gridToWorld(gx, gy);
+      node = {
+        gx, gy,
+        x: pos.x, y: pos.y,
+        oldX: pos.x, oldY: pos.y,
+        baseX: pos.x, baseY: pos.y,
+        pinned, isPlatform,
+        mass: isPlatform ? 2.4 : 1.0
+      };
+      nodes.push(node);
+      return node;
+    }
+
+    function makeBeam(n1, n2, mat, indestructible = false) {
+      const len = Math.hypot(n2.baseX - n1.baseX, n2.baseY - n1.baseY);
+      return { n1, n2, mat, restLength: len, stress: 0, broken: false, indestructible };
+    }
+
+    function pushUndoState() {
+      const snapshot = beams
+        .filter((b) => !b.indestructible)
+        .map((b) => ({ g1: { gx: b.n1.gx, gy: b.n1.gy }, g2: { gx: b.n2.gx, gy: b.n2.gy }, mat: b.mat }));
+      undoStack.push(snapshot);
+      if (undoStack.length > 30) undoStack.shift();
+    }
+
+    function applyUndo() {
+      if (simState !== 'BUILD' || undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      sfx.removeBeam();
+      rebuildFromSnapshot(prev);
+    }
+
+    function rebuildFromSnapshot(beamList) {
+      const cfg = getActiveConfig();
+      nodes = [];
+      beams = [];
+      budget = cfg.budget;
+
+      cfg.anchors.forEach((a) => getOrCreateNode(a.gx, a.gy, true, false));
+      const p = cfg.platform;
+      platformNodeA = getOrCreateNode(p.gx1, p.gy, false, true);
+      platformNodeB = getOrCreateNode(p.gx2, p.gy, false, true);
+      const mid = getOrCreateNode(0, p.gy, false, true);
+
+      // 왕고양이 스테이지면 플랫폼 하중 2배 적용
+      const platMass = cfg.heavyCat ? 4.8 : 2.4;
+      platformNodeA.mass = platMass;
+      platformNodeB.mass = platMass;
+      mid.mass = platMass;
+
+      beams.push(makeBeam(platformNodeA, mid, 'steel', true));
+      beams.push(makeBeam(mid, platformNodeB, 'steel', true));
+
+      beamList.forEach((sb) => {
+        const n1 = getOrCreateNode(sb.g1.gx, sb.g1.gy);
+        const n2 = getOrCreateNode(sb.g2.gx, sb.g2.gy);
+        beams.push(makeBeam(n1, n2, sb.mat, false));
+        if (gameMode === 'CAMPAIGN') budget -= MATERIALS[sb.mat].cost;
+      });
+
+      resetCat();
+      updateHUD();
+    }
+
+    function getActiveConfig() {
+      if (gameMode === 'SANDBOX') {
+        return {
+          title: '자유 실험실 (Sandbox)',
+          gimmickDesc: '예산 무제한 · 자유 파괴 시뮬레이션',
+          magnitude: sbMag,
+          windForce: sbWind,
+          boulderInterval: 0,
+          heavyCat: selectedSkinIdx === 3,
+          budget: 999999,
+          anchors: [
+            { gx: -4, gy: 0 }, { gx: -2, gy: 0 }, { gx: 0, gy: 0 }, { gx: 2, gy: 0 }, { gx: 4, gy: 0 }
+          ],
+          platform: { gx1: -1, gx2: 1, gy: 3 },
+          tip: '🧪 자유 실험실: 초고층 빌딩이나 다리를 짓고 지진 규모를 12.0까지 올려보세요!'
+        };
+      }
+      return STAGES[stageIdx];
+    }
+
+    function setupBoard(keepDesign = false) {
+      sfx.stopRumble();
+      simState = 'BUILD';
+      simTime = 0;
+      timeScale = 1.0;
+      slowMoTimer = 0;
+      firstSnapTriggered = false;
+      boulders = [];
+      debris = [];
+      seismoWave.fill(0);
+      camera = { shakeX: 0, shakeY: 0, zoom: 1.0, focusX: originX, focusY: originY - 120 };
+
+      if (gameMode === 'CAMPAIGN' && STAGES[stageIdx].heavyCat) {
+        selectedSkinIdx = 3; // Stage 5는 자동으로 왕고양이 스킨 적용
+      }
+
+      if (!keepDesign) {
+        undoStack = [];
+        rebuildFromSnapshot([]);
+      } else {
+        const currentBeams = beams
+          .filter((b) => !b.indestructible)
+          .map((b) => ({ g1: { gx: b.n1.gx, gy: b.n1.gy }, g2: { gx: b.n2.gx, gy: b.n2.gy }, mat: b.mat }));
+        rebuildFromSnapshot(currentBeams);
+      }
+
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('slowMoBadge').style.opacity = '0';
+    }
+
+    function resetCat() {
+      const mx = (platformNodeA.x + platformNodeB.x) / 2;
+      const my = (platformNodeA.y + platformNodeB.y) / 2;
+      const skin = CAT_SKINS[selectedSkinIdx];
+      cat = {
+        x: mx,
+        y: my - 21 * skin.scale,
+        vx: 0, vy: 0, angle: 0, angVel: 0,
+        detached: false,
+        mood: 'CALM',
+        bubble: selectedSkinIdx === 3 ? '묵직하다냥~ 👑' : '삼각형이 답이다냥!',
+        bubbleTimer: 4
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 5. UI 이벤트 바인딩
+     * ============================================================================
+     */
+    function updateHUD() {
+      const cfg = getActiveConfig();
+      document.getElementById('hudStageTitle').textContent = cfg.title;
+      document.getElementById('hudStageGimmick').textContent = cfg.gimmickDesc;
+      document.getElementById('tipBar').innerHTML = cfg.tip;
+      document.getElementById('skinSwitchBtn').textContent = CAT_SKINS[selectedSkinIdx].label;
+
+      if (gameMode === 'CAMPAIGN') {
+        document.getElementById('campaignNav').style.display = 'flex';
+        document.getElementById('sandboxControls').classList.add('hidden');
+        const s = stageStars[stageIdx];
+        document.getElementById('hudStageStars').textContent = '⭐'.repeat(s) + '☆'.repeat(3 - s);
+        document.getElementById('hudBudget').textContent = `$${budget.toLocaleString()}`;
+        document.getElementById('hudBudget').style.color = budget < 100 ? '#f43f5e' : '#facc15';
+      } else {
+        document.getElementById('campaignNav').style.display = 'none';
+        document.getElementById('sandboxControls').classList.remove('hidden');
+        document.getElementById('hudBudget').textContent = '∞ 무제한';
+        document.getElementById('hudBudget').style.color = '#2dd4bf';
+      }
+
+      const magEl = document.getElementById('hudMag');
+      const timeEl = document.getElementById('hudTimer');
+      const actBtn = document.getElementById('quakeActionBtn');
+
+      if (simState === 'BUILD') {
+        magEl.textContent = `예고: 규모 ${cfg.magnitude.toFixed(1)}`;
+        magEl.style.color = '#facc15';
+        timeEl.textContent = gameMode === 'CAMPAIGN' ? `생존 목표: ${SURVIVAL_GOAL.toFixed(1)}초` : '자유 실험 대기 중';
+        actBtn.textContent = `🚨 지진 발사! (M ${cfg.magnitude.toFixed(1)})`;
+        actBtn.classList.remove('running');
+      } else {
+        magEl.textContent = `⚠️ 규모 ${cfg.magnitude.toFixed(1)} 진동 중!`;
+        magEl.style.color = '#f43f5e';
+        if (gameMode === 'CAMPAIGN') {
+          const left = Math.max(0, SURVIVAL_GOAL - simTime);
+          timeEl.textContent = `남은 시간: ${left.toFixed(1)}초`;
+        } else {
+          timeEl.textContent = `경과 시간: ${simTime.toFixed(1)}초`;
+        }
+        actBtn.textContent = '🛠️ 다시 설계하기';
+        actBtn.classList.add('running');
+      }
+    }
+
+    // 모드 전환
+    document.getElementById('tabCampaign').addEventListener('click', () => {
+      sfx.init();
+      gameMode = 'CAMPAIGN';
+      document.getElementById('tabCampaign').classList.add('active');
+      document.getElementById('tabSandbox').classList.remove('active');
+      setupBoard(false);
+    });
+
+    document.getElementById('tabSandbox').addEventListener('click', () => {
+      sfx.init();
+      gameMode = 'SANDBOX';
+      document.getElementById('tabSandbox').classList.add('active');
+      document.getElementById('tabCampaign').classList.remove('active');
+      setupBoard(false);
+    });
+
+    // 스테이지 이동
+    document.getElementById('prevStageBtn').addEventListener('click', () => {
+      sfx.init();
+      stageIdx = (stageIdx - 1 + STAGES.length) % STAGES.length;
+      setupBoard(false);
+    });
+
+    document.getElementById('nextStageBtn').addEventListener('click', () => {
+      sfx.init();
+      stageIdx = (stageIdx + 1) % STAGES.length;
+      setupBoard(false);
+    });
+
+    // 샌드박스 슬라이더 & 낙석 버튼
+    document.getElementById('sbMagSlider').addEventListener('input', (e) => {
+      sbMag = parseFloat(e.target.value);
+      document.getElementById('sbMagVal').textContent = `M ${sbMag.toFixed(1)}`;
+      if (simState === 'RUNNING') sfx.updateRumble(sbMag);
+      updateHUD();
+    });
+
+    document.getElementById('sbWindSlider').addEventListener('input', (e) => {
+      sbWind = parseFloat(e.target.value);
+      document.getElementById('sbWindVal').textContent = `${sbWind} m/s`;
+    });
+
+    document.getElementById('sbDropBoulderBtn').addEventListener('click', () => {
+      sfx.init();
+      spawnBoulder();
+    });
+
+    // 고양이 스킨 변경
+    document.getElementById('skinSwitchBtn').addEventListener('click', () => {
+      sfx.init();
+      selectedSkinIdx = (selectedSkinIdx + 1) % CAT_SKINS.length;
+      sfx.catMeow(false);
+      if (simState === 'BUILD') resetCat();
+      updateHUD();
+    });
+
+    // 사운드 토글
+    document.getElementById('muteBtn').addEventListener('click', () => {
+      sfx.init();
+      const m = sfx.toggleMute();
+      document.getElementById('muteBtn').textContent = m ? '🔇' : '🔊';
+    });
+
+    // 건설 툴 선택
+    document.querySelectorAll('.tool-card[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.init();
+        selectedTool = btn.dataset.tool;
+        document.querySelectorAll('.tool-card[data-tool]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('undoBtn').addEventListener('click', () => {
+      sfx.init();
+      applyUndo();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      sfx.init();
+      if (simState === 'BUILD') {
+        pushUndoState();
+        sfx.removeBeam();
+        rebuildFromSnapshot([]);
+      } else {
+        setupBoard(false);
+      }
+    });
+
+    // 지진 발사 / 설계 복귀 메인 버튼
+    document.getElementById('quakeActionBtn').addEventListener('click', () => {
+      sfx.init();
+      if (simState === 'BUILD') {
+        startEarthquake();
+      } else {
+        setupBoard(true);
+      }
+    });
+
+    document.getElementById('startPlayBtn').addEventListener('click', () => {
+      sfx.init();
+      document.getElementById('welcomeModal').classList.add('hidden');
+    });
+
+    document.getElementById('retryBtn').addEventListener('click', () => {
+      sfx.init();
+      setupBoard(true);
+    });
+
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      sfx.init();
+      stageIdx = (stageIdx + 1) % STAGES.length;
+      setupBoard(false);
+    });
+
+    /**
+     * ============================================================================
+     * 6. 캔버스 드래그 건설 인터랙션
+     * ============================================================================
+     */
+    function getPos(e) {
+      if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function distToSeg(px, py, x1, y1, x2, y2) {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    function findBeamAt(wx, wy, maxD = 15) {
+      let found = null;
+      let best = maxD;
+      for (const b of beams) {
+        if (b.indestructible || b.broken) continue;
+        const d = distToSeg(wx, wy, b.n1.x, b.n1.y, b.n2.x, b.n2.y);
+        if (d < best) { best = d; found = b; }
+      }
+      return found;
+    }
+
+    function deleteBeam(b) {
+      if (!b || b.indestructible) return;
+      pushUndoState();
+      const idx = beams.indexOf(b);
+      if (idx !== -1) {
+        beams.splice(idx, 1);
+        if (gameMode === 'CAMPAIGN') budget += MATERIALS[b.mat].cost;
+        sfx.removeBeam();
+        nodes = nodes.filter((n) => n.pinned || n.isPlatform || beams.some((bm) => bm.n1 === n || bm.n2 === n));
+        updateHUD();
+      }
+    }
+
+    function buildBeamBetween(g1, g2) {
+      if (!g1 || !g2 || (g1.gx === g2.gx && g1.gy === g2.gy)) return;
+      if (Math.abs(g2.gx - g1.gx) > 2 || Math.abs(g2.gy - g1.gy) > 2) return;
+
+      const exists = beams.some(
+        (b) =>
+          (b.n1.gx === g1.gx && b.n1.gy === g1.gy && b.n2.gx === g2.gx && b.n2.gy === g2.gy) ||
+          (b.n1.gx === g2.gx && b.n1.gy === g2.gy && b.n2.gx === g1.gx && b.n2.gy === g1.gy)
+      );
+      if (exists) return;
+
+      const mat = MATERIALS[selectedTool];
+      if (!mat) return;
+      if (gameMode === 'CAMPAIGN' && budget < mat.cost) {
+        const el = document.getElementById('hudBudget');
+        el.style.transform = 'scale(1.25)';
+        setTimeout(() => (el.style.transform = 'scale(1)'), 180);
+        return;
+      }
+
+      pushUndoState();
+      const n1 = getOrCreateNode(g1.gx, g1.gy);
+      const n2 = getOrCreateNode(g2.gx, g2.gy);
+      beams.push(makeBeam(n1, n2, selectedTool, false));
+      if (gameMode === 'CAMPAIGN') budget -= mat.cost;
+      sfx.placeBeam(selectedTool);
+      updateHUD();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (simState !== 'BUILD') return;
+      sfx.init();
+      const p = getPos(e);
+      pointer = p;
+
+      if (e.button === 2 || selectedTool === 'erase') {
+        const target = findBeamAt(p.x, p.y);
+        if (target) deleteBeam(target);
+        return;
+      }
+
+      const g = worldToGrid(p.x, p.y);
+      if (g) {
+        dragStart = g;
+        hoverGrid = g;
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const p = getPos(e);
+      pointer = p;
+      if (simState !== 'BUILD') {
+        hoverGrid = null;
+        hoverBeam = null;
+        return;
+      }
+      hoverGrid = worldToGrid(p.x, p.y);
+      hoverBeam = selectedTool === 'erase' ? findBeamAt(p.x, p.y) : null;
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (simState !== 'BUILD' || !dragStart) return;
+      const p = getPos(e);
+      const endG = worldToGrid(p.x, p.y) || hoverGrid;
+      if (endG) buildBeamBetween(dragStart, endG);
+      dragStart = null;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    /**
+     * ============================================================================
+     * 7. 지진 시뮬레이션 & 물리 엔진 (P파/S파, 강풍, 낙석, 슬로우 모션)
+     * ============================================================================
+     */
+    function startEarthquake() {
+      const cfg = getActiveConfig();
+      simState = 'RUNNING';
+      simTime = 0;
+      boulderTimer = 1.2;
+      cat.mood = 'NERVOUS';
+      cat.bubble = '으아악 흔들린다냥!!';
+      sfx.startRumble(cfg.magnitude);
+      updateHUD();
+    }
+
+    function spawnBoulder() {
+      const dropX = originX + (Math.random() - 0.5) * (GRID_STEP * 4.5);
+      boulders.push({
+        x: dropX,
+        y: -40,
+        vx: (Math.random() - 0.5) * 40,
+        vy: 120,
+        radius: 22 + Math.random() * 8,
+        rot: 0,
+        rotSpd: (Math.random() - 0.5) * 4
+      });
+    }
+
+    function triggerSlowMotion(focusX, focusY) {
+      if (slowMoTimer > 0) return;
+      timeScale = 0.3;
+      slowMoTimer = 1.35; // 실제 시간 기준 1.35초 동안 슬로우 모션
+      camera.focusX = focusX;
+      camera.focusY = focusY;
+      document.getElementById('slowMoBadge').style.opacity = '1';
+    }
+
+    function emitBreakDebris(b) {
+      const col = MATERIALS[b.mat].color;
+      for (let i = 0; i < 16; i++) {
+        const t = Math.random();
+        const px = b.n1.x + (b.n2.x - b.n1.x) * t;
+        const py = b.n1.y + (b.n2.y - b.n1.y) * t;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 200;
+        debris.push({
+          x: px, y: py,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 70,
+          size: 3.5 + Math.random() * 4.5,
+          color: col,
+          life: 0.75 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function updatePhysics(rawDt) {
+      const cfg = getActiveConfig();
+
+      // 슬로우 모션 타이머 처리
+      if (slowMoTimer > 0) {
+        slowMoTimer -= rawDt;
+        camera.zoom += (1.18 - camera.zoom) * rawDt * 5;
+        if (slowMoTimer <= 0) {
+          timeScale = 1.0;
+          document.getElementById('slowMoBadge').style.opacity = '0';
+        }
+      } else {
+        camera.zoom += (1.0 - camera.zoom) * rawDt * 4;
+      }
+
+      const dt = rawDt * timeScale;
+      simTime += dt;
+
+      // 1) 지진파(P파 + S파) 계산: 규모(M)에 따른 비선형 진폭 스케일링
+      const magFactor = Math.pow(Math.max(0.5, cfg.magnitude) / 5.0, 1.85);
+      const ampX = 16 * magFactor;
+      const ampY = 5.5 * magFactor;
+      const freq = 2.1 + cfg.magnitude * 0.16;
+      const ramp = Math.min(1, simTime / 1.1);
+
+      const omega = simTime * freq * Math.PI * 2;
+      const waveX = (Math.sin(omega) * 0.72 + Math.sin(omega * 2.4) * 0.28) * ampX * ramp;
+      const waveY = (Math.cos(omega * 1.75) * 0.65 + Math.sin(omega * 3.1) * 0.35) * ampY * ramp;
+
+      seismoWave.push(Math.max(-1, Math.min(1, waveX / Math.max(12, ampX))));
+      if (seismoWave.length > 70) seismoWave.shift();
+
+      camera.shakeX = waveX * 0.14;
+      camera.shakeY = waveY * 0.14;
+
+      // 2) 강풍 파티클 & 횡압력 계산
+      const wind = cfg.windForce;
+      if (wind > 0) {
+        if (Math.random() < wind * 0.025) {
+          windParticles.push({
+            x: -40,
+            y: Math.random() * (originY - 20),
+            vx: 420 + wind * 8,
+            len: 30 + wind * 0.9,
+            alpha: 0.15 + Math.random() * 0.25
+          });
+        }
+      }
+      for (let i = windParticles.length - 1; i >= 0; i--) {
+        const wp = windParticles[i];
+        wp.x += wp.vx * dt;
+        if (wp.x > width + 80) windParticles.splice(i, 1);
+      }
+
+      // 3) 낙석 스폰 & 구조물/지면 충돌
+      if (cfg.boulderInterval > 0) {
+        boulderTimer -= dt;
+        if (boulderTimer <= 0) {
+          spawnBoulder();
+          boulderTimer = cfg.boulderInterval;
+        }
+      }
+
+      for (let i = boulders.length - 1; i >= 0; i--) {
+        const b = boulders[i];
+        b.vy += 520 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot += b.rotSpd * dt;
+
+        // 구조물 빔과 낙석 충돌
+        for (const bm of beams) {
+          if (bm.broken) continue;
+          const d = distToSeg(b.x, b.y, bm.n1.x, bm.n1.y, bm.n2.x, bm.n2.y);
+          if (d < b.radius + 6) {
+            sfx.boulderImpact();
+            // 충격량 전달
+            if (!bm.n1.pinned) { bm.n1.x += b.vx * 0.02; bm.n1.y += b.vy * 0.035; }
+            if (!bm.n2.pinned) { bm.n2.x += b.vx * 0.02; bm.n2.y += b.vy * 0.035; }
+            b.vy = -b.vy * 0.35;
+            b.vx += (Math.random() - 0.5) * 180;
+            b.y -= 10;
+            break;
+          }
+        }
+
+        if (b.y > originY + 40) boulders.splice(i, 1);
+      }
+
+      // 4) Verlet 노드 적분 (중력 + 강풍)
+      const gravity = 470;
+      const windAccelX = wind * 4.2;
+
+      for (const n of nodes) {
+        if (n.pinned) {
+          n.x = n.baseX + waveX;
+          n.y = n.baseY + waveY;
+          n.oldX = n.x;
+          n.oldY = n.y;
+        } else {
+          const vx = (n.x - n.oldX) * 0.992;
+          const vy = (n.y - n.oldY) * 0.992;
+          n.oldX = n.x;
+          n.oldY = n.y;
+          n.x += vx + windAccelX * dt * dt;
+          n.y += vy + gravity * dt * dt;
+
+          const floorY = originY + waveY;
+          if (n.y > floorY) {
+            n.y = floorY;
+            n.oldX = n.x - vx * 0.72;
+          }
+        }
+      }
+
+      // 5) 트러스 제약 조건 반복 해소 & 응력 파단
+      const subSteps = 14;
+      for (let step = 0; step < subSteps; step++) {
+        for (const b of beams) {
+          if (b.broken) continue;
+          const mat = MATERIALS[b.mat];
+          const dx = b.n2.x - b.n1.x;
+          const dy = b.n2.y - b.n1.y;
+          const dist = Math.hypot(dx, dy) || 0.0001;
+          const diff = (dist - b.restLength) / dist;
+
+          if (step === subSteps - 1) {
+            const strain = Math.abs(dist - b.restLength) / b.restLength;
+            b.stress = strain / mat.maxStrain;
+
+            if (!b.indestructible && b.stress >= 1.0 && simTime > 0.2) {
+              b.broken = true;
+              sfx.snapBeam();
+              emitBreakDebris(b);
+
+              if (!firstSnapTriggered) {
+                firstSnapTriggered = true;
+                triggerSlowMotion((b.n1.x + b.n2.x) / 2, (b.n1.y + b.n2.y) / 2);
+              }
+              continue;
+            }
+          }
+
+          // 댐퍼 점성 감쇠
+          if (mat.damping > 0.1 && step === 0) {
+            const rvx = (b.n2.x - b.n2.oldX) - (b.n1.x - b.n1.oldX);
+            const rvy = (b.n2.y - b.n2.oldY) - (b.n1.y - b.n1.oldY);
+            const df = mat.damping * 0.28;
+            if (!b.n1.pinned) { b.n1.x += rvx * df; b.n1.y += rvy * df; }
+            if (!b.n2.pinned) { b.n2.x -= rvx * df; b.n2.y -= rvy * df; }
+          }
+
+          const stiff = b.indestructible ? 1.0 : mat.stiffness;
+          const totM = b.n1.mass + b.n2.mass;
+          const w1 = b.n1.pinned ? 0 : b.n2.mass / totM;
+          const w2 = b.n2.pinned ? 0 : b.n1.mass / totM;
+
+          b.n1.x += dx * diff * stiff * w1;
+          b.n1.y += dy * diff * stiff * w1;
+          b.n2.x -= dx * diff * stiff * w2;
+          b.n2.y -= dy * diff * stiff * w2;
+        }
+      }
+
+      // 6) 고양이 위치 및 래그돌 추락 판정
+      const pDx = platformNodeB.x - platformNodeA.x;
+      const pDy = platformNodeB.y - platformNodeA.y;
+      const pAngle = Math.atan2(pDy, pDx);
+      const midX = (platformNodeA.x + platformNodeB.x) / 2;
+      const midY = (platformNodeA.y + platformNodeB.y) / 2;
+      const skin = CAT_SKINS[selectedSkinIdx];
+
+      if (!cat.detached) {
+        if (Math.abs(pAngle) > 0.72 || midY > originY - 24) {
+          cat.detached = true;
+          cat.mood = 'FLYING';
+          cat.bubble = '냥살려~!! 🙀';
+          cat.vx = (platformNodeA.x - platformNodeA.oldX) * 52 + (Math.random() - 0.5) * 160;
+          cat.vy = -270 - Math.random() * 120;
+          cat.angVel = (Math.random() > 0.5 ? 1 : -1) * 8.0;
+          sfx.catMeow(true);
+          triggerSlowMotion(cat.x, cat.y);
+        } else {
+          cat.x = midX + Math.sin(pAngle) * (20 * skin.scale);
+          cat.y = midY - Math.cos(pAngle) * (20 * skin.scale);
+          cat.angle = pAngle;
+          if (Math.abs(pAngle) > 0.32) {
+            cat.mood = 'PANIC';
+            cat.bubble = '기울어진다냥!! 💦';
+          } else {
+            cat.mood = 'NERVOUS';
+            cat.bubble = simTime > 6 ? '조금만 더 버티자냥!' : '흔들린다냥!!';
+          }
+        }
+      } else {
+        cat.vy += 640 * dt;
+        cat.x += cat.vx * dt;
+        cat.y += cat.vy * dt;
+        cat.angle += cat.angVel * dt;
+      }
+
+      // 7) 파편 파티클 업데이트
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.vy += 420 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.life -= dt;
+        if (d.life <= 0) debris.splice(i, 1);
+      }
+
+      updateHUD();
+
+      // 8) 캠페인 승패 판정
+      if (gameMode === 'CAMPAIGN') {
+        if (cat.detached && (cat.y > originY + 25 || cat.x < -80 || cat.x > width + 80)) {
+          finishCampaign(false);
+        } else if (!cat.detached && simTime >= SURVIVAL_GOAL) {
+          finishCampaign(true);
+        }
+      }
+    }
+
+    function finishCampaign(success) {
+      simState = 'ENDED';
+      sfx.stopRumble();
+      timeScale = 1.0;
+      document.getElementById('slowMoBadge').style.opacity = '0';
+      camera.shakeX = 0;
+      camera.shakeY = 0;
+      camera.zoom = 1.0;
+
+      const stage = STAGES[stageIdx];
+      const modal = document.getElementById('resultModal');
+      const emoji = document.getElementById('resEmoji');
+      const title = document.getElementById('resTitle');
+      const starsEl = document.getElementById('resStars');
+      const desc = document.getElementById('resDesc');
+      const pills = document.getElementById('resPills');
+      const nextBtn = document.getElementById('nextBtn');
+
+      if (success) {
+        cat.mood = 'WIN';
+        cat.bubble = '예산 아꼈다냥! 😎';
+        sfx.victory();
+
+        const ratio = budget / stage.budget;
+        let earned = 1;
+        if (ratio >= 0.35) earned = 3;
+        else if (ratio >= 0.2) earned = 2;
+
+        if (earned > stageStars[stageIdx]) stageStars[stageIdx] = earned;
+        updateHUD();
+
+        emoji.textContent = '😎🎉';
+        title.textContent = `${stage.title} 클리어!`;
+        starsEl.textContent = '⭐'.repeat(earned) + '☆'.repeat(3 - earned);
+        desc.textContent = earned === 3
+          ? '완벽한 가성비 트러스 설계! 최소 비용으로 대지진을 견뎌냈습니다!'
+          : '실험용 고양이가 10초 동안 안전하게 버텼습니다! (예산 35% 이상 절약 시 별 3개)';
+        pills.innerHTML = `
+          <span class="info-pill" style="color:#2dd4bf;">남은 예산: $${budget.toLocaleString()} (${Math.round(ratio * 100)}%)</span>
+          <span class="info-pill" style="color:#facc15;">지진 규모: M ${stage.magnitude.toFixed(1)}</span>
+        `;
+        nextBtn.style.display = stageIdx < STAGES.length - 1 ? 'inline-block' : 'none';
+      } else {
+        emoji.textContent = '🙀💥';
+        title.textContent = '건물 붕괴! 설계 실패';
+        starsEl.textContent = '☆☆☆';
+        desc.textContent = '지진의 흔들림을 견디지 못하고 무너졌습니다. 삼각형 트러스나 탄성 댐퍼를 보강해 보세요!';
+        pills.innerHTML = `
+          <span class="info-pill" style="color:#f43f5e;">버틴 시간: ${simTime.toFixed(1)}초 / 10.0초</span>
+        `;
+        nextBtn.style.display = 'none';
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 8. 렌더링 엔진 (청사진 그리드, 응력 기둥, 4종 고양이 스킨, 지진계)
+     * ============================================================================
+     */
+    function renderSeismo() {
+      const w = seismoCanvas.width;
+      const h = seismoCanvas.height;
+      sCtx.clearRect(0, 0, w, h);
+
+      sCtx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+      sCtx.lineWidth = 1;
+      sCtx.beginPath();
+      sCtx.moveTo(0, h / 2);
+      sCtx.lineTo(w, h / 2);
+      sCtx.stroke();
+
+      sCtx.strokeStyle = simState === 'RUNNING' ? '#f43f5e' : '#38bdf8';
+      sCtx.lineWidth = 2;
+      sCtx.beginPath();
+      for (let i = 0; i < seismoWave.length; i++) {
+        const x = (i / (seismoWave.length - 1)) * w;
+        const y = h / 2 + seismoWave[i] * (h * 0.42);
+        if (i === 0) sCtx.moveTo(x, y);
+        else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    }
+
+    function drawCatCharacter() {
+      const skin = CAT_SKINS[selectedSkinIdx];
+      ctx.save();
+      ctx.translate(cat.x, cat.y);
+      ctx.rotate(cat.angle);
+      ctx.scale(skin.scale, skin.scale);
+
+      // 꼬리
+      ctx.strokeStyle = skin.ear;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-11, 7);
+      ctx.quadraticCurveTo(-23, -3 + Math.sin(performance.now() * 0.01) * 5, -19, -11);
+      ctx.stroke();
+
+      // 몸통
+      ctx.fillStyle = skin.fur;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 13, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 머리
+      ctx.beginPath();
+      ctx.arc(0, -8, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 귀
+      ctx.fillStyle = skin.ear;
+      ctx.beginPath();
+      ctx.moveTo(-10, -15); ctx.lineTo(-14, -25); ctx.lineTo(-3, -19); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(10, -15); ctx.lineTo(14, -25); ctx.lineTo(3, -19); ctx.closePath(); ctx.fill();
+
+      // 스킨별 모자/헬멧 장식
+      if (skin.id === 'hardhat') {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(0, -14, 11, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(-13, -15, 26, 3.5);
+      } else if (skin.id === 'chief') {
+        // 건설소장 흰색 헬멧 + 넥타이
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -14, 11, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(-13, -15, 26, 3.5);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(0, 2); ctx.lineTo(-3, 11); ctx.lineTo(0, 14); ctx.lineTo(3, 11); ctx.closePath(); ctx.fill();
+      } else if (skin.id === 'astro') {
+        // 투명 유리 우주 헬멧
+        ctx.strokeStyle = '#38bdf8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -9, 16.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (skin.id === 'king') {
+        // 황금 왕관
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(-8, -19); ctx.lineTo(-9, -28); ctx.lineTo(-3, -23);
+        ctx.lineTo(0, -30); ctx.lineTo(3, -23); ctx.lineTo(9, -28); ctx.lineTo(8, -19);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 표정
+      if (cat.mood === 'WIN') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-10, -10, 8, 4.5);
+        ctx.fillRect(2, -10, 8, 4.5);
+        ctx.fillRect(-2, -9, 4, 2);
+      } else if (cat.mood === 'FLYING') {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        [-5, 5].forEach((ex) => {
+          ctx.beginPath();
+          ctx.moveTo(ex - 2.5, -10); ctx.lineTo(ex + 2.5, -5);
+          ctx.moveTo(ex + 2.5, -10); ctx.lineTo(ex - 2.5, -5);
+          ctx.stroke();
+        });
+      } else if (cat.mood === 'PANIC' || cat.mood === 'NERVOUS') {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-5, -8, 3.4, 0, Math.PI * 2);
+        ctx.arc(5, -8, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-5, -8, 1.5, 0, Math.PI * 2);
+        ctx.arc(5, -8, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 식은땀
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(13, -11, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-5, -8, 2.2, 0, Math.PI * 2);
+        ctx.arc(5, -8, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 코 & 입
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(0, -4, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 말풍선
+      if (cat.bubble) {
+        ctx.scale(1 / skin.scale, 1 / skin.scale);
+        ctx.rotate(-cat.angle);
+        ctx.font = '700 12px "Noto Sans KR", sans-serif';
+        const tw = ctx.measureText(cat.bubble).width + 16;
+        ctx.fillStyle = 'rgba(11, 25, 44, 0.9)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-tw / 2, -55 * skin.scale, tw, 22, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(cat.bubble, 0, -40 * skin.scale);
+      }
+
+      ctx.restore();
+    }
+
+    function beamColor(b) {
+      if (b.indestructible) return '#facc15';
+      if (simState === 'BUILD') return MATERIALS[b.mat].color;
+
+      const s = Math.min(1, b.stress);
+      if (s < 0.5) {
+        const t = s * 2;
+        return `rgb(${Math.round(34 + (234 - 34) * t)}, ${Math.round(197 + (179 - 197) * t)}, ${Math.round(94 + (8 - 94) * t)})`;
+      } else {
+        const t = (s - 0.5) * 2;
+        return `rgb(${Math.round(234 + (239 - 234) * t)}, ${Math.round(179 + (68 - 179) * t)}, ${Math.round(8 + (68 - 8) * t)})`;
+      }
+    }
+
+    function drawCoilSpring(x1, y1, x2, y2, col) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      const coils = 7;
+      for (let i = 1; i < coils; i++) {
+        const t = i / coils;
+        const side = i % 2 === 0 ? 6 : -6;
+        ctx.lineTo(x1 + dx * t + nx * side, y1 + dy * t + ny * side);
+      }
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    function render() {
+      ctx.fillStyle = '#0b192c';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      if (slowMoTimer > 0) {
+        ctx.translate(width / 2, height / 2);
+        ctx.scale(camera.zoom, camera.zoom);
+        ctx.translate(-camera.focusX, -camera.focusY);
+      }
+      ctx.translate(camera.shakeX, camera.shakeY);
+
+      // 1) 건축 청사진 그리드
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+      ctx.lineWidth = 1;
+      const halfStep = GRID_STEP / 2;
+      for (let x = originX % halfStep; x < width; x += halfStep) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      }
+      for (let y = originY % halfStep; y < height; y += halfStep) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+
+      // 건설 가능 격자 점
+      if (simState === 'BUILD') {
+        for (let gx = -6; gx <= 6; gx++) {
+          for (let gy = 0; gy <= 6; gy++) {
+            const pt = gridToWorld(gx, gy);
+            const hov = hoverGrid && hoverGrid.gx === gx && hoverGrid.gy === gy;
+            ctx.fillStyle = hov ? '#38bdf8' : 'rgba(56, 189, 248, 0.28)';
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, hov ? 6 : 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // 2) 강풍 줄무늬 효과
+      windParticles.forEach((wp) => {
+        ctx.strokeStyle = `rgba(186, 230, 253, ${wp.alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wp.x, wp.y);
+        ctx.lineTo(wp.x + wp.len, wp.y);
+        ctx.stroke();
+      });
+
+      // 3) 지반(지각 단층)
+      const gY = originY + (simState === 'RUNNING' ? camera.shakeY * 4 : 0);
+      ctx.fillStyle = '#132744';
+      ctx.fillRect(-80, gY, width + 160, height - gY + 80);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-80, gY);
+      ctx.lineTo(width + 80, gY);
+      ctx.stroke();
+
+      // 추락 위험 기준선
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, originY - 24);
+      ctx.lineTo(width, originY - 24);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4) 구조물 기둥(Beams)
+      for (const b of beams) {
+        if (b.broken) continue;
+        const mat = MATERIALS[b.mat];
+        const isErase = hoverBeam === b;
+
+        ctx.save();
+        ctx.strokeStyle = isErase ? '#f43f5e' : beamColor(b);
+        ctx.lineWidth = b.indestructible ? 11 : mat.thickness + (isErase ? 3 : 0);
+        ctx.lineCap = 'round';
+
+        if (b.mat === 'damper' && !b.indestructible) {
+          drawCoilSpring(b.n1.x, b.n1.y, b.n2.x, b.n2.y, ctx.strokeStyle);
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(b.n1.x, b.n1.y);
+          ctx.lineTo(b.n2.x, b.n2.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 5) 드래그 건설 고스트 미리보기 + 비용 표시
+      if (simState === 'BUILD' && dragStart) {
+        const p1 = gridToWorld(dragStart.gx, dragStart.gy);
+        const p2 = hoverGrid ? gridToWorld(hoverGrid.gx, hoverGrid.gy) : pointer;
+        const mat = MATERIALS[selectedTool];
+        const validSpan = !hoverGrid || (Math.abs(hoverGrid.gx - dragStart.gx) <= 2 && Math.abs(hoverGrid.gy - dragStart.gy) <= 2);
+
+        ctx.save();
+        ctx.strokeStyle = validSpan ? (mat ? mat.color : '#38bdf8') : '#f43f5e';
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 6;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (mat && validSpan) {
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2 - 14;
+          ctx.font = '900 12px "Noto Sans KR", sans-serif';
+          ctx.fillStyle = '#facc15';
+          ctx.textAlign = 'center';
+          ctx.fillText(`-$${mat.cost}`, mx, my);
+        }
+        ctx.restore();
+      }
+
+      // 6) 접합 조인트(Nodes)
+      for (const n of nodes) {
+        ctx.beginPath();
+        if (n.pinned) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.moveTo(n.x, n.y - 4);
+          ctx.lineTo(n.x - 10, n.y + 10);
+          ctx.lineTo(n.x + 10, n.y + 10);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = n.isPlatform ? '#facc15' : '#f1f5f9';
+          ctx.arc(n.x, n.y, n.isPlatform ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0b192c';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      // 7) 낙석 렌더링
+      for (const b of boulders) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot);
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          const r = b.radius * (0.85 + (k % 2) * 0.22);
+          if (k === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8) 실험용 고양이 & 파편
+      drawCatCharacter();
+
+      for (const d of debris) {
+        ctx.globalAlpha = Math.max(0, d.life);
+        ctx.fillStyle = d.color;
+        ctx.fillRect(d.x - d.size / 2, d.y - d.size / 2, d.size, d.size);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      renderSeismo();
+    }
+
+    /**
+     * ============================================================================
+     * 9. 메인 루프 실행
+     * ============================================================================
+     */
+    let lastTime = 0;
+    function loop(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.033, (ts - lastTime) / 1000);
+      lastTime = ts;
+
+      if (simState === 'RUNNING') {
+        updatePhysics(dt);
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = () => {
+      setupBoard(false);
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>

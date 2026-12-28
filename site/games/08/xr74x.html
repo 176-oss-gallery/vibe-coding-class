@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com/ajax/libs/three.js/ https://cdnjs.cloudflare.com/ajax/libs/tone/ https://cdn.jsdelivr.net/npm/ https://unpkg.com/ https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; img-src data: blob:; media-src data: blob:; font-src data: https://fonts.gstatic.com https://cdnjs.cloudflare.com/ajax/libs/font-awesome/ https://cdn.jsdelivr.net/gh/orioncactus/; worker-src blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>생태 피라미드 밸런스</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #ecfdf5;
+      --bg-bottom: #e0f2fe;
+      --panel: rgba(255, 255, 255, 0.92);
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #059669;
+      --accent-dark: #047857;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 14px 34px rgba(15, 23, 42, 0.11);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans KR", sans-serif;
+      color: var(--text);
+      background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      padding: 14px;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 상단 헤더 및 바이옴 선택 */
+    .top-bar {
+      background: var(--panel);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-family: "Jua", sans-serif;
+      font-size: clamp(1.35rem, 3.2vw, 1.9rem);
+      font-weight: 400;
+      letter-spacing: 0.3px;
+      color: #065f46;
+    }
+
+    .title-group p {
+      margin: 3px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .biome-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .biome-btn {
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .biome-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .biome-btn.active {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border-color: #047857;
+      box-shadow: 0 6px 14px rgba(5, 150, 105, 0.28);
+    }
+
+    /* 상태 요약 카드 */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .hud-card {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .hud-value {
+      font-family: "Jua", sans-serif;
+      font-size: clamp(1.15rem, 2.6vw, 1.55rem);
+      color: #0f172a;
+    }
+
+    .hud-sub {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #059669;
+    }
+
+    /* 메인 2열 레이아웃 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border: 2px solid rgba(255, 255, 255, 0.92);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-family: "Jua", sans-serif;
+      font-size: 1.2rem;
+      font-weight: 400;
+      color: #0f172a;
+    }
+
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .badge.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .badge.danger {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* 피라미드 시각화 */
+    .pyramid-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 6px 14px;
+    }
+
+    .pyramid-tier {
+      border-radius: 16px;
+      padding: 10px 14px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 16px rgba(15, 23, 42, 0.14);
+      transition: width 0.28s ease, transform 0.2s ease;
+      min-height: 58px;
+    }
+
+    .tier-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tier-emoji {
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .tier-name {
+      font-weight: 800;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tier-role {
+      font-size: 0.74rem;
+      opacity: 0.92;
+      font-weight: 700;
+    }
+
+    .tier-count {
+      font-family: "Jua", sans-serif;
+      font-size: 1.25rem;
+      background: rgba(255, 255, 255, 0.22);
+      padding: 4px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* 이벤트 로그 박스 */
+    .event-banner {
+      border-radius: 16px;
+      padding: 12px 14px;
+      background: #f1f5f9;
+      border: 2px solid #e2e8f0;
+      font-size: 0.87rem;
+      line-height: 1.48;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .event-banner strong {
+      color: #0f766e;
+    }
+
+    .event-banner.shock {
+      background: #fef2f2;
+      border-color: #f87171;
+      color: #7f1d1d;
+    }
+
+    .event-banner.shock strong {
+      color: #b91c1c;
+    }
+
+    @keyframes shockShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .shock-anim {
+      animation: shockShake 0.42s ease;
+    }
+
+    .medal-hero {
+      text-align: center;
+      padding: 10px 6px 6px;
+    }
+
+    .medal-icon {
+      font-size: 3.6rem;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .medal-rank {
+      font-family: "Jua", sans-serif;
+      font-size: 1.5rem;
+      color: #065f46;
+      margin-bottom: 6px;
+    }
+
+    .medal-score {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      border: 2px solid #6ee7b7;
+      color: #065f46;
+      font-weight: 800;
+      font-size: 0.96rem;
+      margin-bottom: 10px;
+    }
+
+    /* 개체 수 조절 컨트롤 */
+    .controls-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .control-row {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .control-meta {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .control-meta .emoji {
+      font-size: 1.45rem;
+    }
+
+    .control-title {
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .control-ideal {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background: #fff;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #cbd5e1;
+      transition: transform 0.1s ease;
+    }
+
+    .step-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    .step-num {
+      min-width: 34px;
+      text-align: center;
+      font-family: "Jua", sans-serif;
+      font-size: 1.15rem;
+    }
+
+    /* 하단 다음 턴 버튼 (수동 퀴즈 버튼 제거) */
+    .bottom-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .btn-next-turn {
+      width: 100%;
+      padding: 15px 18px;
+      border: none;
+      border-radius: 18px;
+      font-family: "Jua", sans-serif;
+      font-size: 1.18rem;
+      letter-spacing: 0.3px;
+      color: #fff;
+      background: linear-gradient(135deg, #10b981, #047857);
+      box-shadow: 0 6px 0 #065f46, 0 12px 20px rgba(5, 150, 105, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .btn-next-turn:hover {
+      filter: brightness(1.04);
+    }
+
+    .btn-next-turn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #065f46;
+    }
+
+    /* 필수 퀴즈 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.34);
+      border: 3px solid #e2e8f0;
+      animation: popIn 0.2s ease;
+    }
+
+    .modal-box.state-correct {
+      border-color: #10b981;
+    }
+
+    .modal-box.state-wrong {
+      border-color: #ef4444;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-family: "Jua", sans-serif;
+      font-size: 1.32rem;
+      font-weight: 400;
+      color: #065f46;
+    }
+
+    .modal-desc {
+      margin: 0 0 14px;
+      font-size: 0.94rem;
+      line-height: 1.52;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .option-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 14px;
+      border-radius: 15px;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #ecfdf5;
+      border-color: #10b981;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+      opacity: 0.9;
+    }
+
+    .option-btn.picked-correct {
+      background: #d1fae5;
+      border-color: #059669;
+      color: #065f46;
+    }
+
+    .option-btn.picked-wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #991b1b;
+    }
+
+    /* 먹이사슬 연결 영역 */
+    .chain-slots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      padding: 12px;
+      border-radius: 16px;
+      background: #f1f5f9;
+      border: 2px dashed #94a3b8;
+      min-height: 58px;
+      margin-bottom: 12px;
+    }
+
+    .chain-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: #059669;
+      color: #fff;
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+
+    .chain-arrow {
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .pool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .pool-btn {
+      padding: 12px;
+      border-radius: 15px;
+      border: 2px solid #cbd5e1;
+      background: #fff;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #cbd5e1;
+    }
+
+    .pool-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .quiz-result-box {
+      display: none;
+      border-radius: 15px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .quiz-result-box.correct {
+      display: block;
+      background: #d1fae5;
+      color: #065f46;
+      border: 2px solid #34d399;
+    }
+
+    .quiz-result-box.wrong {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 2px solid #f87171;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 9px;
+    }
+
+    .modal-btn {
+      padding: 11px 16px;
+      border-radius: 14px;
+      border: none;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .modal-btn.secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .modal-btn.primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+    }
+
+    @media (max-width: 840px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+      .hud-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 10px;
+      }
+      .pool-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- 상단 헤더 & 생태계 선택 -->
+    <header class="top-bar">
+      <div class="title-group">
+        <h1>🌿 생태 피라미드 밸런스</h1>
+        <p>개체 수를 조절하고 턴을 넘기세요. 매 턴 필수 퀴즈(3턴마다 먹이사슬 연결)가 출제됩니다!</p>
+      </div>
+      <div class="biome-tabs" role="tablist" aria-label="생태계 선택">
+        <button class="biome-btn active" data-biome="forest" onclick="switchBiome('forest')">🌲 숲 생태계</button>
+        <button class="biome-btn" data-biome="desert" onclick="switchBiome('desert')">🏜 사막 생태계</button>
+        <button class="biome-btn" data-biome="ocean" onclick="switchBiome('ocean')">🌊 바다 생태계</button>
+      </div>
+    </header>
+
+    <!-- 핵심 지표 HUD -->
+    <section class="hud-grid" aria-label="현재 상태">
+      <div class="hud-card">
+        <span class="hud-label">진행 턴</span>
+        <span class="hud-value" id="hudTurn">1 / 7턴</span>
+        <span class="hud-sub" id="hudNextQuiz">다음 턴: 생태 탐구 퀴즈</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">누적 점수</span>
+        <span class="hud-value" id="hudScore">0점</span>
+        <span class="hud-sub">퀴즈 +2~+4 / 연결 +3 / 첫 오답 -2</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">생태계 안정도</span>
+        <span class="hud-value" id="hudStability">92%</span>
+        <span class="hud-sub" id="hudStatusText">안정적 균형</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">에너지 피라미드</span>
+        <span class="hud-value" id="hudPyramidCheck">정상</span>
+        <span class="hud-sub">생산자 > 1차 > 2차 > 최종</span>
+      </div>
+    </section>
+
+    <!-- 본문: 피라미드 + 조작 패널 -->
+    <div class="main-grid">
+      <section class="panel" aria-label="생태 피라미드">
+        <div class="panel-header">
+          <h2 id="biomeHeading">🌲 숲 생태 피라미드</h2>
+          <span class="badge" id="balanceBadge">균형 양호</span>
+        </div>
+
+        <div class="pyramid-wrap" id="pyramidContainer"></div>
+
+        <div class="event-banner" id="eventBanner">
+          <strong>안내:</strong> 아래에서 개체 수를 조절한 뒤 <strong>다음 턴 진행</strong>을 누르세요. 턴이 지날 때마다 퀴즈를 풀어야 계속 진행할 수 있습니다.
+        </div>
+      </section>
+
+      <section class="panel" aria-label="개체 수 조절">
+        <div class="panel-header">
+          <h2>개체 수 조절</h2>
+          <span class="badge">턴당 자연 변동 반영</span>
+        </div>
+
+        <div class="controls-list" id="controlsContainer"></div>
+
+        <!-- 수동 퀴즈 선택 버튼 제거, 다음 턴 진행만 유지 -->
+        <div class="bottom-actions">
+          <button class="btn-next-turn" id="nextTurnBtn" onclick="nextTurn()">
+            ⏭ 다음 턴 진행 (필수 퀴즈 출제)
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 필수 퀴즈 / 먹이사슬 연결 모달 -->
+  <div class="modal-backdrop" id="quizModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box" id="modalBox">
+      <div class="modal-top">
+        <h3 class="modal-title" id="modalTitle">필수 생태 탐구 퀴즈</h3>
+        <span class="badge warn" id="modalBadge">필수 통과</span>
+      </div>
+
+      <div id="modalBody"></div>
+      <div class="quiz-result-box" id="quizResultBox"></div>
+
+      <div class="modal-footer">
+        <button class="modal-btn secondary" id="resetQuizBtn" style="display: none;" onclick="retryCreativeQuiz()">↺ 다시 선택하기</button>
+        <button class="modal-btn secondary" id="resetChainBtn" style="display: none;" onclick="resetFoodChainSelection()">↺ 다시 선택하기</button>
+        <button class="modal-btn primary" id="submitChainBtn" style="display: none;" onclick="submitFoodChain()">연결 확인</button>
+        <button class="modal-btn primary" id="closeModalBtn" style="display: none;" onclick="closeFoodChainQuiz()">계속 진행</button>
+        <button class="modal-btn primary" id="restartGameBtn" style="display: none;" onclick="restartGame()">🔄 다시 도전하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =================================================================
+       1. 생태계 데이터 (생산자 -> 1차 -> 2차 -> 최종 소비자 순서)
+       ================================================================= */
+    const BIOMES = {
+      forest: {
+        name: "숲 생태계",
+        icon: "🌲",
+        species: [
+          { id: "tree", name: "참나무·풀", emoji: "🌿", role: "생산자", ideal: 80, count: 80, color: "#15803d" },
+          { id: "rabbit", name: "산토끼", emoji: "🐇", role: "1차 소비자", ideal: 45, count: 45, color: "#0d9488" },
+          { id: "snake", name: "살모사", emoji: "🐍", role: "2차 소비자", ideal: 22, count: 22, color: "#d97706" },
+          { id: "eagle", name: "수리부엉이", emoji: "🦉", role: "최종 소비자", ideal: 10, count: 10, color: "#b91c1c" }
+        ],
+        quizzes: [
+          {
+            diffLabel: "기초",
+            points: 2,
+            question: "숲에서 참나무가 빛에너지를 이용해 양분을 만드는 과정은 무엇인가요?",
+            options: ["광합성", "포식", "발효", "증발"],
+            answer: 0,
+            explanation: "생산자는 광합성으로 빛에너지를 화학에너지(양분)로 바꿉니다."
+          },
+          {
+            diffLabel: "응용",
+            points: 3,
+            question: "산토끼가 갑자기 크게 늘어나면 직후 가장 먼저 줄어들기 쉬운 생물은?",
+            options: ["참나무·풀", "수리부엉이", "살모사", "버섯(분해자)"],
+            answer: 0,
+            explanation: "1차 소비자가 급증하면 먹이인 생산자(참나무·풀)가 빠르게 소모됩니다."
+          },
+          {
+            diffLabel: "심화",
+            points: 4,
+            question: "상위 영양 단계로 갈수록 생물량과 에너지가 줄어드는 주된 이유는?",
+            options: [
+              "호흡과 열 등으로 에너지가 빠져나가기 때문",
+              "생산자가 소비자를 잡아먹기 때문",
+              "최종 소비자가 광합성을 하기 때문",
+              "먹이사슬이 끊어지면 에너지가 늘어나기 때문"
+            ],
+            answer: 0,
+            explanation: "각 단계에서 생명 활동과 열 방출로 에너지가 쓰여 일부만 다음 단계로 전달됩니다."
+          },
+          {
+            diffLabel: "탐구",
+            points: 3,
+            question: "낙엽과 동물의 사체를 분해해 양분을 토양으로 돌려보내는 생물 무리는?",
+            options: ["분해자(버섯·세균)", "생산자", "1차 소비자", "최종 소비자"],
+            answer: 0,
+            explanation: "분해자는 유기물을 무기물로 분해해 생태계 물질 순환을 이어 줍니다."
+          },
+          {
+            diffLabel: "종합",
+            points: 4,
+            question: "숲에 외래 초식동물이 유입되어 풀을 빠르게 먹어 치울 때 가장 타당한 초기 대응은?",
+            options: [
+              "외래종 확산 차단과 생산자 서식지 복원을 함께 진행",
+              "모든 포식자를 즉시 제거",
+              "햇빛을 가려 광합성을 중단",
+              "토양 양분을 모두 퍼내기"
+            ],
+            answer: 0,
+            explanation: "교란 원인을 줄이면서 기반이 되는 생산자를 지켜야 먹이그물 붕괴를 막을 수 있습니다."
+          }
+        ]
+      },
+      desert: {
+        name: "사막 생태계",
+        icon: "🏜",
+        species: [
+          { id: "cactus", name: "선인장", emoji: "🌵", role: "생산자", ideal: 75, count: 75, color: "#15803d" },
+          { id: "rat", name: "캥거루쥐", emoji: "🐭", role: "1차 소비자", ideal: 42, count: 42, color: "#0d9488" },
+          { id: "viper", name: "방울뱀", emoji: "🐍", role: "2차 소비자", ideal: 20, count: 20, color: "#d97706" },
+          { id: "hawk", name: "사막매", emoji: "🦅", role: "최종 소비자", ideal: 9, count: 9, color: "#b91c1c" }
+        ],
+        quizzes: [
+          {
+            diffLabel: "기초",
+            points: 2,
+            question: "선인장의 잎이 가시 형태로 변한 가장 큰 적응 이유는 무엇인가요?",
+            options: ["수분 손실을 줄이기 위해", "더 빨리 이동하기 위해", "소리를 크게 내기 위해", "어둠을 만들기 위해"],
+            answer: 0,
+            explanation: "표면적을 줄여 증산으로 잃는 물을 아끼고 초식동물로부터 몸을 지킵니다."
+          },
+          {
+            diffLabel: "응용",
+            points: 3,
+            question: "사막에서 방울뱀이 급감했을 때 일시적으로 늘어나기 쉬운 개체군은?",
+            options: ["캥거루쥐", "선인장", "사막매", "빗물"],
+            answer: 0,
+            explanation: "포식자인 방울뱀이 줄면 먹이인 캥거루쥐가 먼저 늘어나기 쉽습니다."
+          },
+          {
+            diffLabel: "심화",
+            points: 4,
+            question: "종이 적은 사막 생태계가 작은 교란에도 흔들리기 쉬운 이유는?",
+            options: [
+              "대체 먹이 경로가 적어 먹이그물이 단순하기 때문",
+              "생산자가 존재하지 않기 때문",
+              "최종 소비자가 가장 많기 때문",
+              "에너지가 거꾸로 흐르기 때문"
+            ],
+            answer: 0,
+            explanation: "먹이그물이 복잡할수록 한 종의 변동을 다른 경로가 완충해 줍니다."
+          },
+          {
+            diffLabel: "탐구",
+            points: 3,
+            question: "사막 동물이 낮보다 밤에 주로 활동하는 행동 적응의 가장 큰 이점은?",
+            options: ["극심한 더위와 수분 손실 회피", "광합성량 증가", "눈보라 회피", "바닷물 염분 배출"],
+            answer: 0,
+            explanation: "야행성 활동은 체온 상승을 막고 땀·호흡으로 잃는 물을 크게 줄여 줍니다."
+          },
+          {
+            diffLabel: "종합",
+            points: 4,
+            question: "사막 오아시스 주변 식생이 갑자기 훼손됐을 때 연쇄 피해를 줄이는 조치는?",
+            options: [
+              "수원 보호와 토종 사막 식물 복원으로 1차 생산 유지",
+              "최종 소비자만 대량 방사",
+              "1차 소비자를 두 배로 늘리기",
+              "지표면 물을 모두 배수"
+            ],
+            answer: 0,
+            explanation: "물과 생산자가 버텨야 1차·2차·최종 소비자까지 차례로 회복할 수 있습니다."
+          }
+        ]
+      },
+      ocean: {
+        name: "바다 생태계",
+        icon: "🌊",
+        species: [
+          { id: "phyto", name: "식물성 플랑크톤", emoji: "🟢", role: "생산자", ideal: 85, count: 85, color: "#15803d" },
+          { id: "krill", name: "크릴새우", emoji: "🦐", role: "1차 소비자", ideal: 48, count: 48, color: "#0d9488" },
+          { id: "tuna", name: "고등어", emoji: "🐟", role: "2차 소비자", ideal: 24, count: 24, color: "#d97706" },
+          { id: "shark", name: "상어", emoji: "🦈", role: "최종 소비자", ideal: 11, count: 11, color: "#b91c1c" }
+        ],
+        quizzes: [
+          {
+            diffLabel: "기초",
+            points: 2,
+            question: "바다 먹이사슬의 출발점이 되는 생산자는 무엇인가요?",
+            options: ["식물성 플랑크톤", "크릴새우", "고등어", "상어"],
+            answer: 0,
+            explanation: "식물성 플랑크톤이 햇빛을 받아 바다 생태계의 기초 양분을 만듭니다."
+          },
+          {
+            diffLabel: "응용",
+            points: 3,
+            question: "고등어 남획으로 개체 수가 크게 줄면 먹이인 크릴새우는 단기적으로 어떻게 될까요?",
+            options: ["늘어난다", "즉시 멸종한다", "생산자가 된다", "상어를 잡아먹는다"],
+            answer: 0,
+            explanation: "포식 압력이 줄어 크릴새우가 일시적으로 증가할 수 있습니다."
+          },
+          {
+            diffLabel: "심화",
+            points: 4,
+            question: "분해되지 않는 유해 물질이 바다 먹이사슬을 따라 올라갈수록 주로 어떻게 되나요?",
+            options: [
+              "상위 소비자에 더 높은 농도로 쌓인다",
+              "상위 소비자로 갈수록 완전히 사라진다",
+              "생산자만 영향을 받는다",
+              "햇빛으로 바뀐다"
+            ],
+            answer: 0,
+            explanation: "생물농축 현상으로 먹이사슬 위쪽 생물일수록 유해 물질 농도가 높아지기 쉽습니다."
+          },
+          {
+            diffLabel: "탐구",
+            points: 3,
+            question: "바다 깊은 곳에서 영양염류가 표층으로 올라오는 용승이 활발하면 먼저 늘어나는 것은?",
+            options: ["식물성 플랑크톤", "상어", "바위", "플라스틱 조각"],
+            answer: 0,
+            explanation: "햇빛이 닿는 표층에 영양염류가 공급되면 생산자인 식물성 플랑크톤이 번성합니다."
+          },
+          {
+            diffLabel: "종합",
+            points: 4,
+            question: "연안 어족 자원 고갈을 막기 위해 생태 피라미드 관점에서 가장 알맞은 관리는?",
+            options: [
+              "치어 보호와 금어기 설정으로 중간·상위 단계 회복 시간 확보",
+              "플랑크톤을 전면 제거",
+              "포획량을 매년 두 배로 확대",
+              "한 종만 남기고 모두 포획"
+            ],
+            answer: 0,
+            explanation: "번식과 성장 시간을 보장해야 먹이 단계 간 균형이 오래 유지됩니다."
+          }
+        ]
+      }
+    };
+
+    /* =================================================================
+       2. 전역 상태
+       ================================================================= */
+    const MAX_TURNS = 7;
+    const MAX_ADJUSTS_PER_TURN = 3;
+    const MAX_QUIZ_SCORE = 22; // 탐구 5문항(2+3+4+3+4) + 먹이사슬 2문항(3+3)
+    let currentBiomeKey = "forest";
+    let turn = 1;
+    let adjustsLeft = MAX_ADJUSTS_PER_TURN;
+    let score = 0;
+    let gameEnded = false;
+
+    // 퀴즈 및 미션 상태 (7턴 동안 중복 없는 7문제: 탐구 5문항 + 먹이사슬 연결 2문항)
+    let shuffledPool = [];
+    let selectedChain = [];
+    let quizAnswered = false;
+    let quizSolved = false; // 필수 퀴즈 정답 통과 여부
+    let quizPenaltyApplied = false; // 한 문제당 오답 감점 중복 방지
+    let currentCreativeQuiz = null;
+    let currentModalMode = "creative"; // "creative" | "chain"
+    let usedCreativeIndices = new Set();
+    let chainPromptStep = 0;
+
+    /* =================================================================
+       3. 간단한 Web Audio 효과음
+       ================================================================= */
+    function playTone(type) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const now = ctx.currentTime;
+
+        if (type === "correct") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.1);
+          osc.frequency.setValueAtTime(783.99, now + 0.2);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now);
+          osc.stop(now + 0.34);
+        } else if (type === "wrong") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(155, now + 0.22);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(420, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        }
+      } catch (_) {
+        // 오디오 차단 환경 무시
+      }
+    }
+
+    /* =================================================================
+       4. 생태계 전환 및 개체 수 조작
+       ================================================================= */
+    function switchBiome(key) {
+      if (!BIOMES[key]) return;
+      playTone("click");
+      currentBiomeKey = key;
+      document.querySelectorAll(".biome-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.biome === key);
+      });
+      renderAll();
+    }
+
+    function adjustSpecies(index, delta) {
+      if (gameEnded || adjustsLeft <= 0) return;
+      const sp = BIOMES[currentBiomeKey].species[index];
+      if (!sp) return;
+      playTone("click");
+      sp.count = Math.max(2, Math.min(120, sp.count + delta));
+      adjustsLeft -= 1;
+      renderAll();
+    }
+
+    /* =================================================================
+       5. 안정도 계산 및 렌더링
+       ================================================================= */
+    function calcStability(species) {
+      let totalDiffRatio = 0;
+      for (const sp of species) {
+        totalDiffRatio += Math.abs(sp.count - sp.ideal) / sp.ideal;
+      }
+      const avgDiff = totalDiffRatio / species.length;
+      return Math.max(10, Math.min(100, Math.round(100 - avgDiff * 85)));
+    }
+
+    function isPyramidOrderValid(species) {
+      return (
+        species[0].count > species[1].count &&
+        species[1].count > species[2].count &&
+        species[2].count > species[3].count
+      );
+    }
+
+    function renderAll() {
+      const biome = BIOMES[currentBiomeKey];
+      const stability = calcStability(biome.species);
+      const validOrder = isPyramidOrderValid(biome.species);
+
+      document.getElementById("hudTurn").textContent = `${turn} / ${MAX_TURNS}턴`;
+      const nextTurnNum = turn + 1;
+      document.getElementById("hudNextQuiz").textContent =
+        turn >= MAX_TURNS
+          ? "마지막 7턴! 퀴즈 후 결과 발표"
+          : nextTurnNum % 3 === 0
+            ? "다음 턴: ⚡ 돌발 + 먹이사슬"
+            : "다음 턴: 생태 탐구 퀴즈";
+
+      const nextBtn = document.getElementById("nextTurnBtn");
+      if (nextBtn) {
+        nextBtn.disabled = gameEnded;
+        nextBtn.textContent = gameEnded
+          ? "🏁 7턴 완주 완료!"
+          : turn >= MAX_TURNS
+            ? "🏁 마지막 턴 마무리 (최종 퀴즈)"
+            : "⏭ 다음 턴 진행 (필수 퀴즈 출제)";
+      }
+
+      document.getElementById("hudScore").textContent = `${score}점`;
+      document.getElementById("hudStability").textContent = `${stability}%`;
+      document.getElementById("hudStatusText").textContent =
+        stability >= 75 ? "안정적 균형" : stability >= 50 ? "주의 필요" : "붕괴 위험";
+      document.getElementById("hudPyramidCheck").textContent = validOrder ? "정상" : "역전 주의";
+
+      document.getElementById("biomeHeading").textContent = `${biome.icon} ${biome.name} 피라미드`;
+
+      const badge = document.getElementById("balanceBadge");
+      if (stability >= 75 && validOrder) {
+        badge.className = "badge";
+        badge.textContent = "균형 양호";
+      } else if (stability >= 50) {
+        badge.className = "badge warn";
+        badge.textContent = "조절 권장";
+      } else {
+        badge.className = "badge danger";
+        badge.textContent = "위기 상태";
+      }
+
+      // 위쪽(최종 소비자) -> 아래쪽(생산자) 순으로 피라미드 표시
+      const pyramidContainer = document.getElementById("pyramidContainer");
+      const reversed = [...biome.species].reverse();
+      pyramidContainer.innerHTML = reversed
+        .map((sp, i) => {
+          const baseWidth = 46 + i * 17;
+          const bonus = Math.min(8, Math.max(-6, Math.round((sp.count - sp.ideal) / 8)));
+          const widthPct = Math.min(100, Math.max(38, baseWidth + bonus));
+          return `
+            <div class="pyramid-tier" style="width: ${widthPct}%; background: ${sp.color};">
+              <div class="tier-info">
+                <span class="tier-emoji">${sp.emoji}</span>
+                <div>
+                  <div class="tier-name">${sp.name}</div>
+                  <div class="tier-role">${sp.role}</div>
+                </div>
+              </div>
+              <span class="tier-count">${sp.count}</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      const controlsContainer = document.getElementById("controlsContainer");
+      const controlsBadge = controlsContainer.previousElementSibling?.querySelector(".badge");
+      if (controlsBadge) {
+        controlsBadge.className = adjustsLeft > 0 ? "badge" : "badge warn";
+        controlsBadge.textContent = `이번 턴 조절 ${adjustsLeft} / ${MAX_ADJUSTS_PER_TURN}회`;
+      }
+
+      controlsContainer.innerHTML = biome.species
+        .map(
+          (sp, idx) => `
+          <div class="control-row">
+            <div class="control-meta">
+              <span class="emoji">${sp.emoji}</span>
+              <div>
+                <div class="control-title">${sp.name}</div>
+                <div class="control-ideal">${sp.role}</div>
+              </div>
+            </div>
+            <div class="stepper">
+              <button class="step-btn" ${adjustsLeft <= 0 || gameEnded ? "disabled" : ""} aria-label="${sp.name} 감소" onclick="adjustSpecies(${idx}, -5)">−</button>
+              <span class="step-num">${sp.count}</span>
+              <button class="step-btn" ${adjustsLeft <= 0 || gameEnded ? "disabled" : ""} aria-label="${sp.name} 증가" onclick="adjustSpecies(${idx}, 5)">+</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    /* =================================================================
+       6. 턴 진행 (매 턴 필수 퀴즈 출제)
+       ================================================================= */
+    function nextTurn() {
+      if (gameEnded) return;
+      playTone("click");
+      const biome = BIOMES[currentBiomeKey];
+      const sp = biome.species;
+
+      // 먹이 관계에 따른 간단한 자연 변동
+      sp[0].count = Math.max(5, Math.min(120, sp[0].count + Math.round((sp[0].ideal - sp[1].count * 1.4) * 0.14)));
+      sp[1].count = Math.max(4, Math.min(110, sp[1].count + Math.round((sp[0].count * 0.55 - sp[2].count * 1.6) * 0.14)));
+      sp[2].count = Math.max(3, Math.min(90, sp[2].count + Math.round((sp[1].count * 0.5 - sp[3].count * 1.7) * 0.14)));
+      sp[3].count = Math.max(2, Math.min(60, sp[3].count + Math.round((sp[2].count * 0.45 - sp[3].count) * 0.15)));
+
+      if (turn < MAX_TURNS) {
+        turn += 1;
+      }
+      adjustsLeft = MAX_ADJUSTS_PER_TURN;
+      triggerTurnEvent(biome);
+      renderAll();
+
+      // 한 턴이 지날 때마다 필수 퀴즈 출제 (3·6턴 먹이사슬 연결, 나머지 5턴 서로 다른 생태 탐구 퀴즈)
+      setTimeout(() => {
+        if (turn % 3 === 0) {
+          openFoodChainQuiz(true);
+        } else {
+          openCreativeQuiz(true);
+        }
+      }, 350);
+    }
+
+    /* =================================================================
+       7. 3턴마다 발생하는 강력한 돌발 자연현상 이벤트 (확실한 변화 체감)
+       ================================================================= */
+    function triggerTurnEvent(biome) {
+      const banner = document.getElementById("eventBanner");
+      const pyramid = document.getElementById("pyramidContainer");
+      banner.classList.remove("shock", "shock-anim");
+      pyramid.classList.remove("shock-anim");
+      void banner.offsetWidth;
+
+      if (turn % 3 === 0) {
+        biome.species[0].count = Math.max(8, biome.species[0].count - 28);
+        biome.species[1].count = Math.min(110, biome.species[1].count + 16);
+        biome.species[2].count = Math.max(4, biome.species[2].count - 8);
+        biome.species[3].count = Math.max(2, biome.species[3].count - 3);
+
+        banner.classList.add("shock", "shock-anim");
+        pyramid.classList.add("shock-anim");
+        playTone("wrong");
+        banner.innerHTML = `<strong>🚨 ${turn}턴 대형 돌발 자연현상!</strong> 극심한 이상기후로 <strong>${biome.species[0].name}</strong>(-28), <strong>${biome.species[2].name}</strong>(-8), <strong>${biome.species[3].name}</strong>(-3)가 급감하고 <strong>${biome.species[1].name}</strong>(+16)가 폭증했습니다! 피라미드 역전을 막고 먹이사슬 연결을 통과하세요!`;
+      } else {
+        banner.innerHTML = `<strong>🌱 ${turn} / ${MAX_TURNS}턴 생태 보고:</strong> 개체 수가 먹이 관계에 따라 변했습니다. 필수 생태 탐구 퀴즈를 통과하세요!`;
+      }
+    }
+
+    /* =================================================================
+       8. 먹이사슬 연결 모달 (+3점 / 첫 오답 -2점)
+       ================================================================= */
+    function openFoodChainQuiz() {
+      const biome = BIOMES[currentBiomeKey];
+      currentModalMode = "chain";
+      chainPromptStep = turn === 3 ? 0 : 1;
+      shuffledPool = [...biome.species].sort(() => Math.random() - 0.5);
+      selectedChain = [];
+      quizAnswered = false;
+      quizSolved = false;
+      quizPenaltyApplied = false;
+      currentCreativeQuiz = null;
+
+      renderQuizUI();
+      document.getElementById("quizModal").classList.add("show");
+    }
+
+    function pickChainSpecies(id) {
+      if (quizAnswered) return;
+      if (selectedChain.some((s) => s.id === id)) return;
+      const found = shuffledPool.find((s) => s.id === id);
+      if (!found) return;
+      playTone("click");
+      selectedChain.push(found);
+      renderQuizUI();
+    }
+
+    function resetFoodChainSelection() {
+      playTone("click");
+      selectedChain = [];
+      quizAnswered = false;
+      document.getElementById("modalBox").classList.remove("state-correct", "state-wrong");
+      const resultBox = document.getElementById("quizResultBox");
+      resultBox.className = "quiz-result-box";
+      resultBox.innerHTML = "";
+      renderQuizUI();
+    }
+
+    function renderQuizUI() {
+      const biome = BIOMES[currentBiomeKey];
+      const isReverseChallenge = chainPromptStep === 1;
+      document.getElementById("modalTitle").textContent = isReverseChallenge
+        ? `🔗 ${biome.name} 포식 추적 연결`
+        : `🔗 ${biome.name} 에너지 흐름 연결`;
+      document.getElementById("modalBadge").textContent = isReverseChallenge
+        ? "응용 연결 +3점 · 필수"
+        : "기초 연결 +3점 · 필수";
+
+      const slotsHtml = selectedChain.length
+        ? selectedChain
+            .map((s) => `<span class="chain-pill">${s.emoji} ${s.name}</span>`)
+            .join(`<span class="chain-arrow">${isReverseChallenge ? "←" : "→"}</span>`)
+        : `<span style="color:#64748b; font-size:0.86rem; font-weight:700;">${
+            isReverseChallenge
+              ? "최종 소비자부터 생산자까지 거꾸로 눌러 주세요."
+              : "생산자부터 최종 소비자까지 차례대로 눌러 주세요."
+          }</span>`;
+
+      const poolHtml = shuffledPool
+        .map((s) => {
+          const used = selectedChain.some((picked) => picked.id === s.id);
+          return `
+            <button class="pool-btn" ${used || quizAnswered ? "disabled" : ""} onclick="pickChainSpecies('${s.id}')">
+              ${s.emoji} ${s.name}
+            </button>
+          `;
+        })
+        .join("");
+
+      document.getElementById("modalBody").innerHTML = `
+        <p class="modal-desc">${
+          isReverseChallenge
+            ? "상위 포식자부터 먹이가 되는 하위 단계로 거슬러 연결하세요. (최종 → 2차 → 1차 → 생산자)"
+            : "에너지가 흐르는 순서대로 생물을 연결하세요. (생산자 → 1차 → 2차 → 최종 소비자)"
+        }</p>
+        <div class="chain-slots">${slotsHtml}</div>
+        <div class="pool-grid">${poolHtml}</div>
+      `;
+
+      document.getElementById("resetQuizBtn").style.display = "none";
+      document.getElementById("restartGameBtn").style.display = "none";
+
+      if (!quizAnswered) {
+        const resultBox = document.getElementById("quizResultBox");
+        resultBox.className = "quiz-result-box";
+        resultBox.innerHTML = "";
+        document.getElementById("resetChainBtn").textContent = "↺ 다시 선택하기";
+        document.getElementById("resetChainBtn").style.display = selectedChain.length > 0 ? "inline-block" : "none";
+        document.getElementById("submitChainBtn").style.display =
+          selectedChain.length === biome.species.length ? "inline-block" : "none";
+        document.getElementById("closeModalBtn").style.display = "none";
+      }
+    }
+
+    function submitFoodChain() {
+      const biome = BIOMES[currentBiomeKey];
+      if (selectedChain.length !== biome.species.length) return;
+
+      const expectedOrder = chainPromptStep === 1 ? [...biome.species].reverse() : biome.species;
+      quizAnswered = true;
+      const isCorrect = expectedOrder.every((sp, i) => selectedChain[i].id === sp.id);
+      const correctOrderText = expectedOrder
+        .map((s) => `${s.emoji} ${s.name}`)
+        .join(chainPromptStep === 1 ? " ← " : " → ");
+      const modalBox = document.getElementById("modalBox");
+      const resultBox = document.getElementById("quizResultBox");
+
+      if (isCorrect) {
+        score += 3;
+        quizSolved = true;
+        playTone("correct");
+        modalBox.classList.add("state-correct");
+        resultBox.className = "quiz-result-box correct";
+        resultBox.innerHTML = `
+          🎉 정답입니다! (+3점 획득!)<br />
+          올바른 에너지 흐름: <strong>${correctOrderText}</strong><br />
+          <span style="font-size:0.86rem; font-weight:600;">생산자가 만든 양분의 에너지가 상위 소비자로 차례대로 이동합니다.</span>
+        `;
+        document.getElementById("resetChainBtn").style.display = "none";
+        document.getElementById("closeModalBtn").style.display = "inline-block";
+      } else {
+        if (!quizPenaltyApplied) {
+          score -= 2;
+          quizPenaltyApplied = true;
+        }
+        playTone("wrong");
+        modalBox.classList.add("state-wrong");
+        resultBox.className = "quiz-result-box wrong";
+        resultBox.innerHTML = `
+          ❌ 아쉽습니다! 먹이사슬 연결이 올바르지 않습니다. (-2점)<br />
+          <span style="font-size:0.86rem; font-weight:600;">필수 퀴즈입니다. 생산자부터 차례대로 다시 연결해 정답을 맞춰 주세요!</span>
+        `;
+        const resetBtn = document.getElementById("resetChainBtn");
+        resetBtn.textContent = "↺ 다시 선택하기";
+        resetBtn.style.display = "inline-block";
+        document.getElementById("closeModalBtn").style.display = "none";
+      }
+
+      document.getElementById("submitChainBtn").style.display = "none";
+
+      renderQuizUI();
+      renderAll();
+    }
+
+    /* =================================================================
+       9. 생태 탐구 퀴즈 모달 (난이도별 +2~+4점 / 첫 오답 -2점)
+       ================================================================= */
+    function openCreativeQuiz() {
+      const biome = BIOMES[currentBiomeKey];
+      let nextIdx = biome.quizzes.findIndex((_, idx) => !usedCreativeIndices.has(idx));
+      if (nextIdx === -1) {
+        usedCreativeIndices.clear();
+        nextIdx = 0;
+      }
+      usedCreativeIndices.add(nextIdx);
+
+      currentCreativeQuiz = biome.quizzes[nextIdx];
+      currentModalMode = "creative";
+      quizAnswered = false;
+      quizSolved = false;
+      quizPenaltyApplied = false;
+
+      renderCreativeQuizBody();
+      document.getElementById("quizModal").classList.add("show");
+    }
+
+    function renderCreativeQuizBody() {
+      const q = currentCreativeQuiz;
+      const modalBox = document.getElementById("modalBox");
+      modalBox.classList.remove("state-correct", "state-wrong");
+
+      document.getElementById("modalTitle").textContent = "🔬 필수 생태 탐구 퀴즈";
+      document.getElementById("modalBadge").textContent = `${q.diffLabel} +${q.points}점 · 필수`;
+
+      document.getElementById("modalBody").innerHTML = `
+        <p class="modal-desc">${q.question}</p>
+        <div class="option-list">
+          ${q.options
+            .map(
+              (opt, idx) => `
+              <button class="option-btn" onclick="submitCreativeAnswer(${idx}, this)">
+                ${idx + 1}. ${opt}
+              </button>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+
+      const resultBox = document.getElementById("quizResultBox");
+      resultBox.className = "quiz-result-box";
+      resultBox.innerHTML = "";
+
+      document.getElementById("resetQuizBtn").style.display = "none";
+      document.getElementById("resetChainBtn").style.display = "none";
+      document.getElementById("submitChainBtn").style.display = "none";
+      document.getElementById("closeModalBtn").style.display = "none";
+      document.getElementById("restartGameBtn").style.display = "none";
+    }
+
+    function retryCreativeQuiz() {
+      playTone("click");
+      quizAnswered = false;
+      renderCreativeQuizBody();
+    }
+
+    function submitCreativeAnswer(pickedIdx, btnEl) {
+      if (quizAnswered || !currentCreativeQuiz) return;
+      quizAnswered = true;
+
+      const isCorrect = pickedIdx === currentCreativeQuiz.answer;
+      const modalBox = document.getElementById("modalBox");
+      const resultBox = document.getElementById("quizResultBox");
+      const resetBtn = document.getElementById("resetQuizBtn");
+
+      document.querySelectorAll(".option-btn").forEach((b) => {
+        b.disabled = true;
+      });
+      btnEl.classList.add(isCorrect ? "picked-correct" : "picked-wrong");
+
+      if (isCorrect) {
+        score += currentCreativeQuiz.points;
+        quizSolved = true;
+        playTone("correct");
+        modalBox.classList.add("state-correct");
+        resultBox.className = "quiz-result-box correct";
+        resultBox.innerHTML = `
+          🎉 정답입니다! (${currentCreativeQuiz.diffLabel} 보너스 +${currentCreativeQuiz.points}점 획득!)<br />
+          <span style="font-size:0.88rem; font-weight:600;">${currentCreativeQuiz.explanation}</span>
+        `;
+        resetBtn.style.display = "none";
+        document.getElementById("closeModalBtn").style.display = "inline-block";
+      } else {
+        if (!quizPenaltyApplied) {
+          score -= 2;
+          quizPenaltyApplied = true;
+        }
+        playTone("wrong");
+        modalBox.classList.add("state-wrong");
+        resultBox.className = "quiz-result-box wrong";
+        resultBox.innerHTML = `
+          ❌ 아쉽습니다! 오답입니다. (-2점)<br />
+          <span style="font-size:0.88rem; font-weight:600;">필수 퀴즈입니다. 아래 [↺ 다시 선택하기]를 눌러 정답을 맞춰야 다음 턴을 진행할 수 있습니다.</span>
+        `;
+        resetBtn.textContent = "↺ 다시 선택하기";
+        resetBtn.style.display = "inline-block";
+        document.getElementById("closeModalBtn").style.display = "none";
+      }
+
+      renderAll();
+    }
+
+    function closeFoodChainQuiz() {
+      if (!quizSolved) return;
+      playTone("click");
+      if (turn >= MAX_TURNS && !gameEnded) {
+        gameEnded = true;
+        renderAll();
+        showFinalMedalScreen();
+        return;
+      }
+      document.getElementById("quizModal").classList.remove("show");
+    }
+
+    function showFinalMedalScreen() {
+      const biome = BIOMES[currentBiomeKey];
+      const stability = calcStability(biome.species);
+      const quizRatio = Math.max(0, Math.min(1, score / MAX_QUIZ_SCORE));
+      const quizWeighted = quizRatio * 40;
+      const stabilityWeighted = stability * 0.6;
+      const totalScore = Math.max(0, Math.min(100, Math.round(quizWeighted + stabilityWeighted)));
+
+      const modalBox = document.getElementById("modalBox");
+      modalBox.classList.remove("state-wrong");
+      modalBox.classList.add("state-correct");
+
+      let icon = "😅";
+      let rank = "아쉬운 기록";
+      let msg = "아쉽네요 다음에 더 큰 점수를 내보세요..ㅠㅠ";
+
+      if (totalScore >= 91) {
+        icon = "💎";
+        rank = "다이아 메달 수상!";
+        msg = "뭐해???? 해킹 당한줄 당신은 하늘에 당장 올라가서 생태계 조절하세요.";
+      } else if (totalScore >= 81) {
+        icon = "🥇";
+        rank = "금메달 수상!";
+        msg = "뭐야 당신은 베어그릴스??? (제작자도 최고기록 77임)";
+      } else if (totalScore >= 66) {
+        icon = "🥈";
+        rank = "은메달 수상!";
+        msg = "오~~~~ 꽤 치는구만? 제작자가 인정해드림ㅋ";
+      } else if (totalScore >= 51) {
+        icon = "🥉";
+        rank = "동메달 수상!";
+        msg = "그래도 반은 넘엇구냥 ㅊㅋ함니당 다음엔 더 높은 점수를 받길ㅜㅜ";
+      }
+
+      playTone("correct");
+      document.getElementById("modalTitle").textContent = "🏆 7턴 최종 결과";
+      document.getElementById("modalBadge").textContent = "100점 만점 환산";
+      document.getElementById("modalBody").innerHTML = `
+        <div class="medal-hero">
+          <div class="medal-icon">${icon}</div>
+          <div class="medal-rank">${rank}</div>
+          <div class="medal-score">종합 점수: ${totalScore}점 / 100점</div>
+          <p style="margin: 0 0 10px; font-size: 0.82rem; color: #334155; font-weight: 700;">
+            퀴즈 ${score}/${MAX_QUIZ_SCORE}점 (${quizWeighted.toFixed(1)}/40) + 안정도 ${stability}% (${stabilityWeighted.toFixed(1)}/60)
+          </p>
+          <p class="modal-desc" style="margin-bottom: 6px;">${msg}</p>
+          <p style="margin: 0; font-size: 0.78rem; color: #64748b; font-weight: 700;">
+            🥉 51~65 · 🥈 66~80 · 🥇 81~90 · 💎 91~100
+          </p>
+        </div>
+      `;
+
+      const resultBox = document.getElementById("quizResultBox");
+      resultBox.className = "quiz-result-box";
+      resultBox.innerHTML = "";
+
+      document.getElementById("resetQuizBtn").style.display = "none";
+      document.getElementById("resetChainBtn").style.display = "none";
+      document.getElementById("submitChainBtn").style.display = "none";
+      document.getElementById("closeModalBtn").style.display = "none";
+      document.getElementById("restartGameBtn").style.display = "inline-block";
+      document.getElementById("quizModal").classList.add("show");
+    }
+
+    function restartGame() {
+      playTone("click");
+      turn = 1;
+      adjustsLeft = MAX_ADJUSTS_PER_TURN;
+      score = 0;
+      gameEnded = false;
+      usedCreativeIndices.clear();
+      chainPromptStep = 0;
+
+      Object.values(BIOMES).forEach((biome) => {
+        biome.species.forEach((sp) => {
+          sp.count = sp.ideal;
+        });
+      });
+
+      const banner = document.getElementById("eventBanner");
+      banner.classList.remove("shock", "shock-anim");
+      banner.innerHTML =
+        "<strong>안내:</strong> 아래에서 개체 수를 조절한 뒤 <strong>다음 턴 진행</strong>을 누르세요. 총 7턴 동안 매 턴 필수 퀴즈가 출제됩니다.";
+
+      document.getElementById("restartGameBtn").style.display = "none";
+      document.getElementById("quizModal").classList.remove("show");
+      renderAll();
+    }
+
+    // 초기 렌더링
+    renderAll();
+  </script>
+</body>
+</html>
